@@ -3,7 +3,7 @@ import { messageBus, type BusChannels, type Subscription } from '../../bus.js';
 import { ENTER_DELAY_MS } from '../input.js';
 import { WriteBoundary } from '../write-boundary.js';
 import { RunContinuation } from './continuation.js';
-import { DELIVERY_RETRY_MS } from './delivery.js';
+import { DELIVERY_RETRY_MS, firstPrompt } from './delivery.js';
 import { EventDelivery } from './events.js';
 import { NON_TERMINAL_RUN_STATUSES, type RunRecord } from './run-record.js';
 import { RunService } from './run-service.js';
@@ -89,6 +89,65 @@ describe('run host outstanding delegation', () => {
     const record = launch();
     if (status !== 'provisioning') transitionRun(record, { status, now: NOW });
     expect(service.isOutstanding(caller.incarnation)).toBe(true);
+  });
+
+  it.each([true, false])('notifies before child startup with events: %s', async (events) => {
+    const samples = observe();
+    expect(service.isOutstanding(caller.incarnation)).toBe(false);
+
+    const record = launch(caller, events);
+
+    expect(record.status).toBe('provisioning');
+    expect(retireChild).toBeUndefined();
+    expect(samples).toEqual([{ event: change, callerOutstanding: true, childOutstanding: false }]);
+    await Promise.resolve();
+    expect(retireChild).toBeTypeOf('function');
+    expect(samples).toHaveLength(1);
+  });
+
+  it('exposes the initialized run and original receipt to a retry inside the notification', () => {
+    const request = { harness: 'claude', command: 'task', requestId: 'retry-1' };
+    const retry = vi.fn(() => service.launch(caller, request));
+    const notifications = vi.fn();
+    let prompts: string[] | undefined;
+    let deadlineArmed = false;
+    subscription = messageBus.on('delegation', 'outstanding-changed', (event) => {
+      notifications(event);
+      if (retry.mock.calls.length > 0) return;
+      const record = service.get('run-1');
+      prompts = record?.delivery?.prompts.slice();
+      deadlineArmed = record?.deadlineTimer !== undefined;
+      retry();
+    });
+
+    const outcome = service.launch(caller, request);
+
+    expect(outcome).toEqual({ receipt: { runId: 'run-1', status: 'provisioning' } });
+    expect(notifications).toHaveBeenCalledExactlyOnceWith(change);
+    expect(prompts).toEqual([firstPrompt('run-1', request.command)]);
+    expect(deadlineArmed).toBe(true);
+    expect(retry).toHaveReturnedWith(outcome);
+    expect(service.list(caller).runs).toHaveLength(1);
+  });
+
+  it('emits no provisioning notification for a refused launch', () => {
+    const samples = observe();
+
+    expect(service.launch(caller, { harness: 'claude', command: '' }))
+      .toMatchObject({ refusal: { error: 'invalid_request' } });
+    expect(samples).toEqual([]);
+    expect(service.isOutstanding(caller.incarnation)).toBe(false);
+  });
+
+  it('emits no new provisioning notification for a conflicting retry', () => {
+    const samples = observe();
+    const request = { harness: 'claude', command: 'task', requestId: 'retry-1' };
+    expect(service.launch(caller, request)).toHaveProperty('receipt');
+
+    expect(service.launch(caller, { ...request, command: 'different task' }))
+      .toMatchObject({ refusal: { error: 'request_conflict' } });
+    expect(samples).toEqual([{ event: change, callerOutstanding: true, childOutstanding: false }]);
+    expect(service.list(caller).runs).toHaveLength(1);
   });
 
   it('counts a running child through its own run', () => {

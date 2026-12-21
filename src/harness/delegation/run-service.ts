@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { messageBus } from '../../bus.js';
 import {
   admitLaunch,
   MAX_LAUNCH_TIMEOUT_MS,
@@ -22,12 +23,13 @@ import {
 import { refusal, type Refusal } from './refusals.js';
 import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
 import { ownsRun, type OwnedRunAction } from './run-ownership.js';
-import { roleAttemptWiring, type RoleStartRun } from './run-advance.js';
+import type { RoleStartRun } from './run-advance.js';
 import { createRoleWalk } from './role-walk.js';
 import { RunRegistry } from './run-registry.js';
 import { isRunOutstanding } from './run-outstanding.js';
 import { launchFingerprint, RunRetryIndex } from './run-retry.js';
 import { queueRunProgressEvent, writeRunProgress } from './run-settlement.js';
+import { queueRunStart } from './run-start.js';
 import type { RunList, RunResultView } from './run-status.js';
 import { isResultWaitMs, MAX_RESULT_WAIT_MS, waitForRunResult } from './run-wait.js';
 
@@ -131,14 +133,11 @@ export class RunService {
     if (launch.requestId !== undefined) {
       this.retries.record(caller, launch.requestId, fingerprint, receipt);
     }
-    if (this.startRun !== undefined) {
-      const start = this.startRun;
-      const retireChild = (): void => { this.runs.closeChildTab(record.runId); };
-      const { reporter, advance } = roleAttemptWiring(record, start, retireChild, this.now);
-      queueMicrotask(() => {
-        start(record, launch, retireChild, snapshot, reporter, advance);
-      });
-    }
+    queueRunStart(this.startRun, record, launch, snapshot, this.runs, this.now);
+    messageBus.emit('delegation', {
+      type: 'outstanding-changed',
+      callerIncarnation: caller.incarnation,
+    });
     return { receipt };
   }
 
