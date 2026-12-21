@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageBus, type BusChannels, type Subscription } from '../../bus.js';
 import { ENTER_DELAY_MS } from '../input.js';
 import { WriteBoundary } from '../write-boundary.js';
+import { RunContinuation } from './continuation.js';
 import { DELIVERY_RETRY_MS } from './delivery.js';
 import { EventDelivery } from './events.js';
 import { NON_TERMINAL_RUN_STATUSES, type RunRecord } from './run-record.js';
@@ -13,6 +14,11 @@ const caller = { label: 'caller', incarnation: 'caller-one' };
 const child = { label: 'child', incarnation: 'child-one', processId: 'child-pty' };
 const ready = { ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false };
 const change = { type: 'outstanding-changed', callerIncarnation: caller.incarnation };
+const childChange = { ...change, childIncarnation: child.incarnation };
+const RESET = '2026-01-01T01:01:00.000Z';
+const LIMIT = 'Claude usage limit reached. Your limit will reset in 1 hour.';
+const NATIVE = `${LIMIT}\nWaiting for the limit to reset…`;
+const STOPPED_WITHOUT_RESET = 'Claude usage limit reached. Try again later.\n❯ ';
 
 describe('run host outstanding delegation', () => {
   let service: RunService;
@@ -65,6 +71,20 @@ describe('run host outstanding delegation', () => {
     return samples;
   }
 
+  function continuation(record: RunRecord, harnessName = 'claude', entry?: number) {
+    const schedule = vi.fn();
+    const machine = new RunContinuation({
+      record,
+      harnessName,
+      now: () => new Date(NOW),
+      parked: () => entry !== undefined,
+      pending: () => entry === undefined ? undefined : { nextRun: entry },
+      schedule,
+      cancel: vi.fn(),
+    });
+    return { machine, schedule };
+  }
+
   it.each(NON_TERMINAL_RUN_STATUSES)('counts a direct caller run in %s', (status) => {
     const record = launch();
     if (status !== 'provisioning') transitionRun(record, { status, now: NOW });
@@ -85,6 +105,64 @@ describe('run host outstanding delegation', () => {
     expect(service.isOutstanding(child.incarnation)).toBe(false);
     record.continuation = { kind, resumeAt: '2026-01-01T01:00:00.000Z' };
     expect(service.isOutstanding(child.incarnation)).toBe(true);
+  });
+
+  it.each([
+    { name: 'Claude native wait', harness: 'claude', text: NATIVE, kind: 'native', scheduleCount: 0 },
+    { name: 'Claude fallback', harness: 'claude', text: `${LIMIT}\n❯ `, kind: 'scheduled', scheduleCount: 1 },
+    { name: 'Codex parked resume', harness: 'codex', text: '', kind: 'scheduled', scheduleCount: 0 },
+  ])('publishes outstanding work with the initial $name', ({ harness, text, kind, scheduleCount }) => {
+    const record = launch(caller, true);
+    attachRunChild(record, child, NOW);
+    transitionRun(record, { status: 'running', now: NOW });
+    const { machine, schedule } = continuation(record, harness, harness === 'codex' ? Date.parse(RESET) : undefined);
+    const samples = observe();
+
+    machine.observe({ text, capturedAt: 1 });
+    machine.observe({ text, capturedAt: 2 });
+
+    expect(samples).toEqual([{ event: childChange, callerOutstanding: true, childOutstanding: true }]);
+    expect(record.continuation).toEqual({ kind, resumeAt: RESET });
+    expect(schedule).toHaveBeenCalledTimes(scheduleCount);
+    expect(record.events.entries.map(({ event }) => event)).toEqual(['started', 'blocked']);
+  });
+
+  it('publishes a continuation added to a wait with the same reset time', () => {
+    const record = launch(caller, true);
+    attachRunChild(record, child, NOW);
+    transitionRun(record, { status: 'waiting_for_usage_limit', now: NOW, resumeAt: RESET });
+    expect(service.isOutstanding(child.incarnation)).toBe(false);
+    const samples = observe();
+    const { machine, schedule } = continuation(record);
+
+    machine.observe({ text: NATIVE, capturedAt: 1 });
+
+    expect(record).toMatchObject({
+      status: 'waiting_for_usage_limit',
+      resumeAt: RESET,
+      continuation: { kind: 'native', resumeAt: RESET },
+    });
+    expect(samples).toEqual([{ event: childChange, callerOutstanding: true, childOutstanding: true }]);
+    expect(schedule).not.toHaveBeenCalled();
+    expect(record.events.entries.map(({ event }) => event)).toEqual(['blocked']);
+  });
+
+  it('publishes when a native wait stops without a resume or reset time', () => {
+    const record = launch(caller, true);
+    attachRunChild(record, child, NOW);
+    const { machine, schedule } = continuation(record);
+    machine.observe({ text: `${STOPPED_WITHOUT_RESET}\nWaiting for the limit to reset…`, capturedAt: 1 });
+    expect(service.isOutstanding(child.incarnation)).toBe(true);
+    expect(record.resumeAt).toBeUndefined();
+    const samples = observe();
+
+    machine.observe({ text: STOPPED_WITHOUT_RESET, capturedAt: 2 });
+
+    expect(record.status).toBe('waiting_for_usage_limit');
+    expect(record.continuation).toBeUndefined();
+    expect(samples).toEqual([{ event: childChange, callerOutstanding: true, childOutstanding: false }]);
+    expect(schedule).not.toHaveBeenCalled();
+    expect(record.events.entries.map(({ event }) => event)).toEqual(['blocked']);
   });
 
   it('counts a nested caller independently of its own ineligible child run', () => {

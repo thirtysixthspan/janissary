@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Publish child usage-limit updates with the continuation they represent.
-
-Existing Issue: The usage-limit transition emits before the continuation is written, and adding a continuation with the same status and resume time skips the transition entirely. Severity: 4/10
-
-Existing Risk: 5/10 - A subscriber can treat a child as idle while a native or scheduled resume is active, including when a later capture adds a continuation without changing the status or reset time.
-
-Proposal Risk: 2/10 - Changing the order of state updates can duplicate a blocked lifecycle event or a resume schedule if same-state observations are handled as fresh transitions.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2669 "publish usage-limit notifications after continuation state is updated". In src/harness/delegation/continuation.ts, src/harness/delegation/run-pause.ts, and src/harness/delegation/run-settlement.ts, make the published state reflect the resulting continuation, and notify when continuation presence changes on an otherwise unchanged pause. Preserve the existing one-resume and lifecycle event expectations in src/harness/delegation/delivery.test.ts. Add subscriber tests through RunContinuation that read the child query synchronously on a native or scheduled wait and on a continuation added to an existing wait with the same status and resume time.
-
-
 * Notify callers when a delegated run enters provisioning.
 
 Existing Issue: RunService.launch publishes a provisioning record that immediately counts as outstanding, while the first outstanding-work notification waits for a later transition or settlement. Severity: 4/10
