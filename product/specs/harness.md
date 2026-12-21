@@ -1184,10 +1184,14 @@ and no writes pending, the last settlement lets a hidden caller badge at its com
 without new output. With writes outstanding, the caller becomes eligible once the final write
 leaves the queue. A dropped write can let the existing idle prompt badge. A successful delivery
 requires two fresh consecutive ready captures, even if the caller stays at its prompt. A busy
-capture interrupts that debounce. If the user has read the previous badge, the next eligible
-idle commit raises a new badge and starts a new escalation. A badge that is still unread keeps
-its original escalation deadline through delivery and the next idle commit. The same delivery
-rule applies to a caller-routed question.
+capture interrupts that debounce. If the user reads the previous badge before delivery or during
+the fresh debounce, the next eligible idle commit raises a new badge and starts a new escalation.
+Delivery alone leaves an existing badge and its deadline in place. If the caller stays unread at
+its idle prompt through delivery and the next eligible idle commit, with no intervening suppressed
+idle commit, it keeps the same deadline. If another run is still outstanding at the fresh idle
+commit, that commit also leaves the existing badge and deadline in place. The final run can then
+settle without another delivery and mark the caller unread again at that prompt, replacing any
+escalation still pending. The same delivery rule applies to a caller-routed question.
 Once its prompt has been delivered, the unanswered question lets the caller badge at its next
 idle commit if no other work is outstanding. A settlement or delivery for a closed tab cannot
 badge a new tab that reuses its label.
@@ -1205,9 +1209,9 @@ link that focuses it. Thirty seconds is long enough that a user reading a transc
 answering something, or simply mid-thought is not interrupted, and short enough that a tab which
 finished an overnight run is not still silent the next morning.
 
-The clock starts when the badge goes up at a debounced working→idle commit, an unanswered
-permission gate, or a recheck after outstanding delegated work clears. A harness tab on screen or
-docked into a sidebar does not badge on these paths and starts no clock.
+The clock starts when an eligible tab is marked unread at a debounced idle commit, an unanswered
+permission gate, or after outstanding delegated work clears. A harness tab on screen or docked
+into a sidebar does not badge on these paths and starts no clock.
 
 There is at most one escalation pending per tab, and a new commit **replaces** a pending one rather
 than queuing behind it — the interval runs from the most recent idle, so a harness running short

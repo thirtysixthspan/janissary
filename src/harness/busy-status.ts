@@ -12,7 +12,7 @@ import { subscribeBusyDelegation } from './busy-delegation.js';
 import { delegationServiceFor } from './delegation/local-service.js';
 
 export type BusyTransition = { busy: boolean; unread: boolean };
-type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean; delegating?: boolean };
+type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean; delegating?: boolean; hasUnread?: boolean };
 
 // The busy/ready/unread decision for one harness's capture stream, decoupled from `Managers` so it
 // can run identically wherever the capture stream lives — locally against a client's own tab state,
@@ -31,6 +31,7 @@ type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean; deleg
 // delegation and a Claude `recap:` summary just above the prompt exempt the ready commit from unread.
 export class BusyTracker {
   private pendingReady = false;
+  private awaitingReadyAfterDelivery = false;
   private readyRecapExempt: boolean | undefined;
   private busy = true;
   private reported: BusyTransition | undefined;
@@ -52,7 +53,8 @@ export class BusyTracker {
   // The transition to report for this capture, or undefined when nothing changed (still busy, or a
   // ready capture that only started the debounce window).
   observe(
-    capture: ScreenCapture, harnessName: string, { gate, stuck, parked = false, delegating = false }: BusyObservation,
+    capture: ScreenCapture, harnessName: string,
+    { gate, stuck, parked = false, delegating = false, hasUnread }: BusyObservation,
   ): BusyTransition | undefined {
     let decision: BusyTransition | undefined;
     if (parked || (gate ?? detectPermissionGate(capture.text, harnessName))) {
@@ -65,6 +67,10 @@ export class BusyTracker {
       decision = { busy: true, unread: false };
     } else if (this.pendingReady) {
       this.busy = false;
+      if (this.awaitingReadyAfterDelivery && hasUnread === false && this.reported?.unread) {
+        this.reported = { ...this.reported, unread: false };
+      }
+      this.awaitingReadyAfterDelivery = false;
       const recapExempt = harnessName === 'claude' && endsWithRecap(capture.text);
       if (delegating && !recapExempt && this.readyRecapExempt === false && this.reported?.unread) {
         return undefined;
@@ -75,19 +81,15 @@ export class BusyTracker {
     return decision && this.report(decision);
   }
 
-  recheck(delegating: boolean, delivered: boolean, hasUnread?: boolean): BusyTransition | undefined {
-    if (delivered) {
-      this.resetReady();
-      if (hasUnread === false && this.reported?.unread) {
-        this.reported = { ...this.reported, unread: false };
-      }
-    }
+  recheck(delegating: boolean, delivered: boolean): BusyTransition | undefined {
+    if (delivered) this.resetReady(true);
     const decision = this.readyDecision(delegating);
     return decision.unread ? this.report(decision) : undefined;
   }
 
-  private resetReady(): void {
+  private resetReady(awaitingReadyAfterDelivery = false): void {
     this.pendingReady = false;
+    this.awaitingReadyAfterDelivery = awaitingReadyAfterDelivery;
     this.readyRecapExempt = undefined;
   }
 
@@ -173,8 +175,7 @@ export function busyStatusHandler(
 
   function recheck(delivered: boolean): void {
     if (!isCurrent()) return;
-    const hasUnread = managers.tab.byLabel(label)?.hasUnread ?? false;
-    const transition = tracker.recheck(isDelegating(), delivered, hasUnread);
+    const transition = tracker.recheck(isDelegating(), delivered);
     if (transition) report(transition);
   }
 
@@ -189,7 +190,8 @@ export function busyStatusHandler(
     // for a prompt that is already being answered.
     const { gate, stuck, parked } = observation;
     const needsUser = gate && !parked && stuck;
-    const transition = tracker.observe(capture, name, { ...observation, delegating: isDelegating() });
+    const hasUnread = managers.tab.byLabel(label)?.hasUnread ?? false;
+    const transition = tracker.observe(capture, name, { ...observation, delegating: isDelegating(), hasUnread });
     // A gate is a screen state the tab has to remember, because nothing downstream can re-read the
     // capture it was seen in — the launcher's needs-input tier asks whether this tab is waiting on the
     // user long after the frame is gone. Detection stays pure in auto-approve; this is the record of

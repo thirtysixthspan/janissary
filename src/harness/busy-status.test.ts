@@ -948,7 +948,7 @@ describe('busyStatusHandler idle escalation', () => {
     }
   });
 
-  it.each([true, false])('keeps idle escalation tied to the live badge after delivery (read: %s)', async (read) => {
+  it.each(['before delivery', 'during debounce', 'never'] as const)('keeps idle escalation tied to the live badge after delivery (read: %s)', async (readAt) => {
     const { managers, harness, handler, child, input, messages } = delegation();
     idle(handler);
     expect(harness.hasUnread).toBe(true);
@@ -956,7 +956,8 @@ describe('busyStatusHandler idle escalation', () => {
     expect(original).toBeDefined();
     const elapsed = 1000;
     await vi.advanceTimersByTimeAsync(elapsed);
-    if (read) managers.tab.clearUnread(harness.label);
+    const readBeforeDelivery = readAt === 'before delivery';
+    if (readBeforeDelivery) managers.tab.clearUnread(harness.label);
 
     const { service, caller } = launch(managers, harness, child);
     const signal = new AbortController();
@@ -967,14 +968,19 @@ describe('busyStatusHandler idle escalation', () => {
       await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
       expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, '\r');
       expect(service.isOutstanding(caller.incarnation)).toBe(false);
-      expect(Boolean(harness.hasUnread)).toBe(!read);
-      expect(harness.runtime?.idleEscalation).toBe(read ? undefined : original);
+      expect(Boolean(harness.hasUnread)).toBe(!readBeforeDelivery);
+      expect(harness.runtime?.idleEscalation).toBe(readBeforeDelivery ? undefined : original);
       ready(handler);
-      expect(Boolean(harness.hasUnread)).toBe(!read);
-      expect(harness.runtime?.idleEscalation).toBe(read ? undefined : original);
+      expect(Boolean(harness.hasUnread)).toBe(!readBeforeDelivery);
+      expect(harness.runtime?.idleEscalation).toBe(readBeforeDelivery ? undefined : original);
+      if (readAt === 'during debounce') {
+        managers.tab.clearUnread(harness.label);
+        expectQuiet(harness);
+      }
 
       ready(handler);
       expect(harness.hasUnread).toBe(true);
+      const read = readAt !== 'never';
       if (read) {
         expect(harness.runtime?.idleEscalation).toBeDefined();
         expect(harness.runtime?.idleEscalation).not.toBe(original);
@@ -983,6 +989,45 @@ describe('busyStatusHandler idle escalation', () => {
       }
       const remaining = HARNESS_IDLE_ESCALATION_MS - (read ? 0 : elapsed + ENTER_DELAY_MS);
       await vi.advanceTimersByTimeAsync(remaining - 1);
+      expect(messages()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(messages()).toEqual(["Agent 'claude' is waiting"]);
+    } finally {
+      signal.abort();
+      await asked;
+    }
+  });
+
+  it('replaces the pending idle deadline when the last run settles after a suppressed delivery commit', async () => {
+    const { managers, harness, handler, child, input, messages } = delegation();
+    idle(handler);
+    const original = harness.runtime?.idleEscalation;
+    expect(original).toBeDefined();
+    const elapsed = 1000;
+    await vi.advanceTimersByTimeAsync(elapsed);
+
+    const { service, caller } = launch(managers, harness, child);
+    const other = launch(managers, harness);
+    const signal = new AbortController();
+    const asked = askCaller(managers, service, identity(child), { tab: child.label, kind: 'ask', question: 'Which port?' }, signal.signal);
+    try {
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, '\r');
+      expect(service.isOutstanding(caller.incarnation)).toBe(true);
+      ready(handler);
+      ready(handler);
+      expect(harness.hasUnread).toBe(true);
+      expect(harness.runtime?.idleEscalation).toBe(original);
+
+      other.settle();
+      await Promise.resolve();
+      expect(service.isOutstanding(caller.incarnation)).toBe(false);
+      expect(harness.hasUnread).toBe(true);
+      expect(harness.runtime?.idleEscalation).toBeDefined();
+      expect(harness.runtime?.idleEscalation).not.toBe(original);
+      await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS - elapsed - ENTER_DELAY_MS);
+      expect(messages()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(elapsed + ENTER_DELAY_MS - 1);
       expect(messages()).toEqual([]);
       await vi.advanceTimersByTimeAsync(1);
       expect(messages()).toEqual(["Agent 'claude' is waiting"]);
