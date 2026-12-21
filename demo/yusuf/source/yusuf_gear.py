@@ -15,9 +15,9 @@ from yusuf_body import STAFF_X, STAFF_Y, add
 from yusuf_mesh import ribbon, tube
 
 TOP_Z = 2.3
-# The flag is two units wide for every three units tall (2:3).
-FLAG_WIDTH = 0.72
-FLAG_HEIGHT = 1.08
+# The flag is three units wide for every unit tall (3:1).
+FLAG_WIDTH = 1.05
+FLAG_HEIGHT = 0.35
 BOTTOM_Z = TOP_Z - FLAG_HEIGHT
 
 
@@ -49,10 +49,11 @@ def _coons(u, v):
 
 
 def _fold(u, v):
+    x = u * FLAG_WIDTH
     edge = u ** 0.75
-    ripple = 0.032 * math.sin(u * 8.2 + v * 1.4) + 0.02 * math.sin(u * 13.5 - v * 4.2 + 0.7)
-    ripple += 0.014 * math.sin(v * 3.6 + u * 2.4) + 0.008 * math.sin(v * 9.0 - u * 3.0)
-    drape = 0.024 * (1 - v)
+    ripple = 0.03 * math.sin(x * 11.4 + v * 1.4) + 0.018 * math.sin(x * 18.7 - v * 4.2 + 0.7)
+    ripple += 0.012 * math.sin(v * 3.6 + x * 3.3) + 0.007 * math.sin(v * 9.0 - x * 4.2)
+    drape = 0.02 * (1 - v)
     return (ripple * edge + drape) * -1.0
 
 
@@ -101,6 +102,11 @@ def build_staff_banner(parts):
     # Inner trim line
     inner = [_surface(0.92, 0.02 + j / 26 * 0.96) for j in range(27)]
     add(parts, ribbon("banner-trim-inner", inner, 0.012, M.TRIM_GOLD()), _banner_weights())
+    # Gold fringe hanging from the bottom hem
+    for i in range(9):
+        base = _surface(i / 8, 1.0)
+        add(parts, tube("banner-fringe", [base, base + Vector((0, -0.002, -0.035)), base + Vector((0, 0, -0.06))],
+                        [0.006, 0.005, 0.001], M.TRIM_GOLD(), sides=5), _banner_weights())
 
     _build_motif(parts)
 
@@ -111,31 +117,36 @@ def _motif_point(u, v, lift=0.006):
     return p
 
 
+def _uv_offset(u0, v0, dx, dz):
+    """Physical offsets in metres mapped onto the flag's parameter space."""
+    return u0 + dx / FLAG_WIDTH, v0 + dz / FLAG_HEIGHT
+
+
 def _build_motif(parts):
     # Crescent
     arc = []
     for k in range(21):
         a = math.radians(205 + k * 11)
-        arc.append(_motif_point(0.33 + 0.13 * math.cos(a), 0.26 + 0.13 * math.sin(a)))
+        arc.append(_motif_point(*_uv_offset(0.28, 0.52, 0.075 * math.cos(a), 0.075 * math.sin(a))))
     add(parts, tube("motif-crescent", arc, 0.012, M.TRIM_GOLD(), sides=6), _banner_weights())
     # Star
     star_pts = []
     for k in range(11):
         a = math.radians(-90 + k * 36)
-        r = 0.05 if k % 2 == 0 else 0.022
-        star_pts.append(_motif_point(0.55 + r * math.cos(a) * 0.85, 0.28 + r * math.sin(a)))
-    add(parts, tube("motif-star", star_pts, 0.01, M.TRIM_GOLD(), sides=6), _banner_weights())
-    # Flourish below
+        r = 0.032 if k % 2 == 0 else 0.014
+        star_pts.append(_motif_point(*_uv_offset(0.47, 0.55, r * math.cos(a), r * math.sin(a))))
+    add(parts, tube("motif-star", star_pts, 0.009, M.TRIM_GOLD(), sides=6), _banner_weights())
+    # Flourish
     flourish = []
     for k in range(21):
         t = k / 20
-        flourish.append(_motif_point(0.32 + 0.15 * math.sin(t * 5.2), 0.45 + t * 0.18))
-    add(parts, tube("motif-flourish", flourish, 0.009, M.TRIM_GOLD(), sides=6), _banner_weights())
+        flourish.append(_motif_point(*_uv_offset(0.26, 0.4, 0.09 * math.sin(t * 5.2), -t * 0.12)))
+    add(parts, tube("motif-flourish", flourish, 0.008, M.TRIM_GOLD(), sides=6), _banner_weights())
     # Small dots
+    from yusuf_mesh import sphere
     for k in range(4):
-        from yusuf_mesh import sphere
-        add(parts, sphere("motif-dot", M.TRIM_GOLD(), loc=_motif_point(0.44 + 0.05 * k, 0.4 - 0.045 * k, 0.004),
-                          scale=(0.014, 0.007, 0.014)), _banner_weights())
+        add(parts, sphere("motif-dot", M.TRIM_GOLD(), loc=_motif_point(*_uv_offset(0.4 + 0.035 * k, 0.45 - 0.03 * k, 0, 0), 0.004),
+                          scale=(0.011, 0.006, 0.011)), _banner_weights())
 
 
 def _banner_weights():
@@ -161,8 +172,8 @@ def build_axe(parts):
                     M.WOOD(), sides=10), "pelvis")
     add(parts, tube("axe-collar", [(0.248, -0.27, 0.72), (0.252, -0.27, 0.67)], [0.018, 0.016], M.BRASS(), sides=8), "pelvis")
     # Head: steel blade in the view plane with a curved edge
-    blade = [(0.255, -0.27, 0.78), (0.325, -0.27, 0.76), (0.345, -0.27, 0.67), (0.315, -0.27, 0.59), (0.255, -0.27, 0.62)]
-    add(parts, tube("axe-blade", blade, [0.02, 0.024, 0.012, 0.02, 0.016], M.STEEL(), sides=8), "pelvis")
-    add(parts, tube("axe-edge", [(0.345, -0.27, 0.67), (0.328, -0.27, 0.725), (0.328, -0.27, 0.615)], [0.009, 0.007, 0.007],
+    blade = [(0.255, -0.27, 0.8), (0.34, -0.27, 0.775), (0.365, -0.27, 0.67), (0.33, -0.27, 0.575), (0.255, -0.27, 0.61)]
+    add(parts, tube("axe-blade", blade, [0.022, 0.028, 0.014, 0.024, 0.018], M.STEEL(), sides=8), "pelvis")
+    add(parts, tube("axe-edge", [(0.365, -0.27, 0.67), (0.344, -0.27, 0.735), (0.344, -0.27, 0.6)], [0.01, 0.008, 0.008],
                     M.STEEL(), sides=6), "pelvis")
-    add(parts, tube("axe-butt", [(0.255, -0.27, 0.62), (0.23, -0.27, 0.59)], [0.015, 0.008], M.STEEL(), sides=8), "pelvis")
+    add(parts, tube("axe-butt", [(0.255, -0.27, 0.61), (0.225, -0.27, 0.575)], [0.016, 0.009], M.STEEL(), sides=8), "pelvis")

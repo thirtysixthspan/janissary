@@ -84,14 +84,15 @@ def _build_boerk(parts):
     add(parts, lathe("boerk-lining", [(0.092, 1.72), (0.09, 1.77)], M.KAFTAN_LINING(), segments=24, ey=0.92,
                      cap_top=False), "head")
     # Gold band around the base
-    add(parts, lathe("boerk-band", [(0.101, 1.723), (0.108, 1.736), (0.101, 1.75)], M.BRASS(), segments=36, ey=0.92,
-                     cap_bottom=False, cap_top=False), "head")
+    add(parts, lathe("boerk-band", [(0.1, 1.715), (0.114, 1.732), (0.114, 1.768), (0.102, 1.785)], M.BRASS(), segments=36,
+                     ey=0.92, cap_bottom=False, cap_top=False), "head")
     # Kasiklik, the brass spoon-holder ornament down the front
+    add(parts, sphere("kasiklik-plate", M.BRASS(), loc=(0, -0.104, 1.86), scale=(0.026, 0.007, 0.082)), "head")
     pts = [(0, -0.098, 1.73), (0, -0.108, 1.79), (0, -0.115, 1.86), (0, -0.118, 1.93), (0, -0.112, 1.99),
            (0, -0.095, 2.045), (0, -0.075, 2.08)]
     add(parts, tube("kasiklik", pts, [0.013, 0.015, 0.013, 0.011, 0.008, 0.005, 0.002], M.BRASS(), sides=10), "head")
-    for z, s in ((1.79, 0.018), (1.865, 0.021), (1.94, 0.016)):
-        add(parts, sphere("kasiklik-bulb", M.BRASS(), loc=(0, -0.108, z), scale=(s, s * 0.6, s * 1.3)), "head")
+    for z, s in ((1.79, 0.024), (1.865, 0.03), (1.94, 0.022)):
+        add(parts, sphere("kasiklik-bulb", M.BRASS(), loc=(0, -0.11, z), scale=(s, s * 0.6, s * 1.3)), "head")
     # Faded red plume
     for i in range(9):
         angle = i * 2 * math.pi / 9
@@ -132,6 +133,10 @@ def build_torso(parts):
     # Shoulder fills
     for sx in (-1, 1):
         add(parts, sphere("shoulder", green, loc=(sx * 0.215, 0, 1.395), scale=(0.075, 0.078, 0.065)), "chest")
+    # Lapels running from the collar to the sash
+    for sx in (-1, 1):
+        pts = [(sx * 0.02, -0.192, 1.44), (sx * 0.05, -0.198, 1.34), (sx * 0.07, -0.192, 1.22), (sx * 0.08, -0.186, 1.1)]
+        add(parts, tube("lapel", pts, [0.012, 0.014, 0.013, 0.01], M.KAFTAN_LINING(), sides=8), "chest")
     # Frogging: three rows of gold bars and buttons
     for row, z in enumerate((1.19, 1.265, 1.34)):
         y = -0.185 - row * 0.004
@@ -140,31 +145,30 @@ def build_torso(parts):
             add(parts, tube("frogging", pts, 0.0045, M.TRIM_GOLD(), sides=6), "chest")
             add(parts, sphere("frog-button", M.BRASS(), loc=(sx * 0.074, y, z), scale=(0.0095, 0.008, 0.0095)), "chest")
             add(parts, sphere("frog-button", M.BRASS(), loc=(sx * 0.012, y - 0.002, z), scale=(0.0075, 0.006, 0.0075)), "chest")
-    # Sash, double knotted
-    add(parts, lathe("sash", [(0.218, 0.985), (0.228, 1.02), (0.226, 1.06), (0.216, 1.09)], M.SASH(), segments=36, ey=0.8,
-                     cap_bottom=False, cap_top=False), blend_z("pelvis", "spine", 0.98, 1.09))
-    add(parts, sphere("sash-knot", M.SASH(), loc=(0.012, -0.168, 1.018), scale=(0.052, 0.038, 0.042)), "pelvis")
-    add(parts, sphere("sash-knot2", M.SASH(), loc=(-0.038, -0.165, 1.0), scale=(0.036, 0.032, 0.032)), "pelvis")
-    # Hanging sash tails
-    for sx, length in ((1, 0.66), (2, 0.55)):
-        pts = [(0.012 * (sx - 1.5), -0.172, 0.99), (0.03 * (sx - 1.5), -0.185, 0.88),
-               (0.045 * (sx - 1.5), -0.19, 0.76), (0.04 * (sx - 1.5), -0.178, length)]
-        add(parts, ribbon("sash-tail", pts, [0.068, 0.062, 0.055, 0.036], M.SASH()), "pelvis")
+    # Sash, double knotted, with long hanging tails
+    add(parts, lathe("sash", [(0.212, 0.955), (0.228, 1.0), (0.232, 1.05), (0.224, 1.09), (0.212, 1.115)], M.SASH(),
+                     segments=36, ey=0.8, cap_bottom=False, cap_top=False), blend_z("pelvis", "spine", 0.96, 1.11))
+    add(parts, sphere("sash-knot", M.SASH(), loc=(0.012, -0.172, 1.03), scale=(0.062, 0.046, 0.052)), "pelvis")
+    add(parts, sphere("sash-knot2", M.SASH(), loc=(-0.046, -0.168, 1.005), scale=(0.042, 0.038, 0.038)), "pelvis")
+    for sx, length in ((1, 0.46), (2, 0.58)):
+        pts = [(0.012 * (sx - 1.5), -0.176, 0.99), (0.035 * (sx - 1.5), -0.19, 0.86),
+               (0.05 * (sx - 1.5), -0.195, 0.72), (0.045 * (sx - 1.5), -0.182, length)]
+        add(parts, ribbon("sash-tail", pts, [0.082, 0.075, 0.065, 0.04], M.SASH()), "pelvis")
 
 
 def build_arms(parts):
     green = M.KAFTAN()
     # Right arm (his right, -X) bends up to the upper grip
     right = [(-0.22, -0.005, 1.4), (-0.25, -0.03, 1.3), (-0.28, -0.06, 1.19), (-0.30, -0.13, 1.22), (-0.325, -0.2, 1.27)]
-    add(parts, tube("sleeve-r", right, [0.092, 0.086, 0.079, 0.069, 0.06], green, sides=16),
+    add(parts, tube("sleeve-r", right, [0.1, 0.094, 0.086, 0.075, 0.065], green, sides=16),
         _arm_weights("upper_arm.R", "forearm.R", right, joint=2))
-    add(parts, tube("cuff-r", right[-2:], [0.063, 0.056], M.KAFTAN_LINING(), sides=16), "hand.R")
+    add(parts, tube("cuff-r", right[-2:], [0.068, 0.06], M.KAFTAN_LINING(), sides=16), "hand.R")
     # Left arm (+X) crosses the body to the lower grip
     left = [(0.22, -0.005, 1.4), (0.24, -0.02, 1.3), (0.26, -0.045, 1.2), (0.1, -0.15, 1.12), (-0.1, -0.185, 1.08),
             (-0.28, -0.205, 1.06)]
-    add(parts, tube("sleeve-l", left, [0.092, 0.086, 0.077, 0.067, 0.062, 0.056], green, sides=16),
+    add(parts, tube("sleeve-l", left, [0.1, 0.094, 0.084, 0.073, 0.067, 0.06], green, sides=16),
         _arm_weights("upper_arm.L", "forearm.L", left, joint=2))
-    add(parts, tube("cuff-l", left[-2:], [0.06, 0.054], M.KAFTAN_LINING(), sides=16), "hand.L")
+    add(parts, tube("cuff-l", left[-2:], [0.065, 0.058], M.KAFTAN_LINING(), sides=16), "hand.L")
     # Burn on the exposed left forearm
     add(parts, sphere("burn", M.BURN(), loc=(-0.13, -0.2, 1.075), scale=(0.045, 0.014, 0.026), rot=(0, 0, 0.15)),
         "forearm.L")

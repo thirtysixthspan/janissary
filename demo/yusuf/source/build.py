@@ -83,6 +83,27 @@ def scale_group(group, pivot=(0, 0, 0), factor=(1, 1, 1)):
             ob.data.transform(matrix)
 
 
+def _hash_noise(co, scale):
+    value = math.sin(co.x * 12.9898 * scale + co.y * 78.233 * scale + co.z * 37.719 * scale) * 43758.5453
+    return value - math.floor(value)
+
+
+def add_vertex_variation(parts):
+    """Mottle and shade each surface so materials read as texture rather than flat colour."""
+    for ob, _ in parts:
+        if ob.type != "MESH":
+            continue
+        me = ob.data
+        attr = me.color_attributes.new(name="Col", type="BYTE_COLOR", domain="CORNER")
+        for loop in me.loops:
+            co = me.vertices[loop.vertex_index].co
+            fine = _hash_noise(co, 11.0)
+            broad = _hash_noise(co, 3.1)
+            shade = 0.9 + 0.06 * fine + 0.04 * broad
+            attr.data[loop.index].color = (shade, shade, shade, 1.0)
+        me.color_attributes.active_color = attr
+
+
 def assemble(parts):
     for ob, spec in parts:
         if ob.type == "MESH":
@@ -104,7 +125,7 @@ def export_glb(path, figure, arm):
     figure.select_set(True)
     arm.select_set(True)
     bpy.context.view_layer.objects.active = arm
-    bpy.ops.export_scene.gltf(
+    options = dict(
         filepath=path,
         export_format="GLB",
         use_selection=True,
@@ -121,6 +142,10 @@ def export_glb(path, figure, arm):
         export_extras=False,
         export_draco_mesh_compression_enable=False,
     )
+    try:
+        bpy.ops.export_scene.gltf(**options, export_vertex_color="ACTIVE")
+    except TypeError:
+        bpy.ops.export_scene.gltf(**options)
 
 
 def setup_render():
@@ -217,10 +242,11 @@ def main():
     yusuf_gear.build_axe(gear)
     parts = head + torso + arms + legs + gear
     bake_transforms(parts)
-    scale_group(head, pivot=(0, 0.005, 1.64), factor=(1.16, 1.16, 1.16))
-    scale_group(torso, pivot=(0, 0, 1.0), factor=(1.34, 1.06, 1.0))
-    scale_group(legs, pivot=(0, 0, 0.3), factor=(1.36, 1.14, 1.05))
+    scale_group(head, pivot=(0, 0.005, 1.64), factor=(1.18, 1.18, 1.18))
+    scale_group(torso, pivot=(0, 0, 1.0), factor=(1.45, 1.08, 1.0))
+    scale_group(legs, pivot=(0, 0, 0.3), factor=(1.5, 1.16, 1.05))
     apply_modifiers(parts)
+    add_vertex_variation(parts)
     arm = yusuf_rig.build_armature()
     figure = assemble(parts)
     yusuf_rig.bind(figure, arm)
