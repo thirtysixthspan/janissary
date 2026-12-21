@@ -727,25 +727,28 @@ the local metadata with the policy the far-side detector is still applying.
 A live `busy-transition` normally reports a change in `busy` or `unread`. After a delegated write
 is delivered, the far side can send a live report with the optional `unreadIfClear: true` field
 when the harness next commits an eligible idle decision or shows a distinct unanswered permission
-prompt. This report can repeat the far-side decision.
+prompt.
 The near side checks the tab's current badge when it applies the report. If the badge is clear and
 the tab is eligible, it raises a fresh badge and starts idle escalation. If the tab is already
 unread, the badge and any existing escalation deadline stay in place. See [[harness]].
 
 Readers that understand the optional field use `unread` when it is absent. Older readers ignore
-`unreadIfClear` and use the required `unread` boolean. On a conditional report, the far side sends
-`unread: true` when the decision differs from its last report baseline and `unread: false` when it
-repeats. An older reader therefore misses a fresh badge request when the decision repeats.
+`unreadIfClear` and use the required `unread` boolean. Each live report updates the far side's
+duplicate-suppression baseline with the classifier's `busy` and `unread` decision. A conditional
+report always represents an unread decision. Its legacy wire `unread` is `true` if the decision
+differs from the baseline and `false` if it repeats an unread decision established by a live report.
+An older reader therefore misses a fresh badge request when the decision repeats.
 
-The far side discards live reports while detached. A successful attach sends one current
-`busy-transition` snapshot per running harness process with plain `busy` and `unread` values and
-omits `unreadIfClear`. The near side applies the snapshot's supplied `unread` value in the usual
-way. At an ordinary idle prompt, the far side supplies `unread: false`, which leaves an existing
-near-side badge in place.
+The far side discards live reports while detached. A successful attach sends one
+`busy-transition` snapshot per running harness process. It carries the current `busy` value and
+always carries `unread: false`, including when an unanswered permission prompt is on screen. The
+snapshot omits `unreadIfClear`. A ready snapshot leaves an existing near-side badge in place. A busy
+snapshot clears it.
 If a busy snapshot is followed by a live idle report during reattach, the tab reflects the later
 idle status and any unread badge and escalation the live report raises.
-The snapshot becomes the far side's new duplicate-suppression baseline. A later decision that
-matches the pre-attach state can still be reported if it differs from the snapshot.
+The snapshot resets the far side's duplicate-suppression baseline to its `busy` value and
+`unread: false`. An eligible conditional idle report compared with that snapshot differs from
+the baseline and carries legacy `unread: true`.
 
 MCP calls a remote harness makes through the far-side server hold through a lost link for a 60-second
 grace window, whether or not a call is pending when the link drops. An intentional Detach starts the

@@ -236,12 +236,14 @@ export type ServerFrame =
   // `capture` is the triggering screen text, inline and base64-encoded like `output`, so the client
   // writes the same capture file a local detector would have without a second round trip.
   | { type: 'gate-event'; id: string; message: string; capturedAt: number; capture?: string }
-  // Live busy/unread changes and eligible post-delivery reports travel while attached. A conditional
-  // report carries `unreadIfClear: true`. The near side checks the badge when applying it and keeps
-  // any existing escalation. As a fallback for older readers, a conditional report sets `unread`
-  // to false for a repeated decision and true for a changed one. Attach sends one plain busy/unread
-  // snapshot per running harness and makes it the new report baseline.
-  // The far side discards live reports produced while detached.
+  // Attach sends one snapshot per running harness with current `busy` and always `unread: false`,
+  // including at an unanswered permission prompt. A ready snapshot preserves an existing badge.
+  // A busy snapshot clears it. The snapshot resets the duplicate-suppression baseline.
+  // Live reports update the baseline with the classifier's busy/unread decision. An eligible
+  // post-delivery report carries `unreadIfClear: true` when the classifier decides unread, even if
+  // it repeats a prior live decision. The near side uses the current badge and keeps any existing
+  // escalation. Older readers use the wire `unread` value, false for a repeated decision and true
+  // for a changed one. The far side discards live reports while detached.
   | ({ type: 'busy-transition'; id: string } & BusyTransition)
   // A subscription-limit screen the far side recognized, carrying the reset the harness stated as the
   // detector parsed it — a clock time, a date, or a duration (`ResumeReset` in
