@@ -749,6 +749,8 @@ idle status and any unread badge and escalation the live report raises.
 The snapshot resets the far side's duplicate-suppression baseline to its `busy` value and
 `unread: false`. An eligible conditional idle report compared with that snapshot differs from
 the baseline and carries legacy `unread: true`.
+Delegated terminal delivery reads current readiness without taking an attach snapshot, so
+polling leaves the duplicate-suppression baseline in place.
 
 MCP calls a remote harness makes through the far-side server hold through a lost link for a 60-second
 grace window, whether or not a call is pending when the link drops. An intentional Detach starts the
