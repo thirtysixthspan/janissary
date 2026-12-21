@@ -284,6 +284,16 @@ describe('BusyTracker', () => {
     expect(tracker.observe(gate, 'claude', { stuck: true, delegating: true })).toEqual({ busy: false, unread: true });
   });
 
+  it('reports a returning gate after one intervening post-delivery ready capture', () => {
+    const tracker = new BusyTracker();
+    const gate = capture(' Do you want to proceed?\n ❯ 1. Yes\n   2. No');
+    expect(tracker.observe(gate, 'claude', { stuck: true })).toEqual({ busy: false, unread: true });
+    expect(tracker.recheck(false, true)).toBeUndefined();
+    expect(tracker.observe(gate, 'claude', { stuck: true, hasUnread: false })).toBeUndefined();
+    expect(observeReady(tracker)).toBeUndefined();
+    expect(tracker.observe(gate, 'claude', { stuck: true, hasUnread: false })).toEqual({ busy: false, unread: true });
+  });
+
   it('reports newly eligible unread once when delegation clears at a committed prompt', () => {
     const tracker = new BusyTracker();
     observeReady(tracker, true);
@@ -1031,6 +1041,45 @@ describe('busyStatusHandler idle escalation', () => {
       expect(messages()).toEqual([]);
       await vi.advanceTimersByTimeAsync(1);
       expect(messages()).toEqual(["Agent 'claude' is waiting"]);
+    } finally {
+      signal.abort();
+      await asked;
+    }
+  });
+
+  it.each([true, false])('keeps a continuing gate badge and deadline tied to whether it was read (%s)', async (read) => {
+    const { managers, harness, handler, child, input, messages } = delegation();
+    const gate = capture(GATE);
+    handler(gate);
+    expect(harness.hasUnread).toBe(true);
+    const original = harness.runtime?.idleEscalation;
+    expect(original).toBeDefined();
+    const elapsed = 1000;
+    await vi.advanceTimersByTimeAsync(elapsed);
+    if (read) managers.tab.clearUnread(harness.label);
+
+    const { service, caller } = launch(managers, harness, child);
+    const signal = new AbortController();
+    const asked = askCaller(managers, service, identity(child), { tab: child.label, kind: 'ask', question: 'Which port?' }, signal.signal);
+    try {
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, '\r');
+      expect(service.isOutstanding(caller.incarnation)).toBe(false);
+
+      handler(gate);
+      handler(gate);
+      expect(harness.runtime?.gateNeedsUser).toBe(true);
+      expect(Boolean(harness.hasUnread)).toBe(!read);
+      expect(harness.runtime?.idleEscalation).toBe(read ? undefined : original);
+
+      await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS - elapsed - ENTER_DELAY_MS - 1);
+      expect(messages()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(messages()).toEqual(read ? [] : ["Agent 'claude' is waiting"]);
+      if (read) {
+        await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS);
+        expect(messages()).toEqual([]);
+      }
     } finally {
       signal.abort();
       await asked;

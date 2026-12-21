@@ -1197,9 +1197,11 @@ Once its prompt has been delivered, the unanswered question lets the caller badg
 idle commit if no other work is outstanding. A settlement or delivery for a closed tab cannot
 badge a new tab that reuses its label.
 
-If the previous badge was cleared and the first capture after delivery shows an unanswered
-permission prompt, the hidden caller badges immediately and starts a fresh escalation. Repeated
-captures of that prompt keep the same deadline.
+If the previous badge was cleared and a new unanswered permission prompt appears after delivery,
+the hidden caller badges immediately and starts a fresh escalation. When consecutive captures show
+an unanswered permission prompt across delivery, a read badge stays clear and an unread badge
+keeps its existing escalation deadline. A capture without an unanswered prompt lets a subsequent
+unanswered prompt badge as a new gate.
 
 A harness without its own recognition signals keeps the previous coarse behavior — the dot blinks
 for as long as the process is alive. All three launchable harnesses have signals today, so this

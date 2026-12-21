@@ -32,6 +32,7 @@ type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean; deleg
 export class BusyTracker {
   private pendingReady = false;
   private awaitingReadyAfterDelivery = false;
+  private previousUnansweredGate = false;
   private readyRecapExempt: boolean | undefined;
   private busy = true;
   private reported: BusyTransition | undefined;
@@ -56,12 +57,17 @@ export class BusyTracker {
     capture: ScreenCapture, harnessName: string,
     { gate, stuck, parked = false, delegating = false, hasUnread }: BusyObservation,
   ): BusyTransition | undefined {
+    const permissionGate = !parked && (gate ?? detectPermissionGate(capture.text, harnessName));
+    const unansweredGate = permissionGate && stuck;
+    const continuingGate = unansweredGate && this.previousUnansweredGate;
+    this.previousUnansweredGate = unansweredGate;
+
     let decision: BusyTransition | undefined;
-    if (parked || (gate ?? detectPermissionGate(capture.text, harnessName))) {
-      if (!parked && stuck) this.reconcileUnreadAfterDelivery(hasUnread);
-      this.resetReady();
+    if (parked || permissionGate) {
+      if (unansweredGate && !continuingGate) this.reconcileUnreadAfterDelivery(hasUnread);
+      this.resetReady(continuingGate && this.awaitingReadyAfterDelivery);
       this.busy = false;
-      decision = parked ? { busy: false, unread: false } : { busy: false, unread: stuck };
+      decision = { busy: false, unread: unansweredGate };
     } else if (classifyBusy(capture, harnessName) === 'busy') {
       this.resetReady();
       this.busy = true;
