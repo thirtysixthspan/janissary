@@ -1696,6 +1696,67 @@ describe('caller writes', () => {
     }
   });
 
+  it.each([true, false])('signals progress queued after an unanswered question drains (events: %s)', async (events) => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    const terminal = callerTerminalState();
+    const { service, record } = startedService(writes, events);
+    const delivery = new EventDelivery(record, { pty: { input }, terminal: () => terminal, writes });
+    const controller = new AbortController();
+    const child = { label: 'child', incarnation: 'child-one' };
+    const observed = vi.fn();
+    const subscription = messageBus.on('delegation', 'outstanding-changed', (event) => {
+      observed(event, service.isOutstanding(caller.incarnation));
+    });
+
+    try {
+      delivery.start();
+      await tick(2);
+      const asked = askCaller(
+        callerManagers(input), service, child, { tab: 'child', kind: 'ask', question: 'Which port?' },
+        controller.signal,
+      );
+      await tick(2);
+      const questionId = record.pendingClarification?.questionId;
+      if (questionId === undefined) throw new Error('Expected the delivered question to await an answer.');
+      const delivered = writtenPrompts(input);
+      expect(delivered).toEqual(events
+        ? ['event started', 'Delegated question', 'event blocked'].map((text) => expect.stringContaining(text))
+        : [expect.stringContaining('Delegated question')]);
+      expect(service.isOutstanding(caller.incarnation)).toBe(false);
+      observed.mockClear();
+      terminal.busy = true;
+
+      expect(service.progress(record.runId, child, 'first update')).toHaveProperty('record');
+      if (events) {
+        expect(observed).toHaveBeenCalledExactlyOnceWith({
+          type: 'outstanding-changed', callerIncarnation: caller.incarnation,
+        }, true);
+      } else {
+        expect(observed).not.toHaveBeenCalled();
+      }
+      expect(service.progress(record.runId, child, 'latest update')).toHaveProperty('record');
+      await tick();
+
+      expect(observed).toHaveBeenCalledTimes(events ? 1 : 0);
+      expect(service.isOutstanding(caller.incarnation)).toBe(events);
+      expect(writtenPrompts(input)).toEqual(delivered);
+
+      terminal.busy = false;
+      await tick(2);
+      expect(writtenPrompts(input)).toEqual(events
+        ? [...delivered, expect.stringContaining('latest update')]
+        : delivered);
+      expect(service.isOutstanding(caller.incarnation)).toBe(false);
+      expect(service.answer(record.runId, caller, questionId, '3000')).toHaveProperty('record');
+      await expect(asked).resolves.toEqual({ answer: '3000' });
+    } finally {
+      subscription.unsubscribe();
+      controller.abort();
+      service.dispose();
+    }
+  });
+
   it.each([false, true])('publishes only cleared state after caller-question registration fails (events: %s)', async (events) => {
     const writes = new CallerWrites();
     const input = vi.fn();

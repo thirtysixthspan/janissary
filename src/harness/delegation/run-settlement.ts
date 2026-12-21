@@ -121,7 +121,11 @@ export function writeRunProgress(record: RunRecord, progress: string, now: strin
 }
 
 export function queueRunProgressEvent(record: RunRecord): void {
-  recordRunEvent(record, 'progress');
+  if (!recordRunEvent(record, 'progress')) return;
+  messageBus.emit('delegation', {
+    type: 'outstanding-changed',
+    callerIncarnation: record.caller.incarnation,
+  });
 }
 
 export function setRunProgress(record: RunRecord, progress: string, now: string): boolean {
