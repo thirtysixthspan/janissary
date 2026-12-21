@@ -50,14 +50,21 @@ def clear_scene():
                 block.remove(item)
 
 
-def apply_transforms_and_modifiers(parts):
-    depsgraph = bpy.context.evaluated_depsgraph_get()
+def bake_transforms(parts):
     for ob, _ in parts:
         if ob.type != "MESH":
             continue
         ob.data.transform(ob.matrix_world)
         ob.matrix_world = Matrix.Identity(4)
-        if not ob.modifiers:
+    # The evaluated depsgraph below must see the baked transforms, not the
+    # pre-bake matrices, or beveled parts lose their placement.
+    bpy.context.view_layer.update()
+
+
+def apply_modifiers(parts):
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    for ob, _ in parts:
+        if ob.type != "MESH" or not ob.modifiers:
             continue
         evaluated = ob.evaluated_get(depsgraph)
         new_mesh = bpy.data.meshes.new_from_object(evaluated)
@@ -65,6 +72,15 @@ def apply_transforms_and_modifiers(parts):
         ob.modifiers.clear()
         ob.data = new_mesh
         bpy.data.meshes.remove(old)
+
+
+def scale_group(group, pivot=(0, 0, 0), factor=(1, 1, 1)):
+    matrix = (Matrix.Translation(Vector(pivot))
+              @ Matrix.Diagonal(Vector((factor[0], factor[1], factor[2], 1.0)))
+              @ Matrix.Translation(-Vector(pivot)))
+    for ob, _ in group:
+        if ob.type == "MESH":
+            ob.data.transform(matrix)
 
 
 def assemble(parts):
@@ -156,16 +172,24 @@ def setup_render():
 def render(camera, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     scene = bpy.context.scene
+    scene.render.resolution_x = 640
+    scene.render.resolution_y = 860
     shots = {
         "front": ((0, -4.2, 1.15), (math.pi / 2, 0, 0), "ORTHO", 2.55),
         "right": ((-4.2, 0, 1.15), (math.pi / 2, 0, -math.pi / 2), "ORTHO", 2.55),
         "rear": ((0, 4.2, 1.15), (math.pi / 2, 0, math.pi), "ORTHO", 2.55),
+        "left": ((4.2, 0, 1.15), (math.pi / 2, 0, math.pi / 2), "ORTHO", 2.55),
+        "yaw-se": ((math.sin(math.radians(30)) * 4.2, -math.cos(math.radians(30)) * 4.2, 1.15),
+                   (math.pi / 2, 0, math.radians(30)), "ORTHO", 2.55),
+        "yaw-sw": ((math.sin(math.radians(-30)) * 4.2, -math.cos(math.radians(-30)) * 4.2, 1.15),
+                   (math.pi / 2, 0, math.radians(-30)), "ORTHO", 2.55),
         "three-quarter": ((-2.4, -2.9, 1.5), (math.radians(78), 0, math.radians(-40)), "PERSP", 50),
     }
     for name, (loc, rot, kind, value) in shots.items():
         camera.location = loc
         camera.rotation_euler = rot
         camera.data.type = kind
+        scene.render.film_transparent = kind == "ORTHO"
         if kind == "ORTHO":
             camera.data.ortho_scale = value
         else:
@@ -180,13 +204,23 @@ def main():
     clear_scene()
     yusuf_materials.reset_cache()
     parts = []
-    yusuf_body.build_head(parts)
-    yusuf_body.build_torso(parts)
-    yusuf_body.build_arms(parts)
-    yusuf_body.build_legs(parts)
-    yusuf_gear.build_staff_banner(parts)
-    yusuf_gear.build_axe(parts)
-    apply_transforms_and_modifiers(parts)
+    head = []
+    yusuf_body.build_head(head)
+    torso = []
+    yusuf_body.build_torso(torso)
+    arms = []
+    yusuf_body.build_arms(arms)
+    legs = []
+    yusuf_body.build_legs(legs)
+    gear = []
+    yusuf_gear.build_staff_banner(gear)
+    yusuf_gear.build_axe(gear)
+    parts = head + torso + arms + legs + gear
+    bake_transforms(parts)
+    scale_group(head, pivot=(0, 0.005, 1.64), factor=(1.16, 1.16, 1.16))
+    scale_group(torso, pivot=(0, 0, 1.0), factor=(1.34, 1.06, 1.0))
+    scale_group(legs, pivot=(0, 0, 0.3), factor=(1.36, 1.14, 1.05))
+    apply_modifiers(parts)
     arm = yusuf_rig.build_armature()
     figure = assemble(parts)
     yusuf_rig.bind(figure, arm)

@@ -14,10 +14,10 @@ import yusuf_materials as M
 from yusuf_body import STAFF_X, STAFF_Y, add
 from yusuf_mesh import ribbon, tube
 
-TOP_Z = 2.34
+TOP_Z = 2.3
 # The flag is two units wide for every three units tall (2:3).
-FLAG_WIDTH = 0.62
-FLAG_HEIGHT = 0.93
+FLAG_WIDTH = 0.72
+FLAG_HEIGHT = 1.08
 BOTTOM_Z = TOP_Z - FLAG_HEIGHT
 
 
@@ -63,16 +63,16 @@ def _surface(u, v):
 
 def build_staff_banner(parts):
     # Staff
-    add(parts, tube("staff", [(STAFF_X, STAFF_Y, 0.02), (STAFF_X, STAFF_Y, 1.3), (STAFF_X, STAFF_Y, 2.3),
-                             (STAFF_X, STAFF_Y, 2.42)], [0.017, 0.018, 0.017, 0.015], M.WOOD(), sides=12), "staff")
+    add(parts, tube("staff", [(STAFF_X, STAFF_Y, 0.02), (STAFF_X, STAFF_Y, 1.3), (STAFF_X, STAFF_Y, 2.2),
+                             (STAFF_X, STAFF_Y, 2.3)], [0.017, 0.018, 0.017, 0.015], M.WOOD(), sides=12), "staff")
     # Gold ferrule and finial
     add(parts, tube("ferrule", [(STAFF_X, STAFF_Y, 0.0), (STAFF_X, STAFF_Y, 0.1)], [0.021, 0.019], M.BRASS(), sides=12), "staff")
-    add(parts, tube("finial-stem", [(STAFF_X, STAFF_Y, 2.42), (STAFF_X, STAFF_Y, 2.47)], [0.013, 0.01], M.BRASS(), sides=10), "staff")
-    add(parts, tube("finial-bulb", [(STAFF_X, STAFF_Y, 2.46), (STAFF_X, STAFF_Y, 2.5), (STAFF_X, STAFF_Y, 2.54)], [0.016, 0.024, 0.006],
+    add(parts, tube("finial-stem", [(STAFF_X, STAFF_Y, 2.3), (STAFF_X, STAFF_Y, 2.33)], [0.013, 0.01], M.BRASS(), sides=10), "staff")
+    add(parts, tube("finial-bulb", [(STAFF_X, STAFF_Y, 2.32), (STAFF_X, STAFF_Y, 2.35), (STAFF_X, STAFF_Y, 2.38)], [0.016, 0.024, 0.006],
                     M.BRASS(), sides=12), "staff")
-    add(parts, tube("finial-tip", [(STAFF_X, STAFF_Y, 2.53), (STAFF_X, STAFF_Y, 2.58)], [0.008, 0.0], M.BRASS(), sides=8), "staff")
+    add(parts, tube("finial-tip", [(STAFF_X, STAFF_Y, 2.37), (STAFF_X, STAFF_Y, 2.41)], [0.008, 0.0], M.BRASS(), sides=8), "staff")
     # Rings tying the banner to the staff
-    for z in (2.3, 2.1, 1.9, 1.7, 1.5):
+    for z in (2.2, 2.0, 1.8, 1.6, 1.42):
         ring = [(STAFF_X + math.sin(a) * 0.024, STAFF_Y + math.cos(a) * 0.024, z) for a in [i * math.pi / 6 for i in range(13)]]
         add(parts, tube("banner-ring", ring, 0.005, M.TRIM_GOLD(), sides=6), "staff")
 
@@ -157,12 +157,12 @@ def build_axe(parts):
     add(parts, tube("axe-loop", [(0.16, -0.16, 1.0), (0.19, -0.2, 0.97), (0.21, -0.21, 0.94)], [0.013, 0.013, 0.011],
                     M.LEATHER_DARK(), sides=8), "pelvis")
     # Handle, angled outward and forward so it hangs clear of the kaftan
-    add(parts, tube("axe-handle", [(0.19, -0.2, 1.01), (0.23, -0.21, 0.84), (0.255, -0.22, 0.68)], [0.012, 0.015, 0.012],
+    add(parts, tube("axe-handle", [(0.19, -0.25, 1.01), (0.23, -0.26, 0.84), (0.255, -0.27, 0.68)], [0.012, 0.015, 0.012],
                     M.WOOD(), sides=10), "pelvis")
-    add(parts, tube("axe-collar", [(0.248, -0.22, 0.72), (0.252, -0.22, 0.67)], [0.018, 0.016], M.BRASS(), sides=8), "pelvis")
+    add(parts, tube("axe-collar", [(0.248, -0.27, 0.72), (0.252, -0.27, 0.67)], [0.018, 0.016], M.BRASS(), sides=8), "pelvis")
     # Head: steel blade in the view plane with a curved edge
-    blade = [(0.255, -0.22, 0.78), (0.325, -0.22, 0.76), (0.345, -0.22, 0.67), (0.315, -0.22, 0.59), (0.255, -0.22, 0.62)]
+    blade = [(0.255, -0.27, 0.78), (0.325, -0.27, 0.76), (0.345, -0.27, 0.67), (0.315, -0.27, 0.59), (0.255, -0.27, 0.62)]
     add(parts, tube("axe-blade", blade, [0.02, 0.024, 0.012, 0.02, 0.016], M.STEEL(), sides=8), "pelvis")
-    add(parts, tube("axe-edge", [(0.345, -0.22, 0.67), (0.328, -0.22, 0.725), (0.328, -0.22, 0.615)], [0.009, 0.007, 0.007],
+    add(parts, tube("axe-edge", [(0.345, -0.27, 0.67), (0.328, -0.27, 0.725), (0.328, -0.27, 0.615)], [0.009, 0.007, 0.007],
                     M.STEEL(), sides=6), "pelvis")
-    add(parts, tube("axe-butt", [(0.255, -0.22, 0.62), (0.23, -0.22, 0.59)], [0.015, 0.008], M.STEEL(), sides=8), "pelvis")
+    add(parts, tube("axe-butt", [(0.255, -0.27, 0.62), (0.23, -0.27, 0.59)], [0.015, 0.008], M.STEEL(), sides=8), "pelvis")

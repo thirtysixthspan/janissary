@@ -156,15 +156,15 @@ def build_arms(parts):
     green = M.KAFTAN()
     # Right arm (his right, -X) bends up to the upper grip
     right = [(-0.22, -0.005, 1.4), (-0.25, -0.03, 1.3), (-0.28, -0.06, 1.19), (-0.30, -0.13, 1.22), (-0.325, -0.2, 1.27)]
-    add(parts, tube("sleeve-r", right, [0.085, 0.08, 0.073, 0.064, 0.055], green, sides=16),
+    add(parts, tube("sleeve-r", right, [0.092, 0.086, 0.079, 0.069, 0.06], green, sides=16),
         _arm_weights("upper_arm.R", "forearm.R", right, joint=2))
-    add(parts, tube("cuff-r", right[-2:], [0.058, 0.052], M.KAFTAN_LINING(), sides=16), "hand.R")
+    add(parts, tube("cuff-r", right[-2:], [0.063, 0.056], M.KAFTAN_LINING(), sides=16), "hand.R")
     # Left arm (+X) crosses the body to the lower grip
     left = [(0.22, -0.005, 1.4), (0.24, -0.02, 1.3), (0.26, -0.045, 1.2), (0.1, -0.15, 1.12), (-0.1, -0.185, 1.08),
             (-0.28, -0.205, 1.06)]
-    add(parts, tube("sleeve-l", left, [0.085, 0.08, 0.071, 0.062, 0.058, 0.052], green, sides=16),
+    add(parts, tube("sleeve-l", left, [0.092, 0.086, 0.077, 0.067, 0.062, 0.056], green, sides=16),
         _arm_weights("upper_arm.L", "forearm.L", left, joint=2))
-    add(parts, tube("cuff-l", left[-2:], [0.056, 0.05], M.KAFTAN_LINING(), sides=16), "hand.L")
+    add(parts, tube("cuff-l", left[-2:], [0.06, 0.054], M.KAFTAN_LINING(), sides=16), "hand.L")
     # Burn on the exposed left forearm
     add(parts, sphere("burn", M.BURN(), loc=(-0.13, -0.2, 1.075), scale=(0.045, 0.014, 0.026), rot=(0, 0, 0.15)),
         "forearm.L")
@@ -208,21 +208,21 @@ def build_legs(parts):
         add(parts, tube("salvar", trouser, [0.09, 0.112, 0.108, 0.082, 0.062], M.TROUSER(), sides=16),
             blend_z("shin." + side, "thigh." + side, 0.35, 0.6))
         boot = [(x, -0.005, 0.36), (x, -0.005, 0.22), (x, -0.01, 0.12)]
-        add(parts, tube("boot-shaft", boot, [0.072, 0.065, 0.06], M.LEATHER(), sides=16), "foot." + side)
-        add(parts, ellipsoid_cap("boot-foot", M.LEATHER(), (x, -0.055, 0.062), (0.065, 0.12, 0.06), cut=-0.5),
+        add(parts, tube("boot-shaft", boot, [0.08, 0.072, 0.066], M.LEATHER(), sides=16), "foot." + side)
+        add(parts, ellipsoid_cap("boot-foot", M.LEATHER(), (x, -0.055, 0.062), (0.075, 0.135, 0.068), cut=-0.5),
             "foot." + side)
-        add(parts, sphere("boot-toe", M.LEATHER(), loc=(x, -0.16, 0.062), scale=(0.055, 0.06, 0.05)), "foot." + side)
-        add(parts, box("boot-sole", M.SOLE(), loc=(x, -0.055, 0.026), size=(0.13, 0.25, 0.04), bevel=0.012),
+        add(parts, sphere("boot-toe", M.LEATHER(), loc=(x, -0.17, 0.062), scale=(0.065, 0.07, 0.058)), "foot." + side)
+        add(parts, box("boot-sole", M.SOLE(), loc=(x, -0.055, 0.026), size=(0.15, 0.27, 0.045), bevel=0.014),
             "foot." + side)
-        add(parts, box("boot-heel", M.SOLE(), loc=(x, 0.045, 0.022), size=(0.115, 0.09, 0.05), bevel=0.01), "foot." + side)
+        add(parts, box("boot-heel", M.SOLE(), loc=(x, 0.05, 0.022), size=(0.13, 0.1, 0.055), bevel=0.012), "foot." + side)
         # Hobnails along the sole edge
         for i in range(6):
             for sy in (-1, 1):
-                add(parts, sphere("hobnail", M.STEEL(), loc=(x + sy * 0.054, -0.14 + i * 0.04, 0.018),
-                                  scale=(0.006, 0.006, 0.005)), "foot." + side)
+                add(parts, sphere("hobnail", M.STEEL(), loc=(x + sy * 0.062, -0.15 + i * 0.045, 0.018),
+                                  scale=(0.007, 0.007, 0.006)), "foot." + side)
         # Straps with brass buckles
         for z in (0.15, 0.25):
-            ring = [(x + math.sin(a) * 0.066, math.cos(a) * 0.066 - 0.005, z) for a in [i * math.pi / 8 for i in range(17)]]
-            add(parts, tube("boot-strap", ring, 0.009, M.LEATHER_DARK(), sides=6), "foot." + side)
-            add(parts, box("boot-buckle", M.BRASS(), loc=(x + sx * 0.066, -0.005, z), size=(0.02, 0.03, 0.02), bevel=0.003),
+            ring = [(x + math.sin(a) * 0.074, math.cos(a) * 0.074 - 0.005, z) for a in [i * math.pi / 8 for i in range(17)]]
+            add(parts, tube("boot-strap", ring, 0.01, M.LEATHER_DARK(), sides=6), "foot." + side)
+            add(parts, box("boot-buckle", M.BRASS(), loc=(x + sx * 0.074, -0.005, z), size=(0.022, 0.034, 0.022), bevel=0.003),
                 "foot." + side)
