@@ -948,6 +948,50 @@ describe('busyStatusHandler idle escalation', () => {
     }
   });
 
+  it.each([true, false])('keeps idle escalation tied to the live badge after delivery (read: %s)', async (read) => {
+    const { managers, harness, handler, child, input, messages } = delegation();
+    idle(handler);
+    expect(harness.hasUnread).toBe(true);
+    const original = harness.runtime?.idleEscalation;
+    expect(original).toBeDefined();
+    const elapsed = 1000;
+    await vi.advanceTimersByTimeAsync(elapsed);
+    if (read) managers.tab.clearUnread(harness.label);
+
+    const { service, caller } = launch(managers, harness, child);
+    const signal = new AbortController();
+    const asked = askCaller(managers, service, identity(child), { tab: child.label, kind: 'ask', question: 'Which port?' }, signal.signal);
+    try {
+      await Promise.resolve();
+      expect(service.isOutstanding(caller.incarnation)).toBe(true);
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, '\r');
+      expect(service.isOutstanding(caller.incarnation)).toBe(false);
+      expect(Boolean(harness.hasUnread)).toBe(!read);
+      expect(harness.runtime?.idleEscalation).toBe(read ? undefined : original);
+      ready(handler);
+      expect(Boolean(harness.hasUnread)).toBe(!read);
+      expect(harness.runtime?.idleEscalation).toBe(read ? undefined : original);
+
+      ready(handler);
+      expect(harness.hasUnread).toBe(true);
+      if (read) {
+        expect(harness.runtime?.idleEscalation).toBeDefined();
+        expect(harness.runtime?.idleEscalation).not.toBe(original);
+      } else {
+        expect(harness.runtime?.idleEscalation).toBe(original);
+      }
+      const remaining = HARNESS_IDLE_ESCALATION_MS - (read ? 0 : elapsed + ENTER_DELAY_MS);
+      await vi.advanceTimersByTimeAsync(remaining - 1);
+      expect(messages()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(messages()).toEqual(["Agent 'claude' is waiting"]);
+    } finally {
+      signal.abort();
+      await asked;
+    }
+  });
+
   it.each([false, true])('badges at the last events-off settlement without a new capture (resumes work: %s)', async (resumes) => {
     const { managers, harness, handler, messages } = make();
     const first = launch(managers, harness);

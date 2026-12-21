@@ -1184,7 +1184,10 @@ and no writes pending, the last settlement lets a hidden caller badge at its com
 without new output. With writes outstanding, the caller becomes eligible once the final write
 leaves the queue. A dropped write can let the existing idle prompt badge. A successful delivery
 requires two fresh consecutive ready captures, even if the caller stays at its prompt. A busy
-capture interrupts that debounce. The same delivery rule applies to a caller-routed question.
+capture interrupts that debounce. If the user has read the previous badge, the next eligible
+idle commit raises a new badge and starts a new escalation. A badge that is still unread keeps
+its original escalation deadline through delivery and the next idle commit. The same delivery
+rule applies to a caller-routed question.
 Once its prompt has been delivered, the unanswered question lets the caller badge at its next
 idle commit if no other work is outstanding. A settlement or delivery for a closed tab cannot
 badge a new tab that reuses its label.

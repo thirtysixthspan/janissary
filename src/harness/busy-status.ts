@@ -75,8 +75,13 @@ export class BusyTracker {
     return decision && this.report(decision);
   }
 
-  recheck(delegating: boolean, delivered: boolean): BusyTransition | undefined {
-    if (delivered) this.resetReady();
+  recheck(delegating: boolean, delivered: boolean, hasUnread?: boolean): BusyTransition | undefined {
+    if (delivered) {
+      this.resetReady();
+      if (hasUnread === false && this.reported?.unread) {
+        this.reported = { ...this.reported, unread: false };
+      }
+    }
     const decision = this.readyDecision(delegating);
     return decision.unread ? this.report(decision) : undefined;
   }
@@ -168,7 +173,8 @@ export function busyStatusHandler(
 
   function recheck(delivered: boolean): void {
     if (!isCurrent()) return;
-    const transition = tracker.recheck(isDelegating(), delivered);
+    const hasUnread = managers.tab.byLabel(label)?.hasUnread ?? false;
+    const transition = tracker.recheck(isDelegating(), delivered, hasUnread);
     if (transition) report(transition);
   }
 
