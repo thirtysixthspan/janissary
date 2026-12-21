@@ -1133,6 +1133,10 @@ claude, if the last thing it printed before returning to its own prompt was a `r
 summary line, the transition is exempted from the badge — the busy dot still stops blinking, but a
 recap alone is not treated as new information worth flagging.
 
+If an ordinary idle prompt has already been reported as unread, seeing the same prompt during
+delegation and then finishing that delegation without delivering a terminal write leaves its
+unread badge and any idle escalation countdown as they were.
+
 The badge means the harness is waiting, so it clears as soon as busy tracking sees the harness
 working again (`applyBusyTransition` in `src/harness/busy-status.ts`, shared by the local handler
 and a remote harness's reported transitions). A permission prompt that badged a hidden tab and was

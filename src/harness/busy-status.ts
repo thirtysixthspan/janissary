@@ -61,7 +61,11 @@ export class BusyTracker {
       decision = { busy: true, unread: false };
     } else if (this.pendingReady) {
       this.busy = false;
-      this.readyRecapExempt = harnessName === 'claude' && endsWithRecap(capture.text);
+      const recapExempt = harnessName === 'claude' && endsWithRecap(capture.text);
+      if (delegating && !recapExempt && this.readyRecapExempt === false && this.reported?.unread) {
+        return undefined;
+      }
+      this.readyRecapExempt = recapExempt;
       decision = this.readyDecision(delegating);
     } else this.pendingReady = true;
     return decision && this.report(decision);
