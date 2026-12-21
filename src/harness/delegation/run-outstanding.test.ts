@@ -1,0 +1,222 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { messageBus, type BusChannels, type Subscription } from '../../bus.js';
+import { ENTER_DELAY_MS } from '../input.js';
+import { WriteBoundary } from '../write-boundary.js';
+import { DELIVERY_RETRY_MS } from './delivery.js';
+import { EventDelivery } from './events.js';
+import { NON_TERMINAL_RUN_STATUSES, type RunRecord } from './run-record.js';
+import { RunService } from './run-service.js';
+import { attachRunChild, settleRun, transitionRun } from './run-settlement.js';
+
+const NOW = '2026-01-01T00:00:00.000Z';
+const caller = { label: 'caller', incarnation: 'caller-one' };
+const child = { label: 'child', incarnation: 'child-one', processId: 'child-pty' };
+const ready = { ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false };
+const change = { type: 'outstanding-changed', callerIncarnation: caller.incarnation };
+
+describe('run host outstanding delegation', () => {
+  let service: RunService;
+  let retireChild: (() => void) | undefined;
+  let subscription: Subscription | undefined;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    let runCount = 0;
+    service = new RunService({
+      now: () => NOW,
+      newRunId: () => `run-${++runCount}`,
+      capabilities: { isKnownModel: () => true },
+      startRun: (_record, _launch, retire) => { retireChild = retire; },
+    });
+  });
+
+  afterEach(() => {
+    subscription?.unsubscribe();
+    subscription = undefined;
+    service.dispose();
+    retireChild = undefined;
+    vi.useRealTimers();
+  });
+
+  function launch(owner = caller, events = false, callerRunId?: string): RunRecord {
+    const outcome = service.launch(
+      owner, { harness: 'claude', command: 'task', events },
+      callerRunId === undefined ? {} : { callerRunId },
+    );
+    if (!('receipt' in outcome)) throw new Error('Expected a launch receipt.');
+    const record = service.get(outcome.receipt.runId);
+    if (record === undefined) throw new Error('Expected a run record.');
+    return record;
+  }
+
+  function observe() {
+    const samples: Array<{
+      event: BusChannels['delegation'];
+      callerOutstanding: boolean;
+      childOutstanding: boolean;
+    }> = [];
+    subscription = messageBus.on('delegation', 'outstanding-changed', (event) => {
+      samples.push({
+        event,
+        callerOutstanding: service.isOutstanding(caller.incarnation),
+        childOutstanding: service.isOutstanding(child.incarnation),
+      });
+    });
+    return samples;
+  }
+
+  it.each(NON_TERMINAL_RUN_STATUSES)('counts a direct caller run in %s', (status) => {
+    const record = launch();
+    if (status !== 'provisioning') transitionRun(record, { status, now: NOW });
+    expect(service.isOutstanding(caller.incarnation)).toBe(true);
+  });
+
+  it('counts a running child through its own run', () => {
+    const record = launch();
+    attachRunChild(record, child, NOW);
+    transitionRun(record, { status: 'running', now: NOW });
+    expect(service.isOutstanding(child.incarnation)).toBe(true);
+  });
+
+  it.each(['native', 'scheduled'] as const)('counts a limited child only with its %s continuation', (kind) => {
+    const record = launch();
+    attachRunChild(record, child, NOW);
+    transitionRun(record, { status: 'waiting_for_usage_limit', now: NOW });
+    expect(service.isOutstanding(child.incarnation)).toBe(false);
+    record.continuation = { kind, resumeAt: '2026-01-01T01:00:00.000Z' };
+    expect(service.isOutstanding(child.incarnation)).toBe(true);
+  });
+
+  it('counts a nested caller independently of its own ineligible child run', () => {
+    const parent = launch();
+    attachRunChild(parent, child, NOW);
+    transitionRun(parent, { status: 'waiting_for_usage_limit', now: NOW });
+    expect(service.isOutstanding(child.incarnation)).toBe(false);
+    const nested = launch(child, false, parent.runId);
+    expect(service.isOutstanding(child.incarnation)).toBe(true);
+    service.cancel(nested.runId);
+    expect(service.isOutstanding(child.incarnation)).toBe(false);
+    expect(service.isOutstanding(caller.incarnation)).toBe(true);
+  });
+
+  it('ignores unknown, retired, discarded and reused incarnations until they own work', async () => {
+    const record = launch();
+    attachRunChild(record, child, NOW);
+    const replacement = { ...caller, incarnation: 'caller-two' };
+    expect(service.isOutstanding('unknown')).toBe(false);
+    expect(service.isOutstanding(replacement.incarnation)).toBe(false);
+    expect(service.isOutstanding(child.incarnation)).toBe(true);
+    await Promise.resolve();
+    if (retireChild === undefined) throw new Error('Expected a child retirement callback.');
+    retireChild();
+    expect(service.isOutstanding(child.incarnation)).toBe(false);
+    service.discardCallerSession(caller);
+    expect(service.get(record.runId)).toBeUndefined();
+    expect(service.isOutstanding(caller.incarnation)).toBe(false);
+    expect(service.isOutstanding(replacement.incarnation)).toBe(false);
+    launch(replacement);
+    expect(service.isOutstanding(replacement.incarnation)).toBe(true);
+    expect(service.isOutstanding(caller.incarnation)).toBe(false);
+  });
+
+  it('reports accepted transitions and settlement after the new state is readable', () => {
+    const record = launch();
+    attachRunChild(record, child, NOW);
+    const samples = observe();
+    const event = { ...change, childIncarnation: child.incarnation };
+
+    transitionRun(record, { status: 'waiting_for_usage_limit', now: NOW });
+    expect(samples).toEqual([{ event, callerOutstanding: true, childOutstanding: false }]);
+
+    expect(service.complete(record.runId, child, 'done')).toHaveProperty('record');
+    expect(record.terminalStatus).toBe('completed');
+    expect(record.events.entries).toEqual([]);
+    expect(samples.at(-1)).toEqual({ event, callerOutstanding: false, childOutstanding: false });
+    expect(settleRun(record, { status: 'failed', now: NOW })).toBe(false);
+    expect(transitionRun(record, { status: 'running', now: NOW })).toBe(false);
+    expect(samples).toHaveLength(2);
+  });
+
+  it('keeps a settled caller outstanding through terminal event handoff and successful Enter', () => {
+    const record = launch(caller, true);
+    attachRunChild(record, child, NOW);
+    const input = vi.fn();
+    const boundary = new WriteBoundary(input);
+    const delivery = new EventDelivery(record, {
+      pty: { input, boundary }, terminal: () => ready, writes: service.callerWrites,
+    });
+    delivery.start();
+    const samples = observe();
+
+    expect(service.complete(record.runId, child, 'done')).toHaveProperty('record');
+    expect(record.events.entries.map(({ event }) => event)).toEqual(['terminal']);
+    expect(samples).toEqual([{
+      event: { ...change, childIncarnation: child.incarnation },
+      callerOutstanding: true,
+      childOutstanding: false,
+    }]);
+
+    vi.advanceTimersByTime(DELIVERY_RETRY_MS);
+    expect(record.events.entries).toEqual([]);
+    expect(input).toHaveBeenCalledExactlyOnceWith(ready.ptyId, expect.stringContaining('event terminal'));
+    expect(service.isOutstanding(caller.incarnation)).toBe(true);
+    expect(service.isOutstanding(child.incarnation)).toBe(false);
+    expect(samples).toHaveLength(1);
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(input).toHaveBeenLastCalledWith(ready.ptyId, '\r');
+    expect(samples.at(-1)).toEqual({
+      event: { ...change, delivered: true }, callerOutstanding: false, childOutstanding: false,
+    });
+    expect(samples).toHaveLength(2);
+  });
+
+  it('counts a shared pending write before its paste starts', () => {
+    const input = vi.fn();
+    const terminal = { ...ready, busy: true };
+    service.callerWrites.for(caller, { pty: { input }, terminal: () => terminal }).enqueue('event');
+    expect(input).not.toHaveBeenCalled();
+    expect(service.isOutstanding(caller.incarnation)).toBe(true);
+
+    terminal.busy = false;
+    vi.advanceTimersByTime(DELIVERY_RETRY_MS);
+    expect(input).toHaveBeenCalledExactlyOnceWith(ready.ptyId, 'event');
+    expect(service.isOutstanding(caller.incarnation)).toBe(true);
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(service.isOutstanding(caller.incarnation)).toBe(false);
+  });
+
+  it.each([
+    { failure: 'synchronous paste', rejectedInput: 'event', waiting: false },
+    { failure: 'waiting paste', rejectedInput: 'event', waiting: true },
+    { failure: 'delayed Enter', rejectedInput: '\r', waiting: false },
+  ])('reports a failed $failure after clearing the write slot', ({ rejectedInput, waiting }) => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === rejectedInput) throw new Error('write failed');
+    });
+    const boundary = new WriteBoundary(input);
+    const queue = service.callerWrites.for(caller, { pty: { input, boundary }, terminal: () => ready });
+    const samples = observe();
+    if (waiting) boundary.acquire(ready.ptyId, (lease) => { setTimeout(lease.release, ENTER_DELAY_MS); });
+
+    queue.enqueue('event');
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(input).toHaveBeenLastCalledWith(ready.ptyId, rejectedInput);
+    expect(samples).toEqual([{ event: change, callerOutstanding: false, childOutstanding: false }]);
+    expect(boundary.hold(ready.ptyId, 'later')).toBe(false);
+  });
+
+  it('ignores a completion after its caller queue is discarded', () => {
+    const input = vi.fn();
+    const boundary = new WriteBoundary(input);
+    const deps = { pty: { input, boundary }, terminal: () => ready };
+    const samples = observe();
+    service.callerWrites.for(caller, deps).enqueue('obsolete');
+    expect(service.isOutstanding(caller.incarnation)).toBe(true);
+    service.discardCallerSession(caller);
+    expect(service.isOutstanding(caller.incarnation)).toBe(false);
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(input).toHaveBeenLastCalledWith(ready.ptyId, '\r');
+    expect(samples).toEqual([]);
+  });
+});

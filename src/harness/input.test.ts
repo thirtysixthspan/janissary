@@ -18,11 +18,13 @@ describe('typeIntoHarness', () => {
 
   it('frames the text as a bracketed paste for a harness that classifies burst input as paste', () => {
     const { pty, input } = fakePty();
-    typeIntoHarness(pty, 'p1', 'codex', 'fix the tests');
+    const finished = vi.fn();
+    typeIntoHarness(pty, 'p1', 'codex', 'fix the tests', finished);
     expect(input).toHaveBeenCalledWith('p1', '\u{1B}[200~fix the tests\u{1B}[201~');
     expect(input).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(50);
     expect(input).toHaveBeenCalledWith('p1', '\r');
+    expect(finished).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it('writes the text plain for every other harness view target', () => {
@@ -61,7 +63,7 @@ describe('typeIntoHarness', () => {
     expect(finished).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(ENTER_DELAY_MS);
-    expect(finished).toHaveBeenCalledOnce();
+    expect(finished).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it('signals completion after a failed delayed submit and releases the boundary', () => {
@@ -73,7 +75,7 @@ describe('typeIntoHarness', () => {
 
     typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task', finished);
     expect(() => { vi.advanceTimersByTime(50); }).not.toThrow();
-    expect(finished).toHaveBeenCalledOnce();
+    expect(finished).toHaveBeenCalledExactlyOnceWith(false);
 
     expect(boundary.hold('p1', 'later')).toBe(false);
   });
@@ -86,7 +88,7 @@ describe('typeIntoHarness', () => {
 
     typeIntoHarness({ input }, 'p1', 'claude', 'task', finished);
     expect(() => { vi.advanceTimersByTime(50); }).not.toThrow();
-    expect(finished).toHaveBeenCalledOnce();
+    expect(finished).toHaveBeenCalledExactlyOnceWith(false);
   });
 
   it('signals completion after a failed paste of a waiting write', () => {
@@ -99,7 +101,25 @@ describe('typeIntoHarness', () => {
     typeIntoHarness({ input, boundary }, 'p1', 'claude', 'first');
     typeIntoHarness({ input, boundary }, 'p1', 'claude', 'second', finished);
     expect(() => { vi.advanceTimersByTime(50); }).not.toThrow();
-    expect(finished).toHaveBeenCalledOnce();
+    expect(finished).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('reports false for both the active and waiting write when their lease generation drops', () => {
+    const { input } = fakePty();
+    const boundary = new WriteBoundary(input);
+    const active = vi.fn();
+    const waiting = vi.fn();
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'first', active);
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'second', waiting);
+    boundary.invalidate('p1');
+    expect(active).not.toHaveBeenCalled();
+    expect(waiting).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(input).toHaveBeenCalledExactlyOnceWith('p1', 'first');
+    expect(active).toHaveBeenCalledExactlyOnceWith(false);
+    expect(waiting).toHaveBeenCalledExactlyOnceWith(false);
+    expect(boundary.hold('p1', 'later')).toBe(false);
   });
 
   // `send` and scheduled commands pass no completion callback. A waiting write starts inside the previous

@@ -200,6 +200,12 @@ export type BusChannels = {
   memory: MemoryEvent;
   tabs: TabsEvent;
   agent: AgentEvent;
+  delegation: {
+    type: 'outstanding-changed';
+    callerIncarnation: string;
+    childIncarnation?: string;
+    delivered?: true;
+  };
   runscripts: { type: 'changed' };
   connections: { type: 'changed' };
 };

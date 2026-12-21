@@ -59,6 +59,10 @@ Give the owning host a way to tell whether a harness is waiting for delegated wo
 2. In that file, pin the wake-ups after an accepted settlement, a status transition, a successful write, a synchronous paste throw, a waiting paste throw, and a failed delayed Enter (requirement 4). Verify settled records and cleared slots are observable on the signal. A duplicate terminal report emits nothing, and a completion after discarding the old queue produces no wake-up. Reuse fake timers and the real `WriteBoundary` for the PTY cases. Unsubscribe and dispose fixtures after each test.
 3. In `src/harness/delegation/delivery.test.ts`, add an events-off caller-question case using the shared production registration path and a subscriber that reads on the first microtask after the transition. Assert the caller stays outstanding through the queued and in-flight prompt, becomes eligible once the successful write drains, and stays outstanding if a separate run is still live (requirements 1 and 4). Preserve the existing caller/child fixtures and answer cleanup. In `src/harness/input.test.ts`, pin true on successful Enter and false on delayed submit failure or a dropped lease while keeping callback timing and release assertions.
 
+## Affected spec
+
+Update `product/specs/harness.md` to record this unit's outstanding-work rules alongside delegated run events. This is where the spec already defines caller event delivery and queue lifetime.
+
 ## Out of scope
 
 Badge decisions and local or remote subscriptions come in later units. ACP query tracking is outside this feature.

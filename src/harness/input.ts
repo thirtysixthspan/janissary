@@ -29,16 +29,20 @@ export function typeIntoHarness(
   ptyId: string,
   name: string,
   text: string,
-  onFinished?: () => void,
+  onFinished?: (submitted: boolean) => void,
 ): void {
   const payload = PASTE_FRAME_NAMES.has(name) ? `${PASTE_START}${text}${PASTE_END}` : text;
   const boundary = pty.boundary;
   const write = (lease?: WriteLease): void => {
     pty.input(ptyId, payload);
     setTimeout(() => {
+      let submitted = false;
       try {
         // A PTY closed or replaced under the lease must not receive the submit meant for the old one.
-        if (lease === undefined || boundary?.owns(lease)) pty.input(ptyId, '\r');
+        if (lease === undefined || boundary?.owns(lease)) {
+          pty.input(ptyId, '\r');
+          submitted = true;
+        }
       } catch {
         // A failed delayed submit has no synchronous caller to receive the error.
       } finally {
@@ -47,10 +51,10 @@ export function typeIntoHarness(
         } catch {
           // A held-input replay failure must not escape the timer.
         }
-        onFinished?.();
+        onFinished?.(submitted);
       }
     }, ENTER_DELAY_MS);
   };
   if (boundary === undefined) write();
-  else boundary.acquire(ptyId, write, onFinished);
+  else boundary.acquire(ptyId, write, () => { onFinished?.(false); });
 }

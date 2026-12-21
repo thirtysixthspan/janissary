@@ -1,3 +1,4 @@
+import { messageBus } from '../../bus.js';
 import { typeIntoHarness, type HarnessPty } from '../input.js';
 import { canDeliver, DELIVERY_RETRY_MS, type DeliveryTerminal } from './delivery.js';
 import type { RunCaller } from './run-record.js';
@@ -20,7 +21,11 @@ export class CallerWriteQueue {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private paused = false;
 
-  constructor(private readonly deps: CallerWriteDeps) {}
+  constructor(private readonly deps: CallerWriteDeps, private readonly callerIncarnation: string) {}
+
+  hasPendingWrites(): boolean {
+    return this.pending.length > 0 || this.inFlight !== undefined;
+  }
 
   enqueue(prompt: string): void {
     this.pending.push(prompt);
@@ -47,8 +52,7 @@ export class CallerWriteQueue {
   // cannot turn one progress slot into several prompts.
   canAccept(): boolean {
     return !this.paused
-      && this.inFlight === undefined
-      && this.pending.length === 0
+      && !this.hasPendingWrites()
       && canDeliver(this.deps.terminal());
   }
 
@@ -74,11 +78,11 @@ export class CallerWriteQueue {
         const write = Symbol();
         this.inFlight = write;
         try {
-          typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {
-            if (this.inFlight === write) this.inFlight = undefined;
+          typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, (submitted) => {
+            this.finish(write, submitted);
           });
         } catch {
-          this.inFlight = undefined;
+          this.finish(write, false);
         }
       }
     }
@@ -88,6 +92,16 @@ export class CallerWriteQueue {
         this.tick();
       }, DELIVERY_RETRY_MS);
     }
+  }
+
+  private finish(write: symbol, submitted: boolean): void {
+    if (this.inFlight !== write) return;
+    this.inFlight = undefined;
+    messageBus.emit('delegation', {
+      type: 'outstanding-changed',
+      callerIncarnation: this.callerIncarnation,
+      ...(submitted && { delivered: true }),
+    });
   }
 }
 
@@ -101,10 +115,14 @@ export class CallerWrites {
   for(caller: RunCaller, deps: CallerWriteDeps): CallerWriteQueue {
     const existing = this.queues.get(caller.incarnation);
     if (existing !== undefined) return existing;
-    const queue = new CallerWriteQueue(deps);
+    const queue = new CallerWriteQueue(deps, caller.incarnation);
     if (this.paused) queue.pause();
     this.queues.set(caller.incarnation, queue);
     return queue;
+  }
+
+  hasPendingWrites(incarnation: string): boolean {
+    return this.queues.get(incarnation)?.hasPendingWrites() ?? false;
   }
 
   discard(caller: RunCaller): void {

@@ -33,6 +33,7 @@ export async function beginClarification(
   resolve: (answer: QuestionAnswer) => void,
   signal: AbortSignal,
   now: Clock = systemClock,
+  onRegistered?: (questionId: string) => void,
 ): Promise<string | undefined> {
   while (record.pendingClarification !== undefined && record.terminalStatus === undefined && !signal.aborted) {
     await new Promise<void>((wake) => {
@@ -64,6 +65,7 @@ export async function beginClarification(
   // A pending caller question is the run's waiting_for_input state: delivery stays blocked even
   // when the child's screen looks idle.
   transitionRun(record, { status: 'waiting_for_input', now: now() });
+  onRegistered?.(questionId);
   return questionId;
 }
 
@@ -194,15 +196,16 @@ export async function waitForCallerAnswer(
   // Promise.withResolvers.
   // eslint-disable-next-line unicorn/prefer-promise-with-resolvers
   const answer = new Promise<QuestionAnswer>((resolve) => { settle = resolve; });
-  const questionId = await beginClarification(record, request, settle, signal);
+  let enqueued = false;
+  const questionId = await beginClarification(record, request, settle, signal, undefined, (id) => {
+    enqueued = deliverPrompt(record, callerQuestionPrompt(record, id, request));
+    if (!enqueued) endClarification(record, id);
+  });
   if (questionId === undefined) {
     if (signal.aborted) return { answer: QUESTION_CANCELLED };
     return { error: record.terminalStatus === undefined ? CALLER_QUESTION_UNREACHABLE : CALLER_QUESTION_ENDED };
   }
-  if (!deliverPrompt(record, callerQuestionPrompt(record, questionId, request))) {
-    endClarification(record, questionId);
-    return { error: CALLER_QUESTION_UNREACHABLE };
-  }
+  if (!enqueued) return { error: CALLER_QUESTION_UNREACHABLE };
   if (signal.aborted) {
     endClarification(record, questionId);
     return { answer: QUESTION_CANCELLED };

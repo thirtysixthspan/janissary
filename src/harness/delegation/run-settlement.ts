@@ -1,3 +1,4 @@
+import { messageBus } from '../../bus.js';
 import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
 import { recordRunEvent } from './events.js';
 import type {
@@ -77,6 +78,11 @@ export function settleRun(record: RunRecord, settlement: RunSettlement): boolean
   const waiters = [...record.settlementWaiters];
   record.settlementWaiters.clear();
   for (const notify of waiters) notify();
+  messageBus.emit('delegation', {
+    type: 'outstanding-changed',
+    callerIncarnation: record.caller.incarnation,
+    ...(record.childIncarnation !== undefined && { childIncarnation: record.childIncarnation }),
+  });
   return true;
 }
 
@@ -91,6 +97,11 @@ export function transitionRun(record: RunRecord, transition: RunTransition): boo
   else record.resumeAt = transition.resumeAt;
   const event = transitionEvent(previous, transition.status);
   if (event !== undefined) recordRunEvent(record, event);
+  messageBus.emit('delegation', {
+    type: 'outstanding-changed',
+    callerIncarnation: record.caller.incarnation,
+    ...(record.childIncarnation !== undefined && { childIncarnation: record.childIncarnation }),
+  });
   return true;
 }
 

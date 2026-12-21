@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { messageBus } from '../../bus.js';
 import type { Managers } from '../../managers.js';
 import { QUESTION_CANCELLED } from '../../questions.js';
 import type { LaunchCapabilities, RoleSnapshot } from './admission.js';
@@ -1470,7 +1471,10 @@ describe('caller writes', () => {
   }
 
   function startedService(writes: CallerWrites, events?: boolean): { service: RunService; record: RunRecord } {
-    const service = new RunService({ newRunId: () => 'run-1', capabilities: CAPABILITIES, callerWrites: writes });
+    let runCount = 0;
+    const service = new RunService({
+      newRunId: () => `run-${++runCount}`, capabilities: CAPABILITIES, callerWrites: writes,
+    });
     service.launch(caller, {
       harness: 'claude', command: 'task',
       ...(events !== undefined && { events }),
@@ -1641,6 +1645,58 @@ describe('caller writes', () => {
     expect(service.answer('run-1', caller, questionId, '3000')).toHaveProperty('record');
     await expect(asked).resolves.toEqual({ answer: '3000' });
     service.dispose();
+  });
+
+  it.each([false, true])('holds an events-off question through delivery (other live run: %s)', async (otherRun) => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    const { service, record } = startedService(writes, false);
+    const managers = callerManagers(input);
+    const controller = new AbortController();
+    const reads: Array<{ delivered: boolean | undefined; outstanding: boolean }> = [];
+    const subscription = messageBus.on('delegation', 'outstanding-changed', (event) => {
+      queueMicrotask(() => {
+        reads.push({ delivered: event.delivered, outstanding: service.isOutstanding(caller.incarnation) });
+      });
+    });
+
+    try {
+      if (otherRun) {
+        service.launch(caller, { harness: 'claude', command: 'separate task', events: false });
+      }
+      writes.pause();
+      const asked = askCaller(
+        managers,
+        service,
+        { label: 'child', incarnation: 'child-one' },
+        { tab: 'child', kind: 'ask', question: 'Which port?' },
+        controller.signal,
+      );
+      await Promise.resolve();
+      expect(record.status).toBe('waiting_for_input');
+      expect(record.events.entries).toEqual([]);
+      expect(input).not.toHaveBeenCalled();
+      expect(reads).toEqual([{ delivered: undefined, outstanding: true }]);
+
+      writes.resume();
+      expect(written(input)).toEqual([expect.stringContaining('Delegated question')]);
+      expect(service.isOutstanding(caller.incarnation)).toBe(true);
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expect(written(input)).toEqual([expect.stringContaining('Delegated question'), '\r']);
+      expect(reads).toEqual([
+        { delivered: undefined, outstanding: true },
+        { delivered: true, outstanding: otherRun },
+      ]);
+      expect(service.isOutstanding(caller.incarnation)).toBe(otherRun);
+      const questionId = record.pendingClarification?.questionId;
+      if (questionId === undefined) throw new Error('Expected the delivered question to await an answer.');
+      expect(service.answer(record.runId, caller, questionId, '3000')).toHaveProperty('record');
+      await expect(asked).resolves.toEqual({ answer: '3000' });
+    } finally {
+      subscription.unsubscribe();
+      controller.abort();
+      service.dispose();
+    }
   });
 
   it('delivers a caller question despite pre-existing input text', async () => {

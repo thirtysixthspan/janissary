@@ -25,6 +25,7 @@ import { ownsRun, type OwnedRunAction } from './run-ownership.js';
 import { roleAttemptWiring, type RoleStartRun } from './run-advance.js';
 import { createRoleWalk } from './role-walk.js';
 import { RunRegistry } from './run-registry.js';
+import { isRunOutstanding } from './run-outstanding.js';
 import { launchFingerprint, RunRetryIndex } from './run-retry.js';
 import { queueRunProgressEvent, writeRunProgress } from './run-settlement.js';
 import type { RunList, RunResultView } from './run-status.js';
@@ -143,6 +144,10 @@ export class RunService {
 
   get(runId: string): RunRecord | undefined {
     return this.runs.get(runId);
+  }
+
+  isOutstanding(incarnation: string): boolean {
+    return isRunOutstanding(incarnation, this.runs, this.callerWrites);
   }
 
   list(caller: RunCaller): RunList {

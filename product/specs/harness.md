@@ -652,6 +652,12 @@ Every run of one caller writes through one shared queue for that caller's termin
 
 The terminal event is the last event and is delivered exactly once, carrying the run's final answer and run link when available. The answer and link are recorded before the child is closed, so a terminal event delivered after the child tab has gone still names the run and its result. Ending or replacing the caller's session discards the queued events with the run record; they are never delivered into a later tab that reuses the caller's label.
 
+### Outstanding delegated work
+
+A caller has outstanding delegated work while any direct run is active and has no pending caller-routed question, or while it has any queued event or pending terminal write from its runs. Queued events can keep work outstanding after a run settles. When a child asks the caller a question, holding the question and queuing its prompt happen together, including when the launch used `events: false`. Once the caller's delivery queues drain, a question that still awaits an answer contributes no outstanding work. A terminal write counts until its Enter succeeds or the write is dropped.
+
+A delegated child has outstanding work while its run is active. During a usage-limit wait, it counts only while the harness is expected to resume on its own or Janissary has scheduled a resume. Events still awaiting delivery to its caller do not extend the child's own run. A nested harness can have outstanding work in either of its direct roles. Work belongs to the current session that owns it, so a replacement tab with the same label starts with no outstanding work from the prior session.
+
 ### Launch prompt (`with <prompt>`)
 
 A trailing `with <prompt>` clause gives the new harness an initial prompt that is typed and
