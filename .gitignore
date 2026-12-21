@@ -13,3 +13,4 @@ documentation/public/agents/
 .DS_Store
 chrome-extension/_metadata/
 .eslintcache
+__pycache__/
