@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Publish the caller-question notification after the prompt is queued.
-
-Existing Issue: The synchronous outstanding-work notification runs after the question is held and before its prompt is queued, so a subscriber reads false for a caller with one events-off run even though the caller still has a prompt to receive. Severity: 4/10
-
-Existing Risk: 5/10 - A subscriber can treat the caller as idle during registration and keep that state until the write finishes, with a longer window when the terminal cannot yet accept the prompt.
-
-Proposal Risk: 2/10 - Changing notification timing could alter the order of blocked and resumed updates if the enqueue fails.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2669 "publish caller question notifications after the prompt is queued". In src/harness/delegation/caller-question.ts and src/harness/delegation/run-settlement.ts, publish the outstanding-work notification after the shared registration path has held the question and either queued its prompt or cleared a failed registration. Preserve the run's blocked and resumed lifecycle event order and the far-side child-state updates in src/remote/serve-delegation.ts. Extend the events-off cases in src/harness/delegation/delivery.test.ts to query synchronously inside the notification, through paused enqueue and successful Enter, and cover failed registration without a transient idle signal.
-
-
 * Publish child usage-limit updates with the continuation they represent.
 
 Existing Issue: The usage-limit transition emits before the continuation is written, and adding a continuation with the same status and resume time skips the transition entirely. Severity: 4/10

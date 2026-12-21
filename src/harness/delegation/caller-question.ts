@@ -64,8 +64,9 @@ export async function beginClarification(
   record.roleWalk?.report({ kind: 'clarification' });
   // A pending caller question is the run's waiting_for_input state: delivery stays blocked even
   // when the child's screen looks idle.
-  transitionRun(record, { status: 'waiting_for_input', now: now() });
-  onRegistered?.(questionId);
+  transitionRun(record, { status: 'waiting_for_input', now: now() }, () => {
+    onRegistered?.(questionId);
+  });
   return questionId;
 }
 

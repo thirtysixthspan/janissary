@@ -86,7 +86,11 @@ export function settleRun(record: RunRecord, settlement: RunSettlement): boolean
   return true;
 }
 
-export function transitionRun(record: RunRecord, transition: RunTransition): boolean {
+export function transitionRun(
+  record: RunRecord,
+  transition: RunTransition,
+  beforeNotify?: () => void,
+): boolean {
   if (record.terminalStatus !== undefined) return false;
   const previous = record.status;
   record.status = transition.status;
@@ -97,6 +101,10 @@ export function transitionRun(record: RunRecord, transition: RunTransition): boo
   else record.resumeAt = transition.resumeAt;
   const event = transitionEvent(previous, transition.status);
   if (event !== undefined) recordRunEvent(record, event);
+  if (beforeNotify !== undefined) {
+    beforeNotify();
+    if (record.status !== transition.status) return true;
+  }
   messageBus.emit('delegation', {
     type: 'outstanding-changed',
     callerIncarnation: record.caller.incarnation,

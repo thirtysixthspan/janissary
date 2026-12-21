@@ -1653,17 +1653,15 @@ describe('caller writes', () => {
     const { service, record } = startedService(writes, false);
     const managers = callerManagers(input);
     const controller = new AbortController();
+    if (otherRun) {
+      service.launch(caller, { harness: 'claude', command: 'separate task', events: false });
+    }
     const reads: Array<{ delivered: boolean | undefined; outstanding: boolean }> = [];
     const subscription = messageBus.on('delegation', 'outstanding-changed', (event) => {
-      queueMicrotask(() => {
-        reads.push({ delivered: event.delivered, outstanding: service.isOutstanding(caller.incarnation) });
-      });
+      reads.push({ delivered: event.delivered, outstanding: service.isOutstanding(caller.incarnation) });
     });
 
     try {
-      if (otherRun) {
-        service.launch(caller, { harness: 'claude', command: 'separate task', events: false });
-      }
       writes.pause();
       const asked = askCaller(
         managers,
@@ -1672,7 +1670,6 @@ describe('caller writes', () => {
         { tab: 'child', kind: 'ask', question: 'Which port?' },
         controller.signal,
       );
-      await Promise.resolve();
       expect(record.status).toBe('waiting_for_input');
       expect(record.events.entries).toEqual([]);
       expect(input).not.toHaveBeenCalled();
@@ -1695,6 +1692,41 @@ describe('caller writes', () => {
     } finally {
       subscription.unsubscribe();
       controller.abort();
+      service.dispose();
+    }
+  });
+
+  it.each([false, true])('publishes only cleared state after caller-question registration fails (events: %s)', async (events) => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    const { service, record } = startedService(writes, events);
+    const managers = callerManagers(input);
+    vi.spyOn(managers.pty, 'terminalIdFor').mockReturnValue(undefined);
+    const reads: Array<{ outstanding: boolean; status: RunRecord['status']; hasQuestion: boolean }> = [];
+    const subscription = messageBus.on('delegation', 'outstanding-changed', () => {
+      reads.push({
+        outstanding: service.isOutstanding(caller.incarnation),
+        status: record.status,
+        hasQuestion: record.pendingClarification !== undefined,
+      });
+    });
+
+    try {
+      const asked = askCaller(
+        managers,
+        service,
+        { label: 'child', incarnation: 'child-one' },
+        { tab: 'child', kind: 'ask', question: 'Which port?' },
+        new AbortController().signal,
+      );
+      await expect(asked).resolves.toEqual({ error: 'The delegated caller is not reachable.' });
+      expect(reads).toEqual([{ outstanding: true, status: 'running', hasQuestion: false }]);
+      expect(record.events.entries.map((entry) => entry.event)).toEqual(
+        events ? ['started', 'blocked', 'resumed'] : [],
+      );
+      expect(input).not.toHaveBeenCalled();
+    } finally {
+      subscription.unsubscribe();
       service.dispose();
     }
   });
