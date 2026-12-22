@@ -34,12 +34,12 @@ export const TIMED_OUT_REASON = 'The remote machine did not answer in time.';
 // Generous on purpose: a spurious timeout reports a failure for work that may still land, so the
 // deadline only has to bound a lost reply, not a slow one. Operations that do real work on the far
 // side — git, search, bulk moves and pastes, history replay, whole-file transfers, text edits, web
-// searches and fetches and patches — get far longer.
+// searches and fetches and patches, and text-to-speech renders — get far longer.
 export const REQUEST_DEADLINE_MS = GIT_READ_TIMEOUT_MS;
 export const LONG_REQUEST_DEADLINE_MS = GIT_COMMAND_TIMEOUT_MS;
 
 const LONG_RUNNING: ReadonlySet<RemoteFilesystemOperation> = new Set([
-  'git-pull', 'git-commit', 'search', 'search-text', 'move-many', 'delete-many', 'paste', 'replay', 'read-file', 'write-file', 'edit-file', 'web-search', 'web-fetch', 'apply-patch',
+  'git-pull', 'git-commit', 'search', 'search-text', 'move-many', 'delete-many', 'paste', 'replay', 'read-file', 'write-file', 'edit-file', 'web-search', 'web-fetch', 'apply-patch', 'tts',
 ]);
 
 export function requestDeadline(operation: RemoteFilesystemOperation): number {

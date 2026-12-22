@@ -5,7 +5,8 @@ import {
   parseHandshake, heldBackLength,
 } from './protocol.js';
 import { BINARY_FIELDS } from './base64-fields.js';
-import { CLIENT_FRAME_TYPES, SERVER_FRAME_TYPES, type ClientFrame, type RemoteFrame } from './protocol-frames.js';
+import type { ClientFrame, RemoteFrame } from './protocol-frames.js';
+import { CLIENT_FRAME_TYPES, SERVER_FRAME_TYPES } from './frame-type-tables.js';
 import { SQL_ARTIFACT_CHUNK_BYTES, SQL_ARTIFACT_MAX_BYTES } from './sql-frames.js';
 
 function roundTrip(frame: RemoteFrame): RemoteFrame | { error: string } {
@@ -654,6 +655,10 @@ describe('frame codec', () => {
       {
         type: 'filesystem-request', session: 'files1', request: 'q5', operation: 'web-fetch',
         args: { url: 'https://example.com/page', format: 'markdown', timeoutSeconds: 30, maxChars: 10_000, offset: 0, provider: 'auto' },
+      },
+      {
+        type: 'filesystem-request', session: 'files1', request: 'q6', operation: 'tts',
+        args: { kind: 'text', text: 'Hello from the remote', provider: 'auto', voice: { name: 'George' }, format: 'mp3', play: false },
       },
       {
         type: 'acp-open', id: 'racp1', command: 'opencode', args: ['acp'],
@@ -1592,14 +1597,14 @@ describe('file contents on the wire', () => {
 describe('protocol version', () => {
   // Pinned as a literal so a frame added without its bump is a failing test rather than two hosts
   // agreeing on a version number while disagreeing about what it covers.
-  it('is 55', () => {
-    expect(REMOTE_PROTOCOL_VERSION).toBe(55);
+  it('is 56', () => {
+    expect(REMOTE_PROTOCOL_VERSION).toBe(56);
   });
 
-  it('refuses a version 54 handshake, whose host predates serve-web', () => {
-    const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: 54, root: '/srv/proj' })}`;
+  it('refuses a version 55 handshake, whose host predates the tts operation', () => {
+    const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: 55, root: '/srv/proj' })}`;
     expect(parseHandshake(line)).toEqual({
-      error: 'Remote janissary speaks protocol version 54; this one speaks 55. Update janissary so both hosts match.',
+      error: 'Remote janissary speaks protocol version 55; this one speaks 56. Update janissary so both hosts match.',
     });
   });
 

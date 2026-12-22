@@ -14,12 +14,14 @@ import { resultDecoders } from './result-decoders.js';
 import { writeFileOperation } from './write-file-operation.js';
 import { editFileOperation } from './edit-file-operation.js';
 import { applyPatchOperation } from './apply-patch-operation.js';
+import { ttsOperation } from './tts-operation.js';
 import { searchTextOperation } from './search-text-operation.js';
 import { readLinesOperation } from './read-lines-operation.js';
 import { globPathsOperation } from './glob-paths-operation.js';
 import { grepFilesOperation } from './grep-files-operation.js';
 import { TYPED_READ_OPERATIONS } from './typed-read-operations.js';
 import { WEB_OPERATIONS } from './web-operations.js';
+import { CREATE_OPERATIONS } from './create-operations.js';
 import { changeSetOperation } from './change-set-operation.js';
 import { moveManyOperation, moveOperation } from './move-operations.js';
 
@@ -28,8 +30,6 @@ import { moveManyOperation, moveOperation } from './move-operations.js';
 // server's session bookkeeping, which stays private to it.
 const pathOnly = (args: Record<string, unknown>) => ({ path: requireString(args.path) });
 const namedPath = (args: { path?: string }) => [args.path ?? ''];
-const destinationOnly = (args: Record<string, unknown>) => ({ destination: requireString(args.destination) });
-const namedDestination = (args: { destination?: string }) => [args.destination ?? ''];
 const noArguments = { valid: (args: Record<string, unknown>) => Object.keys(args).length === 0, decode: () => ({}), paths: () => [] };
 
 // The operations that only read. None of them can express a refusal in its own result, so none
@@ -80,11 +80,13 @@ const READ_OPERATIONS = {
   ...WEB_OPERATIONS,
 } as const satisfies Record<string, AnyOperationDescriptor>;
 
-// The operations that write. Each names the refusal shape matching its own result type.
+// The operations that write. Each names the refusal shape matching its own result type, except those,
+// like `apply-patch` and `tts`, whose text result has nowhere to put a reason.
 const MUTATION_OPERATIONS = {
   'write-file': writeFileOperation,
   'edit-file': editFileOperation,
   'apply-patch': applyPatchOperation,
+  tts: ttsOperation,
   move: moveOperation,
   'move-many': moveManyOperation,
   delete: descriptorFor<'delete'>()({
@@ -126,20 +128,7 @@ const MUTATION_OPERATIONS = {
       context.root, context.pasteSources(args), args.destination, args.mode, args.policy,
     ),
   }),
-  'create-file': descriptorFor<'create-file'>()({
-    valid: (args) => stringValue(args.destination),
-    decode: destinationOnly, paths: namedDestination,
-    rootDestination: true, refusal: refusedItem,
-    decodeResult: resultDecoders['create-file'],
-    run: (context, args) => context.filesystem.createFile(context.root, args.destination),
-  }),
-  'create-directory': descriptorFor<'create-directory'>()({
-    valid: (args) => stringValue(args.destination),
-    decode: destinationOnly, paths: namedDestination,
-    rootDestination: true, refusal: refusedItem,
-    decodeResult: resultDecoders['create-directory'],
-    run: (context, args) => context.filesystem.createDirectory(context.root, args.destination),
-  }),
+  ...CREATE_OPERATIONS,
   // Commits and pushes the named paths, or the navigator's own root for an empty list — its
   // workspace-relative prefix travels as `root`, since the far side's single shared workspace root
   // cannot otherwise tell one navigator's root from another's. Its result is a summary string with
