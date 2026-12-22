@@ -97,6 +97,28 @@ describe('resolveVoiceId', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it('stops when a cursor cycles back to an earlier page', async () => {
+    const { fetcher, urls } = serving(
+      page([CLOONEY], { token: 'A' }),
+      page([GEORGE], { token: 'B' }),
+      page([CLOONEY], { token: 'A' }),
+    );
+
+    await expect(resolveVoiceId('George', capability(fetcher))).resolves.toBe('JBFqnCBsd6RMkjVDRZzb');
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(urls[2]?.searchParams.get('next_page_token')).toBe('B');
+  });
+
+  it('stops at the page cap when every cursor is new', async () => {
+    const pages = Array.from({ length: 51 }, (_, index) =>
+      page(index === 0 ? [GEORGE] : [CLOONEY], { token: `page-${index + 2}` }),
+    );
+    const { fetcher } = serving(...pages);
+
+    await expect(resolveVoiceId('George', capability(fetcher))).resolves.toBe('JBFqnCBsd6RMkjVDRZzb');
+    expect(fetcher).toHaveBeenCalledTimes(50);
+  });
+
   it('fails with the name as typed when nothing matches', async () => {
     const { fetcher } = serving(page([CLOONEY]));
     const result = resolveVoiceId('Nobody', capability(fetcher));

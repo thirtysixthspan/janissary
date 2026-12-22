@@ -4,19 +4,25 @@ import { ELEVENLABS_API_ORIGIN, elevenlabsRequest, readBody } from './elevenlabs
 
 // Resolves `--voice-name` to a voice ID. The voices search is fuzzy, so each page is filtered to
 // voices whose name equals the requested one case-insensitively, and the walk follows
-// `next_page_token` while `has_more` holds. A cursor that is missing or repeats ends the walk, so a
-// malformed or looping page cannot hang the attempt.
+// `next_page_token` while `has_more` holds. The walk ends on a missing cursor, on a cursor it has
+// already sent on any earlier page, or after MAX_VOICE_PAGES pages, and then matches the voices
+// collected so far, so a malformed or looping page cannot hang the attempt.
 type VoicesPage = { matches: string[]; nextToken: string | undefined };
+
+const MAX_VOICE_PAGES = 50;
 
 export async function resolveVoiceId(name: string, capability: WebSearchCapability): Promise<string> {
   const requested = name.toLowerCase();
   const matches = new Set<string>();
+  const sent = new Set<string>();
   let token: string | undefined;
-  do {
+  for (let fetched = 0; fetched < MAX_VOICE_PAGES; fetched += 1) {
     const page = await fetchPage(name, requested, token, capability);
     for (const id of page.matches) matches.add(id);
-    token = page.nextToken !== undefined && page.nextToken !== token ? page.nextToken : undefined;
-  } while (token !== undefined);
+    if (page.nextToken === undefined || sent.has(page.nextToken)) break;
+    sent.add(page.nextToken);
+    token = page.nextToken;
+  }
   const [first, ...rest] = matches;
   if (first === undefined) throw new ProviderRequestError(`no voice named "${name}"`);
   if (rest.length > 0) {

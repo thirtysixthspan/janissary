@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle a voices page cursor that cycles back to an earlier page, so a voice-name lookup always finishes instead of paging forever.
-
-Existing Issue: The voice-name walk only stops on a `next_page_token` equal to the one it just sent, so a cursor sequence that returns to an older page, such as A then B then A, keeps requesting pages forever with a fresh 300-second timeout on each request, even though the module comment says a looping page cannot hang the attempt. Severity: 3/10
-
-Existing Risk: 3/10 - A misbehaving or proxied voices endpoint that cycles its cursor hangs `tts --voice-name` until the user cancels, and the only bound left is the per-request timeout, which never fires while each page answers promptly.
-
-Proposal Risk: 1/10 - The walk ends on any cursor it has already sent and after a fixed number of pages. The one remaining hazard is a cap set too low for an account with a very large voice library, which the cap test would show.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "end the voice-name page walk on any repeated cursor, not only an immediate repeat". In `src/tts/providers/elevenlabs-voices.ts`, change `resolveVoiceId` to keep a `Set<string>` of every `next_page_token` it has sent and to stop when the next token is already in it, in place of the `page.nextToken !== token` comparison. Also add a named module constant for the most pages one lookup may fetch, for example 50 pages of 100 voices. Reaching the cap should end the walk and match the voices collected so far, the same way a missing cursor does today. Update the module comment so it describes exactly these two stops. In `src/tts/providers/elevenlabs-voices.test.ts`, keep the existing test "stops when has_more is true and the token repeats the one just sent" unchanged. Add a test that serves pages with cursors A, B, then A again and asserts the walk resolves after three `fetch` calls. Add another test that serves pages with endlessly distinct cursors and asserts the call count equals the cap. The other existing tests in that file cover URL building, matching, and the error paths, and they must keep passing untouched.
-
-
 * Keep the ElevenLabs API key from leaving the ElevenLabs origin, through a caller-supplied URL or a cross-origin redirect.
 
 Existing Issue: `elevenlabsRequest` attaches the `xi-api-key` header to whatever `url` its caller passes and leaves `fetch` on its default redirect mode, which follows redirects and forwards custom headers such as `xi-api-key` to a cross-origin target (the Fetch standard strips only `Authorization` on a cross-origin redirect). So nothing enforces the module comment's claim that this is the one place the ElevenLabs host lives. Severity: 3/10
