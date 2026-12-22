@@ -1,9 +1,27 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { atomicWriteFile } from '../atomic-write.js';
+import type * as AtomicWrite from '../atomic-write.js';
 import type { TtsCommand } from './command.js';
 import { writeTtsClip } from './write-clip.js';
+
+vi.mock('../atomic-write.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof AtomicWrite>();
+  return { atomicWriteFile: vi.fn(actual.atomicWriteFile) };
+});
 
 let root: string;
 let outside: string;
@@ -65,5 +83,25 @@ describe('writeTtsClip', () => {
     const file = path.join(root, '.janissary', 'tts', DEFAULT_NAME);
     expect(written).toStrictEqual({ path: file });
     expect(readFileSync(file)).toStrictEqual(Buffer.from(BYTES));
+  });
+
+  it('returns a failure line when the default target\'s .janissary is a regular file', () => {
+    writeFileSync(path.join(root, '.janissary'), '');
+
+    expect(writeTtsClip(root, command(), 'wav', NOW, BYTES)).toStrictEqual({
+      error: `Filesystem error ENOTDIR; check the item and destination, then try again: ${path.join('.janissary', 'tts', DEFAULT_NAME)}.`,
+    });
+    expect(statSync(path.join(root, '.janissary')).isFile()).toBe(true);
+  });
+
+  it('returns a failure line naming the typed --output when the clip write fails', () => {
+    vi.mocked(atomicWriteFile).mockImplementationOnce(() => {
+      throw Object.assign(new Error('no space'), { code: 'ENOSPC' });
+    });
+
+    expect(writeTtsClip(root, command('clips/hi.wav'), 'wav', NOW, BYTES)).toStrictEqual({
+      error: 'The disk is full; free some space, then try again: clips/hi.wav.',
+    });
+    expect(readdirSync(path.join(root, 'clips'))).toStrictEqual([]);
   });
 });

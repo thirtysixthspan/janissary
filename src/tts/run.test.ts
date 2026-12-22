@@ -367,3 +367,18 @@ describe('runTts write-time confinement', () => {
     expect(readdirSync(path.join(root, '.janissary'))).toStrictEqual(['tts']);
   });
 });
+
+describe('runTts write failures', () => {
+  it('resolves a failure when the default target\'s .janissary is a regular file', async () => {
+    writeFileSync(defaultDirectory(), '');
+    const provider = fakeProvider('first');
+
+    const outcome = await runTts(root, text(), deps([provider]));
+
+    expect(provider.synthesize).toHaveBeenCalledOnce();
+    expect(outcome).toStrictEqual({
+      kind: 'failure',
+      text: `Filesystem error ENOTDIR; check the item and destination, then try again: ${path.join('.janissary', 'tts', DEFAULT_NAME)}.`,
+    });
+  });
+});
