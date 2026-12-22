@@ -2,6 +2,10 @@ import { describe, it, expect, vi } from 'vitest';
 import DOMPurify from 'dompurify';
 import { FILE_READ_USAGE } from '@shared/file-read/command';
 import { QUESTION_USAGE } from '@shared/shared/question-single';
+import { TTS_USAGE } from '@shared/tts/command';
+import { WEB_USAGE } from '@shared/web/command-line';
+import { WEB_FETCH_USAGE } from '@shared/web/fetch/command';
+import { WEB_SEARCH_USAGE } from '@shared/web/search/command';
 
 vi.mock('marked', () => ({ marked: { parse: vi.fn() } }));
 
@@ -112,6 +116,32 @@ describe('renderMarkdown', () => {
     expect(host.textContent).toContain('       question approve "<question>" <option> [<option> …]');
     expect(host.textContent).toContain('       question choose "<question>" [--default <label>] <option> [--description <text>] ...');
     expect(host.textContent).toContain('       question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...');
+  });
+
+  it('renders the two-line tts usage with both lines and their placeholders literal', async () => {
+    await withRealParse();
+    const { renderMarkdown } = await import('./markdown');
+    const host = document.createElement('div');
+    host.innerHTML = renderMarkdown(TTS_USAGE) ?? '';
+    const flags = '[--provider <name>] [--model <id>] [--voice-name <name> | --voice-id <id>] [--format wav|mp3] [--output <path>] [--play]';
+    expect(host.textContent).toContain(`Usage: tts text <text> ${flags}`);
+    expect(host.textContent).toContain(`Usage: tts file <path> ${flags}`);
+  });
+
+  it('renders the joined web usage with both lines and their placeholders literal', async () => {
+    await withRealParse();
+    const { renderMarkdown } = await import('./markdown');
+    const host = document.createElement('div');
+    host.innerHTML = renderMarkdown(WEB_USAGE) ?? '';
+    expect(host.textContent).toContain(WEB_SEARCH_USAGE);
+    expect(host.textContent).toContain(WEB_FETCH_USAGE);
+  });
+
+  it('leaves a usage line followed by an unindented prose line on the Markdown path', async () => {
+    await withRealParse();
+    const { renderMarkdown } = await import('./markdown');
+    const html = renderMarkdown('Usage: demo <arg>\n**Bold** follow-up.') ?? '';
+    expect(html).toContain('<strong');
   });
 
   it('renders a usage reply with a leading newline with its placeholders literal', async () => {
