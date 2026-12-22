@@ -101,6 +101,26 @@ describe('the ElevenLabs provider', () => {
     expect(calls.map((call) => call.url.pathname)).toEqual(['/v1/text-to-speech/a%2Fb%20c']);
   });
 
+  it.each(['', '.', '..'])('refuses the voice ID "%s" without sending a request', async (id) => {
+    const { fetcher } = stub();
+
+    const attempt = synthesize({ text: 'Hi', format: 'wav', voice: { id } }, fetcher);
+
+    await expect(attempt).rejects.toBeInstanceOf(ProviderRequestError);
+    await expect(attempt).rejects.toThrow(`invalid voice id "${id}"`);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('refuses a resolved voice name whose ID is ..', async () => {
+    const { fetcher, calls } = stub({ voices: [{ name: 'Dots', voice_id: '..' }] });
+
+    const attempt = synthesize({ text: 'Hi', format: 'mp3', voice: { name: 'Dots' } }, fetcher);
+
+    await expect(attempt).rejects.toBeInstanceOf(ProviderRequestError);
+    await expect(attempt).rejects.toThrow('invalid voice id ".."');
+    expect(calls.map((call) => call.url.pathname)).toEqual(['/v2/voices']);
+  });
+
   it('resolves a voice name before the convert call and uses its ID', async () => {
     const { fetcher, calls } = stub({ voices: [{ name: 'Rachel', voice_id: 'rachel-id' }] });
 
