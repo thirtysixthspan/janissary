@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Remove the AI attribution line from the end of the pull request description, which the build playbook's no-attribution rule forbids.
-
-Existing Issue: The pull request body ends with a "Generated with Claude Code" line, while `ai/tasks/feature/build-a-complex-feature.md` forbids generated-by lines in pull request text and the pull request automation guideline forbids AI attribution. Severity: 3/10
-
-Existing Risk: 3/10 - The attribution can be carried into the merged commit message or release notes taken from the description, putting a line on `master` that the repository's own rules prohibit.
-
-Proposal Risk: 1/10 - Only the description text changes, so the one remaining risk is an edit that accidentally drops a neighbouring section, which a reread of the body would show.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "remove the AI attribution line from the pull request description". Edit the pull request body with `gh pr edit 2674 --body-file <file>`, starting from the current body from `gh pr view 2674 --json body`, and delete only the final "Generated with Claude Code" line and the blank line before it, leaving every other section (What, Known limitations, Behavior examples, Screenshots, How to verify) byte-for-byte unchanged. Check that the rule in `ai/shared/agents.md` "No AI attribution" and `ai/guidelines/pull-request-automation.md` is met by rereading the body afterwards with `gh pr view 2674 --json body`. No code, test, spec, or help file changes.
-
-
 * Anchor each behavior example, screenshot claim, and How to verify expectation in the pull request description to the code or test that proves it.
 
 Existing Issue: The description's Behavior examples transcript, its four Screenshots captions, and the Expect lines of its seven How to verify steps name no code path, line, or test assertion, so none of those claims can be checked against the implementation from the description alone. Severity: 3/10
