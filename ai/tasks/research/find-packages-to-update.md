@@ -151,6 +151,8 @@ Finding zero candidates is a valid outcome. It means every gap is patch-level, a
 
 ## Step 7 — Write each entry
 
+Read `ai/guidelines/backlog.md` in full and follow the “Single-bullet entries” section at this point.
+
 Match the existing style in `product/backlog/technical-debt.md`: one `*` bullet, one paragraph, concrete and evidence-bearing, no IDs and no scores beyond the severity rating. These entries run longer than most backlog items and that is intended — the whole value of this task is that whoever picks the item up does not have to redo the research. Reference files by path only, never by line number: the files move, the facts don't.
 
 Each bullet must:

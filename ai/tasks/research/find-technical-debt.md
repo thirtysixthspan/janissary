@@ -77,7 +77,7 @@ If you find zero genuine candidates after a good-faith read, that is a valid out
 
 ## Step 4 — Write each entry
 
-Read `ai/shared/specs.md` in full and follow the “Backlog entry format” section at this point.
+Read `ai/guidelines/backlog.md` in full and follow the “Structured entries” section at this point.
 
 ```
 * <one sentence, glanceable>
@@ -91,11 +91,7 @@ Proposal Risk: <N>/10 - <one sentence>
 Proposal: <the detailed plan, with code references an agent can act on>
 ```
 
-The `*` bullet is the entry's identity line — it is what a reader scans, and what other tasks quote when they list, defer, or resolve the item — so it has to stand on its own without the paragraphs beneath it. Those paragraphs belong to it: an entry begins at its `*` bullet and runs through its `Proposal` paragraph, and the next `*` bullet begins the next entry.
-
-Read `ai/shared/documentation.md` in full and follow the “Separate backlog entries with two blank lines” section at this point.
-
-This format is intentionally copied in [`review-pull-request.md`](../feature/review-pull-request.md), which restates it so a task stands alone rather than sending its reader to another file mid-run — a change to the format or to either scale belongs in both. The two differ on purpose in exactly two places: the first labeled paragraph is `Existing Debt` here and `Existing Issue` there, and the severity scale below is reworded there for pull-request review while the risk scale is identical in both.
+The shared shape is [`backlog.md`](../../guidelines/backlog.md)'s; this task owns the template above, the debt severity scale below, and the content of each part. The same structured flavor is written by [`find-react-organization-debt.md`](find-react-organization-debt.md), [`find-bugs.md`](find-bugs.md), [`review-pull-request.md`](../feature/review-pull-request.md), and [`test-pull-request.md`](../feature/test-pull-request.md); they differ in the first label, the severity scale, and what `Proposal` opens with, while the risk scale is identical in all of them.
 
 ### The five parts
 

@@ -18,6 +18,8 @@ The remembered bullet becomes this run's selected or matched entry only when thi
 
 Use `product/backlog/research.md` as the queue. A question is the text of a nonempty top-level `-`, `*`, or `+` bullet under one of its four level-two headings. Compare question text after trimming surrounding whitespace, with case and punctuation significant.
 
+Read `ai/guidelines/backlog.md` in full and follow the “Queue entries” section at this point.
+
 - **With a question.** Research the supplied text. Unless an eligible recognised entry above is matched instead, look for the first exact match in `## ready`. If there is none, look for the first exact match in `## development`. A direct question can run without a match or a backlog file.
 - **Without a question.** Treat whitespace-only input as blank. Unless an eligible recognised entry above is selected instead, research the first question in `## ready`. If that section is empty or missing, or the backlog does not exist, and no recognised entry is eligible, stop with `No ready research questions in product/backlog/research.md. Pass a question or add one under ready.`
 

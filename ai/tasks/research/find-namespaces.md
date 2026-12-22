@@ -117,6 +117,8 @@ Finding zero candidates is a valid outcome. It means the tree is already namespa
 
 ## Step 5 — Write each entry
 
+Read `ai/guidelines/backlog.md` in full and follow the “Single-bullet entries” section at this point.
+
 Match the existing style in `product/backlog/technical-debt.md`: one `*` bullet, one paragraph, imperative and concrete, no IDs and no scores beyond the severity rating. Each bullet must:
 
 - Name the prefix and the exact target directory (`src/<prefix>/`).
