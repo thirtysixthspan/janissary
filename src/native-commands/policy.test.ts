@@ -299,3 +299,22 @@ describe('web rows', () => {
     expect(disabledApplicationCommand('web fetch https://x', settings)?.name).toBe('web fetch');
   });
 });
+
+describe('tts row', () => {
+  it('refuses every typed tts line when the tts row is disabled', () => {
+    const settings = current({ tts: { enabled: false } });
+    expect(disabledApplicationCommand('tts', settings)?.name).toBe('tts');
+    expect(disabledApplicationCommand('tts text hi', settings)).toBeDefined();
+    expect(disabledApplicationCommand('tts file a.txt', settings)).toBeDefined();
+    expect(disabledApplicationCommand('TTS TEXT hi', settings)).toBeDefined();
+  });
+
+  it('allows a typed tts line with its default setting', () => {
+    expect(disabledApplicationCommand('tts text hi', current({}))).toBeUndefined();
+  });
+
+  it('keeps the tts and web rows apart', () => {
+    expect(disabledApplicationCommand('web search x', current({ tts: { enabled: false } }))).toBeUndefined();
+    expect(disabledApplicationCommand('tts text hi', current({ web: { enabled: false } }))).toBeUndefined();
+  });
+});

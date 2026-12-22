@@ -1,0 +1,81 @@
+### tts
+
+Speak text or a UTF-8 text file into a WAV or MP3 file through a configured provider, and print the file's path and duration. With `--play`, the clip is also queued in the audio tab. A local tab runs on the machine running Janissary. A remote tab runs on the remote machine, in that tab's workspace, and never falls back to the local machine. A typed `tts` has no cancellation: it runs until it answers or every provider it tries fails or times out.
+
+**Usage**
+
+`Usage: tts text <text> [--provider <name>] [--model <id>] [--voice-name <name> | --voice-id <id>] [--format wav|mp3] [--output <path>] [--play]`
+
+`Usage: tts file <path> [--provider <name>] [--model <id>] [--voice-name <name> | --voice-id <id>] [--format wav|mp3] [--output <path>] [--play]`
+
+For `tts text`, the text is every word after `tts text` up to the first word that starts with `--`, with each run of whitespace collapsed to one space. Quotes are kept as typed and spoken. For `tts file`, the path is one word, resolved against the workspace, and the file must be UTF-8 text. The flags follow the text or path in any order, each at most once.
+
+- `--provider` names the provider to use and defaults to `auto`. Names are matched case-insensitively.
+- `--model` is the provider's model ID. ElevenLabs defaults to `eleven_multilingual_v2`.
+- `--voice-name` takes every word up to the next word that starts with `--`, and picks the voice whose display name matches exactly, ignoring case.
+- `--voice-id` passes a voice ID to the provider as typed.
+- `--voice-name` and `--voice-id` can't be used together. With neither, ElevenLabs speaks in its George voice.
+- `--format` is `wav` or `mp3`, matched case-insensitively. Without it, the format is `mp3` when `--output` ends in `.mp3` and `wav` otherwise.
+- `--output` names the file to write, inside the workspace, ending in the format's extension. Missing directories are created and an existing file is overwritten.
+- `--play` takes no value. It queues the written clip in the audio tab.
+
+**Output**
+
+A clip that was written prints `Wrote <absolute path> (<seconds> s).`, with the duration to two decimal places and the path on the machine that wrote it. Without `--output`, the file is `.janissary/tts/tts-<YYYYMMDD-HHMMSS>.<format>` under the workspace, stamped in that machine's local time. When that name is taken, `-2`, `-3`, and so on are added before the extension. Clips there are kept across launches and never swept.
+
+An MP3 duration counts the encoder's padding, so it can read up to about 50 ms longer than the speech. Nothing is written when the command fails.
+
+With `--play`, the clip is queued in the audio tab the same way `play <path>` queues one, which opens the tab when it isn't open yet. If playback is refused, the refusal prints on the line after `Wrote …`.
+
+**Errors**
+
+Bare `tts`, and any `tts <word>` whose word is neither `text` nor `file`, print both usage lines and send nothing. Every other malformed `tts text` or `tts file` line prints only that subcommand's usage line and sends nothing. That covers a missing text or path, an unknown or repeated flag, a flag with no value, both voice flags together, a `--format` other than `wav` or `mp3`, a word after `--play`, and a second word after the file path.
+
+`tts file` prints the refusal `file read` would print for the path, such as `Outside the workspace: <path>.`, `File not found: <path>.`, or `Not a text file: <path>.`. A file holding only whitespace prints `TTS: nothing to speak in <path>.`.
+
+`--output` refuses before anything is sent:
+
+- `TTS: --output must name a .<format> file.` when `--format` is given and the path ends in another extension.
+- `TTS: --output must name a .wav or .mp3 file.` when there is no `--format` and the path ends in neither.
+- The refusal `file write` would print for the path, such as `Outside the workspace: <path>.` or `Protected file: <path>.`, so `--output` can't name a file under `.janissary/`.
+
+A filesystem error while writing the clip prints the reason line `file write` prints, naming the typed `--output` or the default file's path under the workspace. Examples are `The disk is full; free some space, then try again: <path>.` and, when `.janissary` is a regular file, `Filesystem error ENOTDIR; check the item and destination, then try again: .janissary/tts/<file>.`.
+
+These lines report a provider that can't be used, and nothing is sent:
+
+- `TTS: no provider configured.` when no provider has a token.
+- `TTS: no configured provider serves <format>.` when no provider with a token serves the format.
+- `TTS: unknown provider "<name>" (available: auto, elevenlabs).` when the name isn't a provider.
+- `TTS: provider "<name>" is not configured.` when the named provider has no token.
+- `TTS: provider "<name>" does not serve <format>.` when the named provider can't produce the format.
+
+A failed attempt prints `TTS failed (<name>): <reason>.`. When several providers are tried and all fail, the output is `TTS: every provider failed.` followed by one `- <name>: <reason>` line per attempt, in order. A reason is one of:
+
+- `timed out after 300 s`, since each attempt may take five minutes.
+- `invalid response`, which also covers a clip that measures zero seconds.
+- The first line of a network error.
+- ElevenLabs' own `<code>: <message>`, or `HTTP <status> <status text>` when it gives none.
+- `no voice named "<name>"` or `voice name "<name>" matches <n> voices; use --voice-id` from `--voice-name`.
+- `invalid voice id "<id>"` for a voice ID of `.` or `..`.
+- `provider failed: <first line>` when a provider plugin breaks.
+- `requires provider API <n>` when a provider expects another provider API version.
+
+On a remote tab, `--play` prints `TTS: --play is not available in a remote tab.` and sends nothing. `Remote connection unavailable.` appears when the tab has no live connection or its workspace is still being prepared. A connection that drops or stops answering prints `The remote connection ended.` or `The remote machine did not answer in time.`. A remote speech request may take ten minutes before it times out. Anything the remote side answers prints unchanged.
+
+**Providers**
+
+ElevenLabs is the only provider, and it serves both `wav` and `mp3`. `auto` uses the first provider, in order, that has a token and serves the format, and falls back to the next one when an attempt fails, printing only the eventual result. An explicit `--provider` uses only that provider and never falls back.
+
+A provider that breaks is disabled until Janissary restarts. The TTS providers are tracked apart from the web providers, so a broken web provider doesn't disable a TTS one. `auto` skips a disabled provider, and an explicit `--provider` naming it prints its stored failure line without sending anything. On a local tab one notification, `TTS provider "<name>" disabled: <reason>.`, appears in the notifications tab, even when a later provider succeeds. A remote tab posts none.
+
+**Tokens**
+
+ElevenLabs reads its key from `elevenlabs-token`. Put the file in the project's `.janissary/` or in `~/.janissary/`; the project's file wins. A file holding only whitespace counts as absent. Token files are read once at startup, so a new file takes effect after a restart.
+
+The speech runs in the Janissary process, which reads the key itself, so the key is never set in a workspaced shell, harness, or agent's environment. A remote tab uses its workspace's tokens, where a token forwarded from the local machine wins over a file on the remote machine.
+
+**Examples**
+
+- `tts text Welcome to Janissary. --voice-name George --play` speaks a sentence in the George voice and plays it.
+- `tts file notes/intro.txt --output narration/intro.mp3` speaks a text file into an MP3 file.
+- `tts text Hi --format mp3 --output clips/hi.wav` is refused with `TTS: --output must name a .mp3 file.`.

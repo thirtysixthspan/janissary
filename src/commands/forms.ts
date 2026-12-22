@@ -36,5 +36,6 @@ export const COMMAND_FORMS: Readonly<Record<string, ApplicationCommandDeclaratio
   monitor: { name: 'monitor', forms: ['monitor'] },
   unmonitor: { name: 'unmonitor', forms: ['unmonitor', 'unmonitor --all'] },
   monitors: { name: 'monitors', forms: ['monitors'] },
+  tts: { name: 'tts', forms: ['tts'] },
   web: { name: 'web', forms: ['web'] },
 };

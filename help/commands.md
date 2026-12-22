@@ -154,6 +154,9 @@
 | `tell reset` | Start a fresh `tell` session, dropping the earlier exchange |
 | `theme` | Set the application UI theme; bare `theme` opens a theme-picker modal |
 | `theme sync` | `theme sync` sets the syntax theme to match the app theme name |
+| `tts` | Speak text or a text file into a WAV or MP3 clip through a configured provider; see `help tts` |
+| `tts file` | `tts file <path>` speaks a UTF-8 text file from the workspace |
+| `tts text` | `tts text <text>` speaks the given text and prints the written file's path and duration |
 | `unmonitor` | Stop a monitor by name or remove one target (`unmonitor <name> <target>`) |
 | `unmonitor --all` | Stop all monitors started from this tab |
 | `video` | `video <path>` opens a video tab, with the same paths and wildcards as `open` |

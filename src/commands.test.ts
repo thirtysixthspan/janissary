@@ -9,6 +9,7 @@ import { parseTabCommand } from './commands/parse-tab.js';
 import { findPriorityConflicts } from './commands/priority.js';
 import { listHelpPages } from './help-pages.js';
 import { resolveCommand } from './resolve.js';
+import { TTS_FILE_USAGE, TTS_TEXT_USAGE } from './tts/command.js';
 import { WEB_FETCH_USAGE } from './web/fetch/command.js';
 import { WEB_SEARCH_USAGE } from './web/search/command.js';
 
@@ -193,6 +194,14 @@ describe('getOutput help pages', () => {
     expect(text).toContain(WEB_FETCH_USAGE);
   });
 
+  it('prints the tts command page with its usage lines', () => {
+    const text = outputText('help tts');
+    expect(text.startsWith('### tts')).toBe(true);
+    expect(text).toContain(TTS_TEXT_USAGE);
+    expect(text).toContain(TTS_FILE_USAGE);
+    expect(outputText('help TTS')).toBe(text);
+  });
+
   it('scopes the file page read notes to file read and leaves glob its own limit', () => {
     const text = outputText('help file');
     expect(text).toContain('For `file read`, `--offset` is the first line to print and defaults to 1, and `--limit` is the number of lines to print and defaults to 2000.');
@@ -299,6 +308,7 @@ describe('getOutput help pages', () => {
       tab: ['tab focus', 'tab move', 'tab pane', 'tab split', 'tab color', 'tab group', 'tab dock', 'tab undock'],
       browser: ['browser open', 'browser goto', 'browser content', 'browser eval', 'browser shot'],
       web: ['web search', 'web fetch'],
+      tts: ['tts text', 'tts file'],
       layout: ['layout window', 'layout sidebar', 'layout split', 'layout reporting', 'layout show'],
       question: ['question ask', 'question approve', 'question choose', 'question pick', 'question batch'],
       commands: ['commands enable', 'commands disable'],
