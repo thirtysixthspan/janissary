@@ -6,6 +6,7 @@ import { completeTtsCommand } from './tts.js';
 import { readCompletionCursor } from './cursor.js';
 import type { CompletionPolicy } from './command-policy.js';
 import { ttsProviderCatalog } from '../tts/providers/catalog.js';
+import { TTS_FORMATS } from '../tts/format.js';
 
 const at = (line: string) => readCompletionCursor(line, line.length);
 
@@ -103,7 +104,8 @@ describe('completeTtsCommand', () => {
   });
 
   it('completes the format values', () => {
-    expect(completeTtsCommand(at('tts text Hi --format '), root)?.matches).toEqual(['mp3', 'wav']);
+    expect(completeTtsCommand(at('tts text Hi --format '), root)?.matches)
+      .toEqual(TTS_FORMATS.toSorted((a, b) => a.localeCompare(b)));
     expect(completeTtsCommand(at('tts text Hi --format m'), root)?.newInput).toBe('tts text Hi --format mp3 ');
   });
 

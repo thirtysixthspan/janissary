@@ -5,10 +5,10 @@ import { ALL_ENABLED_POLICY, type CompletionPolicy } from './command-policy.js';
 import { completePathArgument } from './file-read.js';
 import { completeUnusedFlag } from './web.js';
 import { ttsProviderRegistry } from '../tts/providers/default-registry.js';
+import { TTS_FORMATS } from '../tts/format.js';
 
 const TTS_SUBCOMMANDS = ['text', 'file'];
 const TTS_FLAGS = ['--provider', '--model', '--voice-name', '--voice-id', '--format', '--output', '--play'];
-const FORMAT_VALUES = ['wav', 'mp3'];
 const UNCOMPLETED_VALUE_FLAGS = new Set(['--model', '--voice-id', '--voice-name']);
 
 function availableFlags(preceding: string[]): string[] {
@@ -21,7 +21,7 @@ function availableFlags(preceding: string[]): string[] {
 function completeTtsArgument(cursor: CompletionCursor, root: string | undefined): CompletionResult {
   const previous = cursor.preceding.at(-1) ?? '';
   if (previous === '--provider') return completeWord(cursor, ['auto', ...ttsProviderRegistry.providerNames()]);
-  if (previous === '--format') return completeWord(cursor, FORMAT_VALUES);
+  if (previous === '--format') return completeWord(cursor, TTS_FORMATS);
   if (previous === '--output') return completePathArgument(cursor, root);
   if (UNCOMPLETED_VALUE_FLAGS.has(previous)) return unchanged(cursor);
   return completeUnusedFlag(cursor, availableFlags(cursor.preceding));
