@@ -2,13 +2,14 @@ import { z } from 'zod';
 import { TTS_DEFAULT_PROVIDER } from '../tts/command.js';
 import type { TtsCommand } from '../tts/command.js';
 import { TTS_FORMATS } from '../tts/format.js';
+import { TTS_STARTUP_SENTENCE } from './instructions.js';
 import { givenString, hasAnyField } from './tool-args.js';
 
 export const TTS_TOOL = 'tts';
 
 export const TTS_DESCRIPTION = [
-  "Speak text into a WAV or MP3 file in your workspace with action text (the text to speak) or file (a UTF-8 text file in your workspace to read aloud); it answers with the written file's path and duration.",
-  'It never plays audio and has no play field.',
+  TTS_STARTUP_SENTENCE,
+  'Action `file` reads a UTF-8 text file in your workspace aloud, and the tool has no play field.',
   'text example: {"action":"text","text":"Welcome to the demo.","format":"mp3","output":"narration/intro.mp3"}',
 ].join('\n');
 

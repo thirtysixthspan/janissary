@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { TTS_DEFAULT_PROVIDER } from '../tts/command.js';
 import { TTS_FORMATS } from '../tts/format.js';
+import { TTS_STARTUP_SENTENCE } from './instructions.js';
 import {
   TTS_DESCRIPTION,
   TTS_PATH_REQUIRED,
@@ -30,10 +31,16 @@ describe('tts tool name and description', () => {
     expect(TTS_TOOL).toBe('tts');
   });
 
-  it('has three description lines ending with one worked text call', () => {
+  it('has three description lines opening with the tts startup sentence and ending with one worked text call', () => {
     const lines = TTS_DESCRIPTION.split('\n');
     expect(lines).toHaveLength(3);
+    expect(lines[0]).toBe(TTS_STARTUP_SENTENCE);
     expect(lines[2]).toBe(WORKED_CALL);
+  });
+
+  it('says action file reads a UTF-8 text file in the workspace and that there is no play field', () => {
+    expect(TTS_DESCRIPTION).toContain('UTF-8 text file in your workspace');
+    expect(TTS_DESCRIPTION).toContain('no play field');
   });
 
   it('says the tool writes a WAV or MP3 file, answers with the path and duration, and never plays audio', () => {
