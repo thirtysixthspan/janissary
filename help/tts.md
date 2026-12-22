@@ -21,7 +21,9 @@ For `tts text`, the text is every word after `tts text` up to the first word tha
 
 **Output**
 
-A clip that was written prints `Wrote <absolute path> (<seconds> s).`, with the duration to two decimal places and the path on the machine that wrote it. Without `--output`, the file is `.janissary/tts/tts-<YYYYMMDD-HHMMSS>.<format>` under the workspace, stamped in that machine's local time. When that name is taken, `-2`, `-3`, and so on are added before the extension. Clips there are kept across launches and never swept.
+A clip that was written prints `Wrote <absolute path> (<seconds> s).`, with the duration to two decimal places and the path on the machine that wrote it. Without `--output`, the file is `.janissary/tts/tts-<YYYYMMDD-HHMMSS>.<format>` under the workspace, stamped in that machine's local time. When that name is taken, `-2`, `-3`, and so on are added before the extension. Clips under the project's own `.janissary/tts/` are kept across launches and never swept.
+
+A workspaced tab's workspace is its clone, so it writes the default clip and every `--output` inside that clone, and the clips go with it. On this machine, the clone is removed when the last tab using it closes, and any clone still there is cleared at the next launch. A remote workspaced tab's clips go when the remote machine removes its clone at the end of the ssh session. Copy a clip out of the clone before then to keep it.
 
 An MP3 duration counts the encoder's padding, so it can read up to about 50 ms longer than the speech. Nothing is written when the command fails.
 
