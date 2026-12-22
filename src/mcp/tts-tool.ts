@@ -52,7 +52,7 @@ export const ttsInputSchema = z.strictObject({
     'wav or mp3. When omitted, inferred from output, otherwise wav.',
   ),
   output: z.string().min(1).optional().describe(
-    "A workspace-relative file path ending in the format's extension. Defaults to a new file under .janissary/tts/.",
+    "A workspace-relative file path ending in the format's extension. Defaults to a new file under audio/.",
   ),
 }).refine(
   (args) => args.action === 'text' ? !hasAnyField(args, FILE_ONLY_FIELDS) : !hasAnyField(args, TEXT_ONLY_FIELDS),

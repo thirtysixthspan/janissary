@@ -21,7 +21,7 @@ For `tts text`, the text is every word after `tts text` up to the first word tha
 
 **Output**
 
-A clip that was written prints `Wrote <absolute path> (<seconds> s).`, with the duration to two decimal places and the path on the machine that wrote it. Without `--output`, the file is `.janissary/tts/tts-<YYYYMMDD-HHMMSS>.<format>` under the workspace, stamped in that machine's local time. When that name is taken, `-2`, `-3`, and so on are added before the extension. Clips under the project's own `.janissary/tts/` are kept across launches and never swept.
+A clip that was written prints `Wrote <absolute path> (<seconds> s).`, with the duration to two decimal places and the path on the machine that wrote it. Without `--output`, the file is `audio/tts-<YYYYMMDD-HHMMSS>.<format>` under the workspace, stamped in that machine's local time, and the `audio` directory is created when it doesn't exist. When that name is taken, `-2`, `-3`, and so on are added before the extension. Clips already under the project's own `.janissary/tts/` are kept across launches and never swept.
 
 A workspaced tab's workspace is its clone, so it writes the default clip and every `--output` inside that clone, and the clips go with it. On this machine, the clone is removed when the last tab using it closes, and any clone still there is cleared at the next launch. A remote workspaced tab's clips go when the remote machine removes its clone at the end of the ssh session. Copy a clip out of the clone before then to keep it.
 
@@ -41,7 +41,7 @@ Bare `tts`, and any `tts <word>` whose word is neither `text` nor `file`, print 
 - `TTS: --output must name a .wav or .mp3 file.` when there is no `--format` and the path ends in neither.
 - The refusal `file write` would print for the path, such as `Outside the workspace: <path>.` or `Protected file: <path>.`, so `--output` can't name a file under `.janissary/`.
 
-A filesystem error while writing the clip prints the reason line `file write` prints, naming the typed `--output` or the default file's path under the workspace. Examples are `The disk is full; free some space, then try again: <path>.` and, when `.janissary` is a regular file, `Filesystem error ENOTDIR; check the item and destination, then try again: .janissary/tts/<file>.`.
+A filesystem error while writing the clip prints the reason line `file write` prints, naming the typed `--output` or the default file's path under the workspace. Examples are `The disk is full; free some space, then try again: <path>.` and, when `audio` is a regular file, `The destination already exists; choose overwrite or another name: audio/<file>.`.
 
 These lines report a provider that can't be used, and nothing is sent:
 

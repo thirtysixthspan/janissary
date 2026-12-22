@@ -5,7 +5,7 @@ import { resolveMutationTarget } from '../file-write/target.js';
 import type { TtsCommand } from './command.js';
 import type { TtsFormat } from './format.js';
 
-export const TTS_OUTPUT_DIRECTORY = path.join('.janissary', 'tts');
+export const TTS_OUTPUT_DIRECTORY = 'audio';
 
 type OutputOptions = Pick<TtsCommand, 'format' | 'output'>;
 
