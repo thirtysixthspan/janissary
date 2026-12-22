@@ -11,13 +11,14 @@ type Properties = TabItemActions & {
   endControl?: React.ReactNode;
   onReorder?: (from: number, to: number) => void;
   crossStripDrop?: CrossStripDrop;
+  onOpenParent?: () => void;
   className?: string;
 };
 
 export function TabStrip({
   tabs, activeTab, onSelect, onClose, onRename, tabNameMaxLength, activeTabNameMaxLength,
   onFocusCommandBar, onFocusEditor, windowFocused, dirtyTabs, startControl, endControl,
-  onReorder, crossStripDrop, className,
+  onReorder, crossStripDrop, onOpenParent, className,
 }: Properties) {
   const reorder = useTabReorder(tabs, onReorder, crossStripDrop);
   return (
@@ -41,6 +42,7 @@ export function TabStrip({
           activeTabNameMaxLength={activeTabNameMaxLength}
           onFocusCommandBar={onFocusCommandBar}
           onFocusEditor={onFocusEditor}
+          onOpenParent={index === activeTab ? onOpenParent : undefined}
           windowFocused={windowFocused}
           dirtyTabs={dirtyTabs}
           dragTransform={reorder.transformFor(index)}

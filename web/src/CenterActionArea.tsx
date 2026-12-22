@@ -41,6 +41,7 @@ export function CenterActionArea({
     if (!current) return null;
     const rootEntries = rootEntriesInPane(entries, pane);
     const localActive = rootEntries.indexOf(rootEntryOf(current, entries));
+    const activeRoot = localActive === -1 ? undefined : rootEntries[localActive];
     const slotTargetIndex = (slotIndex: number): number =>
       slotDisplayedEntry(rootEntries[slotIndex], entries, pane, current).index;
     return (
@@ -51,8 +52,12 @@ export function CenterActionArea({
           activeTab={localActive}
           onSelect={(index) => client.send({
             method: 'setActiveTab',
-            params: { index: index === localActive ? rootEntries[index].index : slotTargetIndex(index) },
+            params: { index: slotTargetIndex(index) },
           })}
+          onOpenParent={activeRoot !== undefined && activeRoot !== current ? () => client.send({
+            method: 'setActiveTab',
+            params: { index: activeRoot.index },
+          }) : undefined}
           onClose={(index) => closeTab(slotTargetIndex(index))}
           onRename={(index, title) => client.renameTab(slotTargetIndex(index), title)}
           onReorder={(from, to) => client.send({
