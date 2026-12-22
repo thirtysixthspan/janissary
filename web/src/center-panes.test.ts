@@ -127,6 +127,43 @@ describe('slotTabsInPane', () => {
     expect(slotTabsInPane(entries, 'left', entries[1])[0].busy).toBe(false);
   });
 
+  it('blinks a displayed idle root slot while its child is busy', () => {
+    const entries = paneEntries();
+    const slots = slotTabsInPane(entries, 'left', entries[0]);
+    expect(slots[0].label).toBe('root-left');
+    expect(slots[0].busy).toBe(true);
+    expect(slots[0].dotColor).toBe('#root-dot');
+    expect(entries[0].tab.busy).toBe(false);
+  });
+
+  it('blinks an idle root slot while only its grandchild is busy', () => {
+    const entries = paneEntries();
+    entries[1] = makeEntry('child-left', 1, { tabIdentity: 'id-child-left', parentIdentity: 'id-root-left' });
+    entries[2] = makeEntry('grandchild-left', 2, {
+      tabIdentity: 'id-grandchild-left', parentIdentity: 'id-child-left', busy: true,
+    });
+    expect(slotTabsInPane(entries, 'left', entries[0])[0].busy).toBe(true);
+    expect(slotTabsInPane(entries, 'left', entries[3])[0].busy).toBe(true);
+  });
+
+  it('blinks a slot labelled by an idle child while that child has a busy descendant', () => {
+    const entries = paneEntries();
+    entries[1] = makeEntry('child-left', 1, { tabIdentity: 'id-child-left', parentIdentity: 'id-root-left' });
+    entries[2] = makeEntry('grandchild-left', 2, {
+      tabIdentity: 'id-grandchild-left', parentIdentity: 'id-child-left', busy: true,
+    });
+    const slots = slotTabsInPane(entries, 'left', entries[1]);
+    expect(slots[0].label).toBe('child-left');
+    expect(slots[0].busy).toBe(true);
+  });
+
+  it('keeps a root slot idle when its only busy child is not a center entry', () => {
+    const entries = paneEntries().filter((entry) => entry.tab.label !== 'child-left');
+    const slots = slotTabsInPane(entries, 'left', entries[0]);
+    expect(slots[0].busy).toBe(false);
+    expect(slots[0]).toBe(entries[0].tab);
+  });
+
   it('shows the displayed child display alias on its root slot', () => {
     const entries = paneEntries();
     entries[1] = makeEntry('child-left', 1, {
@@ -137,8 +174,9 @@ describe('slotTabsInPane', () => {
     expect(slots[0].title).toBe('Child Alias');
   });
 
-  it('keeps the root slot tab unchanged while the root itself is displayed', () => {
+  it('keeps the root slot tab unchanged while the root itself is displayed and its branch is idle', () => {
     const entries = paneEntries();
+    entries[1] = makeEntry('child-left', 1, { tabIdentity: 'id-child-left', parentIdentity: 'id-root-left' });
     const slots = slotTabsInPane(entries, 'left', entries[0]);
     expect(slots[0]).toBe(entries[0].tab);
     expect(slots.map((slot) => slot.label)).toEqual(['root-left', 'shell-left']);
@@ -202,6 +240,7 @@ describe('slotTabsInPane', () => {
     entries[0] = makeEntry('root-left', 0, {
       tabIdentity: 'id-root-left', displayedDescendantIdentity: 'id-child-left',
     });
+    entries[1] = makeEntry('child-left', 1, { tabIdentity: 'id-child-left', parentIdentity: 'id-root-left' });
     const slots = slotTabsInPane(entries, 'left', entries[0]);
     expect(slots.map((slot) => slot.label)).toEqual(['root-left', 'shell-left']);
     expect(slots[0]).toBe(entries[0].tab);
