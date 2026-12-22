@@ -110,7 +110,7 @@ A match under `## ready`, `## development`, or `## deferred` receives only missi
 
 ### The entry format
 
-Read `ai/guidelines/backlog.md` in full and follow the “Structured entries” section at this point. No extra parts beyond these five, and no scores beyond the three the template names:
+Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point. No extra parts beyond these five, and no scores beyond the three the template names:
 
 ```
 * <one sentence, glanceable>

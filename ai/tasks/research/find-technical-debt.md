@@ -77,7 +77,7 @@ If you find zero genuine candidates after a good-faith read, that is a valid out
 
 ## Step 4 — Write each entry
 
-Read `ai/guidelines/backlog.md` in full and follow the “Structured entries” section at this point.
+Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point.
 
 ```
 * <one sentence, glanceable>
