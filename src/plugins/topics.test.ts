@@ -860,6 +860,29 @@ describe('the commands topic source', () => {
       .toMatchObject({ agentAccess: false, effectiveAgentAccess: false });
   });
 
+  it('refuses agent access for the parentless tts row without calling edit', async () => {
+    const { managers, settings } = commandsFixture();
+    const edit = vi.spyOn(settings, 'edit');
+
+    const result = runTopicAction(managers, {
+      topic: 'commands', action: 'set', name: 'tts', setting: 'agentAccess', value: false,
+    });
+
+    await expect(result).resolves.toBe('Not a native ACP command: tts.');
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it('changes agent access on the native tts text row', async () => {
+    const { managers } = commandsFixture();
+
+    await expect(runTopicAction(managers, {
+      topic: 'commands', action: 'set', name: 'tts text', setting: 'agentAccess', value: false,
+    })).resolves.toBeUndefined();
+
+    expect(snapshotOf(managers).commands.find(({ name }) => name === 'tts text'))
+      .toMatchObject({ agentAccess: false, effectiveAgentAccess: false });
+  });
+
   it('gives a disabled plugin the empty slice and resolved no-ops without touching the manager', async () => {
     const { managers, settings } = commandsFixture();
     const refresh = vi.spyOn(settings, 'refresh');
