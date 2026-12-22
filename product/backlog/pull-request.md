@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Keep the visible Claude request in its badge identity when the heading is clipped.
-
-Existing Issue: The Claude identity falls back to the generic confirmation question and choices when the request heading is absent, even when the requested command or path remains visible above the question. Severity: 5/10
-
-Existing Risk: 5/10 - A different command can inherit the cleared badge of the preceding request and wait without an escalation.
-
-Proposal Risk: 2/10 - A capture can still clip every line that identifies the request.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2669 "keep visible Claude request details when the prompt heading is absent". In `src/harness/claude-permission-gate.ts`, use the live prompt boundaries to retain visible request rows above the confirmation question, including when the heading scrolls off. Keep transcript and task-list redraws out of the comparison. In `src/harness/busy-status.test.ts`, cover a post-delivery replacement with a different visible command beneath a clipped heading and the same menu choices. Also cover an unchanged request whose heading goes out of view.
-
-
 * Anchor Codex badge identity to the recognized permission overlay.
 
 Existing Issue: The Codex identity selects the last title-like line above the choices, so request body text that resembles another overlay title can hide request details higher in the same overlay. Severity: 4/10

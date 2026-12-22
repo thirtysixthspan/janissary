@@ -1137,6 +1137,42 @@ describe('busyStatusHandler idle escalation', () => {
     }
   });
 
+  const clippedClaudePrompt = (file: string) => [
+    '  cat ' + file, '  Print the ' + file + ' file', '', GATE, '', 'Esc to cancel',
+  ].join('\n');
+
+  const claudeHeadingCases: Array<[string, string, string, string, boolean]> = [
+    ['a different command beneath a clipped heading', clippedClaudePrompt('first.txt'), clippedClaudePrompt('first.txt'), clippedClaudePrompt('second.txt'), true],
+    ['an unchanged request whose heading goes out of view', 'Bash command\n' + clippedClaudePrompt('first.txt'), clippedClaudePrompt('first.txt'), clippedClaudePrompt('first.txt'), false],
+    ['changing transcript rows above the question', '● Ran one\n  ⎿  one\n' + GATE, '● Ran two\n  ⎿  two\n' + GATE, '● Ran three\n  ⎿  three\n' + GATE, false],
+  ];
+
+  it.each(claudeHeadingCases)('claude compares %s after delivered input', async (_name, before, redraw, after, badges) => {
+    const { managers, harness, handler, child, input } = delegation();
+    handler(capture(before));
+    expect(harness.hasUnread).toBe(true);
+    managers.tab.clearUnread(harness.label);
+    expectQuiet(harness);
+
+    const { service, caller } = launch(managers, harness, child);
+    const signal = new AbortController();
+    const asked = askCaller(managers, service, identity(child), { tab: child.label, kind: 'ask', question: 'Which port?' }, signal.signal);
+    try {
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, '\r');
+      expect(service.isOutstanding(caller.incarnation)).toBe(false);
+      handler(capture(redraw));
+      expectQuiet(harness);
+
+      handler(capture(after));
+      expect(Boolean(harness.hasUnread)).toBe(badges);
+      expect(harness.runtime?.idleEscalation !== undefined).toBe(badges);
+    } finally {
+      signal.abort();
+      await asked;
+    }
+  });
+
   it.each([true, false])('keeps a continuing gate badge and deadline tied to whether it was read (%s)', async (read) => {
     const { managers, harness, handler, child, input, messages } = delegation();
     const gate = capture(GATE);

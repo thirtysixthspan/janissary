@@ -48,6 +48,8 @@ export function claudePermissionPromptIdentity(text: string): string {
   const question = beforeMenu.findLastIndex((line, index) => index > boundary && line.endsWith('?'));
   const header = beforeMenu.findLastIndex((line, index) => index > boundary
     && /^(?:Bash command|Tool use|Fetch|Read file|Edit file|Write file)(?:$| · )/u.test(line));
-  const start = header === -1 ? (question === -1 ? yesIndex : question) : header;
+  const requestTop = boundary === -1 || /^─+$/u.test(lines[boundary]) ? boundary + 1 : undefined;
+  const fallback = question === -1 ? yesIndex : question;
+  const start = header === -1 ? (requestTop ?? fallback) : header + 1;
   return lines.slice(start, noIndex + 1).filter(Boolean).join('\n');
 }
