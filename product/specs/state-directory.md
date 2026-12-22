@@ -8,7 +8,7 @@ Concurrent `janus` processes are only safe when targeting distinct directories. 
 
 System schedules are durable project data at `.janissary/system-schedules.json`; runscripts live at `.janissary/scripts/`. Neither path is part of the per-run clear registry, so schedule data and scripts survive startup cleanup. The project-owned schedule list loads after local shell preparation, recovers missed entries before the scheduler starts, and is independent of tab lifetime. When saving schedules in a Git project, Janissary honors existing ignore rules or adds narrow entries to that repository's local exclude file. It never rewrites the project's `.gitignore`, and refuses to save when either target is already tracked.
 
-Generated speech clips under the project's own `.janissary/tts/` (see [[tts]]) are durable project data too. They are not part of the per-run clear registry, are kept across launches, and are never swept by age, neither at launch nor by a remote host's sweep. A workspaced tab writes its clips inside its clone instead, so they are removed with that clone (see [[workspaced-agent]]).
+Generated speech clips default to `audio/` in the workspace (see [[tts]]) and are ordinary workspace files, not state-directory data. Clips already written under the project's own `.janissary/tts/` are durable project data: they are not part of the per-run clear registry, are kept across launches, and are never swept by age, neither at launch nor by a remote host's sweep. A workspaced tab writes its clips inside its clone instead, so they are removed with that clone (see [[workspaced-agent]]).
 
 ### Hosts files
 

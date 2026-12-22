@@ -87,11 +87,11 @@ function file(relative: string): TtsCommand {
 }
 
 function defaultFile(name = DEFAULT_NAME): string {
-  return path.join(root, '.janissary', 'tts', name);
+  return path.join(root, 'audio', name);
 }
 
 function defaultDirectory(): string {
-  return path.join(root, '.janissary');
+  return path.join(root, 'audio');
 }
 
 describe('runTts success', () => {
@@ -367,8 +367,8 @@ describe('runTts write-time confinement', () => {
     expect(readdirSync(root)).toStrictEqual(['link']);
   });
 
-  it('refuses a default target whose .janissary/tts became an outside symlink during the call', async () => {
-    const directory = path.join(root, '.janissary', 'tts');
+  it('refuses a default target whose audio became an outside symlink during the call', async () => {
+    const directory = path.join(root, 'audio');
     mkdirSync(directory, { recursive: true });
     const provider = fakeProvider('first', async () => {
       rmSync(directory, { recursive: true });
@@ -380,15 +380,15 @@ describe('runTts write-time confinement', () => {
 
     expect(outcome).toStrictEqual({
       kind: 'failure',
-      text: `Outside the workspace: ${path.join('.janissary', 'tts', DEFAULT_NAME)}.`,
+      text: `Outside the workspace: ${path.join('audio', DEFAULT_NAME)}.`,
     });
     expect(readdirSync(outside)).toStrictEqual([]);
-    expect(readdirSync(path.join(root, '.janissary'))).toStrictEqual(['tts']);
+    expect(readdirSync(root)).toStrictEqual(['audio']);
   });
 });
 
 describe('runTts write failures', () => {
-  it('resolves a failure when the default target\'s .janissary is a regular file', async () => {
+  it('resolves a failure when the default target\'s audio is a regular file', async () => {
     writeFileSync(defaultDirectory(), '');
     const provider = fakeProvider('first');
 
@@ -397,7 +397,7 @@ describe('runTts write failures', () => {
     expect(provider.synthesize).toHaveBeenCalledOnce();
     expect(outcome).toStrictEqual({
       kind: 'failure',
-      text: `Filesystem error ENOTDIR; check the item and destination, then try again: ${path.join('.janissary', 'tts', DEFAULT_NAME)}.`,
+      text: `The destination already exists; choose overwrite or another name: ${path.join('audio', DEFAULT_NAME)}.`,
     });
   });
 });

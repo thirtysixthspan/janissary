@@ -105,39 +105,39 @@ describe('resolveTtsOutput', () => {
 });
 
 describe('defaultTtsOutput', () => {
-  it('names a local-time stamped wav file under the tts directory', () => {
-    expect(defaultTtsOutput(root, 'wav', NOW)).toBe(path.join(root, '.janissary', 'tts', 'tts-20261221-143005.wav'));
+  it('names a local-time stamped wav file under the audio directory', () => {
+    expect(defaultTtsOutput(root, 'wav', NOW)).toBe(path.join(root, 'audio', 'tts-20261221-143005.wav'));
   });
 
-  it('names a local-time stamped mp3 file under the tts directory', () => {
-    expect(defaultTtsOutput(root, 'mp3', NOW)).toBe(path.join(root, '.janissary', 'tts', 'tts-20261221-143005.mp3'));
+  it('names a local-time stamped mp3 file under the audio directory', () => {
+    expect(defaultTtsOutput(root, 'mp3', NOW)).toBe(path.join(root, 'audio', 'tts-20261221-143005.mp3'));
   });
 
   it('zero-pads every stamp field', () => {
     const early = new Date(2027, 0, 2, 3, 4, 5);
-    expect(defaultTtsOutput(root, 'wav', early)).toBe(path.join(root, '.janissary', 'tts', 'tts-20270102-030405.wav'));
+    expect(defaultTtsOutput(root, 'wav', early)).toBe(path.join(root, 'audio', 'tts-20270102-030405.wav'));
   });
 
   it('inserts -2 and then -3 before the extension while the name is taken', () => {
-    seed('.janissary/tts/tts-20261221-143005.wav');
-    expect(defaultTtsOutput(root, 'wav', NOW)).toBe(path.join(root, '.janissary', 'tts', 'tts-20261221-143005-2.wav'));
-    seed('.janissary/tts/tts-20261221-143005-2.wav');
-    expect(defaultTtsOutput(root, 'wav', NOW)).toBe(path.join(root, '.janissary', 'tts', 'tts-20261221-143005-3.wav'));
+    seed('audio/tts-20261221-143005.wav');
+    expect(defaultTtsOutput(root, 'wav', NOW)).toBe(path.join(root, 'audio', 'tts-20261221-143005-2.wav'));
+    seed('audio/tts-20261221-143005-2.wav');
+    expect(defaultTtsOutput(root, 'wav', NOW)).toBe(path.join(root, 'audio', 'tts-20261221-143005-3.wav'));
   });
 
   it('counts only names of the same format as taken', () => {
-    seed('.janissary/tts/tts-20261221-143005.mp3');
-    expect(defaultTtsOutput(root, 'wav', NOW)).toBe(path.join(root, '.janissary', 'tts', 'tts-20261221-143005.wav'));
+    seed('audio/tts-20261221-143005.mp3');
+    expect(defaultTtsOutput(root, 'wav', NOW)).toBe(path.join(root, 'audio', 'tts-20261221-143005.wav'));
   });
 
   it('creates no directory', () => {
     defaultTtsOutput(root, 'wav', NOW);
-    expect(existsSync(path.join(root, '.janissary'))).toBe(false);
+    expect(existsSync(path.join(root, 'audio'))).toBe(false);
   });
 });
 
 describe('TTS_OUTPUT_DIRECTORY', () => {
-  it('is the tts directory under the Janissary state directory', () => {
-    expect(TTS_OUTPUT_DIRECTORY).toBe(path.join('.janissary', 'tts'));
+  it('is the audio directory at the workspace root', () => {
+    expect(TTS_OUTPUT_DIRECTORY).toBe('audio');
   });
 });

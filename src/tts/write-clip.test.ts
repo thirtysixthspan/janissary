@@ -82,12 +82,11 @@ describe('writeTtsClip', () => {
     expect(readdirSync(outside)).toStrictEqual([]);
   });
 
-  it('refuses a default target whose .janissary/tts is a symlink to an outside directory', () => {
-    mkdirSync(path.join(root, '.janissary'));
-    symlinkSync(outside, path.join(root, '.janissary', 'tts'));
+  it('refuses a default target whose audio is a symlink to an outside directory', () => {
+    symlinkSync(outside, path.join(root, 'audio'));
 
     expect(writeTtsClip(root, command(), 'wav', NOW, BYTES)).toStrictEqual({
-      error: `Outside the workspace: ${path.join('.janissary', 'tts', DEFAULT_NAME)}.`,
+      error: `Outside the workspace: ${path.join('audio', DEFAULT_NAME)}.`,
     });
     expect(readdirSync(outside)).toStrictEqual([]);
   });
@@ -103,34 +102,34 @@ describe('writeTtsClip', () => {
     expect(atomicWriteFile).not.toHaveBeenCalled();
   });
 
-  it('refuses a default target whose .janissary/tts is swapped for an outside symlink while it is created', () => {
-    mkdirSync(path.join(root, '.janissary', 'tts'), { recursive: true });
-    swapForOutsideLinkOnMkdir(path.join(root, '.janissary', 'tts'));
+  it('refuses a default target whose audio is swapped for an outside symlink while it is created', () => {
+    mkdirSync(path.join(root, 'audio'), { recursive: true });
+    swapForOutsideLinkOnMkdir(path.join(root, 'audio'));
 
     expect(writeTtsClip(root, command(), 'wav', NOW, BYTES)).toStrictEqual({
-      error: `Outside the workspace: ${path.join('.janissary', 'tts', DEFAULT_NAME)}.`,
+      error: `Outside the workspace: ${path.join('audio', DEFAULT_NAME)}.`,
     });
     expect(readdirSync(outside)).toStrictEqual([]);
     expect(atomicWriteFile).not.toHaveBeenCalled();
   });
 
-  it('creates .janissary/tts for the default target and writes the clip there', () => {
-    expect(existsSync(path.join(root, '.janissary'))).toBe(false);
+  it('creates audio for the default target and writes the clip there', () => {
+    expect(existsSync(path.join(root, 'audio'))).toBe(false);
 
     const written = writeTtsClip(root, command(), 'wav', NOW, BYTES);
 
-    const file = path.join(root, '.janissary', 'tts', DEFAULT_NAME);
+    const file = path.join(root, 'audio', DEFAULT_NAME);
     expect(written).toStrictEqual({ path: file });
     expect(readFileSync(file)).toStrictEqual(Buffer.from(BYTES));
   });
 
-  it('returns a failure line when the default target\'s .janissary is a regular file', () => {
-    writeFileSync(path.join(root, '.janissary'), '');
+  it('returns a failure line when the default target\'s audio is a regular file', () => {
+    writeFileSync(path.join(root, 'audio'), '');
 
     expect(writeTtsClip(root, command(), 'wav', NOW, BYTES)).toStrictEqual({
-      error: `Filesystem error ENOTDIR; check the item and destination, then try again: ${path.join('.janissary', 'tts', DEFAULT_NAME)}.`,
+      error: `The destination already exists; choose overwrite or another name: ${path.join('audio', DEFAULT_NAME)}.`,
     });
-    expect(statSync(path.join(root, '.janissary')).isFile()).toBe(true);
+    expect(statSync(path.join(root, 'audio')).isFile()).toBe(true);
   });
 
   it('returns a failure line naming the typed --output when the clip write fails', () => {
