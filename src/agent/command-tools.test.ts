@@ -110,6 +110,19 @@ describe('agent command tools', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
+  it('refuses tts lines with or without the tts grant, before dispatch', async () => {
+    const dispatch = vi.fn(async () => ({ dispatched: true, output: 'spoke' }));
+    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+
+    for (const grants of [['tts'], []]) {
+      for (const command of ['tts text hi', 'tts file a.txt', 'tts', '/tts text hi', 'TTS text hi']) {
+        await expect(runGrantedAgentCommand(command, { ...snapshot, grants }, managers, invocation('w')))
+          .resolves.toBe(`Agent: command not permitted: ${command}.`);
+      }
+    }
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['granted', ['file']],
     ['ungranted', []],

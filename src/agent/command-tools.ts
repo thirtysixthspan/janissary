@@ -6,6 +6,7 @@ import { isFileMutationCommandLine } from '../file-write/command.js';
 import { isFileGlobCommandLine } from '../file-glob/command.js';
 import { isFileGrepCommandLine } from '../file-grep/command.js';
 import { isWebCommandLine } from '../web/command-line.js';
+import { isTtsCommandLine } from '../tts/command.js';
 import { isSubagentCommandLine } from '../subagent/primer.js';
 
 export function agentPrimer(snapshot: AgentSnapshot): string {
@@ -27,7 +28,7 @@ export async function runGrantedAgentCommand(
 ): Promise<string> {
   const input = command.trim().replace(/^\//, '');
   if (isSubagentCommandLine(input) || isFileMutationCommandLine(input) || isFileGlobCommandLine(input)
-    || isFileGrepCommandLine(input) || isWebCommandLine(input)) {
+    || isFileGrepCommandLine(input) || isWebCommandLine(input) || isTtsCommandLine(input)) {
     return `Agent: command not permitted: ${command}.`;
   }
   const entry = commands.find((candidate) => candidate.match(input));

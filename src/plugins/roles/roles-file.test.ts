@@ -90,7 +90,7 @@ describe('reading the roles in effect', () => {
         'browser goto', 'browser content', 'browser eval', 'question ask', 'question approve', 'question choose', 'question pick', 'question batch', 'file read',
         'file glob', 'file grep', 'file write', 'file edit', 'file patch',
         'file list', 'file stat', 'file exists', 'file head', 'file tail',
-        'web search', 'web fetch',
+        'web search', 'web fetch', 'tts text', 'tts file',
         'roles list', 'subagent', 'memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list', 'notify',
       ],
     });
@@ -100,14 +100,16 @@ describe('reading the roles in effect', () => {
       commands: ['tab'],
     });
     expect(file['ask'].commands).toHaveLength(24);
-    expect(file['tell'].commands).toHaveLength(34);
+    expect(file['tell'].commands).toHaveLength(36);
     expect(file['tell'].commands).toEqual(NATIVE_ACP_COMMANDS.filter((command) => command !== 'tab' && command !== 'memory export'));
     expect(file['tell'].commands).not.toContain('tab');
     expect(file['tell'].commands).not.toContain('memory export');
     expect(file['ask'].commands).not.toContain('memory export');
+    expect(file['ask'].commands).not.toContain('tts text');
+    expect(file['ask'].commands).not.toContain('tts file');
     expect(file['tell'].commands.filter((command) => command === 'subagent')).toHaveLength(1);
     expect(file['tell'].commands.at(-1)).toBe('notify');
-    expect(NATIVE_ACP_COMMANDS).toHaveLength(36);
+    expect(NATIVE_ACP_COMMANDS).toHaveLength(38);
     expect(NATIVE_ACP_COMMANDS).toContain('memory export');
     expect(NATIVE_ACP_COMMANDS).toContain('question batch');
     expect(file['ask'].commands).toContain('question batch');
@@ -130,7 +132,7 @@ describe('reading the roles in effect', () => {
     expect(read.roles).toEqual(DEFAULT_ROLES);
     expect(read.roles.find((role) => role.name === 'ask')?.commands).toHaveLength(24);
     const tell = read.roles.find((role) => role.name === 'tell')?.commands;
-    expect(tell).toHaveLength(34);
+    expect(tell).toHaveLength(36);
     expect(tell).toContain('subagent');
     expect(tell).toContain('notify');
     expect(existsSync(homeFile(home))).toBe(false);
@@ -202,6 +204,8 @@ describe('reading the roles in effect', () => {
     expect(read.roles[1]?.commands).not.toContain('web search');
     expect(read.roles[0]?.commands).not.toContain('web fetch');
     expect(read.roles[1]?.commands).not.toContain('web fetch');
+    expect(read.roles[0]?.commands).not.toContain('tts text');
+    expect(read.roles[1]?.commands).not.toContain('tts text');
     expect(readFileSync(homeFile(home), 'utf8')).toBe(before);
   });
 

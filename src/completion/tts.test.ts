@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { completeTtsCommand } from './tts.js';
 import { readCompletionCursor } from './cursor.js';
-import type { CompletionPolicy } from './command-policy.js';
+import { completionPolicy, type CompletionPolicy } from './command-policy.js';
+import { listApplicationCommands } from '../application-commands.js';
 import { ttsProviderCatalog } from '../tts/providers/catalog.js';
 import { TTS_FORMATS } from '../tts/format.js';
 
@@ -60,6 +61,23 @@ describe('completeTtsCommand', () => {
     expectNothing('tts file a.txt -', policy);
     expectNothing('tts file no', policy);
     expect(completeTtsCommand(at('tts text Hi -'), root, policy)?.matches).toEqual(ALL_FLAGS);
+  });
+
+  it('hides a disabled tts text row\'s subcommand and arguments with the real command rows', () => {
+    const rows = listApplicationCommands();
+    expect(rows.find((row) => row.name === 'tts text')).toMatchObject({ kind: 'native', parent: 'tts' });
+    const commands = rows.map((row) => ({
+      ...row,
+      enabled: true,
+      agentAccess: true,
+      effectiveEnabled: row.name !== 'tts text',
+      effectiveAgentAccess: row.name !== 'tts text',
+    }));
+    const policy = completionPolicy({ commands, source: 'default', path: '' });
+
+    expect(completeTtsCommand(at('tts '), undefined, policy)?.matches).toEqual(['file']);
+    expectNothingAt('tts text Hi -', undefined, policy);
+    expect(completeTtsCommand(at('tts file a.txt -'), undefined, policy)?.matches).toEqual(ALL_FLAGS);
   });
 
   it('offers every flag after the text or the path', () => {

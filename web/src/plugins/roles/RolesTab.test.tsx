@@ -170,7 +170,7 @@ describe('RolesTab', () => {
     });
     renderTab(payload);
 
-    expect(NATIVE_ACP_COMMANDS).toHaveLength(36);
+    expect(NATIVE_ACP_COMMANDS).toHaveLength(38);
     expect(NATIVE_ACP_COMMANDS).toContain('question batch');
     expect(NATIVE_ACP_COMMANDS).toContain('tab');
     expect(NATIVE_ACP_COMMANDS).toContain('notify');
@@ -178,6 +178,8 @@ describe('RolesTab', () => {
     expect(NATIVE_ACP_COMMANDS).toContain('file patch');
     expect(NATIVE_ACP_COMMANDS).toContain('web search');
     expect(NATIVE_ACP_COMMANDS).toContain('web fetch');
+    expect(NATIVE_ACP_COMMANDS).toContain('tts text');
+    expect(NATIVE_ACP_COMMANDS).toContain('tts file');
     expect(NATIVE_ACP_COMMANDS).toContain('subagent');
     expect(screen.queryByRole('button', { name: 'Add command' })).toBeNull();
     expect(screen.getByText('future command').closest('.roles-command-entry'))

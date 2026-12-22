@@ -63,7 +63,7 @@ export const DEFAULT_ROLES: readonly Role[] = [
       'browser goto', 'browser content', 'browser eval', 'question ask', 'question approve', 'question choose', 'question pick', 'question batch', 'file read',
       'file glob', 'file grep', 'file write', 'file edit', 'file patch',
       'file list', 'file stat', 'file exists', 'file head', 'file tail',
-      'web search', 'web fetch',
+      'web search', 'web fetch', 'tts text', 'tts file',
       'roles list', 'subagent', 'memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list', 'notify',
     ],
   },

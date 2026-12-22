@@ -32,6 +32,8 @@ describe('native ACP commands', () => {
       'file tail',
       'web search',
       'web fetch',
+      'tts text',
+      'tts file',
       'roles list',
       'subagent',
       'tab',
@@ -73,6 +75,9 @@ describe('native ACP commands', () => {
     ['Web Search x', 'web'],
     ['web fetch https://example.com', 'web'],
     ['WEB FETCH x', 'web'],
+    ['tts text Hello there', 'tts'],
+    ['tts file notes/a.txt', 'tts'],
+    ['TTS FILE a.txt', 'tts'],
     ['subagent', 'subagent'],
     ['subagent --role research --task t.md', 'subagent'],
     ['subagent {"role":"research","task":"t.md"}', 'subagent'],
@@ -141,7 +146,7 @@ describe('native ACP commands', () => {
       expect(nativeCommandName(name)).toBe(name);
       const matched = tools.filter((tool) => tool.match(name));
       const owned = matched.filter((tool) => tool !== fallThrough);
-      if (nativeCommandTool(name) === 'database') {
+      if (nativeCommandTool(name) === 'database' || nativeCommandTool(name) === 'tts') {
         expect(matched).toEqual([fallThrough]);
       } else {
         expect(owned).toHaveLength(1);
@@ -182,6 +187,9 @@ describe('native ACP commands', () => {
     expect(nativeCommandName('web searching x')).toBeUndefined();
     expect(nativeCommandName('web fetcher x')).toBeUndefined();
     expect(nativeCommandName('websearch x')).toBeUndefined();
+    expect(nativeCommandName('tts')).toBeUndefined();
+    expect(nativeCommandName('tts texts x')).toBeUndefined();
+    expect(nativeCommandName('tts speak x')).toBeUndefined();
     expect(nativeCommandName('subagents x')).toBeUndefined();
     expect(nativeCommandName('subagent-x x')).toBeUndefined();
     expect(nativeCommandTool('subagents --role r')).toBeUndefined();
