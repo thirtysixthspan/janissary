@@ -992,7 +992,7 @@ describe('RemoteFileSystemPort.webSearch', () => {
   it('sends exactly the five command fields and resolves to the reply text', async () => {
     const h = harness();
     const args = { ...command, extra: 'ignored' };
-    const pending = h.port.webSearch(args);
+    const pending = h.port.pathFree().webSearch(args);
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     const request = lastRequest(h.sent);
     expect(request).toMatchObject({ operation: 'web-search', args: command });
@@ -1004,7 +1004,7 @@ describe('RemoteFileSystemPort.webSearch', () => {
 
   it('rejects in-flight work when the channel closes', async () => {
     const h = harness();
-    const pending = h.port.webSearch(command);
+    const pending = h.port.pathFree().webSearch(command);
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     h.listener()?.onClose?.();
     await expect(pending).rejects.toThrow(new Error(ENDED_REASON));
@@ -1015,7 +1015,7 @@ describe('RemoteFileSystemPort.webSearch', () => {
     await vi.waitFor(() => expect(h.sent).toHaveLength(1));
     h.port.dispose();
 
-    await expect(h.port.webSearch(command)).rejects.toThrow(new Error(CLOSED_REASON));
+    await expect(h.port.pathFree().webSearch(command)).rejects.toThrow(new Error(CLOSED_REASON));
     expect(hasRequest(h.sent)).toBe(false);
   });
 });
@@ -1030,7 +1030,7 @@ describe('RemoteFileSystemPort.webFetch', () => {
   it('sends exactly the six fields and resolves to the reply text', async () => {
     const h = harness();
     const args = { ...command, extra: 'ignored' };
-    const pending = h.port.webFetch(args);
+    const pending = h.port.pathFree().webFetch(args);
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     const request = lastRequest(h.sent);
     expect(request).toMatchObject({ operation: 'web-fetch', args: command });
@@ -1042,7 +1042,7 @@ describe('RemoteFileSystemPort.webFetch', () => {
 
   it('rejects in-flight work when the channel closes', async () => {
     const h = harness();
-    const pending = h.port.webFetch(command);
+    const pending = h.port.pathFree().webFetch(command);
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     h.listener()?.onClose?.();
     await expect(pending).rejects.toThrow(new Error(ENDED_REASON));
@@ -1053,7 +1053,7 @@ describe('RemoteFileSystemPort.webFetch', () => {
     await vi.waitFor(() => expect(h.sent).toHaveLength(1));
     h.port.dispose();
 
-    await expect(h.port.webFetch(command)).rejects.toThrow(new Error(CLOSED_REASON));
+    await expect(h.port.pathFree().webFetch(command)).rejects.toThrow(new Error(CLOSED_REASON));
     expect(hasRequest(h.sent)).toBe(false);
   });
 
@@ -1061,7 +1061,7 @@ describe('RemoteFileSystemPort.webFetch', () => {
     vi.useFakeTimers();
     try {
       const h = harness();
-      const pending = h.port.webFetch(command);
+      const pending = h.port.pathFree().webFetch(command);
       let settled = false;
       const observe = (async () => {
         try {
@@ -1086,7 +1086,7 @@ describe('RemoteFileSystemPort.webFetch', () => {
 
   it('rejects a far-side error reply with its message unchanged', async () => {
     const h = harness();
-    const pending = h.port.webFetch(command);
+    const pending = h.port.pathFree().webFetch(command);
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     const assertion = expect(pending).rejects.toThrow(new Error('Web fetch: boom.'));
     h.reply(undefined, 'Web fetch: boom.');

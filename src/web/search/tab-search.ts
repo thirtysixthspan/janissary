@@ -7,7 +7,7 @@ export async function searchWebInTab(managers: Managers, label: string, input: s
   return runWebSubcommandInTab<WebSearchCommand>(managers, label, input, signal, {
     parse: parseWebSearch,
     remoteOperation: 'web-search',
-    remote: (port, parsed) => port.webSearch(parsed),
+    remote: (port, parsed) => port.pathFree().webSearch(parsed),
     core: webSearch,
   });
 }

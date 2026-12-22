@@ -18,12 +18,11 @@ import type { DiffSource } from '../../plugins/diff/shared.js';
 import { remoteGitCommit, remoteGitMetadata, remoteGitPull, type RemoteRequest } from './port-git.js';
 import { remoteMove, remoteMoveMany } from './port-moves.js';
 import {
-  remoteApplyPatch, remoteEditFile, remoteGlobPaths, remoteGrepFiles, remoteHeadLines, remoteListDirectory, remotePathExists, remoteReadLines, remoteStatPath, remoteTailLines, remoteWebFetch, remoteWebSearch, remoteWriteFile,
+  remoteApplyPatch, remoteEditFile, remoteGlobPaths, remoteGrepFiles, remoteHeadLines, remoteListDirectory, remotePathExists, remoteReadLines, remoteStatPath, remoteTailLines, remoteWriteFile,
 } from './port-reads.js';
+import { createPathFreeRequests, type RemotePathFreeRequests } from './port-path-free.js';
 import type { FileGlobArgs } from '../../file-glob/command.js';
 import type { FileGrepArgs } from '../../file-grep/command.js';
-import type { WebSearchCommand } from '../../web/search/command.js';
-import type { WebFetchCommand } from '../../web/fetch/command.js';
 import type { FileEditValue, FileWritePolicy } from '../../file-write/types.js';
 import { remoteCreateItem, remoteDeleteMany, remotePaste, remoteReadFile, remoteReplay, remoteRename, remoteSearch, remoteStatRows } from './port-mapped.js';
 import type { CommitResult } from '../../git/commit.js';
@@ -144,12 +143,8 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
   headLines(root: string, relPath: string, count: number): Promise<{ text: string; path: string }> { return remoteHeadLines(this.requester(), this.paths, root, relPath, count); }
   tailLines(root: string, relPath: string, count: number): Promise<{ text: string; path: string }> { return remoteTailLines(this.requester(), this.paths, root, relPath, count); }
 
-  webSearch(args: WebSearchCommand): Promise<string> {
-    return remoteWebSearch(this.requester(), args);
-  }
-
-  webFetch(args: WebFetchCommand): Promise<string> {
-    return remoteWebFetch(this.requester(), args);
+  pathFree(): RemotePathFreeRequests {
+    return createPathFreeRequests(this.requester());
   }
 
   writeFile(
@@ -214,9 +209,9 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
     try { await this.request('unwatch', { path }); } catch { /* teardown is best effort */ }
   }
 
-  // `request` as a plain value, for the git and move operations that live in `port-git.ts`
-  // and `port-moves.ts`: they need to send frames without learning anything about this
-  // port's session bookkeeping.
+  // `request` as a plain value, for the git, move, and path-free operations that live in
+  // `port-git.ts`, `port-moves.ts`, and `port-path-free.ts`: they need to send frames without
+  // learning anything about this port's session bookkeeping.
   private requester(): RemoteRequest {
     return (operation, args) => this.request(operation, args);
   }

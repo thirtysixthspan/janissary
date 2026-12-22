@@ -119,7 +119,8 @@ describe('fetchWebInTab', () => {
   });
 
   it('fetches on the remote machine for a remote tab', async () => {
-    const port = { webFetch: vi.fn().mockResolvedValue('remote page') };
+    const webFetch = vi.fn().mockResolvedValue('remote page');
+    const port = { pathFree: () => ({ webFetch }) };
     mocks.withRemoteTabPort.mockImplementation(
       (_managers: Managers, _label: string, _prefix: string, run: (port: unknown, workspace: string) => Promise<string>) =>
         run(port, '/remote/ws'),
@@ -128,8 +129,8 @@ describe('fetchWebInTab', () => {
     const controller = new AbortController();
     await expect(fetchWebInTab(managers, 'far', 'web fetch https://example.com/page', controller.signal)).resolves.toBe('remote page');
     expect(mocks.withRemoteTabPort).toHaveBeenCalledWith(managers, 'far', 'web-fetch', expect.any(Function));
-    expect(port.webFetch).toHaveBeenCalledOnce();
-    expect(port.webFetch).toHaveBeenCalledWith(PARSED);
+    expect(webFetch).toHaveBeenCalledOnce();
+    expect(webFetch).toHaveBeenCalledWith(PARSED);
     expect(mocks.webFetch).not.toHaveBeenCalled();
   });
 
@@ -142,7 +143,8 @@ describe('fetchWebInTab', () => {
   it.each(['The remote connection ended.', 'The remote machine did not answer in time.', 'Web fetch: boom.'])(
     'returns a remote rejection %j unchanged',
     async (message) => {
-      const port = { webFetch: vi.fn().mockRejectedValue(new Error(message)) };
+      const webFetch = vi.fn().mockRejectedValue(new Error(message));
+      const port = { pathFree: () => ({ webFetch }) };
       mocks.withRemoteTabPort.mockImplementation(
         (_managers: Managers, _label: string, _prefix: string, run: (port: unknown, workspace: string) => Promise<string>) =>
           run(port, '/remote/ws'),
