@@ -26,7 +26,7 @@ Read any file in the repo. Edit source, tests, CSS, and spec files as the fix re
 2. **Running `npm run check`.** That is the human's end-of-work gate. Use `npm --silent run check:diff -- --quiet` during development.
 3. **Skipping tests of changed application behavior.** Follow [Testing practices](../guidelines/testing-practices.md#what-to-cover). Verify with `npm --silent run check:diff -- --quiet`.
 4. **Choosing an issue that requires significant new architecture.** If an issue would require high complexity error or prone work, pick a simpler issue instead and report why.
-5. **Editing `./product/backlog/issues.md` beyond removing the fixed entry.** Only remove the line for the issue you fixed — do not reorder, rephrase, or otherwise modify the remaining entries. Never add a work item named at invocation to the file.
+5. **Editing `./product/backlog/issues.md` beyond removing the fixed entry.** Only remove the whole entry for the issue you fixed — do not reorder, rephrase, or otherwise modify the remaining entries. Never add a work item named at invocation to the file.
 6. **Merging before all checks pass.** The `ai/tasks/workspace/merge-change-to-master.md` workflow handles merge; do not bypass it.
 7. **Working an existing PR or its backlog.** Never read or edit `./product/backlog/pull-request.md`, update an existing PR's description or title, or select a PR from invocation arguments. The ordinary merge workflow owns the new PR it creates.
 
@@ -112,7 +112,7 @@ Read `ai/shared/documentation.md` in full and follow the “When a fix needs a d
    ```bash
    mv ./product/plans/ready/<fix-name>.md ./product/plans/complete/<fix-name>.md
    ```
-2. Remove the fixed issue's line from `./product/backlog/issues.md`. Only remove that line; leave every other entry untouched. If the named work item was not listed, leave the backlog unchanged.
+2. Remove the fixed issue's entry from `./product/backlog/issues.md`. Remove it whole: from its `*` bullet through its last paragraph, plus the blank lines that separated it from the next entry. Leave every other entry untouched. If the named work item was not listed, leave the backlog unchanged.
 
 ---
 
@@ -125,7 +125,7 @@ After implementation, tests, specs/docs, plan promotion, and issue removal are c
 ## Step 9 — Report
 
 ```
-Issue:          <the issue text from ./product/backlog/issues.md, or the work item as named in the invocation when it was not listed there>
+Issue:          <the entry's summary bullet from ./product/backlog/issues.md, or the work item as named in the invocation when it was not listed there>
 Plan:           ./product/plans/ready/<file> → ./product/plans/complete/<file>
 Complexity:     N/10
 Implementation: <one-line summary of the fix>
