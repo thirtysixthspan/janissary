@@ -1,6 +1,6 @@
 # Find Technical Debt
 
-Your job: read through the codebase and use your own judgment to spot likely sources of technical debt — code smells, architecture drift, inconsistency, and maintenance risk — then log what you find as new entries, in the structured format Step 4 defines, under the `## development` section of `product/backlog/technical-debt.md`. This task **researches and records** debt; it does not fix it, and other tasks own resolving what lands here ([`resolve-technical-debt.md`](../resolve-technical-debt.md), [`reduce-complexity.md`](../hygiene/reduce-complexity.md), [`remove-deadcode.md`](../hygiene/remove-deadcode.md), [`remove-duplication.md`](../hygiene/remove-duplication.md), [`improve-modularity.md`](../hygiene/improve-modularity.md)).
+Your job: read through the codebase and use your own judgment to spot likely sources of technical debt — code smells, architecture drift, inconsistency, and maintenance risk — then log what you find as new Change Items under the `## development` section of `product/backlog/technical-debt.md`. This task **researches and records** debt; it does not fix it, and other tasks own resolving what lands here ([`resolve-technical-debt.md`](../resolve-technical-debt.md), [`reduce-complexity.md`](../hygiene/reduce-complexity.md), [`remove-deadcode.md`](../hygiene/remove-deadcode.md), [`remove-duplication.md`](../hygiene/remove-duplication.md), [`improve-modularity.md`](../hygiene/improve-modularity.md)).
 
 **Never run repository tools to assess debt.** Do not run `npm run lint`, `npm run typecheck`, `npm run test`, `npm run quality`, `$janissary/scripts/run.mjs check-diff`, FTA, or any other build/lint/test/analysis tooling — not even the diff-scoped fast commands. Those tools already have dedicated tasks that consume their output. This task's job is to **read the code yourself** and make a judgment call, the same way a human reviewer skimming the codebase would. Plain read-only shell commands used only to navigate (`ls`, `wc -l`, `grep`, `git log`) are fine — the restriction is on running the project's build/lint/test/quality machinery, not on looking at files.
 
@@ -18,10 +18,10 @@ Do the steps below **in order**. Do not skip steps. Do not invent your own proce
 
 This task follows the common industry framing of technical debt, so keep it in mind while reading code and writing entries:
 
-- **Debt has a type, not just a size.** Fowler's technical debt quadrant classifies debt along two axes: was it taken on *deliberately* or *inadvertently*, and was the choice *prudent* or *reckless*? Deliberate-and-prudent debt ("we know this cuts a corner, but shipping now is worth it, and we can see the payoff") is a normal, healthy trade-off — it is not automatically worth logging on its own. What belongs in this backlog is debt whose "interest" is visibly compounding now: reckless shortcuts, inadvertent debt from outdated assumptions or code that never caught up with a later architectural decision, and anything that makes nearby changes harder or riskier than they should be. Use this lens to decide whether a candidate is worth logging at all, and to write its `Existing Debt` and its two risk paragraphs in Step 4.
+- **Debt has a type, not just a size.** Fowler's technical debt quadrant classifies debt along two axes: was it taken on *deliberately* or *inadvertently*, and was the choice *prudent* or *reckless*? Deliberate-and-prudent debt ("we know this cuts a corner, but shipping now is worth it, and we can see the payoff") is a normal, healthy trade-off — it is not automatically worth logging on its own. What belongs in this backlog is debt whose "interest" is visibly compounding now: reckless shortcuts, inadvertent debt from outdated assumptions or code that never caught up with a later architectural decision, and anything that makes nearby changes harder or riskier than they should be. Use this lens to decide whether a candidate is worth logging at all, and to write its reason paragraph in Step 4.
 - **A code smell is a symptom, not the debt itself.** The established smell taxonomy (long methods, duplicated code, large/"blob" classes mixing unrelated responsibilities, deep conditional nesting, inconsistent error-handling styles) is a reliable way to *find* debt by reading, but the debt is the underlying design gap the smell points to. An entry that names the cause ("no shared validation layer, so each route hand-rolls its own checks") is more useful than one that only names the symptom ("duplicated code in routes").
 - **Debt worth logging is debt worth resolving safely and incrementally.** The tasks that consume this backlog resolve debt through small, verifiable steps — contain the area, keep it under test, refactor, verify behavior didn't change — rather than large rewrites, mirroring the boy-scout rule (leave code a little better, in small steps) and, for anything large enough to need staged replacement, the strangler-fig pattern (build the replacement alongside the old code and cut over incrementally). Size each entry as a single unit of work someone could pick up and finish in one sitting, not "rewrite module X" or "redesign the architecture."
-- **Prioritize like the debt has a cost, not just a badness score.** Industry guidance weighs debt by business impact/risk against remediation effort, favoring high-impact/low-effort items — this is why Step 3 caps the run and asks you to keep the entries most likely to cause real harm or slow down future work, not just the most numerous. The entry format in Step 4 records that judgment in numbers: how bad the debt is today (the `Existing Debt` severity) and how much safer the code gets once the work is done (the drop from `Existing Risk` to `Proposal Risk`).
+- **Prioritize like the debt has a cost, not just a badness score.** Industry guidance weighs debt by business impact/risk against remediation effort, favoring high-impact/low-effort items — this is why Step 3 caps the run and asks you to keep the entries most likely to cause real harm or slow down future work, not just the most numerous. Each entry in Step 4 records that judgment: its reason says what the debt costs now, and its scores say how large the change is and what it could break.
 
 ---
 
@@ -43,9 +43,9 @@ Read `ai/shared/agents.md` in full and follow the “The working tree must be cl
 
 Read `product/backlog/technical-debt.md`. It has three flat sections — `## ready`, `## development`, `## deferred` — each a `*` bullet list with no IDs.
 
-Entries appear in more than one shape, and all of them count. Older entries are a single free-form paragraph ending in a severity rating; newer ones follow the structured format Step 4 defines, where the `*` bullet carries a one-sentence summary and labeled paragraphs beneath it carry the rest. Read whichever you find as written — you are not migrating the old ones.
+Older entries may have a different shape from the Change Items this task writes, and all of them count. Read whichever you find as written — you are not migrating the old ones.
 
-Collect every existing entry from all three sections into one list, identifying each by its lead `*` bullet — the summary line of a structured entry, the whole bullet of an older paragraph one. This is the dedupe set: nothing you add in Step 5 may restate an item already present anywhere in the file, even worded differently. If the same underlying issue is already listed (in any section), skip it.
+Collect every existing entry from all three sections into one list, identifying each by its lead `*` bullet. This is the dedupe set: nothing you add in Step 5 may restate an item already present anywhere in the file, even worded differently. If the same underlying issue is already listed (in any section), skip it.
 
 ---
 
@@ -77,78 +77,44 @@ If you find zero genuine candidates after a good-faith read, that is a valid out
 
 ## Step 4 — Write each entry
 
-Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point.
+Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point. Write each finding as a Change Item, with exactly the fields that type names and nothing added.
 
-```
-* <one sentence, glanceable>
+- **Description.** Name the change and roughly how much of the codebase it reaches. The scope belongs in words ("across the picker overlays", "in the websocket client layer"), and the file references belong in the plan.
+- **Change plan.** Write it for an agent that has not read the code, opening this entry cold and expected to do the work from what it says. Name each module, file, directory, function, and call site involved by path, what changes in each one, the resulting shape, and which existing tests cover the behavior that must not move. Where a step could regress behavior nothing covers, say so beside the step. Per Background, scope it as a single unit of work an agent could finish and verify in one sitting — when an area is too large for that, propose the first safe increment rather than the whole rewrite.
+- **Reason.** Name the design gap behind the smell (per Background), not just the symptom, then what it costs now and what it invites if it is never resolved.
+- **Change risks.** Say what the change could break and what risk the code still carries once the work has landed. If the work relocates a risk rather than reducing it, say so.
 
-Existing Debt: <one sentence> Severity: <N>/10
+The reason has to outweigh the two scores. Drop a candidate whose change would cost or endanger more than the debt does, and never score optimistically to keep one.
 
-Existing Risk: <N>/10 - <one sentence>
+Read `ai/shared/specs.md` in full and follow the “Complexity scale” section at this point.
 
-Proposal Risk: <N>/10 - <one sentence>
-
-Proposal: <the detailed plan, with code references an agent can act on>
-```
-
-The shared shape is [`backlog.md`](../../guidelines/backlog.md)'s; this task owns the template above, the debt severity scale below, and the content of each part. The same structured flavor is written by [`find-react-organization-debt.md`](find-react-organization-debt.md), [`find-bugs.md`](find-bugs.md), [`review-pull-request.md`](../feature/review-pull-request.md), and [`test-pull-request.md`](../feature/test-pull-request.md); they differ in the first label, the severity scale, and what `Proposal` opens with, while the risk scale is identical in all of them.
-
-### The five parts
-
-- **The summary bullet.** One sentence summarizing the whole proposal, readable at a glance: what would be done and roughly how much of the codebase it reaches. It carries no label. Write it as a change, not as a complaint. Keep it free of paths — the scope belongs in words ("across the picker overlays", "in the websocket client layer") and the file references belong in the `Proposal` paragraph.
-- **Existing Debt.** One sentence naming the technical debt that exists today within the proposal's scope — the design gap behind the smell (per Background), not just the symptom — then a **debt severity** score from the scale below, written as a trailing `Severity: <N>/10` after that sentence's full stop. Describe what *is*, not what should be done about it; the fix is the `Proposal` paragraph's job.
-- **Existing Risk.** An **existing risk** score, then ` - `, then one sentence on what the debt risks if it is never resolved: the bug it invites, the incident it enables, the change it will make dangerous later.
-- Read `ai/shared/specs.md` in full and follow the “Proposal Risk” section at this point.
-- **Proposal.** The detailed plan, and the only long part. Write it for the audience that will actually use it: an AI agent that has not read the code, opening this entry cold and expected to execute the work successfully from what it says. That means concrete code references — the modules, files, directories, functions, and call sites involved, each named by path — plus what changes in each one, what the resulting shape should be, and which existing tests cover the behavior that must not move. Reference files by path only, never by line number: the files move, the facts don't. Where a step could regress behavior nothing covers, say so here beside the step. Multiple sentences are expected; keep it to one paragraph. Per Background, scope it as a single unit of work an agent could finish and verify in one sitting — when an area is too large for that, propose the first safe increment rather than the whole rewrite.
-
-"Low risk" is not a risk. If you genuinely see none in either risk paragraph, say what would make it visible if you were wrong.
-
-### The scales
-
-Both scales run 1–10. Score the **debt severity** by how much the design gap is costing the project now:
-
-| Debt severity | Meaning |
-|---------------|---------|
-| **1–3** | Cosmetic or contained: an inconsistency, a small duplication, a stale comment. Nothing compounds; nearby work is unaffected. |
-| **4–7** | A real design gap that makes nearby changes cost more — a missing shared abstraction, an eroded type boundary, a pattern each new caller has to re-implement. Interest is accruing on a path people touch. |
-| **8–10** | Reckless or actively compounding debt on a core, high-churn path: every change through the area is now slower and riskier, and the cost is visibly growing run over run. |
-
-Score both **risk** values on one scale — likelihood times blast radius, judged against the code as it stands (`Existing Risk`) and as it would stand after the work (`Proposal Risk`):
-
-| Risk | Meaning |
-|------|---------|
-| **1–3** | Unlikely to bite, or bites harmlessly: a cosmetic glitch, an edge case behind a rarely-taken branch, something a test would catch first. |
-| **4–7** | Plausible failure in normal use with real user-visible consequences — a broken interaction, a stale view, data that has to be re-entered — but recoverable and contained to one area. |
-| **8–10** | Likely, or catastrophic when it happens: data loss, silent corruption, a security or sandbox weakness, or a failure that takes out a core path for every user. |
-
-Read `ai/shared/specs.md` in full and follow the “The two risk scores are the case for the work” section at this point.
+Read `ai/shared/specs.md` in full and follow the “Risk scale” section at this point.
 
 ### Worked example
 
 ```
 * Hand the server's state snapshot to the web client as the one object it already is, instead of unpacking it into a sixteen-argument positional callback.
 
-Existing Debt: The wire contract defines the state snapshot once as a named record, and the client immediately flattens it into a positional parameter list whose order does not match the record's and whose optionality disagrees with it, so field identity survives on the wire and is lost the moment it lands. Severity: 6/10
+Complexity: 4/10, Risk: 2/10
 
-Existing Risk: 5/10 - Two adjacent same-typed fields swapped in the positional call — the two `string` theme fields, the two `number` name-length limits — typecheck and ship, putting the syntax theme where the app theme belongs with no test able to tell the difference.
+`StateEvent` in `src/protocol/events.ts` carries sixteen named payload fields. `StateListener` in `web/src/ws.ts` re-declares them as sixteen positional parameters in a different order, and `JanusClient.onEvent`'s `state` arm spreads the event across that call by hand. The sole real subscriber, `useServerState` in `web/src/useServerState.ts`, destructures all sixteen positionally on one line. Change `StateListener` to take the `StateEvent` (or a narrowed object type exported beside it), delete the positional spread in `onEvent`, and have `useServerState` destructure by name; the two `?? null` normalizations `onEvent` applies to `route` and the launch views belong in that same place, with the comment explaining why `route` must be `null` rather than `undefined`. `web/src/App.test.tsx` builds a fake client deliberately typed against `StateListener` so a signature change is a type error there, and `web/src/useServerState.test.ts` derives the listener type from `onState`; both pin the current fan-out and must keep passing.
 
-Proposal Risk: 2/10 - Fields are matched by name and a rename is a compile error, but the snapshot is still fanned out into fifteen separate `useState` setters, so an added field still means an added setter and an added dependency-array entry.
+The wire contract defines the state snapshot once as a named record, and the client immediately flattens it into a positional parameter list whose order and optionality disagree with it, so field identity survives on the wire and is lost the moment it lands. Two adjacent same-typed fields swapped in the positional call — the two `string` theme fields, the two `number` name-length limits — typecheck and ship, with no test able to tell the difference.
 
-Proposal: `StateEvent` in `src/protocol/events.ts` carries sixteen named payload fields. `StateListener` in `web/src/ws.ts` re-declares them as sixteen positional parameters in a different order — `harnessLaunch` and `scheduleLaunch` are the second and third fields of the event but the fourteenth and fifteenth parameters here — and `activeTabNameMaxLength` is required on the event but optional in the listener; `JanusClient.onEvent`'s `state` arm then spreads the event across that call by hand. The sole real subscriber, `useServerState` in `web/src/useServerState.ts`, destructures all sixteen positionally on one line and re-supplies a `= 50` default the event can never need. Change `StateListener` to take the `StateEvent` (or a narrowed object type exported beside it), delete the positional spread in `onEvent`, and have `useServerState` destructure by name; the two `?? null` normalizations `onEvent` applies to `route` and the launch views belong in that same place with the comment explaining why `route` must be `null` rather than `undefined`. `web/src/App.test.tsx` builds a fake client deliberately typed against `StateListener` so a signature change is a type error there, and `web/src/useServerState.test.ts` derives the listener type from `onState`; both pin the current fan-out and must keep passing.
+A renamed field becomes a compile error, so a slip in the conversion is likely to be caught, but the snapshot is still fanned out into separate `useState` setters, so an added field still means an added setter and an added dependency-array entry.
 ```
 
 ---
 
 ## Step 5 — Integrate into the `## development` section
 
-Open `product/backlog/technical-debt.md` and add your new entries to the end of the `## development` section only. Leave `## ready` and `## deferred` exactly as they are — do not reorder, reword, reformat, or remove anything in any section, including `## development`'s existing entries. Older paragraph-form entries stay exactly as written; the new format applies to what you add, not to what is already there.
+Open `product/backlog/technical-debt.md` and add your new entries to the end of the `## development` section only. Leave `## ready` and `## deferred` exactly as they are — do not reorder, reword, reformat, or remove anything in any section, including `## development`'s existing entries. Older entries stay exactly as written, whatever their shape.
 
 Before moving on, verify:
 
 1. `git status` shows `product/backlog/technical-debt.md` as the **only** changed file.
 2. `git diff` shows the only changes are new lines appended inside `## development` — nothing removed, nothing changed elsewhere in the file.
-3. Every new entry carries all five parts, in order — the `*` summary bullet, then `Existing Debt`, `Existing Risk`, `Proposal Risk`, and `Proposal` — each unindented, each separated by a blank line, with all three scores present.
-   Two blank lines separate each entry's `Proposal` paragraph from the next entry's `*` bullet, so each entry reads as one block running from its bullet to its plan and the boundary between blocks is wider than the gaps inside them.
+3. Every new entry is a complete Change Item, with both scores and all three paragraphs, spaced as the guideline's “Common rules” section says.
 4. None of the new entries duplicate an item from Step 1's dedupe set.
 
 If anything else changed on disk, revert it (`git checkout -- <file>`) before committing.
@@ -174,7 +140,7 @@ Give the user a short report in this exact shape:
 ```
 Existing entries:  <count found in Step 1, across all sections>
 New entries added: <count> (to product/backlog/technical-debt.md, ## development)
-Entries:           <one line per new entry: its summary bullet, debt severity, and existing → proposal risk — or "none found">
+Entries:           <one line per new entry: its summary bullet, complexity, and risk — or "none found">
 Commit:            <short-sha> pushed to master | push failed (see above)
 ```
 

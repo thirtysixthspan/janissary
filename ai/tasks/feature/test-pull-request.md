@@ -1,6 +1,6 @@
 # Test an Open Pull Request
 
-Your job: take a pull request that is **already open** and check out its head branch. Build and start the app from that branch, then drive it through the browser Janissary attached to this tab, following the manual testing steps the pull request itself offers as proof that it works. Then write up to five additional use-case or edge-case steps of your own for the behavior it changes, run those too, and add them to the pull request's description in a section of their own. Every failure is rerun, researched to a likely root cause, and recorded as a structured entry in `./product/backlog/pull-request.md` on the pull request's own head branch. Each entry carries enough detail that an agent opening it cold can replicate the failing test. The entry is committed and pushed, and the pull request is **left open**.
+Your job: take a pull request that is **already open** and check out its head branch. Build and start the app from that branch, then drive it through the browser Janissary attached to this tab, following the manual testing steps the pull request itself offers as proof that it works. Then write up to five additional use-case or edge-case steps of your own for the behavior it changes, run those too, and add them to the pull request's description in a section of their own. Every failure is rerun, researched to a likely root cause, and recorded as a Problem Item in `./product/backlog/pull-request.md` on the pull request's own head branch. Each entry carries enough detail that an agent opening it cold can replicate the failing test. The entry is committed and pushed, and the pull request is **left open**.
 
 This task **tests and records**. It never fixes what it finds, never edits source code, never touches the pull request's description beyond its own **Additional test cases** section, and never merges or closes anything. Every recorded failure is addressed in a separate invocation of `execute ./ai/tasks/feature/work-pull-request-issue.md`, with the explicit PR number and an optional backlog-entry selector to update the tested pull request's branch and leave it open. Steps that pass are shown in this run's report and nowhere else.
 
@@ -22,7 +22,7 @@ Read `ai/shared/agents.md` in full and follow the “No AI attribution” sectio
 
 ### Allowed — do it automatically, never ask
 
-Read any file in the repo. Check out `master` and run the preparation task there. Check out the pull request's head branch. Run read-only `git` and `gh` commands. Run the gated package update in Step 3. Read the base branch with `git show origin/<base>:<path>`. Execute the start and stop tasks, read from the base branch as described above, with the scratch root `./temp/test-pull-request/`. Write drivers, fixtures, and evidence under that scratch root. Drive the attached browser. Run the app's own CLI and shell steps as Steps 5 and 7 allow. Create `./product/backlog/pull-request.md`, append entries to it, and append `re-observed on` evidence to an existing entry's `Proposal`. Commit and push that one file to the pull request's head branch. Write the **Additional test cases** section of the pull request's description with `gh pr edit --body-file`, as Step 11 describes.
+Read any file in the repo. Check out `master` and run the preparation task there. Check out the pull request's head branch. Run read-only `git` and `gh` commands. Run the gated package update in Step 3. Read the base branch with `git show origin/<base>:<path>`. Execute the start and stop tasks, read from the base branch as described above, with the scratch root `./temp/test-pull-request/`. Write drivers, fixtures, and evidence under that scratch root. Drive the attached browser. Run the app's own CLI and shell steps as Steps 5 and 7 allow. Create `./product/backlog/pull-request.md`, append entries to it, and append `re-observed on` evidence to an existing entry. Commit and push that one file to the pull request's head branch. Write the **Additional test cases** section of the pull request's description with `gh pr edit --body-file`, as Step 11 describes.
 
 ### Forbidden — no exceptions
 
@@ -34,7 +34,7 @@ Read any file in the repo. Check out `master` and run the preparation task there
 6. **Installing anything outside Step 2's preparation of `master` and Step 3's gated package update, or letting a lifecycle script run.** The gate is what contains install-time code from a branch you did not write.
 7. **Launching a browser, closing or killing the attached browser, or navigating to a `file:` URL.** Never drive the human's live app or any instance other than the one this run started.
 8. **Running a step Step 5 refuses.**
-9. **Rewording, reordering, or removing an existing backlog entry.** Appending a `re-observed on` sentence to a `Proposal` is the only change allowed to one.
+9. **Rewording, reordering, or removing an existing backlog entry.** Appending a `re-observed on` sentence is the only change allowed to one.
 10. **Capping, padding, or shaping the finding list to a number.** Record every genuine failure and nothing marginal.
 11. **Committing anything other than `./product/backlog/pull-request.md`.**
 
@@ -104,7 +104,7 @@ The description you collect steps from was already rewritten from the final code
 2. Run `gh pr diff <number> --name-only` and read each `./product/plans/**/*.md` file it lists. Take the manual checks in each plan's **Verification** section.
 3. A step that appears in both sources is run once, under its description id.
 4. Give each step an id by source: `D1`, `D2`, … for the description, `P1`, `P2`, … for the plan. Keep its verbatim text and its expected result exactly as the source states it.
-5. **If neither source yields a step**, write steps from the plan's goal and design decisions and from `git diff origin/master...HEAD`, tag them as generated (`G1`, `G2`, …), and queue one finding for Step 10: the description lacks testing steps. That finding's `Proposal` names the steps this run wrote, so the correction can add them to **How to verify**.
+5. **If neither source yields a step**, write steps from the plan's goal and design decisions and from `git diff origin/master...HEAD`, tag them as generated (`G1`, `G2`, …), and queue one finding for Step 10: the description lacks testing steps. That finding's evidence lists the steps this run wrote, so the correction can add them to **How to verify**.
 
 ---
 
@@ -164,11 +164,11 @@ Then run a second driver, `--out rerun`, holding only the steps that failed, eac
 
 ## Step 9 — Research each failure
 
-Follow the observed behavior into the code, and name the file, the function, the mechanism, and a likely fix. Checking a hypothesis starts another batch the way Step 8 does. Do not change code or run its test suite.
+Follow the observed behavior into the code, and name the file, the function, and the mechanism. Checking a hypothesis starts another batch the way Step 8 does. Do not change code or run its test suite.
 
-Decide here whether the code or the step is wrong. When the app does what the plan or a spec says and the step expects something else, or the step names a command, control, or message that does not exist, the failure is a **step correction**. A wrong step from a plan's Verification section is also corrected in the description's **How to verify**: `work-pull-request-issue.md` can edit the description but not another plan's text, and a completed plan is a historical record. Name, in the correction's `Proposal`, the source line or test assertion that supplies the true value, so the corrected step can be anchored to the code that proves it.
+Decide here whether the code or the step is wrong. When the app does what the plan or a spec says and the step expects something else, or the step names a command, control, or message that does not exist, the failure is a **step correction**. A wrong step from a plan's Verification section is also corrected in the description's **How to verify**: `work-pull-request-issue.md` can edit the description but not another plan's text, and a completed plan is a historical record. Name, in the correction's evidence, the source line or test assertion that supplies the true value, so the corrected step can be anchored to the code that proves it.
 
-A failure whose root cause you cannot locate is still filed. Say plainly that the cause was not found, name what was checked and ruled out, and describe the fix only as far as the evidence supports it. Failures that share one root cause become one entry that lists every failing step, so the cause is fixed once.
+A failure whose root cause you cannot locate is still filed. Say plainly that the cause was not found, and name what was checked and ruled out. Failures that share one root cause become one entry that lists every failing step, so the cause is fixed once.
 
 **If the browser is lost,** retry the connect once, unless its close reason says the browser will not be restarted. A second refusal, or that close reason, ends testing. Keep the failures already rerun and researched, list every step not yet run under `Not tested` as `browser lost`, and continue through Steps 10–15. Do not close or restart the attached browser, and never navigate to `file:` as a recovery attempt.
 
@@ -177,7 +177,7 @@ A failure whose root cause you cannot locate is still filed. Say plainly that th
 ## Step 10 — Record the failures
 
 1. **Dedupe first.** Read `./product/backlog/pull-request.md` if it exists and treat **every** entry in it as the dedupe set, identifying each by its lead `*` bullet — including entries [`review-pull-request.md`](review-pull-request.md) wrote and entries inherited from `master`. Match on underlying behavior and cause, not wording.
-2. **A failure an entry already covers gets evidence, not a new entry.** Append one sentence beginning `re-observed on <YYYY-MM-DD>:` to the end of that entry's `Proposal` paragraph, carrying only the reproduction or root-cause detail it lacked. Leave the rest of the entry byte-for-byte untouched. When the entry already holds all of it, change nothing.
+2. **A failure an entry already covers gets evidence, not a new entry.** Append one sentence beginning `re-observed on <YYYY-MM-DD>:` to the end of that entry's evidence paragraph, or of its last paragraph when an older entry has no evidence paragraph, carrying only the reproduction or root-cause detail it lacked. Leave the rest of the entry byte-for-byte untouched. When the entry already holds all of it, change nothing.
 3. **Every other finding is appended to the end of the file** as a new entry: a failing step from the description or the plan, a failing generated step, a step correction, and the missing-steps finding from Step 4. Leave every existing entry byte-for-byte untouched, and never add headings or sections.
 4. **If nothing is new and no entry needs evidence, write nothing** and go to Step 11. Otherwise, if the file does not exist, create it with exactly the content of `ai/shared/pull-request-backlog-template.md`.
 
@@ -185,49 +185,21 @@ A failure whose root cause you cannot locate is still filed. Say plainly that th
 
 ### The entry format
 
-Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point. No extra parts beyond these five, and no scores beyond the three the template names:
+Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point. Write each failure as a Problem Item, with exactly the fields that type names and nothing added.
 
-```
-* <one sentence, glanceable>
+- **Description.** Name what goes wrong and where a user meets it, or which testing step is wrong, without paths. It is also the text a reader passes to `work-pull-request-issue.md` to select the entry, so it must identify the failure on its own.
+- **Evidence.** Write it for an agent that never saw this run and must replicate the failure before fixing it, giving in this order: the step's id and source (description, plan, or generated) and its verbatim text; the exact inputs, commands, clicks, selectors, and any scratch fixture content the step depends on; and the expected result with the sentence that promises it, next to the observed result, with the intermittent rate and the steps it ran after when it is intermittent. Then give the root cause, naming each file by path and each function by name, or what was checked and ruled out, and say which existing tests cover the area. A step correction's evidence also states what the app correctly does at that step. The scratch driver is never kept or embedded; the prose is the replication.
+- **Risks.** Say what happens if the problem is never resolved.
 
-Existing Issue: <one sentence> Severity: <N>/10
+Score `Severity` from 1–10 by how much the problem costs the pull request now:
 
-Existing Risk: <N>/10 - <one sentence>
-
-Proposal Risk: <N>/10 - <one sentence>
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md <number> "<concrete issue summary>". <The replication, the cause, and the fix.>
-```
-
-The shared shape is [`backlog.md`](../../guidelines/backlog.md)'s; [`review-pull-request.md`](review-pull-request.md) writes the same flavor, so the two share the template, the labels, and the issue severity scale below.
-
-- **The summary bullet.** One sentence written as a change, not a complaint, naming what the fix makes work and where a user meets it: "Make the empty queue show its placeholder after the last item is removed", "Correct the pull request's testing step that expects a toast after saving". No fixed opener and no paths.
-- **Existing Issue.** One sentence stating what is wrong today — the failure as observed, or the step as wrong — then a trailing `Severity: <N>/10`.
-- **Existing Risk.** A score, then ` - `, then one sentence on what the issue risks if it is never resolved.
-- **Proposal Risk.** A score, then ` - `, then one sentence on the risk left once the fix lands. Write both risk sentences to stand on their own for a reader who has not reached `Proposal`.
-- **Proposal.** It begins with `Execute ./ai/tasks/feature/work-pull-request-issue.md <number> "<concrete issue summary>".`, with the real number from Step 0. Then write it for an agent that never saw this run and must replicate the failure before fixing it, giving in this order: the step's id and source (description, plan, or generated) and its verbatim text; the exact inputs, commands, clicks, selectors, and any scratch fixture content the step depends on; the expected result with the sentence that promises it, and the observed result, with the intermittent rate and the steps it ran after when it is intermittent; the root cause, naming each file by path and each function by name, or what was checked and ruled out; the likely fix; and what a regression test should assert. A step correction's `Proposal` instead gives the step as it should read in the description's **How to verify**. Reference files by path only, never by line number. Keep it to one paragraph. The scratch driver is never kept or embedded; the prose is the replication.
-
-"Low risk" is not a risk. If you genuinely see none in either risk paragraph, say what would make it visible if you were wrong.
-
-### The scales
-
-Both scales run 1–10. Score the **issue severity** by how much the problem is costing within the proposal's scope:
-
-| Issue severity | Meaning |
-|----------------|---------|
+| Severity | Meaning |
+|----------|---------|
 | **1–3** | Cosmetic or contained: a wording slip in the description, a small inconsistency, a stale comment. Nothing compounds; nearby work is unaffected. |
 | **4–7** | A real gap that makes the feature incomplete or nearby changes cost more — a plan item quietly not delivered, an unhandled error path, a missing shared abstraction each new caller must re-implement. |
 | **8–10** | The pull request does not do what it says, omits something its plan treats as essential, or introduces a security or data-loss hazard on a core path. |
 
-Score both **risk** values on one scale — likelihood times blast radius, judged against the code as this pull request proposes it (`Existing Risk`) and as it would stand after the work (`Proposal Risk`):
-
-| Risk | Meaning |
-|------|---------|
-| **1–3** | Unlikely to bite, or bites harmlessly: a cosmetic glitch, an edge case behind a rarely-taken branch, something a test would catch first. |
-| **4–7** | Plausible failure in normal use with real user-visible consequences — a broken interaction, a stale view, data that has to be re-entered — but recoverable and contained to one area. |
-| **8–10** | Likely, or catastrophic when it happens: data loss, silent corruption, a security or sandbox weakness, or a failure that takes out a core path for every user. |
-
-A real fix brings `Proposal Risk` in well below `Existing Risk`. When it does not, say so in the `Proposal Risk` sentence and let the two numbers sit close together; never close the gap by scoring optimistically. Unlike a review candidate, a reproduced failure is filed even when its fix is weak.
+Read `ai/shared/specs.md` in full and follow the “Risk scale” section at this point.
 
 ---
 

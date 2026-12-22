@@ -40,7 +40,7 @@ There is no limit on the number of findings, and a minor one is recorded with a 
 
 Some pull requests have no plan of their own, which is normal for a hygiene or documentation change. The agent uses the description and the commit subjects as the statement of intent, judges plan fidelity against them, and says so in the report.
 
-When the description states a change-set statistic that is wrong, such as a commit, file, or line count or a commit SHA, the agent proposes removing the claim instead of correcting the number. A correct statistic isn't a finding on its own.
+When the description states a change-set statistic that is wrong, such as a commit, file, or line count or a commit SHA, the agent records the claim as one to remove, not a number to correct. A correct statistic isn't a finding on its own.
 
 Each `Behavior examples` transcript, `Screenshots` claim, and `Do`/`Expect` line in `How to verify` has to name the code path and line or test assertion that proves it. A claim with no anchor is a finding even when the claim itself reads as true. The agent records the finding without editing the description.
 
@@ -64,16 +64,16 @@ It doesn't build or test either. It runs no install, lint, typecheck, or test co
 
 The file is one flat list with no status headings. Every entry is ready to work, and the order is the priority. New findings go on the end. To move an entry up, move it up in the file. To decline a finding, delete its entry.
 
-Each entry is a one-line summary followed by four labelled parts: `Existing Issue`, `Existing Risk`, `Proposal Risk`, and `Proposal`. [Testing a pull request](/user-documentation/workflows/testing-a-pull-request#where-the-failures-go) writes failures to the same file in the same shape.
+Each entry is a one-line description of the problem, a line with its `Severity` and `Risk` scores out of 10, a paragraph of evidence, and a paragraph on what happens if the problem is left. It doesn't propose a fix: the repair plans that. [Testing a pull request](/user-documentation/workflows/testing-a-pull-request#where-the-failures-go) writes failures to the same file in the same shape.
 
 Existing entries are kept as they are, and a finding that matches one already in the file isn't recorded again. If every finding was already on file, the report says nothing new was found rather than calling the pull request clean.
 
 ## Fix a finding
 
-Each entry's `Proposal` starts with the command that repairs it, so you can copy it as written:
+Run the repair task with the pull request number and the description of the entry you want fixed:
 
 ```
-execute ./ai/tasks/feature/work-pull-request-issue.md 232 "correct the description's claim about binary frames"
+execute ./ai/tasks/feature/work-pull-request-issue.md 232 "the description claims the guard rejects binary frames"
 ```
 
 This route is the same for all five points, security included. References to other tasks provide detection guidance only. They do not redirect implementation to another task or substitute a human-only handoff. The repair needs an explicit number, `#number`, or pull request URL. A branch name doesn't work, and the agent won't guess a pull request from context. The text after it picks an entry by its title, a paraphrase, or a position such as "the second one".
@@ -107,7 +107,7 @@ A subplan can need a file its plan didn't name to deliver its own requirements o
 
 Once a subplan's implementation is pushed, that commit gets a `commit`-scope review of just that commit, without comparing it to its subplan. The whole pull request isn't reviewed during these cycles. Every finding goes into the backlog. Before any repair starts, the workflow declines findings whose remedy is work a later subplan owns or work the plan left out of the feature, removes them from the backlog, and publishes the removal. The final report names each declined finding with the subplan that owns it, or as out of scope. The rest are repaired one at a time, in file order, before any other review runs. Those repairs use the same repair task as a standalone fix, with one override: its 7/10 cutoff is lifted for recorded review findings, so an entry rated 7 or higher is still repaired rather than abandoned for its rating. The standalone cutoff in [Fix a finding](#fix-a-finding) is unchanged.
 
-Each cycle numbers its reviews. A subplan's focused review is run 1, and each resolution review after it is the next number. The full pull-request review works the same way: its first review is run 1, and each follow-up full review is the next number. The count restarts for every cycle. After a review, any finding whose existing risk score is below that run's number is removed from the backlog before any repair starts, so run 1 removes nothing and later rounds repair only increasingly risky findings. The workflow publishes the removal, and the final report names each finding removed this way with the run number. A finding whose risk can't be read is kept and repaired. Behavioral test findings are never removed this way.
+Each cycle numbers its reviews. A subplan's focused review is run 1, and each resolution review after it is the next number. The full pull-request review works the same way: its first review is run 1, and each follow-up full review is the next number. The count restarts for every cycle. After a review, any finding whose risk score is below that run's number is removed from the backlog before any repair starts, so run 1 removes nothing and later rounds repair only increasingly risky findings. The workflow publishes the removal, and the final report names each finding removed this way with the run number. A finding whose risk can't be read is kept and repaired. Behavioral test findings are never removed this way.
 
 A resolution review follows when the repairs changed production code. It uses a `range` scope over only the repair commits and looks for regressions and new defects, without checking each repaired finding against its entry and without reviewing the subplan from scratch. A step's checks and its focused review measure from where the step's first attempt started, so work an earlier failed attempt published is never skipped. When the step published more than one commit, the focused review covers all of them as a range. Anything still unresolved, or broken by a repair, is recorded and repaired the same way, and another resolution review follows if those repairs changed production code. Before the workflow works findings from a focused or resolution review, it confirms from the review's report that the review ran in the scope it was given. A report can shorten a commit identifier as long as it's the start of the identifier the workflow passed. A review that reports a different scope, including a fallback to `aggregate`, blocks the work: none of its findings are worked, and the pull request and its backlog are preserved. The next subplan starts only when a resolution review adds no findings or a round of repairs changes no production code, its predecessor and all its repairs are published, and the backlog is empty.
 

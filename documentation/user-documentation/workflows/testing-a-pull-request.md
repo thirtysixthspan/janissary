@@ -50,22 +50,22 @@ If the branch won't build or start after one retry, every step is reported as no
 
 The agent runs every failing step a second time on a freshly started app. A step that fails both times is a failure. One that fails only once is reported as intermittent, with how often it failed. A step that quits the app on purpose, such as closing the last tab, runs alone on a fresh app after the rest. If an earlier step ends the session by accident, the steps it cut off are run again on a fresh app instead of counted as failures.
 
-Each failure is traced to a likely cause. When the app does what the plan or a spec says and the step expects something else, or the step names a command, control, or message that doesn't exist, the step is wrong. The agent records a correction to the description instead, including when the wrong step came from the plan. A wrong step from a plan's Verification section is corrected in the description's **How to verify**: a completed plan is a historical record. That correction's Proposal names the source line or test assertion that supplies the true value, so you can anchor the fix to the code that proves it.
+Each failure is traced to a likely cause. When the app does what the plan or a spec says and the step expects something else, or the step names a command, control, or message that doesn't exist, the step is wrong. The agent records a correction to the description instead, including when the wrong step came from the plan. A wrong step from a plan's Verification section is corrected in the description's **How to verify**: a completed plan is a historical record. That correction's evidence names the source line or test assertion that supplies the true value, so you can anchor the fix to the code that proves it.
 
 When the agent writes a step of its own, it runs it even when no plan, spec, or description says what should happen. That step fails only on plainly broken behavior, such as an uncaught error, a hang, a crash, or lost data; anything else is reported as `unspecified — <observed>`, and nothing is filed.
 
 ## Where the failures go
 
-Failures go into `product/backlog/pull-request.md` on the pull request's own branch, in the same list that a [pull request review](/user-documentation/workflows/pull-request-review#where-the-findings-go) writes to. Each entry has a one-line summary and four labelled parts: `Existing Issue`, `Existing Risk`, `Proposal Risk`, and `Proposal`. Review findings use the same shape, so you can pick out an entry and [fix a finding](/user-documentation/workflows/pull-request-review#fix-a-finding). The agent commits and pushes that one file and leaves the pull request open. A run with nothing to record commits nothing.
+Failures go into `product/backlog/pull-request.md` on the pull request's own branch, in the same list that a [pull request review](/user-documentation/workflows/pull-request-review#where-the-findings-go) writes to. Each entry has a one-line description of the problem, its `Severity` and `Risk` scores, a paragraph of evidence, and a paragraph on what happens if the problem is left. Review findings use the same shape, so you can pick out an entry and [fix a finding](/user-documentation/workflows/pull-request-review#fix-a-finding). The agent commits and pushes that one file and leaves the pull request open. A run with nothing to record commits nothing.
 
-Each entry holds the step's source and text, the exact inputs, what was expected and what happened, the researched root cause or what was ruled out, the likely fix, and what a regression test should check. That's enough to replicate the failure without the run that found it. Failures with one cause share an entry. A failure an existing entry already covers adds a dated note to it instead of a new entry. Steps that pass appear only in the agent's report, which lists every step with its source and result.
+Each entry holds the step's source and text, the exact inputs, what was expected and what happened, the researched root cause or what was ruled out, and which existing tests cover the area. That's enough to replicate the failure without the run that found it. Failures with one cause share an entry. A failure an existing entry already covers adds a dated note to it instead of a new entry. Steps that pass appear only in the agent's report, which lists every step with its source and result.
 
 ## Fix a failure
 
-Each entry's `Proposal` starts with the command that repairs it, so you can copy it as written:
+Run the repair task with the pull request number and the description of the entry you want fixed:
 
 ```
-execute ./ai/tasks/feature/work-pull-request-issue.md 232 "correct the step that expects a toast after saving"
+execute ./ai/tasks/feature/work-pull-request-issue.md 232 "the testing step expects a toast after saving that never appears"
 ```
 
 The repair works on that pull request's branch and leaves it open. It never goes through ordinary issue work on `master`. See [Fix a finding](/user-documentation/workflows/pull-request-review#fix-a-finding) for how it picks an entry.

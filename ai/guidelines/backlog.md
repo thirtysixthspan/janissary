@@ -49,7 +49,7 @@ Complexity: <N>/10, Risk: <N>/10
 <associated change risks, one paragraph>
 ```
 
-`Complexity` rates the change's size and difficulty and `Risk` what it could break, both on the writing task's scales. The plan says what changes where, the reason says why it is worth doing, and the risks say what the change itself could leave behind. An entry whose first label is `Existing Debt`, as the technical-debt tasks write it, is this type's five-part form.
+`Complexity` rates the change's size and difficulty and `Risk` what it could break, both on the writing task's scales. The plan says what changes where, the reason says why it is worth doing, and the risks say what the change itself could leave behind.
 
 ### Work Item
 
