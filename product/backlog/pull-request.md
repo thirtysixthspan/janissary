@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Preserve the local idle deadline when a second delivery makes an already-unread caller eligible.
-
-Existing Issue: After one post-delivery ready commit is suppressed by another run, the local tracker can retain the live unread flag with a false report baseline, and a second successful delivery turns the next eligible commit into an unconditional timer restart. Severity: 5/10
-
-Existing Risk: 5/10 - A series of deliveries delays or repeats the notification for a badge the user has never read, while the remote path preserves the deadline for the same sequence.
-
-Proposal Risk: 2/10 - Applying a conditional decision at the wrong point could preserve a timer even on a later settlement that is meant to renew it.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2669 "preserve local unread deadlines across consecutive delegated deliveries". In `src/harness/busy-status.ts`, keep the classifier's report baseline distinct from the live unread flag and apply eligible post-delivery unread decisions conditionally on both local and remote tabs. Preserve the explicit deadline replacement when events-off settlement follows a suppressed commit without another delivery. In `src/harness/busy-status.test.ts`, start with a badged caller, deliver one write under overlapping work, let it commit quiet, then finish the remaining work with a second delivered write. Assert timer identity and the original notification deadline. Cover the same sequence with a badge clear before the second commit and retain the existing final-settlement and remote conditional-report cases.
-
-
 * Keep the visible Claude request in its badge identity when the heading is clipped.
 
 Existing Issue: The Claude identity falls back to the generic confirmation question and choices when the request heading is absent, even when the requested command or path remains visible above the question. Severity: 5/10

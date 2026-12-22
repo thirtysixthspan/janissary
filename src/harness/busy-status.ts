@@ -105,7 +105,7 @@ export class BusyTracker {
     if (hasUnread === false && this.reported?.unread) {
       this.reported = { ...this.reported, unread: false };
     }
-    return hasUnread === 'remote';
+    return hasUnread === true || hasUnread === 'remote';
   }
 
   private resetReady(awaitingReadyAfterDelivery = false): void {
@@ -156,7 +156,8 @@ export function applyBusyTransition(managers: Managers, label: string, transitio
     managers.tab.clearUnread(label);
   } else {
     managers.tab.deleteBusy(label);
-    if (transition.unread && managers.tab.markUnread(label)) armHarnessIdleEscalation(managers, label);
+    const unread = transition.unreadIfClear ? managers.tab.byLabel(label)?.hasUnread !== true : transition.unread;
+    if (unread && managers.tab.markUnread(label)) armHarnessIdleEscalation(managers, label);
   }
 }
 

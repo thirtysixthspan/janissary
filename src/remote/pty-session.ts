@@ -93,8 +93,7 @@ export function createRemotePtySession(
     }),
     onBusyTransition: (busy, unread, unreadIfClear) => deliver(() => {
       const label = agentName ?? '';
-      const markUnread = unreadIfClear === true ? managers.tab.byLabel(label)?.hasUnread !== true : unread;
-      applyBusyTransition(managers, label, { busy, unread: markUnread });
+      applyBusyTransition(managers, label, { busy, unread, ...(unreadIfClear && { unreadIfClear }) });
       messageBus.emit('state', { type: 'dirty' });
     }),
     // A recognized limit, which the far side reports but cannot act on: the resume belongs to this

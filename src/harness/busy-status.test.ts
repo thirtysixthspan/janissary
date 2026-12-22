@@ -1215,6 +1215,58 @@ describe('busyStatusHandler idle escalation', () => {
     }
   });
 
+  it.each([false, true])('keeps an unread deadline across a second delivery after a suppressed commit (read: %s)', async (read) => {
+    const { managers, harness, handler, child, input, messages } = delegation();
+    idle(handler);
+    const badgedAt = Date.now();
+    const original = harness.runtime?.idleEscalation;
+    expect(original).toBeDefined();
+    const other = launch(managers, harness, undefined, true);
+    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS + ENTER_DELAY_MS);
+    expect(other.record.events.entries).toEqual([]);
+    expect(harness.runtime?.idleEscalation).toBe(original);
+
+    const { service, caller } = launch(managers, harness, child);
+    const signal = new AbortController();
+    const asked = askCaller(managers, service, identity(child), { tab: child.label, kind: 'ask', question: 'Which port?' }, signal.signal);
+    try {
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, '\r');
+      expect(service.isOutstanding(caller.incarnation)).toBe(true);
+      ready(handler);
+      ready(handler);
+      expect(harness.hasUnread).toBe(true);
+      expect(harness.runtime?.idleEscalation).toBe(original);
+
+      other.settle();
+      await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS + ENTER_DELAY_MS);
+      expect(input).toHaveBeenCalledWith(harness.harness?.ptyId, expect.stringContaining('event terminal'));
+      expect(other.record.events.entries).toEqual([]);
+      expect(service.isOutstanding(caller.incarnation)).toBe(false);
+      expect(harness.runtime?.idleEscalation).toBe(original);
+      if (read) {
+        managers.tab.clearUnread(harness.label);
+        expectQuiet(harness);
+      }
+      ready(handler);
+      ready(handler);
+      expect(harness.hasUnread).toBe(true);
+      const escalation = harness.runtime?.idleEscalation;
+      expect(escalation).toBeDefined();
+      if (read) expect(escalation).not.toBe(original);
+      else expect(escalation).toBe(original);
+
+      const remaining = read ? HARNESS_IDLE_ESCALATION_MS : badgedAt + HARNESS_IDLE_ESCALATION_MS - Date.now();
+      await vi.advanceTimersByTimeAsync(remaining - 1);
+      expect(messages()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(messages()).toEqual(["Agent 'claude' is waiting"]);
+    } finally {
+      signal.abort();
+      await asked;
+    }
+  });
+
   it.each([false, true])('badges at the last events-off settlement without a new capture (resumes work: %s)', async (resumes) => {
     const { managers, harness, handler, messages } = make();
     const first = launch(managers, harness);
