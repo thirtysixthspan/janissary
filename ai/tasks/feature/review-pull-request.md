@@ -1,8 +1,8 @@
 # Review an Open Pull Request
 
-Your job: take a pull request that is **already open**, check out its head branch, and review it in the scope its invocation names. The default `aggregate` scope reviews all of it. That means every line its diff adds, changes, or removes, and every promise it makes in its plan, in the fix plans its repairs added, and in its description. In `aggregate` scope, judge them across five dimensions: whether the description matches the implementation, how faithfully the implementation delivers the plan, what functionality it is missing, what technical debt it introduces, and what security issues it introduces. A `commit` or `range` scope reviews only its own diff, reads no promises, and judges three of those dimensions: functionality gaps, technical debt, and security. Every genuine finding is recorded as a structured entry in `./product/backlog/pull-request.md` on the pull request's own head branch, committed and pushed, with the pull request **left open**. There is no limit on how many findings a review records.
+Your job: take a pull request that is **already open**, check out its head branch, and review it in the scope its invocation names. The default `aggregate` scope reviews all of it. That means every line its diff adds, changes, or removes, and every promise it makes in its plan, in the fix plans its repairs added, and in its description. In `aggregate` scope, judge them across five dimensions: whether the description matches the implementation, how faithfully the implementation delivers the plan, what functionality it is missing, what technical debt it introduces, and what security issues it introduces. A `commit` or `range` scope reviews only its own diff, reads no promises, and judges three of those dimensions: functionality gaps, technical debt, and security. Every genuine finding is recorded as a Problem Item in `./product/backlog/pull-request.md` on the pull request's own head branch, committed and pushed, with the pull request **left open**. There is no limit on how many findings a review records.
 
-This task **reviews and records**. It never fixes what it finds, never edits source code, never edits the pull request's description, and never merges or closes anything. Every finding is addressed in a separate invocation of `execute ./ai/tasks/feature/work-pull-request-issue.md`, with the explicit PR number and an optional backlog-entry selector to update the reviewed pull request's branch and leave it open. This applies to all five dimensions, including security; never route a proposal to another task or replace its implementation plan with a human-only handoff.
+This task **reviews and records**. It never fixes what it finds, never edits source code, never edits the pull request's description, and never merges or closes anything. Every finding is addressed in a separate invocation of `execute ./ai/tasks/feature/work-pull-request-issue.md`, with the explicit PR number and an optional backlog-entry selector to update the reviewed pull request's branch and leave it open. This applies to all five dimensions, including security; never route a finding to another task or to a human-only handoff.
 
 Invocation: `execute ./ai/tasks/feature/review-pull-request.md <target> [scope: commit <sha> | scope: range <base>..<head> | scope: aggregate]`. For example, `execute ./ai/tasks/feature/review-pull-request.md 232 scope: commit 1a2b3c4` reviews only that commit of PR 232. The scope is optional and defaults to `aggregate`, the full pull request, which is what an invocation with only a target has always reviewed. `commit` reviews one commit's diff against its parent, and `range` reviews the diff from `<base>` to `<head>`. Every rule under "What you may and may not do" applies in every scope.
 
@@ -31,7 +31,7 @@ Read any file in the repo. Check out the pull request's head branch. Run read-on
 1. **Merging or closing the pull request.** Never run `gh pr merge`, never execute `ai/tasks/workspace/merge-change-to-master.md`, never open a replacement pull request, and never push the work to a different branch. The pull request must still be open when you finish.
 2. **Working a pull request that is not `OPEN`.** If the target does not exist or its state is not `OPEN`, report that and stop. Do not substitute another pull request or branch.
 3. **Proceeding on an ambiguous target.** If no value was passed and the context does not resolve to exactly one open pull request, report the candidates and stop.
-4. **Fixing anything.** Never edit a source, test, spec, config, plan, or documentation file. Every finding is recorded as a proposal for someone else to execute. This includes the tempting one-line fix: if you touch it, the review is no longer a review.
+4. **Fixing anything.** Never edit a source, test, spec, config, plan, or documentation file. Every finding is recorded for someone else to fix. This includes the tempting one-line fix: if you touch it, the review is no longer a review.
 5. **Editing the pull request's title or description**, even when the review finds them wrong. `gh pr edit` is never run. The description is the author's statement of intent and it is the evidence the next reader needs.
 6. **Posting to GitHub.** No `gh pr comment`, no `gh pr review`, no inline annotations. The backlog file on the branch is the only output.
 7. **Running the project's build, lint, test, or quality tooling.** No `npm run lint`, no `npm run typecheck`, no test run, no `npm run check`, no `$janissary/scripts/run.mjs check-diff`, and no `pr-check-gate` — not even the diff-scoped fast commands. Those tools have their own dedicated tasks that consume their output; this task's instrument is your own reading. The honest cost is that a branch that does not compile can still review clean here, which is why the report says so out loud.
@@ -157,7 +157,7 @@ Before you write anything, compare what you reviewed with both lists. Every file
 
 Form candidate findings under each of these five headings. In `commit` and `range` scopes, form them under the last three only. Each is a question, with the evidence that answers it:
 
-- **Description fidelity.** Does the description describe what the diff actually does? Check every description claim on Step 2's list. Findings: claims the implementation does not support, behavior the diff adds that the description never mentions, stated limitations that are no longer true, and verification steps whose expected result the code would not produce. Also check that each **Behavior examples** transcript, **Screenshots** claim, and **Do**/**Expect** line in **How to verify** names the code path and line or test assertion that proves it; one that names no anchor is a finding, because the claim cannot be checked against the code, even when the claim itself reads as true. Record that finding without editing the description yourself. When the description states a change-set statistic that is wrong, such as a commit, file, or line count or a commit SHA, the proposal removes the claim rather than correcting it. A correct statistic is not a finding on its own.
+- **Description fidelity.** Does the description describe what the diff actually does? Check every description claim on Step 2's list. Findings: claims the implementation does not support, behavior the diff adds that the description never mentions, stated limitations that are no longer true, and verification steps whose expected result the code would not produce. Also check that each **Behavior examples** transcript, **Screenshots** claim, and **Do**/**Expect** line in **How to verify** names the code path and line or test assertion that proves it; one that names no anchor is a finding, because the claim cannot be checked against the code, even when the claim itself reads as true. Record that finding without editing the description yourself. When the description states a change-set statistic that is wrong, such as a commit, file, or line count or a commit SHA, the problem to record is that the description makes the claim at all, not that the figure is wrong, so the repair removes it rather than correcting it. A correct statistic is not a finding on its own.
 - **Plan fidelity.** Does the diff deliver every plan promise on Step 2's list, and deliver it correctly? The promise walk above is where you answer this. Walk the preserved-behavior entries explicitly — check each negative assertion against the diff, and record a finding when a test pins behavior the plan's own requirements forbid. Findings: an item the diff does not deliver, an item implemented in a way the plan's own design decisions rule out, and a fix plan whose repair does not do what the plan says or was undone by a later change. Specs and docs conflict and vanish as easily as code, so check them as carefully.
 - **Functionality gaps.** Independent of the plan: what does this implementation not handle? The empty state, the error path, cancellation, concurrent use, the second call, the failure of something it depends on. **A gap the plan explicitly deferred to its own "Out of scope" section is not a finding** — recording a deliberate deferral as a gap is the single most likely false positive this review produces, so check that list before writing one up.
 - **Technical debt introduced.** Only what this diff *adds*. Name the design gap behind the smell, not the smell itself: duplication the diff creates instead of sharing, a shape inconsistent with the surrounding code or with `ai/guidelines/`, a file pushed past the 200-line limit in [`code-guidelines.md`](../../guidelines/code-guidelines.md), an eroded type boundary, a `TODO`/`FIXME`/`HACK` marker left behind, risky logic (parsing, state transitions, error paths) arriving with no colocated test. Pre-existing debt the diff merely touches belongs in `./product/backlog/technical-debt.md` and is out of scope here.
@@ -165,9 +165,9 @@ Form candidate findings under each of these five headings. In `commit` and `rang
 
 **There is no cap on the number of findings.** A pull request's diff is bounded, so completeness is achievable, and a review that silently dropped findings would be worse than a long file. Record every finding that survives the drop rules below. Don't stop once the list feels long enough. Don't merge distinct defects to shorten it. And don't drop a genuine finding because it's minor. A minor finding gets a low severity score, which is what the score is for. When one defect recurs in several files and a single change fixes all of them, one entry may cover them all. That entry names every affected file and never says "and similar files".
 
-A candidate is dropped for one of five reasons. It might be wrong once you read the surrounding code, or, in `commit` and `range` scopes, already resolved at `HEAD` by a later commit. The plan might have deferred it on purpose. It might be pre-existing debt the diff only touches. It might already be in the backlog (Step 4). Or no proposal you can write brings its `Proposal Risk` materially below its `Existing Risk` (see the scales in Step 4). Don't pad the list either. **Finding nothing is a valid outcome.** If coverage is complete and the pull request matches its description and its plan with no gap, no debt, and no security issue, say so and don't invent work.
+A candidate is dropped for one of four reasons. It might be wrong once you read the surrounding code, or, in `commit` and `range` scopes, already resolved at `HEAD` by a later commit. The plan might have deferred it on purpose. It might be pre-existing debt the diff only touches. Or it might already be in the backlog (Step 4). Don't pad the list either. **Finding nothing is a valid outcome.** If coverage is complete and the pull request matches its description and its plan with no gap, no debt, and no security issue, say so and don't invent work.
 
-References to other tasks in these dimensions supply detection criteria only. Do not execute them or import their remediation routing. In particular, a security finding still gets a concrete implementation and verification proposal for `work-pull-request-issue.md`; it is not handed off to `improve-security.md` or deferred merely because it concerns security. The review itself performs no remediation.
+References to other tasks in these dimensions supply detection criteria only. Do not execute them or import their remediation routing. In particular, a security finding still gets a complete entry for `work-pull-request-issue.md` to resolve; it is not handed off to `improve-security.md` or deferred merely because it concerns security. The review itself performs no remediation.
 
 ---
 
@@ -194,64 +194,32 @@ References to other tasks in these dimensions supply detection criteria only. Do
 
 ### The entry format
 
-Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point. No `Category:` line, no per-dimension sub-headings, and no scores beyond the three the template names:
+Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point. Write each finding as a Problem Item, with exactly the fields that type names and nothing added.
 
-```
-* <one sentence, glanceable>
+- **Description.** Name what is wrong and where, without paths. It is also the text a reader passes to `work-pull-request-issue.md` to select the entry, so it must identify the finding on its own.
+- **Evidence.** Write it for an agent that has not read the code, opening this entry cold and expected to verify the problem before fixing it. Name each module, file, function, and call site involved by path, quote the description or plan promise the code breaks, and say which existing tests cover the area and which case none of them covers.
+- **Risks.** Say what happens if the problem is never resolved: the bug it invites, the incident it enables, the change it will make dangerous later.
 
-Existing Issue: <one sentence> Severity: <N>/10
+Score `Severity` from 1–10 by how much the problem costs the pull request now:
 
-Existing Risk: <N>/10 - <one sentence>
-
-Proposal Risk: <N>/10 - <one sentence>
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md <number> "<concrete issue summary>". <The detailed implementation and verification plan, with code references an agent can act on.>
-```
-
-The shared shape is [`backlog.md`](../../guidelines/backlog.md)'s; this task owns the issue severity scale below and what `Proposal` must begin with. This flavor differs from the technical-debt one in exactly two places: the first labeled paragraph is `Existing Issue` rather than `Existing Debt`, and the severity scale below is reworded for pull-request review while the risk scale is identical in both.
-
-- **The summary bullet.** One sentence summarizing the whole proposal, readable at a glance, and naming which of the five dimensions it came from in plain words — "Correct the pull request description's claim that…", "Deliver the plan's…", "Handle the empty…". It carries no label. Write it as a change, not as a complaint. Keep it free of paths: the scope belongs in words, the file references belong in `Proposal`.
-- **Existing Issue.** One sentence naming what is wrong today within the proposal's scope — describe what *is*, not what should be done about it — then an **issue severity** score as a trailing `Severity: <N>/10` after that sentence's full stop.
-- **Existing Risk.** A score, then ` - `, then one sentence on what the issue risks if it is never resolved: the bug it invites, the incident it enables, the change it will make dangerous later.
-- Read `ai/shared/specs.md` in full and follow the “Proposal Risk” section at this point.
-- **Proposal.** The detailed plan, and the only long part. Write it for the audience that will actually use it: an agent that has not read the code, opening this entry cold and expected to execute the work from what it says. Concrete code references — modules, files, directories, functions, and call sites, each named **by path only, never by line number**, since files move and the facts don't — plus what changes in each one, the resulting shape, and which existing tests cover the behavior that must not move. Where a step could regress behavior nothing covers, say so beside it. Multiple sentences are expected; keep it to one paragraph, and size it as a single unit of work an agent could finish and verify in one sitting.
-
-Every `Proposal` must begin with `Execute ./ai/tasks/feature/work-pull-request-issue.md <number> "<concrete issue summary>".` Substitute the actual PR number from Step 0 and a self-contained issue summary, then describe the work to implement and verify. This is the sole execution route for description, plan, functionality, debt, and security findings. A task reference elsewhere in the review is not an alternative route. The invocation is recorded for later use, never executed during this review. Before committing, check every new proposal for this prefix and remove any instruction that redirects execution to another task. Existing entries remain untouched under the append-only and deduplication rules above.
-
-"Low risk" is not a risk. If you genuinely see none in either risk paragraph, say what would make it visible if you were wrong.
-
-### The scales
-
-Both scales run 1–10. Score the **issue severity** by how much the problem is costing within the proposal's scope:
-
-| Issue severity | Meaning |
-|----------------|---------|
+| Severity | Meaning |
+|----------|---------|
 | **1–3** | Cosmetic or contained: a wording slip in the description, a small inconsistency, a stale comment. Nothing compounds; nearby work is unaffected. |
 | **4–7** | A real gap that makes the feature incomplete or nearby changes cost more — a plan item quietly not delivered, an unhandled error path, a missing shared abstraction each new caller must re-implement. |
 | **8–10** | The pull request does not do what it says, omits something its plan treats as essential, or introduces a security or data-loss hazard on a core path. |
 
-Score both **risk** values on one scale — likelihood times blast radius, judged against the code as this pull request proposes it (`Existing Risk`) and as it would stand after the work (`Proposal Risk`):
-
-| Risk | Meaning |
-|------|---------|
-| **1–3** | Unlikely to bite, or bites harmlessly: a cosmetic glitch, an edge case behind a rarely-taken branch, something a test would catch first. |
-| **4–7** | Plausible failure in normal use with real user-visible consequences — a broken interaction, a stale view, data that has to be re-entered — but recoverable and contained to one area. |
-| **8–10** | Likely, or catastrophic when it happens: data loss, silent corruption, a security or sandbox weakness, or a failure that takes out a core path for every user. |
-
-Read `ai/shared/specs.md` in full and follow the “The two risk scores are the case for the work” section at this point.
+Read `ai/shared/specs.md` in full and follow the “Risk scale” section at this point.
 
 ### Worked example
 
 ```
-* Correct the pull request description's claim that the guard rejects binary frames, which the implementation deliberately exempts.
+* The pull request description claims the guard rejects binary frames, which the implementation deliberately exempts.
 
-Existing Issue: The description states every frame is decoded and inspected regardless of encoding, while the guard exempts binary frames from inspection entirely, so the one sentence a reviewer would rely on to judge the security boundary describes a stricter guard than the one being shipped. Severity: 7/10
+Severity: 7/10, Risk: 6/10
 
-Existing Risk: 6/10 - A reviewer approves the boundary on the strength of the description, and the exemption ships as an unreviewed hole that a client picking its own frame encoding walks straight through.
+The description's "How it works" section says every frame is decoded as UTF-8 and parsed as JSON regardless of encoding. The frame-inspection path in `src/guard/inspect.ts` returns early for a binary frame, before the decode step, so binary frames are never inspected. The plan's design decisions name the exemption as intended, so the description is what is wrong and not the guard. `src/guard/inspect.test.ts` covers the inspected paths, and no test asserts the exemption.
 
-Proposal Risk: 2/10 - The description and the code agree, but the exemption itself remains and is now visible rather than hidden, so it still needs a decision from someone.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 232 "correct the description's claim that the guard rejects binary frames". The guard's frame-inspection path exempts binary frames before the decode step, while the pull request body's "How it works" section says every frame is decoded as UTF-8 and parsed as JSON. Rewrite that paragraph of the description to state the exemption and the reason for it, and add a sentence to the guard's own doc comment naming the exemption so the next reader meets it in the code rather than only in the pull request. Do not change the guard's behavior here — whether the exemption should exist is a design decision belonging to the plan, not to a description fix. The guard's existing test file covers the inspected paths and must keep passing untouched; if a test asserting the exemption does not exist, add one so the documented behavior is pinned.
+A reviewer approves the boundary on the strength of the description, and the exemption ships as an unreviewed hole that a client picking its own frame encoding walks straight through.
 ```
 
 ---

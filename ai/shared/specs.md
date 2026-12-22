@@ -2,10 +2,24 @@
 
 Guidance extracted from duplicated blocks. Read it in full at the point of reference and apply the section named there in the calling task’s context.
 
-## Proposal Risk
+## Risk scale
 
-**Proposal Risk.** A **proposed risk** score, then ` - `, then one sentence on the risk the code still carries once the work has landed. Both risk paragraphs come before the plan they judge, so write each to stand on its own for a reader who has not reached `Proposal` yet — name the hazard rather than pointing back at a step they have not read.
+Score `Risk` from 1–10 as likelihood times blast radius. For a Problem Item, judge what happens if the problem is left. For a Change Item, judge what the change itself could break.
 
-## The two risk scores are the case for the work
+| Risk | Meaning |
+|------|---------|
+| **1–3** | Unlikely to bite, or bites harmlessly: a cosmetic glitch, an edge case behind a rarely-taken branch, something a test would catch first. |
+| **4–7** | Plausible failure in normal use with real user-visible consequences — a broken interaction, a stale view, data that has to be re-entered — but recoverable and contained to one area. |
+| **8–10** | Likely, or catastrophic when it happens: data loss, silent corruption, a security or sandbox weakness, or a failure that takes out a core path for every user. |
 
-**The two risk scores are the case for the work.** `Proposal Risk` should come in materially below `Existing Risk`; if it does not, the proposal is not buying enough to be worth logging — either sharpen it or drop the candidate. Never close the gap by scoring optimistically: if the work relocates the risk rather than reducing it, say so in the `Proposal Risk` sentence and let the two numbers sit close together.
+"Low risk" is not a risk. If you genuinely see none, the risks paragraph says what would make it visible if you were wrong.
+
+## Complexity scale
+
+Score `Complexity` from 1–10 by the size and difficulty of the change:
+
+| Complexity | Meaning |
+|------------|---------|
+| **1–3** | A localized change to a file or two, with existing tests covering the behavior that must not move. |
+| **4–7** | A change across several files or a shared contract that an agent can still finish and verify in one sitting. |
+| **8–10** | Significant new architecture, or a rewrite across many files. This is too large for one entry, so propose the first safe increment instead. |
