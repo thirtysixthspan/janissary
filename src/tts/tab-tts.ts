@@ -9,7 +9,7 @@ import { reportProviderDisabled } from '../web/disabled-notice.js';
 import { runPlay } from '../play/run.js';
 import { errorText } from '../error-text.js';
 
-export type TtsTabOptions = { signal?: AbortSignal; agent?: boolean };
+export type TtsTabOptions = { caller: 'user' | 'agent'; signal?: AbortSignal };
 
 const AGENT_PLAY_REFUSAL = 'TTS: --play is not available to agents.';
 
@@ -48,11 +48,11 @@ export async function runTtsInTab(
   managers: Managers,
   label: string,
   input: string,
-  options: TtsTabOptions = {},
+  options: TtsTabOptions,
 ): Promise<string> {
   const parsed = parseTts(input);
   if ('error' in parsed) return parsed.error;
-  if (options.agent && parsed.play) return AGENT_PLAY_REFUSAL;
+  if (options.caller !== 'user' && parsed.play) return AGENT_PLAY_REFUSAL;
   const root = localReadRoot(managers, label);
   if (root === undefined && parsed.play) return REMOTE_PLAY_REFUSAL;
   if (root === undefined) return speakRemotely(managers, label, parsed);

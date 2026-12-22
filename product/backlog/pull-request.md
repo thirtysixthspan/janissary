@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Close the security gap where the tab tts service's agent --play refusal fails open, by making every caller state whether it is an agent or a user.
-
-Existing Issue: The tab tts service refuses --play for agents only when the caller passes the optional agent flag, which defaults to off, so a caller that leaves it out gets user rights with no compile error and no test failure. Severity: 3/10
-
-Existing Risk: 3/10 - An ACP or MCP caller wired in a later subplan, or a future one, that forgets the flag lets an agent queue audio playback on the user's machine, which the plan's agent refusal is meant to prevent, and nothing reports the omission.
-
-Proposal Risk: 1/10 - With the caller kind required, the compiler makes every new caller choose, so the only remaining risk is a caller that picks the wrong kind on purpose, which a reviewer sees in its call site.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "make the tab tts service's agent --play refusal fail closed by requiring the caller kind". In src/tts/tab-tts.ts, change TtsTabOptions so the caller identity is required rather than an optional agent boolean, for example `{ caller: 'user' | 'agent'; signal?: AbortSignal }` with no default value for the options parameter of runTtsInTab, and have the agent refusal test `options.caller === 'agent'`. Keep the refusal order unchanged: parse error, then the agent refusal, then the remote-tab refusal, then routing. Update every call site at the time of the fix (grep for runTtsInTab; at this commit only src/tts/tab-tts.test.ts calls it, while the typed command, ACP, and MCP callers arrive in later subplans and must pass the kind that fits them, the typed command passing 'user' and ACP and MCP passing 'agent'). In src/tts/tab-tts.test.ts, pass the caller kind in every call and keep the existing cases "refuses an agent --play in a local tab / a remote tab without sending anything" and "runs an agent line without --play locally as usual" passing with the new shape. If any later plan in product/plans/ready/ names the agent option, update its wording to the new field in the same change so the subplan that wires the caller does not reintroduce the optional flag.
-
-
 * Remove the technical debt of the tab tts service repeating the web tab-routing skeleton, by sharing the local-versus-remote routing and the provider run dependencies with the web commands.
 
 Existing Issue: The tab tts service restates the routing that the web tab runner already owns, the local root lookup, the remote port call with its error-text catch, and the assembly of project tokens, global fetch, signal, and a disabled-provider notice, instead of reusing it, so the same contract now lives in two copies. Severity: 3/10
