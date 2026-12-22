@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectOpencodePermissionGate, OPENCODE_APPROVAL_KEYSTROKE } from './opencode-permission-gate.js';
+import { detectOpencodePermissionGate, opencodePermissionPromptIdentity, OPENCODE_APPROVAL_KEYSTROKE } from './opencode-permission-gate.js';
 
 // The external-directory prompt as reported from opencode 1.18 (see the plan's Goal section).
 const EXTERNAL_DIRECTORY = [
@@ -246,6 +246,56 @@ describe('detectOpencodePermissionGate', () => {
   it('does not match prose that mentions the Web Search question', () => {
     const prose = 'The panel asked about Web Search: Allow OpenCode to search the web via Exa? Press enter submit.';
     expect(detectOpencodePermissionGate(prose)).toBe(false);
+  });
+});
+
+describe('opencodePermissionPromptIdentity', () => {
+  const spaced = (detail: string, sidebar: string) => [
+    '  ┃  △ Permission required                                  ' + sidebar,
+    '  ┃    $ printf "%s        %s" left ' + detail,
+    '  ┃                                                         ' + sidebar,
+    '  ┃   Allow once   Allow always   Reject   ⇆ select  enter confirm',
+  ].join('\n');
+
+  it('keeps a request detail that follows a run of eight spaces', () => {
+    expect(opencodePermissionPromptIdentity(spaced('first.txt', '[ ] todo'))).not.toBe(
+      opencodePermissionPromptIdentity(spaced('second.txt', '[ ] todo')),
+    );
+    expect(opencodePermissionPromptIdentity(spaced('first.txt', '[ ] todo'))).toContain('$ printf "%s        %s" left first.txt');
+  });
+
+  it('ignores the sidebar beside the panel', () => {
+    expect(opencodePermissionPromptIdentity(spaced('first.txt', '[ ] todo'))).toBe(
+      opencodePermissionPromptIdentity(spaced('first.txt', '[x] done and more')),
+    );
+  });
+
+  it('crops the sidebar from a captured sidebar layout', () => {
+    expect(opencodePermissionPromptIdentity(SIDEBAR_TRUNCATED_HINT)).toBe(
+      [
+        '△ Permission required',
+        '← Access external directory /Users/someone/dev/janissary/web/src',
+        'Patterns',
+        '- /Users/someone/dev/janissary/web/src/*',
+        'Allow once   Allow always   Reject',
+      ].join('\n'),
+    );
+  });
+
+  it('identifies the Web Search question by its rows', () => {
+    expect(opencodePermissionPromptIdentity(WEB_SEARCH)).toBe(
+      [
+        'Web Search',
+        'Allow OpenCode to search the web for up-to-date information?',
+        '1. Allow search via Exa, Firecrawl, Parallel, Tavily, TinyFish',
+        '2. Choose another provider',
+        '3. Disable web search',
+      ].join('\n'),
+    );
+  });
+
+  it('is empty without a prompt', () => {
+    expect(opencodePermissionPromptIdentity('just some opencode output')).toBe('');
   });
 });
 

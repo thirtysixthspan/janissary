@@ -1169,6 +1169,43 @@ describe('busyStatusHandler idle escalation', () => {
     }
   });
 
+  const spacedOpencodePrompt = (detail: string, sidebar: string) => [
+    '┃  △ Permission required                                  ' + sidebar,
+    '┃    $ printf "%s        %s" left ' + detail,
+    '┃                                                         ' + sidebar,
+    '┃  Allow once   Allow always   Reject         ⇆ select  enter confirm',
+  ].join('\n');
+
+  it('opencode badges a request detail after a run of spaces and keeps the request through sidebar redraws', async () => {
+    const { managers, harness, handler, child, input } = delegation('opencode');
+    handler(capture(spacedOpencodePrompt('first.txt', 'Old sidebar')));
+    expect(harness.hasUnread).toBe(true);
+    managers.tab.clearUnread(harness.label);
+    expectQuiet(harness);
+
+    const { service, caller } = launch(managers, harness, child);
+    const signal = new AbortController();
+    const asked = askCaller(managers, service, identity(child), { tab: child.label, kind: 'ask', question: 'Which port?' }, signal.signal);
+    try {
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, '\r');
+      expect(service.isOutstanding(caller.incarnation)).toBe(false);
+      handler(capture(spacedOpencodePrompt('first.txt', 'New sidebar')));
+      expectQuiet(harness);
+
+      handler(capture(spacedOpencodePrompt('second.txt', 'New sidebar')));
+      expect(harness.hasUnread).toBe(true);
+      const escalation = harness.runtime?.idleEscalation;
+      expect(escalation).toBeDefined();
+      await vi.advanceTimersByTimeAsync(1000);
+      handler(capture(spacedOpencodePrompt('second.txt', 'Another sidebar')));
+      expect(harness.runtime?.idleEscalation).toBe(escalation);
+    } finally {
+      signal.abort();
+      await asked;
+    }
+  });
+
   const clippedClaudePrompt = (file: string) => [
     '  cat ' + file, '  Print the ' + file + ' file', '', GATE, '', 'Esc to cancel',
   ].join('\n');

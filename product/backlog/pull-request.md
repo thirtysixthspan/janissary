@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Preserve OpenCode request details when excluding sidebar content from its badge identity.
-
-Existing Issue: The OpenCode identity splits each row at the first stretch of eight spaces, allowing internal request spacing to hide visible command or path details. Severity: 5/10
-
-Existing Risk: 5/10 - Two different requests can share an identity and leave a hidden caller waiting without an unread flag or escalation.
-
-Proposal Risk: 2/10 - Narrow captures can still crop a distinguishing part of the request before it reaches the detector.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2669 "preserve OpenCode request text when excluding sidebar redraws". In `src/harness/opencode-permission-gate.ts`, use the active panel's structure to exclude sidebar content while preserving internal spacing and visible request details. Keep the existing permission and Web Search detection rules. In `src/harness/busy-status.test.ts`, cover a request detail that changes after a run of eight spaces and badges immediately after delivery. Also vary only the sidebar and confirm that an unchanged request keeps its read state and timer.
-
-
 * Avoid walking every retained run on each harness capture.
 
 Existing Issue: Each capture and delegation recheck calls `isRunOutstanding`, which allocates a copy of all retained run records, scans it for caller work, and may scan the registry again for the child role. Severity: 4/10
