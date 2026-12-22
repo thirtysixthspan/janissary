@@ -4,7 +4,7 @@ Your job: survey **all** of the application's functional areas — derived from 
 
 Throughout this task, "user documentation" means exactly two surfaces: `documentation/user-documentation/**/*.md` and `help/**/*.md`. A fact covered in either surface counts as documented. `help/commands.md` is the one-line command list, `help/keys.md` is the key-binding reference, and `help/<command>.md` holds each command's detailed help page.
 
-This task edits **one file only**: `product/backlog/documentation.md`. You will never touch application source code, specs, docs pages, files under `help/`, tests, or config. That file is shared with other producers of documentation work — human-typed requests and other tasks may also add bullets to it — so only ever add, update, or remove the bullets this task itself owns (tracked by area ID); never touch bullets you did not write.
+This task edits **one file only**: `product/backlog/documentation.md`. You will never touch application source code, specs, docs pages, files under `help/`, tests, or config. That file is shared with other producers of documentation work — human-typed requests and other tasks may also add bullets to it — so only ever add, update, or remove the entries this task itself owns (tracked by area ID); never touch entries you did not write.
 
 Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
@@ -33,7 +33,7 @@ Read `ai/shared/agents.md` in full and follow the “The working tree must be cl
 Read `product/backlog/documentation.md` if it exists. This file carries the sections `ready`, `development`, `deferred`, and `resolved`, the same shape as the other `product/backlog/` files, and other tasks or humans may add bullets to any of them alongside this task's own.
 
 1. Scan the complete repository history available from the checked-out branch.
-2. Of the bullets already in `ready` and `development`, identify which ones this task authored in a prior run — they carry a `(<score>/10)` after the area ID, e.g. `* ssh-tab (9/10) — ...` (bullets from other sources won't have this shape; leave those alone throughout this task). Every one of your own area IDs **must** be re-verified in Step 4 this run — a gap may have been closed since it was recorded, and stale entries are worse than no entries. `ready` is reserved for carried-over actionable gaps; new actionable gaps scoring 3–10 belong in `development`.
+2. Of the bullets already in `ready` and `development`, identify which ones this task authored in a prior run — their description opens with ``Document `<area-id>`:``, or, in an older entry, the area ID is followed by a score, e.g. `* ssh-tab (9/10) — ...`. Entries from other sources won't open either way; leave those alone throughout this task. Every one of your own area IDs **must** be re-verified in Step 4 this run — a gap may have been closed since it was recorded, and stale entries are worse than no entries. `ready` is reserved for carried-over actionable gaps; new actionable gaps scoring 3–10 belong in `development`.
 
 If the file does not exist, start fresh — every functional area is a candidate. (In that case create the file with the standard four empty sections before Step 5.)
 
@@ -116,7 +116,7 @@ Before delegating evaluations that have specs, check all candidate spec sizes in
    | All facts correct; no user-serving correction is needed (including merely cosmetic wording or formatting drift) | 1–2 |
 
    Within a two-point band, pick the higher number when the affected facts are ones a typical user hits (core commands, defaults), the lower when they're edge cases. Never score outside the band the evidence puts you in.
-4. **Write the gap description.** One single paragraph of at most 10 sentences per area. It must be detailed enough that a human or an AI can eliminate the gap immediately, without redoing the research: state the fact counts (`4 of 11 facts missing, 1 wrong`), name the most important missing or wrong facts concretely (the flag, the subcommand, the changed default, the verbatim command syntax), say where the fix belongs (edit the existing user page, add a command page, or correct the row in `help/commands.md`), and name every relevant existing file by path — the spec, the doc page(s) or their absence, and the source file(s) that hold the ground truth. Reference files only, never specific lines: no line numbers, no "see line 42", no quoted excerpts located by position — the files move under their references, the facts don't.
+4. **Write the gap description.** One single paragraph of at most 10 sentences per area. It becomes the plan paragraph of the area's backlog entry. It must be detailed enough that a human or an AI can eliminate the gap immediately, without redoing the research: state the fact counts (`4 of 11 facts missing, 1 wrong`), name the most important missing or wrong facts concretely (the flag, the subcommand, the changed default, the verbatim command syntax), say where the fix belongs (edit the existing user page, add a command page, or correct the row in `help/commands.md`), and name every relevant existing file by path — the spec, the doc page(s) or their absence, and the source file(s) that hold the ground truth. Reference files only, never specific lines: no line numbers, no "see line 42", no quoted excerpts located by position — the files move under their references, the facts don't.
 
 Rules that keep scores honest:
 
@@ -129,24 +129,40 @@ Rules that keep scores honest:
 
 ## Step 5 — Integrate findings into the backlog file
 
-Write the actionable gaps to `product/backlog/documentation.md`. If the file already exists, **integrate** — update scores and descriptions for carried-over areas you re-verified, remove carried-over areas whose gaps are now closed, and add or update only new user-facing areas scoring 3–10 in `development` — touching only bullets this task owns (see Step 1 point 2). No-gap areas scoring 1–2 and internal-only areas never go into the active backlog. Never duplicate an area ID. Do not move a new candidate into `ready`; only existing carried-over `ready` entries may remain there or be updated.
+Write the actionable gaps to `product/backlog/documentation.md`. If the file already exists, **integrate** — update scores and descriptions for carried-over areas you re-verified, remove carried-over areas whose gaps are now closed, and add or update only new user-facing areas scoring 3–10 in `development` — touching only entries this task owns (see Step 1 point 2). No-gap areas scoring 1–2 and internal-only areas never go into the active backlog. Never duplicate an area ID. Do not move a new candidate into `ready`; only existing carried-over `ready` entries may remain there or be updated.
 
-Read `ai/guidelines/backlog.md` in full and follow the “Queue entries” section at this point.
+Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point. Write each gap as a Work Item, with exactly the fields that type names and nothing added.
 
-Format the file like the other `product/backlog/` files: lowercase headings, flat `*` bullet lists, one entry per bullet — no tables, no timestamp anywhere in the file. Required shape:
+- **Description.** Open with ``Document `<area-id>`:`` and say in the same sentence what the documentation needs. That opening is how a later run recognizes the entry as this task's own.
+- **Work plan.** The gap description from Step 4 point 4.
+
+The gap score from Step 4 decides whether an area qualifies and where it sorts. It stays in the ledger and the report, and does not go into the entry. Score `Complexity` from 1–10 by the size of the documentation change:
+
+| Complexity | Meaning |
+|------------|---------|
+| **1–3** | Correct or add a few facts on pages that already exist. |
+| **4–7** | Rewrite or add whole sections, or keep several pages consistent with each other. |
+| **8–10** | Write one or more new pages, with the matching help pages and links. |
+
+Required shape of the file:
 
 ```markdown
 # documentation
 
 ## ready
 
-* ssh-tab (9/10) — SSH tabs have no page under `documentation/user-documentation/` and only a terse `help/commands.md` row, with no detailed command page. 8 of 8 facts are undocumented, including the `ssh <host>` command syntax, the reconnect behavior, and the tab-close semantics. The ground truth is `product/specs/ssh-tab.md` and `src/ssh-tab.ts`. Fix by adding a new page under `documentation/user-documentation/tab-types/` and adding the command's detailed help page under `help/` while keeping the `help/commands.md` row accurate.
+* Document `ssh-tab`: add a page for SSH tabs and a detailed help page for the command.
 
-* monitoring (6/10) — <same shape: fact counts, the specific missing/wrong facts, ground-truth files, where the fix belongs>
+Complexity: 8/10
+
+8 of 8 facts are undocumented: SSH tabs have no page under `documentation/user-documentation/` and only a terse `help/commands.md` row, with no detailed command page. The missing facts include the `ssh <host>` command syntax, the reconnect behavior, and the tab-close semantics. The ground truth is `product/specs/ssh-tab.md` and `src/ssh-tab.ts`. Fix by adding a new page under `documentation/user-documentation/tab-types/` and adding the command's detailed help page under `help/` while keeping the `help/commands.md` row accurate.
+
+
+* Document `monitoring`: <the same fields: fact counts, the specific missing/wrong facts, ground-truth files, where the fix belongs>
 
 ## development
 
-* <new-gap-id> (6/10) — <actionable gap scoring 3–10: fact counts, specific missing/wrong facts, ground-truth files, and where the fix belongs>
+* Document `<new-gap-id>`: <the same fields, for an actionable gap scoring 3–10>
 
 ## deferred
 
@@ -155,17 +171,17 @@ Format the file like the other `product/backlog/` files: lowercase headings, fla
 * <area-id> — <one line on why it no longer qualifies> (removed <YYYY-MM-DD>)
 ```
 
-Within `ready`, keep this task's own carried-over bullets sorted by score, highest first (break ties alphabetically by area ID), grouped ahead of or behind other tasks'/humans' unscored bullets — whichever ordering keeps your own entries contiguous and easiest to re-verify next run; never reorder or reword a bullet you did not author. Keep evaluated gap entries in `development` unless they are carried-over `ready` items. Each scored bullet is exactly one paragraph, at most 10 sentences, written per Step 4 point 4. `resolved` accumulates across runs — add this run's closures, don't delete earlier ones (including ones added by other tasks). Get removal dates from `date -u "+%Y-%m-%d"` — do not write one from memory.
+Within `ready`, keep this task's own carried-over entries sorted by this run's gap score, highest first (break ties alphabetically by area ID), grouped ahead of or behind other tasks'/humans' entries — whichever ordering keeps your own entries contiguous and easiest to re-verify next run; never reorder or reword an entry you did not author. Keep evaluated gap entries in `development` unless they are carried-over `ready` items. When you update an older entry of your own, write it as a Work Item. `resolved` accumulates across runs — add this run's closures, don't delete earlier ones (including ones added by other tasks). Get removal dates from `date -u "+%Y-%m-%d"` — do not write one from memory.
 
 Before moving on, verify:
 
 1. `git status` shows `product/backlog/documentation.md` as the **only** changed file. If anything else changed, revert it (`git checkout -- <file>`) before committing.
-2. Re-read the file once: your carried-over entries in `ready` are sorted by score, all new gap candidates are in `development`, no area ID is duplicated among your own active entries, every scored candidate bullet is a single paragraph with fact counts and file paths but no line numbers, and no bullet you don't own was altered.
+2. Re-read the file once: your carried-over entries in `ready` are sorted by gap score, all new gap candidates are in `development`, no area ID is duplicated among your own active entries, every entry you wrote is a complete Work Item whose plan has fact counts and file paths but no line numbers, and no entry you don't own was altered.
 3. Confirm the final review inventory has exactly one outcome for every candidate area from Step 2, and its count matches the recorded expected count. Every score-3–10 user-facing gap must appear once in the task-owned active backlog entries; no score-1–2 area or internal-only area may appear in those entries. Do not report an area as reviewed unless Step 4's fact-by-fact comparison or internal-only determination was completed for it.
 
 **Completion gate:** if the inventory count does not match, any candidate lacks its fact statuses and score (or internal-only determination), any progress line is missing, or a task-owned active backlog entry has no actionable gap, do not proceed to Step 6 or report the task as complete. Return to the first incomplete candidate and continue the audit and reconciliation until all checks pass. A long inventory, a nearly complete audit, or a small number of remaining candidates is not a reason to stop, shorten, defer, or omit the work. Only a real blocking failure that prevents further research can interrupt this loop; in that case, report the run as incomplete and identify the blocker and remaining areas explicitly.
 
-The ledger is the completion proof. Do not substitute the number of backlog bullets for the candidate count: no-gap and internal-only areas still require completed ledger rows and final-report outcomes, but they do not become backlog items.
+The ledger is the completion proof. Do not substitute the number of backlog entries for the candidate count: no-gap and internal-only areas still require completed ledger rows and final-report outcomes, but they do not become backlog items.
 
 ---
 

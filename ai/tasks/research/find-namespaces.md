@@ -45,7 +45,7 @@ Read `ai/shared/agents.md` in full and follow the “The working tree must be cl
 
 ## Step 1 — Load the existing backlog
 
-Read `product/backlog/technical-debt.md`. It has three flat sections — `## ready`, `## development`, `## deferred` — each a plain `*` bullet list with no IDs or scores.
+Read `product/backlog/technical-debt.md`. It has three flat sections — `## ready`, `## development`, `## deferred` — each a `*` bullet list. Older entries may have a different shape from the Change Items this task writes, and all of them count.
 
 Collect every existing bullet from all three sections into one list. This is your dedupe set. If a prefix is already logged as a namespacing candidate anywhere in the file, even worded differently, skip it this run. Also skip a prefix whose cluster is named in a bullet about something else, if moving the files would collide with that bullet's own proposal.
 
@@ -117,53 +117,52 @@ Finding zero candidates is a valid outcome. It means the tree is already namespa
 
 ## Step 5 — Write each entry
 
-Read `ai/guidelines/backlog.md` in full and follow the “Single-bullet entries” section at this point.
+Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point. Write each cluster as a Change Item, with exactly the fields that type names and nothing added.
 
-Match the existing style in `product/backlog/technical-debt.md`: one `*` bullet, one paragraph, imperative and concrete, no IDs and no scores beyond the severity rating. Each bullet must:
+- **Description.** Name the prefix and the exact target directory (`src/<prefix>/`).
+- **Change plan.** Name the files that move and give the counts: flat source files, colocated test files, and whether a bare `src/<prefix>.ts` entry exists. Say whether `src/<prefix>/` already exists, and if so, what is in it and why the flat files belong beside it. Give the blast radius: roughly how many files import the group and would need an import path rewrite. End with the trigger sentence below.
+- **Reason.** Say what the cluster is, so the reader can tell it is a real concern and not a prefix coincidence, and what the flat layout costs. That cost is navigability and the drag on every future file added to the concern, never a correctness problem, so do not claim one.
+- **Change risks.** Say what the move could break, such as a path something names literally.
 
-- Name the prefix and the exact target directory (`src/<prefix>/`).
-- Give the file counts: flat source files, colocated test files, and whether a bare `src/<prefix>.ts` entry exists.
-- Say whether `src/<prefix>/` already exists, and if so, what is in it and why the flat files belong beside it.
-- Say what the cluster is, in one clause, so the reader can tell it is a real concern and not a prefix coincidence.
-- Note the blast radius: roughly how many files import the group and would need an import path rewrite.
-- **Carry the trigger sentence, verbatim in this form:**
+The trigger sentence takes this form, verbatim:
 
-  ```
-  Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `<prefix>` prefix.
-  ```
+```
+Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `<prefix>` prefix.
+```
 
-  Every entry needs it, and the wording is not optional. [`resolve-technical-debt.md`](../resolve-technical-debt.md) routes an item to a hygiene playbook **only** when the entry names the playbook like this — an item that merely describes a flat prefix cluster gets hand-planned instead, which is not what you want here. The same sentence also tells a human reader that the work is a scripted, mechanical move rather than a judgment call they have to design.
-- Carry a severity rating.
+Every entry needs it, and the wording is not optional. [`resolve-technical-debt.md`](../resolve-technical-debt.md) routes an item to a hygiene playbook **only** when the entry names the playbook like this — an item that merely describes a flat prefix cluster gets hand-planned instead, which is not what you want here. The same sentence also tells a human reader that the work is a scripted, mechanical move rather than a judgment call they have to design.
 
-Severity for namespacing debt sits lower than for most other technical debt, because nothing here is a bug risk. The cost is navigability and the drag on every future file added to the concern. Rate it this way:
+Read `ai/shared/specs.md` in full and follow the “Complexity scale” section at this point.
 
-| Severity | Meaning |
-|----------|---------|
-| **medium** | A large flat cluster (roughly 5 or more source files) in an area that is actively changing, so the prefix convention keeps being re-applied to new files and the flat directory keeps growing. |
-| **low** | A small cluster, a quiet area, or a single stray file that belongs in a namespace directory that already exists. Worth doing, nothing is on fire. |
-
-**high** is not available here. A namespace move never fixes a correctness problem, so it does not compete with the compounding debt that rating is for.
+Read `ai/shared/specs.md` in full and follow the “Risk scale” section at this point.
 
 An entry in the right shape reads roughly like this:
 
 ```
-* Move the four flat `src/widget-*.ts` files into `src/widget/`: `widget-loop.ts`, `widget-manager.ts`, `widget-runner.ts`, and `widget-tools.ts` sit in the flat `src/` root with four colocated tests and no bare `src/widget.ts` entry, carrying their grouping in a filename prefix instead of a directory. They are one concern — the widget session lifecycle — and eleven files across `src/` and `web/src/` import them, so the move is a rename plus eleven import path rewrites. `src/widget/` does not exist yet and no config file names any of the four paths literally. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `widget` prefix. Severity: **medium**.
-```
+* Move the four flat `src/widget-*.ts` files into `src/widget/`.
 
-The trigger sentence sits inside the bullet, in the exact form given above — `resolve-technical-debt.md` routes on it.
+Complexity: 3/10, Risk: 2/10
+
+`widget-loop.ts`, `widget-manager.ts`, `widget-runner.ts`, and `widget-tools.ts` sit in the flat `src/` root with four colocated tests and no bare `src/widget.ts` entry. `src/widget/` does not exist yet. Eleven files across `src/` and `web/src/` import them, so the move is a rename plus eleven import path rewrites. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `widget` prefix.
+
+The four files are one concern, the widget session lifecycle, and carry their grouping in a filename prefix instead of a directory, so every new file in the area has to remember the convention to stay with its siblings.
+
+No config file names any of the four paths literally, and a missed import is a compile error, so the exposure is a path built from a string at runtime.
+```
 
 ---
 
 ## Step 6 — Integrate into the `## development` section
 
-Open `product/backlog/technical-debt.md` and add your new bullets to the end of the `## development` section only. Leave `## ready` and `## deferred` exactly as they are — do not reorder, reword, or remove anything in any section, including `## development`'s existing entries.
+Open `product/backlog/technical-debt.md` and add your new entries to the end of the `## development` section only. Leave `## ready` and `## deferred` exactly as they are — do not reorder, reword, or remove anything in any section, including `## development`'s existing entries.
 
 Before moving on, verify:
 
 1. `git status` shows `product/backlog/technical-debt.md` as the **only** changed file. No file under `src/` may appear. If one does, you moved something, which this task never does — revert it.
 2. `git diff` shows the only changes are new lines appended inside `## development` — nothing removed, nothing changed elsewhere in the file.
-3. Every new bullet names its target directory and carries the trigger sentence in the exact form given in Step 5.
-4. None of the new bullets duplicate an item from Step 1's dedupe set.
+3. Every new entry is a complete Change Item, with both scores and all three paragraphs, spaced as the guideline's “Common rules” section says.
+4. Every new entry names its target directory and ends its change plan with the trigger sentence in the exact form given in Step 5.
+5. None of the new entries duplicate an item from Step 1's dedupe set.
 
 If anything else changed on disk, revert it (`git checkout -- <file>`) before committing.
 
@@ -189,7 +188,7 @@ Give the user a short report in this exact shape:
 Prefix clusters seen:  <count from Step 2>
 Blocked or skipped:    <count> (<prefix>: <one-line reason>, …)
 New entries added:     <count> (to product/backlog/technical-debt.md, ## development)
-Entries:               <one line per new entry: prefix, target dir, file counts, severity — or "none found">
+Entries:               <one line per new entry: prefix, target dir, file counts, complexity, risk — or "none found">
 Commit:                <short-sha> pushed to master | push failed (see above)
 ```
 

@@ -1,6 +1,6 @@
 # Backlog entries
 
-Backlog files live under `product/backlog/` (see [Plan storage](product-management.md#plan-storage)). An entry is a top-level bullet in one of them, and every entry is one of the [item types](#item-types) below. Each backlog file's header names the types it accepts and points here for the format. A task that writes entries owns its template, scales, and worked example; this guideline owns the shared shape they all follow. Where a task's own playbook says otherwise, such as a workflow that integrates a queue in place or moves an entry between sections, the playbook wins.
+Backlog files live under `product/backlog/` (see [Plan storage](product-management.md#plan-storage)). An entry is a top-level bullet in one of them, and every entry is one of the [item types](#item-types) below. Each backlog file's header names the types it accepts and points here for the format. A task that writes entries owns its scales and worked example; this guideline owns the shape they all follow. Where a task's own playbook says otherwise, such as a workflow that integrates a queue in place or moves an entry between sections, the playbook wins.
 
 ## Common rules
 
@@ -59,5 +59,5 @@ Complexity: <N>/10
 <detailed work plan, one paragraph>
 ```
 
-`Complexity` rates the work on the writing task's scale. The plan names the files or areas and what changes in each. A scored queue bullet, such as the documentation backlog's `* <area-id> (<N>/10) — ...`, is this type's short form.
+`Complexity` rates the work on the writing task's scale. The plan names the files or areas and what changes in each.
 

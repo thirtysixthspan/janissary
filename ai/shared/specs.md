@@ -22,4 +22,4 @@ Score `Complexity` from 1–10 by the size and difficulty of the change:
 |------------|---------|
 | **1–3** | A localized change to a file or two, with existing tests covering the behavior that must not move. |
 | **4–7** | A change across several files or a shared contract that an agent can still finish and verify in one sitting. |
-| **8–10** | Significant new architecture, or a rewrite across many files. This is too large for one entry, so propose the first safe increment instead. |
+| **8–10** | Significant new architecture, or a rewrite across many files. |

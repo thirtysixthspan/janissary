@@ -49,7 +49,7 @@ Read `ai/shared/agents.md` in full and follow the “The working tree must be cl
 
 ## Step 1 — Load the existing backlog
 
-Read `product/backlog/technical-debt.md`. It has flat sections — `## ready`, `## development`, `## deferred`, `## declined` — each a plain `*` bullet list with no IDs or scores.
+Read `product/backlog/technical-debt.md`. It has flat sections — `## ready`, `## development`, `## deferred`, `## declined` — each a `*` bullet list. Older entries may have a different shape from the Change Items this task writes, and all of them count.
 
 Collect every existing bullet from all sections into one list. This is your dedupe set. If a package is already logged as an upgrade candidate anywhere in the file, skip it this run — including when it sits in `## deferred` or `## declined`, which means someone already looked and said not now. Also skip a package named in a bullet about something else when the upgrade would collide with that bullet's proposal — a library slated for replacement should not also be logged for upgrade.
 
@@ -117,7 +117,7 @@ A changelog describes the package. This step describes *us*. For each candidate:
 3. Cross-reference against the breaking changes from Step 3. Each breaking change is either **hits us** (name the files) or **does not apply** (say so). This mapping is the substance of the entry.
 4. Note whether the usage is concentrated behind a wrapper module or spread across the codebase. Concentrated usage makes an upgrade dramatically cheaper and should be said out loud.
 5. Note which `product/specs/` files describe behavior the package produces. An upgrade to a markdown renderer, a sanitizer, a terminal emulator, or a parser can change user-visible output, and the resolving task has to defend that behavior — tell it where the behavior is written down.
-6. Note whether the package is a runtime `dependency` (ships to users, so behavior and security risk are real) or a `devDependency` (a break shows up as a red build, not a shipped bug). This is the single biggest factor in severity.
+6. Note whether the package is a runtime `dependency` (ships to users, so behavior and security risk are real) or a `devDependency` (a break shows up as a red build, not a shipped bug). This is the single biggest factor in `Risk`.
 
 Also check for the ecosystem coupling that turns one upgrade into several: a peer dependency that pins the old major, a companion `@types/*` package, a plugin ecosystem versioned in lockstep (`eslint` and its plugins, `vite` and its plugins, `react` and `react-dom` and `@types/react`). If the upgrade only works as a coordinated set, the entry must name the whole set — an entry that names one package of a five-package upgrade sends someone into a wall.
 
@@ -133,7 +133,7 @@ Drop any candidate where:
 4. **The package is being replaced or removed** by an item already in the backlog, or by work visibly in progress in `git log`.
 5. **The new version drops support for something this project requires** — a Node version below what `package.json` `engines` or CI demands, a platform, a module format. That is not an upgrade, it is a blocker; leave it out rather than filing work that cannot be done.
 
-A candidate that is risky but valuable is **not** filtered out — it is logged with the risk stated plainly. Specifically, flag as **behavior-sensitive** any package whose output users can see or whose failure has security consequences: sanitizers, markdown/HTML renderers, parsers, terminal emulators, crypto, auth, network, shell, and PTY libraries. A behavior-sensitive entry says so in its own sentence, and never carries a severity above **medium** — not because it matters less, but because it must not be picked up as a quick win.
+A candidate that is risky but valuable is **not** filtered out — it is logged with the risk stated plainly. Specifically, flag as **behavior-sensitive** any package whose output users can see or whose failure has security consequences: sanitizers, markdown/HTML renderers, parsers, terminal emulators, crypto, auth, network, shell, and PTY libraries. A behavior-sensitive entry says so in its risks paragraph and scores `Risk` at 4 or above, because it must not be picked up as a quick win.
 
 What survives is your candidate list.
 
@@ -151,57 +151,53 @@ Finding zero candidates is a valid outcome. It means every gap is patch-level, a
 
 ## Step 7 — Write each entry
 
-Read `ai/guidelines/backlog.md` in full and follow the “Single-bullet entries” section at this point.
+Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point. Write each upgrade as a Change Item, with exactly the fields that type names and nothing added. Whoever picks the item up should not have to redo the research, so put its evidence in the paragraphs.
 
-Match the existing style in `product/backlog/technical-debt.md`: one `*` bullet, one paragraph, concrete and evidence-bearing, no IDs and no scores beyond the severity rating. These entries run longer than most backlog items and that is intended — the whole value of this task is that whoever picks the item up does not have to redo the research. Reference files by path only, never by line number: the files move, the facts don't.
+- **Description.** Name the package, the installed version, and the target version.
+- **Change plan.** Say whether the target is **outside** the declared range (so the range has to be widened) or already inside it, and whether the package is a runtime `dependency` or a `devDependency`. Give the blast radius from Step 4: how many files import it, which of its APIs this project calls, and whether usage is concentrated behind a wrapper or spread out. Map each relevant breaking change onto this codebase — which files it hits, or that it does not apply — and say whether the migration guide covers it. Name the coordinated set if the upgrade needs one (peer deps, `@types/*`, lockstep plugins), or say it stands alone. End with the trigger sentence below.
+- **Reason.** Say what the upgrade buys, concretely: the advisory it closes, the bug it fixes on a path this project uses, the feature the project would adopt, the deprecation deadline it beats. If there is no such reason, the entry should not exist.
+- **Change risks.** Name any change that alters behavior **silently** (a changed default, a changed escaping or sanitization rule), because the compiler will not catch it and the resolving task has to hunt for it by hand. Name the `product/specs/` file(s) describing behavior the package produces, or say none applies. Say plainly if the package is behavior-sensitive (see Step 5) and why.
 
-Each bullet must:
+The trigger sentence takes this form, verbatim:
 
-- Name the package, the installed version, the target version, and the declared range — and say plainly whether the target is **outside** that range (so the range has to be widened) or already inside it.
-- Say what the upgrade buys, concretely: the advisory it closes, the bug it fixes on a path this project uses, the feature the project would adopt, the deprecation deadline it beats. If there is no such reason, the entry should not exist.
-- Give the blast radius from Step 4: how many files import it, which of its APIs this project calls, and whether usage is concentrated behind a wrapper or spread out.
-- Map each relevant breaking change onto this codebase — which files it hits, or that it does not apply. Call out any change that alters behavior **silently** (a changed default, a changed escaping or sanitization rule) separately from changes the compiler will catch, because those are what the resolving task has to hunt for by hand.
-- Name the coordinated set if the upgrade needs one (peer deps, `@types/*`, lockstep plugins), or say it stands alone.
-- Name the `product/specs/` file(s) describing behavior the package produces, or say none applies.
-- Say whether it is a runtime `dependency` or a `devDependency`.
-- **Say plainly if the package is behavior-sensitive** (see Step 5) and why. Omit this sentence only when it genuinely is not.
-- Give an effort estimate in one clause — roughly how much code has to change, and whether the migration guide covers it or the project is on its own.
-- **Carry the trigger sentence, verbatim in this form:**
+```
+Resolve by running the `ai/tasks/hygiene/update-package-outside-range.md` task against <package> at <target-version>.
+```
 
-  ```
-  Resolve by running the `ai/tasks/hygiene/update-package-outside-range.md` task against <package> at <target-version>.
-  ```
+Every entry needs it, and the wording is not optional. [`resolve-technical-debt.md`](../resolve-technical-debt.md) routes an item to a hygiene playbook **only** when the entry names the playbook like this — an item that merely describes an old dependency gets hand-planned instead, which is not what you want here. Naming the target version in the sentence matters too: `Latest` will have moved by the time anyone picks this up, and the entry's research is about the version you researched, not whatever is newest that day.
 
-  Every entry needs it, and the wording is not optional. [`resolve-technical-debt.md`](../resolve-technical-debt.md) routes an item to a hygiene playbook **only** when the entry names the playbook like this — an item that merely describes an old dependency gets hand-planned instead, which is not what you want here. Naming the target version in the sentence matters too: `Latest` will have moved by the time anyone picks this up, and the entry's research is about the version you researched, not whatever is newest that day.
-- Carry a severity rating.
+Read `ai/shared/specs.md` in full and follow the “Complexity scale” section at this point.
 
-Rate severity by what the outdated version is costing now, not by how far behind it is:
-
-| Severity | Meaning |
-|----------|---------|
-| **high** | An open security advisory fixable only by this upgrade, or a runtime dependency whose installed version is deprecated or unmaintained, or support ending on a date already visible. The cost is being paid now. |
-| **medium** | A real gain — fixes, features the project would use, or a gap wide enough that deferring makes the eventual migration materially worse. Also the ceiling for any behavior-sensitive entry, and for any `devDependency`, however far behind. |
-| **low** | Worth tracking, nothing is on fire: a modest gap, a tooling package, an upgrade whose only benefit is that the next one gets easier. |
+Read `ai/shared/specs.md` in full and follow the “Risk scale” section at this point.
 
 An entry in the right shape reads roughly like this:
 
 ```
-* Upgrade `@xterm/xterm` from 5.5.0 to 6.0.0 — a runtime dependency whose declared range (`^5.5.0`) cannot reach it, so the range has to be widened. v6 drops the deprecated `Terminal.setOption()` in favour of the `options` accessor and changes the default `scrollback` handling on resize; 9 files import it, all of them through `src/terminal/`, and only `src/terminal/session-view.ts` calls `setOption()` (four call sites, mechanical to convert). The scrollback default is the silent one: nothing will fail to compile, but `product/specs/terminal-tab.md` documents scroll-position behavior on resize that has to be re-verified by hand after the bump. The upgrade is a coordinated set — `@xterm/headless` and `@xterm/addon-fit` are versioned in lockstep and must move to their matching v6/v0.11 releases in the same change. This is behavior-sensitive: the terminal emulator renders everything a user sees in a harness tab, so a rendering regression is a user-visible bug, not a red build. Effort is moderate; the project publishes a v5-to-v6 migration guide covering both changes. Resolve by running the `ai/tasks/hygiene/update-package-outside-range.md` task against `@xterm/xterm` at 6.0.0. Severity: **medium**.
+* Upgrade `@xterm/xterm` from 5.5.0 to 6.0.0.
+
+Complexity: 4/10, Risk: 5/10
+
+This is a runtime dependency whose declared range (`^5.5.0`) cannot reach the target, so the range has to be widened. Nine files import it, all of them through `src/terminal/`. v6 drops the deprecated `Terminal.setOption()` in favour of the `options` accessor, and only `src/terminal/session-view.ts` calls it (four call sites, mechanical to convert). The upgrade is a coordinated set — `@xterm/headless` and `@xterm/addon-fit` are versioned in lockstep and must move to their matching v6/v0.11 releases in the same change. The project publishes a v5-to-v6 migration guide covering both breaking changes. Resolve by running the `ai/tasks/hygiene/update-package-outside-range.md` task against `@xterm/xterm` at 6.0.0.
+
+v5 no longer receives fixes, and v6 fixes a resize bug that loses wrapped lines, which harness tabs hit whenever the sidebar opens.
+
+v6 changes the default `scrollback` handling on resize, and nothing will fail to compile. `product/specs/terminal-tab.md` documents scroll-position behavior on resize that has to be re-verified by hand after the bump. This is behavior-sensitive: the terminal emulator renders everything a user sees in a harness tab, so a rendering regression is a user-visible bug, not a red build.
 ```
 
 ---
 
 ## Step 8 — Integrate into the `## development` section
 
-Open `product/backlog/technical-debt.md` and add your new bullets to the end of the `## development` section only. Leave `## ready`, `## deferred`, and `## declined` exactly as they are — do not reorder, reword, or remove anything in any section, including `## development`'s existing entries.
+Open `product/backlog/technical-debt.md` and add your new entries to the end of the `## development` section only. Leave `## ready`, `## deferred`, and `## declined` exactly as they are — do not reorder, reword, or remove anything in any section, including `## development`'s existing entries.
 
 Before moving on, verify:
 
 1. `git status` shows `product/backlog/technical-debt.md` as the **only** changed file. `package.json`, `package-lock.json`, and anything under `node_modules/` must not appear — if one does, you installed something, which this task never does. Revert it.
 2. `git diff` shows the only changes are new lines appended inside `## development` — nothing removed, nothing changed elsewhere in the file.
-3. Every new bullet names its package, its installed and target versions, and carries the trigger sentence in the exact form given in Step 7, target version included.
-4. Every behavior-sensitive bullet says so, and none of them is rated **high**. No `devDependency` entry is rated **high**.
-5. None of the new bullets duplicate an item from Step 1's dedupe set.
+3. Every new entry is a complete Change Item, with both scores and all three paragraphs, spaced as the guideline's “Common rules” section says.
+4. Every new entry names its package, its installed and target versions, and ends its change plan with the trigger sentence in the exact form given in Step 7, target version included.
+5. Every behavior-sensitive entry says so and scores `Risk` at 4 or above.
+6. None of the new entries duplicate an item from Step 1's dedupe set.
 
 If anything else changed on disk, revert it (`git checkout -- <file>`) before committing.
 
@@ -228,7 +224,7 @@ Version gaps found:    <count of minor/major rows from Step 2> (<count> of them 
 Advisories:            <count of npm audit advisories naming a candidate, or "none">
 Filtered out:          <count> (<package>: <one-line reason>, …)
 New entries added:     <count> (to product/backlog/technical-debt.md, ## development)
-Entries:               <one line per new entry: package, current -> target, dependency/devDependency, severity, "behavior-sensitive" if it is — or "none found">
+Entries:               <one line per new entry: package, current -> target, dependency/devDependency, complexity, risk, "behavior-sensitive" if it is — or "none found">
 Commit:                <short-sha> pushed to master | push failed (see above)
 ```
 

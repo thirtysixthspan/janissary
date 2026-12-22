@@ -26,7 +26,7 @@ Read any file in the repo. Edit source, tests, CSS, and spec files as the fix re
 2. **Running `npm run check`.** That is the human's end-of-work gate. Use `npm --silent run check:diff -- --quiet` during development.
 3. **Skipping tests of changed application behavior.** Follow [Testing practices](../guidelines/testing-practices.md#what-to-cover). Verify with `npm --silent run check:diff -- --quiet`.
 4. **Resolving an item whose complexity exceeds the threshold.** If an item rates above 7/10, do not attempt to implement it — defer it and move to the next item instead (Step 1).
-5. **Editing `./product/backlog/technical-debt.md` beyond the entries in play.** Only remove the line for the item you resolved, and move the line(s) for the item(s) you deferred into `## deferred` with a note (its complexity rating, or the playbook that blocked it per Step 2A) — do not reorder, rephrase, or otherwise modify any other entry.
+5. **Editing `./product/backlog/technical-debt.md` beyond the entries in play.** Only remove the entry for the item you resolved, and move the entry or entries for the item(s) you deferred into `## deferred` with a note (its complexity rating, or the playbook that blocked it per Step 2A) — do not reorder, rephrase, or otherwise modify any other entry.
 6. **Shipping before all checks pass, or shipping it yourself.** Step 8 names the one workflow that ships the change — `ai/tasks/workspace/merge-change-to-master.md`, or the triggered playbook's own shipping step. Do not bypass it, and do not merge a pull request a playbook deliberately left open for review.
 7. **Hand-resolving an item that names a hygiene playbook.** If the item names one, run it against the target the item gives — do not write your own plan for the same work, and do not reimplement what the playbook already automates.
 8. **Triggering a hygiene playbook an item does not name.** Inferring one from an item's description is forbidden, however closely the description matches what a playbook does. Plan those items yourself (Step 2A).
@@ -44,9 +44,9 @@ Execute `ai/tasks/workspace/prepare-workspace.md` in full before doing anything 
 1. Read `./product/backlog/technical-debt.md`. If it has no items anywhere in the file (not even in `## deferred`), report "No items in `./product/backlog/technical-debt.md`" and stop.
 2. Work through the items **in the order they're listed**, starting from the top. For each item, in turn:
    1. Review the codebase to understand what areas the item touches, then rate its complexity on a 1–10 scale (1 = trivial, localized change; 10 = a rewrite touching architecture across many files). Use the same judgment `ai/tasks/work-an-issue.md` applies to issues: an item needing significant new architecture rates 7 or above.
-   2. **If the rating is 8 or higher** (exceeds the threshold of 7): do not resolve it. Remove the item's line from wherever it currently sits in `./product/backlog/technical-debt.md` and add it under the `## deferred` section, appending a note of the rated complexity and a one-sentence reason, e.g.:
+   2. **If the rating is 8 or higher** (exceeds the threshold of 7): do not resolve it. Move the item's whole entry, from its `*` bullet through its last paragraph, from wherever it currently sits in `./product/backlog/technical-debt.md` to the `## deferred` section, appending a note of the rated complexity and a one-sentence reason to its bullet, e.g.:
       ```
-      * <original item text> — deferred: complexity 8/10, requires a new persistence layer across three subsystems.
+      * <original bullet text> — deferred: complexity 8/10, requires a new persistence layer across three subsystems.
       ```
       Then move on to the **next** item in the list and repeat from 2.1.
    3. **If the rating is 7 or lower**: stop walking. This is your pick — state it and its rating, then route it: check whether the item **names** a hygiene playbook, per Step 2A's single test. If it does, say which and go to **Step 2A**. If it does not — which is the common case — go to **Step 2** and plan the fix yourself.
@@ -155,7 +155,7 @@ Read `ai/shared/documentation.md` in full and follow the “When a fix needs a d
    mv ./product/plans/ready/<item-name>.md ./product/plans/complete/<item-name>.md
    ```
    **Hygiene-triggered runs (Step 2A) have no plan file** — skip this sub-step entirely and do not write one after the fact.
-2. Remove the resolved item's line from `./product/backlog/technical-debt.md`. Leave any `## deferred` entries you added in Step 1 as they are — only remove the single line for the item you resolved, and do not otherwise modify the file.
+2. Remove the resolved item's entry from `./product/backlog/technical-debt.md`, from its `*` bullet through its last paragraph, with the blank lines that separated it from the next entry. Leave any `## deferred` entries you added in Step 1 as they are — only remove the entry for the item you resolved, and do not otherwise modify the file.
 
 ---
 

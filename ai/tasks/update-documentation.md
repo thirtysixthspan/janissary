@@ -2,7 +2,7 @@
 
 Your job: take the first item from the `ready` section of `product/backlog/documentation.md`, verify it against the spec and source (if it names any), work the item, add visuals — character sprites per the guidelines, and a screenshot captured with the docs-screenshots pipeline whenever the page documents visible UI (see Step 4b) — prove the docs still build, and then move the worked item from `ready` to `resolved`. Do exactly one item, then verify.
 
-The backlog is a general documentation work queue, not a single-source gap list. A `ready` item may have been added by [`find-user-documentation-gaps.md`](research/find-user-documentation-gaps.md) (scored, with fact counts and file references), by some other task, or typed directly by a human — it may be as terse as one sentence. Work whatever the bullet says; don't assume it has a score or a rigid shape. If a human-written item is missing information you need (which file, which command), do your own research in Step 3 rather than skipping it for vagueness alone — only skip per the "Blocked work" rules below.
+The backlog is a general documentation work queue, not a single-source gap list. A `ready` item may have been added by [`find-user-documentation-gaps.md`](research/find-user-documentation-gaps.md) (a Work Item with fact counts and file references), by some other task, or typed directly by a human — it may be as terse as one sentence. Work whatever the bullet says; don't assume it has every field. If a human-written item is missing information you need (which file, which command), do your own research in Step 3 rather than skipping it for vagueness alone — only skip per the "Blocked work" rules below.
 
 This task edits **documentation files only**. You will never touch application source code, specs, or tests, with one narrow exception: adding a `data-doc-shot` attribute to an existing JSX element in `web/src/` so a screenshot has something to crop to (see Step 4b) — nothing else in source ever changes. The only non-markdown files you may edit are the docs sidebar (and, if a new sprite facing is needed, the `FACINGS` array) in `documentation/.vitepress/config.mts`, the screenshot manifest `scripts/docs-screenshots/manifest.mjs` when a page needs a new or updated screenshot (see Step 4b), and that one-attribute `data-doc-shot` addition in `web/src/`. There is no test suite to run for this task.
 
@@ -71,15 +71,15 @@ Read `product/backlog/documentation.md` in full. Your item is the **first** bull
 
 Keep the research **scoped to your backlog item**. What "scoped" means depends on how the item is written:
 
-- **Scored entries from `find-user-documentation-gaps.md`** name the exact spec and source files and list which facts are missing or wrong — treat that as a starting point to verify (it was written on an earlier date and the app may have moved), not a survey brief.
+- **Entries from `find-user-documentation-gaps.md`**, which open with ``Document `<area-id>`:``, name the exact spec and source files and list which facts are missing or wrong — treat that as a starting point to verify (it was written on an earlier date and the app may have moved), not a survey brief.
 - **Entries from other tasks or human input** may name files, or may just describe a symptom ("the reconnect flow isn't documented", "the profile help page is missing a new flag"). Either way, your first job is to identify the ground-truth spec/source file(s) yourself before writing anything.
 
 Batch your reads: the spec, the existing doc page(s), and the relevant page under `help/` — including the command-table row where applicable — are read together in one round of tool calls rather than one file per call.
 
 1. Read the spec file(s) relevant to the item in full, if one exists. Note the exact command syntax, flags, and any verbatim error/usage messages — you'll reuse these exactly, not paraphrase them. Confirm each fact the item calls out as missing or wrong; if the spec and the app disagree, the app is the ground truth (grep the source files, read only, never edit).
 2. **Verify before you publish.** Specs and backlog entries both go stale. Before any command, subcommand, flag, key chord, or verbatim message goes into a doc page, confirm it exists in the shipped app: a row in `help/commands.md` or one `grep -rln '<token>' src/ web/src/` is enough. Grep one specific token per call. A fact you cannot confirm in the app does **not** go into the docs — drop it and note it in your Step 7 report instead of guessing. Wrong docs are worse than missing docs.
-3. Read the existing doc page(s) and relevant `help/` page for the area (if any) and confirm, in plain terms, what's wrong: missing / stale / wrong syntax / wrong example / doesn't exist yet. If a scored entry's fact list turns out to be partly stale, work from what you verified, not from the entry as written. Also grep the rest of the docs for the area's main command or key chord (`grep -riln '<token>' documentation/user-documentation/`) — coverage sometimes lives in a page with an unrelated name, and duplicating it creates two pages that drift apart; link to it instead.
-4. **Check git history for functionality added after the item was recorded**, when you have a date to anchor to (scored entries reference the run they came from):
+3. Read the existing doc page(s) and relevant `help/` page for the area (if any) and confirm, in plain terms, what's wrong: missing / stale / wrong syntax / wrong example / doesn't exist yet. If an entry's fact list turns out to be partly stale, work from what you verified, not from the entry as written. Also grep the rest of the docs for the area's main command or key chord (`grep -riln '<token>' documentation/user-documentation/`) — coverage sometimes lives in a page with an unrelated name, and duplicating it creates two pages that drift apart; link to it instead.
+4. **Check git history for functionality added after the item was recorded**, when you have a date to anchor to, such as the commit that added the entry:
 
    ```bash
    git log --oneline --since="<anchor date>" -- <spec file path> <src file path(s)>
@@ -167,7 +167,7 @@ npm run docs:build 2>&1
 
 Now that the item is closed and verified, update `product/backlog/documentation.md`:
 
-1. Delete the item's bullet from the `ready` section.
+1. Delete the item's whole entry from the `ready` section, from its bullet through its last paragraph.
 2. Add a one-line bullet for it under the `resolved` section, matching the file's existing style: `* <area-id> — documented in <doc page path(s) you touched> (removed <YYYY-MM-DD>)`. Get the date from `date -u "+%Y-%m-%d"` — do not write one from memory. If the item had no stable area ID (a free-text human request), write a short kebab-case ID summarizing it.
 3. Touch nothing else in the file: no reordering, no editing other items in `ready`, `development`, or `deferred`.
 
@@ -180,7 +180,7 @@ If you skipped the top item because its gap was already closed (Blocked work, ca
 Give the user a short report in this exact shape:
 
 ```
-Backlog item:     <area-id> (<score>/10, if the entry had one — otherwise omit)
+Backlog item:     <area-id, or the item's description when it has none>
 Source material:  <spec/source file(s) you read, or "none named — identified from the item text">
 Docs touched:     <path(s) of the doc pages / help/ pages / sidebar entries you changed or created>
 Gap closed:       <one or two sentences — what was missing or wrong, and what you did about it>
