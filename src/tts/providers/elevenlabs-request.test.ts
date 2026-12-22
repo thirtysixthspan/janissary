@@ -1,3 +1,5 @@
+import { createServer, type RequestListener } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
 import { ProviderRequestError, type WebSearchCapability } from '../../web/providers/contract.js';
 import { elevenlabsFailureReason, elevenlabsRequest, readBody } from './elevenlabs-request.js';
@@ -25,6 +27,23 @@ function rejecting(error: unknown): typeof fetch {
   };
 }
 
+async function listen(handler: RequestListener) {
+  let requests = 0;
+  const server = createServer((request, response) => {
+    requests += 1;
+    handler(request, response);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    get requests() {
+      return requests;
+    },
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
 describe('elevenlabsRequest', () => {
   it('sends the request with the api key header, the caller headers, and a signal', async () => {
     const requests: { url: string; init: RequestInit | undefined }[] = [];
@@ -43,6 +62,35 @@ describe('elevenlabsRequest', () => {
     expect(headers.get('xi-api-key')).toBe('test-key');
     expect(headers.get('content-type')).toBe('application/json');
     expect(init?.signal).toBeInstanceOf(AbortSignal);
+    expect(init?.redirect).toBe('error');
+  });
+
+  it('refuses a URL outside the ElevenLabs origin without calling fetch', async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response('audio'));
+
+    const result = elevenlabsRequest(capability(fetcher), 'https://example.com/v1/x', REQUEST);
+
+    await expect(result).rejects.toThrow(/^refusing to send the ElevenLabs API key to https:\/\/example\.com$/u);
+    await expect(result).rejects.not.toBeInstanceOf(ProviderRequestError);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('reports a redirect as a failure without following it', async () => {
+    const target = await listen((_request, response) => response.end('audio'));
+    const redirecting = await listen((_request, response) => {
+      response.writeHead(302, { location: `${target.url}/v1/x` }).end();
+    });
+    const forward: typeof fetch = (_input, init) => fetch(`${redirecting.url}/v1/x`, init);
+
+    try {
+      const result = elevenlabsRequest(capability(forward), URL_TEXT, REQUEST);
+
+      await expect(result).rejects.toBeInstanceOf(ProviderRequestError);
+      await expect(result).rejects.toThrow(/^fetch failed$/u);
+      expect(target.requests).toBe(0);
+    } finally {
+      await Promise.all([target.close(), redirecting.close()]);
+    }
   });
 
   it('aborts the signal fetch received when the caller signal aborts', async () => {

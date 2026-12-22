@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Keep the ElevenLabs API key from leaving the ElevenLabs origin, through a caller-supplied URL or a cross-origin redirect.
-
-Existing Issue: `elevenlabsRequest` attaches the `xi-api-key` header to whatever `url` its caller passes and leaves `fetch` on its default redirect mode, which follows redirects and forwards custom headers such as `xi-api-key` to a cross-origin target (the Fetch standard strips only `Authorization` on a cross-origin redirect). So nothing enforces the module comment's claim that this is the one place the ElevenLabs host lives. Severity: 3/10
-
-Existing Risk: 3/10 - A later caller that builds its URL from response data, or a redirect from the API host to another origin, sends the user's ElevenLabs key to a third party with no error and nothing in the logs.
-
-Proposal Risk: 1/10 - The key reaches only `https://api.elevenlabs.io`. A legitimate same-origin redirect from ElevenLabs would then fail with a printable reason instead of being followed, which the new redirect test would show if the API ever started relying on one.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "pin elevenlabsRequest's API key to the ElevenLabs origin and refuse redirects". In `src/tts/providers/elevenlabs-request.ts`, have `elevenlabsRequest` parse its `url` with `new URL(url, ELEVENLABS_API_ORIGIN)`. When the resulting `origin` differs from `ELEVENLABS_API_ORIGIN`, throw a plain `Error`, a programming fault that the provider contract treats as a plugin failure, before any header is set or `fetch` runs. Also pass `redirect: 'error'` in the init handed to `capability.fetch`, so a redirect rejects inside the existing `try` and `classifyRequestError` turns it into a `ProviderRequestError` with the network error's first line. The `Omit<RequestInit, 'signal'>` parameter type could also omit `redirect` so callers cannot override it. The callers are `fetchPage` in `src/tts/providers/elevenlabs-voices.ts` and the synthesis provider from the next subplan. Both build their URLs from `ELEVENLABS_API_ORIGIN`, so neither needs to change. In `src/tts/providers/elevenlabs-request.test.ts`, extend the first test "sends the request with the api key header, the caller headers, and a signal" to assert `init.redirect` is `'error'`, and add a test that passes `https://example.com/v1/x` and asserts `fetch` is never called. The other tests in that file and all of `src/tts/providers/elevenlabs-voices.test.ts` cover the unchanged behavior and must keep passing.
