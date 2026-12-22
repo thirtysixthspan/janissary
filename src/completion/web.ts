@@ -11,7 +11,7 @@ const FETCH_FLAGS = ['--format', '--timeout', '--max-chars', '--offset', '--prov
 const DEPTH_VALUES = ['basic', 'advanced'];
 const FORMAT_VALUES = ['markdown', 'text', 'html'];
 
-function completeUnusedFlag(cursor: CompletionCursor, flags: string[]): CompletionResult {
+export function completeUnusedFlag(cursor: CompletionCursor, flags: string[]): CompletionResult {
   if (cursor.token.startsWith('-') && cursor.argumentIndex >= 3) {
     const used = new Set(cursor.preceding.slice(2).filter((word) => flags.includes(word)));
     return completeWord(cursor, flags.filter((flag) => !used.has(flag)));

@@ -16,6 +16,10 @@ The command claims every line whose first word is `tts` in any letter case, and 
 
 The commands tab has a parentless builtin `tts` row. Disabling it refuses every typed `tts` line with `Command is disabled: tts.`; see [[application-commands]].
 
+### Completion
+
+The command bar completes `tts` to `text` and `file`, the flags not yet used after the text or path, and the values of `--provider` and `--format`. Once either voice flag is used, neither is offered again. The `tts file` path and the `--output` value complete against the tab's workspace in a local tab and get nothing in a remote tab. The text and the `--model`, `--voice-id`, and `--voice-name` values get no candidates, and no `tts` line falls back to filesystem names. Each subcommand completes only while its commands-tab row is enabled; see [[tab-completion]] for the detail.
+
 ### Where a typed command runs
 
 A local tab's `tts` runs on the machine running Janissary, with that machine's tokens, and reads and writes files in the tab's workspace there. A remote tab's `tts` runs on the remote machine, in that tab's workspace, with that workspace's merged tokens, and writes the clip there. It never falls back to the local machine. The remote `tts` operation arrived in remote protocol version 56. See [[remote-server]] and [[workspaced-agent]] for the remote workspace and connection.

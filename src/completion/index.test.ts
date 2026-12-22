@@ -459,6 +459,40 @@ describe('completeCommandLine — web command', () => {
   });
 });
 
+describe('completeCommandLine — tts command', () => {
+  it('does not fall back to filesystem paths for a text word or an unknown subcommand', () => {
+    for (const line of ['tts text rep', 'tts speak rep']) {
+      const result = completeCommandLine(line, line.length, dir);
+
+      expect(result.matches).toEqual([]);
+      expect(result.newInput).toBe(line);
+    }
+  });
+
+  it('completes the tts file path from the read root, and offers none without one', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'compl-tts-root-'));
+    writeFileSync(path.join(root, 'readme.md'), '');
+    try {
+      const line = 'tts file rea';
+      const read = completeCommandLine(line, line.length, dir, [], [], undefined, undefined, undefined, undefined, undefined, root);
+      expect(read.newInput).toBe('tts file readme.md ');
+
+      const remote = completeCommandLine(line, line.length, dir);
+      expect(remote.matches).toEqual([]);
+      expect(remote.newInput).toBe(line);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('offers nothing under a disabled tts row', () => {
+    const result = completeCommandLine('tts ', 4, dir, [], [], undefined, undefined, undefined, undefined, policyWith(['tts']));
+
+    expect(result.matches).toEqual([]);
+    expect(result.newInput).toBe('tts ');
+  });
+});
+
 describe('completeCommandLine — saved host names', () => {
   const withNames = (line: string, names: () => string[], policy?: CompletionPolicy) =>
     completeCommandLine(line, line.length, dir, [], [], undefined, undefined, undefined, undefined, policy, undefined, names);

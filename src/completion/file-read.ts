@@ -22,7 +22,7 @@ function completeGlobArgument(cursor: CompletionCursor, root: string | undefined
   return unchanged(cursor);
 }
 
-function completePathArgument(cursor: CompletionCursor, root: string | undefined): CompletionResult {
+export function completePathArgument(cursor: CompletionCursor, root: string | undefined): CompletionResult {
   return root === undefined ? unchanged(cursor) : completeFilePath(cursor, root);
 }
 
