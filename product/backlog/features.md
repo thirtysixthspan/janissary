@@ -2,9 +2,7 @@
 
 ## ready
 
-
-
-
+proposal 1 Assemble a test-quality guideline for agents from the existing practice lists from adversarial-test-review-by-non-deterministic-agents.md. name the file ai/guidelines/test-standards.md add it to the guidelines tab in AGENTS.md. add a new task called ai/tasks/analysis/test-quality.md that assesses the tests added in a pull request against test-standards.md and creates backlog items to work in pull-request.md. This task should be similar to review-pull-request.md 
 
 ## development
 
