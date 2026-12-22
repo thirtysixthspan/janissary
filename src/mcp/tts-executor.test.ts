@@ -3,7 +3,7 @@ import type { Managers } from '../managers.js';
 import type { TtsCommand } from '../tts/command.js';
 import type { TtsRunDeps } from '../tts/run.js';
 import type { ToolIdentity } from './tools.js';
-import { createTtsExecutor, TTS_CANCELLED } from './tts-executor.js';
+import { createFarSideTtsExecutor, createTtsExecutor, TTS_CANCELLED } from './tts-executor.js';
 
 const mocks = vi.hoisted(() => ({
   runTts: vi.fn(),
@@ -192,5 +192,83 @@ describe('createTtsExecutor', () => {
     expect(mocks.notify).toHaveBeenCalledWith(
       managers, 'plugin-failure', 'claude', 'TTS provider "elevenlabs" disabled: boom.',
     );
+  });
+});
+
+describe('createFarSideTtsExecutor', () => {
+  const WORKSPACE = '/remote/workspace';
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.runTts.mockResolvedValue(OK);
+  });
+
+  it('runs at the session workspace with the endpoint tokens, fetch, and the request signal', async () => {
+    const signal = live();
+
+    const result = await createFarSideTtsExecutor(WORKSPACE, TOKENS)('tts', COMMAND, signal, CALLER);
+
+    expect(result).toEqual({ text: WROTE, isError: false });
+    expect(mocks.runTts).toHaveBeenCalledOnce();
+    const [root, command, deps] = runCall(0);
+    expect(root).toBe(WORKSPACE);
+    expect(command).toBe(COMMAND);
+    expect(deps).toEqual({ tokens: TOKENS, fetch: globalThis.fetch, signal });
+    expect(deps).not.toHaveProperty('reportDisabled');
+    expect(mocks.getProjectTokens).not.toHaveBeenCalled();
+    expect(mocks.withRemoteTabPort).not.toHaveBeenCalled();
+  });
+
+  it('returns a failure outcome as an error with its text', async () => {
+    mocks.runTts.mockResolvedValue({ kind: 'failure', text: 'TTS failed: elevenlabs: HTTP 401.' });
+
+    await expect(createFarSideTtsExecutor(WORKSPACE, TOKENS)('tts', COMMAND, live(), CALLER)).resolves.toEqual({
+      text: 'TTS failed: elevenlabs: HTTP 401.', isError: true,
+    });
+  });
+
+  it('answers a call without an identity exactly as one with an identity', async () => {
+    const execute = createFarSideTtsExecutor(WORKSPACE, TOKENS);
+
+    const anonymous = await execute('tts', COMMAND, live());
+    const scoped = await execute('tts', COMMAND, live(), CALLER);
+
+    expect(anonymous).toEqual(scoped);
+    expect(runCall(0)[0]).toBe(WORKSPACE);
+    expect(runCall(1)[0]).toBe(WORKSPACE);
+  });
+
+  it('cancels an already-aborted call without running', async () => {
+    await expect(createFarSideTtsExecutor(WORKSPACE, TOKENS)('tts', COMMAND, AbortSignal.abort(), CALLER)).resolves.toEqual({
+      text: TTS_CANCELLED, isError: true,
+    });
+    expect(mocks.runTts).not.toHaveBeenCalled();
+  });
+
+  it('cancels a call whose run rejects after the signal aborts', async () => {
+    const controller = new AbortController();
+    mocks.runTts.mockImplementation(async () => {
+      controller.abort();
+      throw new Error('aborted');
+    });
+
+    await expect(createFarSideTtsExecutor(WORKSPACE, TOKENS)('tts', COMMAND, controller.signal, CALLER)).resolves.toEqual({
+      text: TTS_CANCELLED, isError: true,
+    });
+    expect(mocks.runTts).toHaveBeenCalledOnce();
+  });
+
+  it('rethrows a run rejection while the signal is live', async () => {
+    const failure = new Error('boom');
+    mocks.runTts.mockRejectedValue(failure);
+
+    await expect(createFarSideTtsExecutor(WORKSPACE, TOKENS)('tts', COMMAND, live(), CALLER)).rejects.toBe(failure);
+  });
+
+  it('posts no notification when a provider is disabled', async () => {
+    await createFarSideTtsExecutor(WORKSPACE, TOKENS)('tts', COMMAND, live(), CALLER);
+
+    expect(runCall(0)[2].reportDisabled).toBeUndefined();
+    expect(mocks.notify).not.toHaveBeenCalled();
   });
 });

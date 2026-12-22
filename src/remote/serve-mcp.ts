@@ -62,6 +62,7 @@ export class FarSideMcp {
   constructor(
     private readonly send: (frame: ServerFrame) => void,
     private readonly id: string,
+    workspaceDir: string,
     disconnectedAt?: number,
     tokens: ProjectTokens = {},
     delegation?: FarSideDelegation,
@@ -69,7 +70,7 @@ export class FarSideMcp {
     this.reservation = reserveReachablePort();
     this.port = this.reservation.port;
     this.handler = createHandler(
-      createFarSideExecutor(this.relay, tokens, delegation?.harness, delegation?.callerQuestion, delegation?.questions),
+      createFarSideExecutor(this.relay, tokens, workspaceDir, delegation?.harness, delegation?.callerQuestion, delegation?.questions),
       delegation?.incarnationOf,
       delegation?.readRun,
       delegation?.readCatalog,

@@ -1,7 +1,7 @@
 import type { Managers } from '../managers.js';
 import { errorText } from '../error-text.js';
 import { withRemoteTabPort } from '../file-read/remote-tab-port.js';
-import { getProjectTokens } from '../project/tokens.js';
+import { getProjectTokens, type ProjectTokens } from '../project/tokens.js';
 import type { TtsCommand } from '../tts/command.js';
 import { runTts } from '../tts/run.js';
 import { reportProviderDisabled } from '../web/disabled-notice.js';
@@ -39,6 +39,19 @@ export function createTtsExecutor(managers: Managers): TypedToolExecutor<TtsComm
         signal,
         reportDisabled: reportProviderDisabled(managers, identity.sourceId, 'TTS'),
       });
+      return { text: outcome.text, isError: outcome.kind === 'failure' };
+    } catch (error) {
+      if (signal.aborted) return { text: TTS_CANCELLED, isError: true };
+      throw error;
+    }
+  };
+}
+
+export function createFarSideTtsExecutor(workspaceDir: string, tokens: ProjectTokens): TypedToolExecutor<TtsCommand> {
+  return async (_name, command, signal) => {
+    if (signal.aborted) return { text: TTS_CANCELLED, isError: true };
+    try {
+      const outcome = await runTts(workspaceDir, command, { tokens, fetch: globalThis.fetch, signal });
       return { text: outcome.text, isError: outcome.kind === 'failure' };
     } catch (error) {
       if (signal.aborted) return { text: TTS_CANCELLED, isError: true };

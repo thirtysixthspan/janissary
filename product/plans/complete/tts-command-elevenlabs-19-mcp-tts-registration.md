@@ -45,6 +45,8 @@ This is subplan 19 of 19 decomposed from `product/plans/complete/tts-command-wit
   - The `FarSideMcp` mock class in `src/remote/serve-processes.test.ts` gains a `workspaceDir` constructor parameter third and records it through `constructedWith`.
   - The mocks in `src/harness/tab-spawn.test.ts`, `src/remote/serve-sql.test.ts`, and `src/sessions/harness-roundtrip.test.ts` ignore their constructor arguments and stay unchanged.
   - `createToolDispatch` callers in `src/mcp/dispatch.test.ts`, `src/mcp/handler.test.ts`, and `src/mcp/handler-schema.test.ts` pass at most four arguments and still compile.
+  - `src/mcp/executor.test.ts` "has an executor handler for the registered tool %s" runs once per `TOOLS` entry, so its `VALID_ARGS` table gains a `tts` entry.
+  - `src/browser/e2e-server-test-fixture.ts` mocks `node:child_process` as `{ spawn }` only. Once the far-side endpoint imports `runTts`, `src/remote/serve-processes.ts` reaches `src/plugins/diff/git.ts` through `src/tts/output-path.ts`, `src/file-write/outcome.ts`, and `src/remote/filesystem/operations.ts`, and that module calls `promisify(execFile)` at load. `src/remote/serve-processes-browser-lazy.test.ts`, which imports this fixture, then fails to load. The mock gains `execFile: vi.fn()`. The other importers of the fixture never call `execFile`. The same graph reaches `src/file-read/canonical.ts`, which binds `realpathSync.native` at load, so `src/remote/serve-processes-browser-lazy.test.ts` turns its `node:fs` mock from `{ mkdirSync }` alone into a partial mock over the real module that still replaces only `mkdirSync`.
 
 ## Preserved behavior
 
@@ -79,7 +81,7 @@ This is subplan 19 of 19 decomposed from `product/plans/complete/tts-command-wit
 1. **Register on both endpoints.** Do all of the following in one step, so the far side answers the tool in the same commit that advertises it:
    - Add the `TOOLS` entry, the dispatch parameter and identity entry, and the `executor.ts` argument.
    - Add `createFarSideTtsExecutor` and thread `workspaceDir` through `createFarSideExecutor`, `FarSideMcp`, and `serve-processes.ts`.
-   - Update every call site and mock listed under Design decisions.
+   - Update every call site and mock listed under Design decisions, including two scope expansions: the `tts` entry in `src/mcp/executor.test.ts` `VALID_ARGS`, which every registered tool needs, and `execFile: vi.fn()` in the `node:child_process` mock of `src/browser/e2e-server-test-fixture.ts`, and the partial `node:fs` mock in `src/remote/serve-processes-browser-lazy.test.ts`, so that test still loads once the far side imports `runTts` (see Design decisions).
    - In `src/mcp/handler.test.ts`, shift the index-pinned tests by one: `TOOLS[3]` and `TOOLS[4]` become `TOOLS[4]` and `TOOLS[5]`, and the test is renamed "registers open and edit as the fifth and sixth tools with their advertised schemas". `capturedCallback(…, 3)` for `open` becomes `4`, and `capturedCallback(…, 4)` and `TOOLS[4]!.validate` for `edit` become `5`. The `harness` tests find their index with `findIndex` and need no change.
    - Update the hard-coded tool lists in `src/mcp/manager.test.ts` ("serves a tools/list call that returns …", renamed to include `tts`) and in `src/commands/mcp.test.ts` (`RUNNING_OUTPUT` and the `tools:` line in "prints the running block with tools and resources").
    - Add the new tests below.

@@ -23,6 +23,7 @@ import { RunService } from '../harness/delegation/run-service.js';
 import { attachRunChild, settleRun } from '../harness/delegation/run-settlement.js';
 import { QUESTION_ERROR } from './question-tool.js';
 import { MEMORY_TOOL, QUESTION_TOOL, TOOLS, unknownToolError, type ToolExecutor } from './tools.js';
+import { TTS_TOOL } from './tts-tool.js';
 import { WEB_TOOL } from './web-tool.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
@@ -70,6 +71,7 @@ const VALID_ARGS: Record<string, Record<string, unknown>> = {
   [QUESTION_TOOL]: { tab: 'build', kind: 'ask', question: 'Which port?' },
   [MEMORY_TOOL]: { memory: STORE, action: 'search', query: 'handler' },
   [WEB_TOOL]: { action: 'search', query: 'IANA example domains' },
+  [TTS_TOOL]: { action: 'text', text: 'Hello' },
   [OPEN_TOOL]: { path: 'notes.txt' },
   [EDIT_TOOL]: { path: 'notes.txt', line: 2 },
   [HARNESS_TOOL]: { action: 'list' },
@@ -879,7 +881,7 @@ describe('createLocalExecutor', () => {
 
   it('dispatches both file tools through the far-side relay with the launch identity', async () => {
     const relay = vi.fn<ToolExecutor>(async (name) => ({ text: `relayed ${name}`, isError: false }));
-    const farSide = createFarSideExecutor(relay, {});
+    const farSide = createFarSideExecutor(relay, {}, '/remote/workspace');
     const signal = new AbortController().signal;
 
     await expect(farSide(OPEN_TOOL, { path: 'notes.md' }, signal, identity))

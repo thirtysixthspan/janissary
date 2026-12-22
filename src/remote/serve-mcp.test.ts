@@ -99,8 +99,11 @@ vi.mock('../web/search/search.js', async (importOriginal) => {
   const original = await importOriginal<typeof SearchModule>();
   return { ...original, runWebSearch: webMocks.runWebSearch };
 });
+const ttsMocks = vi.hoisted(() => ({ runTts: vi.fn() }));
+vi.mock('../tts/run.js', () => ({ runTts: ttsMocks.runTts }));
 
 const ARGS = { tab: 'build', kind: 'ask', question: 'Ship it?' };
+const WORKSPACE = '/remote/workspace';
 const LOCAL_TOKEN = 'local-persisted-token';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -199,6 +202,7 @@ beforeEach(() => {
   });
   webMocks.runWebFetch.mockReset().mockResolvedValue({ kind: 'ok', text: 'fetch text' });
   webMocks.runWebSearch.mockReset().mockResolvedValue({ kind: 'ok', text: 'search text' });
+  ttsMocks.runTts.mockReset().mockResolvedValue({ kind: 'ok', text: 'Wrote /remote/workspace/.janissary/tts/clip.wav (0.72 s).' });
 });
 
 afterEach(() => { vi.useRealTimers(); });
@@ -302,7 +306,7 @@ describe('the far-side MCP endpoint', () => {
     httpMock.server.on.mockImplementationOnce(() => {});
     httpMock.server.on.mockImplementationOnce((_event: string, handler: () => void) => { listening = handler; });
 
-    const mcp = new FarSideMcp(vi.fn(), 'r1');
+    const mcp = new FarSideMcp(vi.fn(), 'r1', WORKSPACE);
     let published: string | undefined;
     const launching = (async () => { const launched = await mcp.launch(); published = launched.url; })();
     await Promise.resolve();
@@ -331,7 +335,7 @@ describe('the far-side MCP endpoint', () => {
   });
 
   it('mints a distinct scoped bearer for every launch and keeps the endpoint token', async () => {
-    const mcp = new FarSideMcp(vi.fn(), 'r1');
+    const mcp = new FarSideMcp(vi.fn(), 'r1', WORKSPACE);
     try {
       const first = await mcp.launch('r1');
       const second = await mcp.launch('r2');
@@ -348,7 +352,7 @@ describe('the far-side MCP endpoint', () => {
   });
 
   it('registers a supplied scoped credential and revokes it with its process', async () => {
-    const mcp = new FarSideMcp(vi.fn(), 'r1');
+    const mcp = new FarSideMcp(vi.fn(), 'r1', WORKSPACE);
     try {
       const launch = await mcp.launch('r1', false, 'recorded-scope');
       expect(launch.scope).toBe('recorded-scope');
@@ -405,7 +409,7 @@ describe('the far-side MCP endpoint', () => {
   });
 
   it('returns a launch with no memory key unless memory is requested', async () => {
-    const mcp = new FarSideMcp(vi.fn(), 'r1');
+    const mcp = new FarSideMcp(vi.fn(), 'r1', WORKSPACE);
     try {
       expect(Object.hasOwn(await mcp.launch(), 'memory')).toBe(false);
       expect(Object.hasOwn(await mcp.launch('r1', false), 'memory')).toBe(false);
@@ -415,7 +419,7 @@ describe('the far-side MCP endpoint', () => {
   });
 
   it('mints a fresh store id for each launch that asks for memory', async () => {
-    const mcp = new FarSideMcp(vi.fn(), 'r1');
+    const mcp = new FarSideMcp(vi.fn(), 'r1', WORKSPACE);
     try {
       const first = await mcp.launch('r1', true);
       const second = await mcp.launch('r2', true);
@@ -558,7 +562,7 @@ describe('the far-side MCP endpoint', () => {
     vi.useRealTimers();
     const actual = await vi.importActual<typeof Http>('node:http');
 
-    const probe = new FarSideMcp(vi.fn(), 'probe');
+    const probe = new FarSideMcp(vi.fn(), 'probe', WORKSPACE);
     const probeLaunch = await probe.launch();
     const port = Number(new URL(probeLaunch.url).port);
     probe.dispose();
@@ -570,7 +574,7 @@ describe('the far-side MCP endpoint', () => {
     const collisionSend = vi.fn();
     httpMock.createServer.mockImplementationOnce((handler: Http.RequestListener) => actual.createServer(handler));
 
-    const mcp = new FarSideMcp(collisionSend, 'r1');
+    const mcp = new FarSideMcp(collisionSend, 'r1', WORKSPACE);
     try {
       await expect(mcp.launch()).rejects.toThrow(/MCP endpoint could not bind/);
       expect(collisionSend.mock.calls).toEqual([
@@ -591,7 +595,7 @@ describe('the far-side MCP endpoint', () => {
         reclaimed.release();
       }
 
-      const after = new FarSideMcp(vi.fn(), 'after');
+      const after = new FarSideMcp(vi.fn(), 'after', WORKSPACE);
       try {
         const launch = await after.launch();
         expect(Number(new URL(launch.url).port)).toBe(port);
@@ -609,7 +613,7 @@ describe('the far-side MCP endpoint', () => {
     vi.useRealTimers();
     const actual = await vi.importActual<typeof Http>('node:http');
 
-    const probe = new FarSideMcp(vi.fn(), 'probe');
+    const probe = new FarSideMcp(vi.fn(), 'probe', WORKSPACE);
     const probeLaunch = await probe.launch();
     const port = Number(new URL(probeLaunch.url).port);
     probe.dispose();
@@ -622,7 +626,7 @@ describe('the far-side MCP endpoint', () => {
     const collisionSend = vi.fn((frame: ServerFrame) => { frames.push(frame); });
     httpMock.createServer.mockImplementationOnce((handler: Http.RequestListener) => actual.createServer(handler));
 
-    const mcp = new FarSideMcp(collisionSend, 'r1');
+    const mcp = new FarSideMcp(collisionSend, 'r1', WORKSPACE);
     await expect(mcp.launch('r1')).rejects.toThrow(/MCP endpoint could not bind/);
     await expect(mcp.launch('r2')).rejects.toThrow(/MCP endpoint could not bind/);
     expect(frames).toEqual([
@@ -639,7 +643,7 @@ describe('the far-side MCP endpoint', () => {
     vi.useRealTimers();
     const actual = await vi.importActual<typeof Http>('node:http');
 
-    const probe = new FarSideMcp(vi.fn(), 'probe');
+    const probe = new FarSideMcp(vi.fn(), 'probe', WORKSPACE);
     const probeLaunch = await probe.launch();
     const port = Number(new URL(probeLaunch.url).port);
     probe.dispose();
@@ -649,7 +653,7 @@ describe('the far-side MCP endpoint', () => {
     await new Promise<void>((resolve) => blocker.listen(port, '127.0.0.1', () => resolve()));
     httpMock.createServer.mockImplementationOnce((handler: Http.RequestListener) => actual.createServer(handler));
 
-    const mcp = new FarSideMcp(vi.fn(), 'r1');
+    const mcp = new FarSideMcp(vi.fn(), 'r1', WORKSPACE);
     try {
       await expect(mcp.launch('r1', true)).rejects.toThrow(/MCP endpoint could not bind/);
     } finally {
@@ -667,7 +671,7 @@ describe('the far-side MCP endpoint', () => {
   }
 
   it('draws its port from the shared pool so a far-side browser guard cannot take it', async () => {
-    const mcp = new FarSideMcp(vi.fn(), 'r1');
+    const mcp = new FarSideMcp(vi.fn(), 'r1', WORKSPACE);
     try {
       const port = await endpointPort(mcp);
       cryptoMock.randomInt = () => port;
@@ -684,7 +688,7 @@ describe('the far-side MCP endpoint', () => {
   });
 
   it('returns its port to the shared pool when disposed', async () => {
-    const mcp = new FarSideMcp(vi.fn(), 'r1');
+    const mcp = new FarSideMcp(vi.fn(), 'r1', WORKSPACE);
     const port = await endpointPort(mcp);
     mcp.dispose();
     cryptoMock.randomInt = () => port;
@@ -703,7 +707,7 @@ describe('the far-side MCP endpoint', () => {
   it('listens outside the denied browser band when the draw lands inside it', async () => {
     cryptoMock.randomInt = () => BROWSER_PORT_BAND_FIRST + 7;
     try {
-      const mcp = new FarSideMcp(vi.fn(), 'r1');
+      const mcp = new FarSideMcp(vi.fn(), 'r1', WORKSPACE);
       const port = await endpointPort(mcp);
       mcp.dispose();
       expect(port).toBeGreaterThanOrEqual(49_152);
@@ -858,7 +862,7 @@ describe('the far-side MCP endpoint', () => {
   it('uses the original disconnect time for an endpoint created during the outage', async () => {
     const disconnectedAt = performance.now();
     await vi.advanceTimersByTimeAsync(60_000);
-    const endpoint = new FarSideMcp(send, 'r1', disconnectedAt);
+    const endpoint = new FarSideMcp(send, 'r1', WORKSPACE, disconnectedAt);
     try {
       const executor = mcpMock.executor;
       if (executor === undefined) throw new Error('expected a relaying executor');
@@ -1094,7 +1098,7 @@ describe('far-side web calls', () => {
   } as WebFetchCommand & { action: 'fetch' };
 
   function executorFor(tokens: ProjectTokens = {}): ToolExecutor {
-    const endpoint = new FarSideMcp(send, 'r1', undefined, tokens);
+    const endpoint = new FarSideMcp(send, 'r1', WORKSPACE, undefined, tokens);
     const executor = mcpMock.executor;
     endpoint.dispose();
     if (executor === undefined) throw new Error('expected a web-capable executor');
@@ -1226,6 +1230,56 @@ describe('far-side web calls', () => {
     const result = await executorFor(TOKENS)('web', FETCH, new AbortController().signal);
 
     expect(result).toEqual({ text: note, isError: false });
+  });
+});
+
+describe('far-side tts calls', () => {
+  const TOKENS = { elevenlabs: 'eleven-key' };
+  const SPEAK = { action: 'text', text: 'Hello from the remote' };
+  const WROTE = { text: 'Wrote /remote/workspace/.janissary/tts/clip.wav (0.72 s).', isError: false };
+
+  function farSideExecutor(): ToolExecutor {
+    const executor = mcpMock.executor;
+    if (executor === undefined) throw new Error('expected a tts-capable executor');
+    return executor;
+  }
+
+  it('runs a scoped call at the endpoint workspace with its tokens and relays nothing', async () => {
+    const endpoint = new FarSideMcp(send, 'r1', WORKSPACE, undefined, TOKENS);
+    const execute = farSideExecutor();
+    endpoint.dispose();
+
+    const result = await execute('tts', SPEAK, new AbortController().signal, { sourceId: 'build' });
+
+    expect(result).toEqual(WROTE);
+    expect(ttsMocks.runTts).toHaveBeenCalledOnce();
+    expect(ttsMocks.runTts.mock.calls[0]?.[0]).toBe(WORKSPACE);
+    expect(ttsMocks.runTts.mock.calls[0]?.[1]).toMatchObject({ kind: 'text', text: 'Hello from the remote', play: false });
+    expect(ttsMocks.runTts.mock.calls[0]?.[2]).toMatchObject({ tokens: TOKENS });
+    expect(relayedCalls()).toEqual([]);
+  });
+
+  it('answers a tts call during link loss and sends no mcp-call frame', async () => {
+    const processes = spawnHarness(true);
+    processes.linkChanged(performance.now());
+
+    const result = await farSideExecutor()('tts', SPEAK, new AbortController().signal);
+
+    expect(result).toEqual(WROTE);
+    expect(ttsMocks.runTts.mock.calls[0]?.[0]).toBe(WORKSPACE);
+    expect(relayedCalls()).toEqual([]);
+    expect(processes.mcpPendingCalls()).toEqual([]);
+  });
+
+  it('answers a tts call made after the grace window expired', async () => {
+    const processes = spawnHarness(true);
+    processes.linkChanged(performance.now());
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    const result = await farSideExecutor()('tts', SPEAK, new AbortController().signal);
+
+    expect(result).toEqual(WROTE);
+    expect(relayedCalls()).toEqual([]);
   });
 });
 

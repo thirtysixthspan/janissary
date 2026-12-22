@@ -30,6 +30,7 @@ import {
 import { createHandler } from './handler.js';
 import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
 import { harnessInputSchema, questionInputSchema, TOOLS, type ToolExecutor, type TypedToolExecutor } from './tools.js';
+import { TTS_DESCRIPTION, TTS_TOOL, ttsInputSchema } from './tts-tool.js';
 import { WEB_DESCRIPTION, WEB_TOOL, webInputSchema, type WebRequest } from './web-tool.js';
 
 type ToolCallback = (
@@ -240,6 +241,20 @@ describe('createHandler', () => {
     }, signal, undefined);
   });
 
+  it('registers tts as the fourth tool with the tts description and input schema', async () => {
+    const signal = new AbortController().signal;
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Wrote clip.wav (0.72 s).', isError: false }));
+
+    const result = await capturedCallback(executor, 3, { sourceId: 'build' })(
+      { action: 'text', text: 'Hello' },
+      context(signal),
+    );
+
+    expect(TOOLS[3]).toMatchObject({ name: TTS_TOOL, description: TTS_DESCRIPTION, inputSchema: ttsInputSchema });
+    expect(result).toEqual({ content: [{ type: 'text', text: 'Wrote clip.wav (0.72 s).' }], isError: false });
+    expect(executor).toHaveBeenCalledWith('tts', { action: 'text', text: 'Hello' }, signal, { sourceId: 'build' });
+  });
+
   it('passes the scoped launch identity into tool execution', async () => {
     const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Which port?', isError: false }));
 
@@ -288,18 +303,18 @@ describe('createHandler', () => {
     expect(executor.mock.calls[0]?.[3]).toEqual({ sourceId: 'gone' });
   });
 
-  it('registers open and edit as the fourth and fifth tools with their advertised schemas', () => {
+  it('registers open and edit as the fifth and sixth tools with their advertised schemas', () => {
     capturedCallback(vi.fn<ToolExecutor>());
 
-    expect(TOOLS[3]).toMatchObject({ name: OPEN_TOOL, description: OPEN_DESCRIPTION, inputSchema: openInputSchema });
-    expect(TOOLS[4]).toMatchObject({ name: EDIT_TOOL, description: EDIT_DESCRIPTION, inputSchema: editInputSchema });
+    expect(TOOLS[4]).toMatchObject({ name: OPEN_TOOL, description: OPEN_DESCRIPTION, inputSchema: openInputSchema });
+    expect(TOOLS[5]).toMatchObject({ name: EDIT_TOOL, description: EDIT_DESCRIPTION, inputSchema: editInputSchema });
   });
 
   it('forwards a literal-path open call with the scoped identity to the executor', async () => {
     const signal = new AbortController().signal;
     const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Opened *.md in Janissary.', isError: false }));
 
-    const result = await capturedCallback(executor, 3, { sourceId: 'build' })(
+    const result = await capturedCallback(executor, 4, { sourceId: 'build' })(
       { path: '*.md' },
       context(signal),
     );
@@ -311,7 +326,7 @@ describe('createHandler', () => {
   it('passes no identity to a file tool called with the shared bearer', async () => {
     const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Opened notes.md in Janissary.', isError: false }));
 
-    await capturedCallback(executor, 4)({ path: 'notes.md' }, context(new AbortController().signal));
+    await capturedCallback(executor, 5)({ path: 'notes.md' }, context(new AbortController().signal));
 
     expect(executor.mock.calls[0]?.[3]).toBeUndefined();
   });
@@ -321,7 +336,7 @@ describe('createHandler', () => {
       ? { text: FILE_UNAUTHORIZED, isError: true }
       : { text: 'Opened notes.md in Janissary.', isError: false });
 
-    const result = await capturedCallback(relay, 3)(
+    const result = await capturedCallback(relay, 4)(
       { path: 'notes.md' }, context(new AbortController().signal),
     );
 
@@ -330,11 +345,11 @@ describe('createHandler', () => {
 
   it('refuses an invalid edit line in the advertised definition before execution', async () => {
     expect(editInputSchema.safeParse({ path: 'notes.md', line: 0 }).success).toBe(false);
-    expect(TOOLS[4]!.validate({ path: 'notes.md', line: 0 })).toHaveProperty('error');
+    expect(TOOLS[5]!.validate({ path: 'notes.md', line: 0 })).toHaveProperty('error');
 
     const files = vi.fn<TypedToolExecutor<EditArgs>>(async () => ({ text: 'unexpected', isError: false }));
     const executor = createToolDispatch(vi.fn<TypedToolExecutor<QuestionArgs>>(), undefined, files);
-    const result = await capturedCallback(executor, 4)(
+    const result = await capturedCallback(executor, 5)(
       { path: 'notes.md', line: 0 },
       context(new AbortController().signal),
     );

@@ -16,6 +16,7 @@ import { formatQuestionAnswer } from '../shared/question-choice.js';
 import { createToolDispatch } from './dispatch.js';
 import type { RunResourceReader } from './handler.js';
 import type { ToolExecutor, ToolIdentity } from './tools.js';
+import { createTtsExecutor } from './tts-executor.js';
 import { createWebExecutor } from './web-executor.js';
 
 export const MCP_CHANNEL_CLOSED = Symbol('MCP channel closed');
@@ -87,5 +88,5 @@ export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMc
       },
     );
     return { text: formatQuestionAnswer(answer), isError: false };
-  }, createWebExecutor(getProjectTokens()), createFileExecutor(managers), harness);
+  }, createWebExecutor(getProjectTokens()), createFileExecutor(managers), harness, createTtsExecutor(managers));
 }

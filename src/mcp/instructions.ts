@@ -2,6 +2,8 @@ import { MEMORY_LOOKUP_GUIDANCE, MEMORY_STORE_GUIDANCE } from '../memory/tool.js
 
 export const WEB_STARTUP_SENTENCE = 'Use `web` with action `search` to search the public web or action `fetch` to read a public page.';
 
+export const TTS_STARTUP_SENTENCE = 'Use `tts` with action `text` or `file` to speak text into a WAV or MP3 file in your workspace; it answers with the written path and duration and never plays audio.';
+
 export const MCP_INSTRUCTIONS = [
   'Janissary MCP server.',
   'Use `question` to ask the human, passing your tab label from JANISSARY_TAB.',
@@ -16,4 +18,5 @@ export const MCP_INSTRUCTIONS = [
   'Read `models://catalog`, or `models://catalog/<harness>` for one harness, to choose a `model` for `harness` `launch`; a record marked `disabled` is refused.',
   'Pass `role` to `harness` `launch` for a role launch instead of reading `roles://catalog` to choose the `harness`, `model`, and `effort`.',
   WEB_STARTUP_SENTENCE,
+  TTS_STARTUP_SENTENCE,
 ].join(' ');

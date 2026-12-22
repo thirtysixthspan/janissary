@@ -1,3 +1,4 @@
+import type * as Fs from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   child, e2eServerMocks, guardCall, guardClose, resetE2EServerFixture,
@@ -15,8 +16,9 @@ import { RemoteProcesses } from './serve-processes.js';
 vi.mock('../pty.js');
 vi.mock('../shell/index.js');
 // The far side's harness environment builds claude's temp directory under its own workspace, which
-// does not exist in a test. Nothing else in this graph reaches the filesystem.
-vi.mock('node:fs', () => ({ mkdirSync: vi.fn() }));
+// does not exist in a test. Nothing else in this graph reaches the filesystem, but modules it loads
+// bind other node:fs functions at import, so only mkdirSync is replaced.
+vi.mock('node:fs', async (importOriginal) => ({ ...await importOriginal<typeof Fs>(), mkdirSync: vi.fn() }));
 
 const mocks = e2eServerMocks();
 beforeEach(() => {

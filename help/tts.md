@@ -90,6 +90,10 @@ If a granted row is disabled or agent-off, the tool refuses with `Command is dis
 
 A local tab runs the command on the machine running Janissary, in the tab's workspace. A remote tab runs it on the remote machine in that workspace, including when the tab's agent session fell back to a local one. A remote-hosted run and a subagent run it in their own workspace with that host's tokens. Cancelling the prompt or the run stops a request that runs in the same process, tries no further provider, and writes no file. A request the tab forwards to its remote machine has no cancellation on the caller's side.
 
+**MCP tool**
+
+A harness can speak text through the `tts` MCP tool. Set `action` to `text` and put the words in `text`, or set it to `file` and name a workspace text file in `path`. The optional `provider`, `model`, `voiceName` or `voiceId`, `format`, and `output` fields work like the typed flags. The tool never plays audio and has no `play` field, so a call that passes one is refused. On the local MCP server, paths and the default output resolve against the calling harness's workspace root, and the tool needs the calling harness's own scoped bearer. On a remote harness, the call runs on the remote host and resolves against the remote session's workspace directory. See [MCP server](/user-documentation/advanced-agents/mcp-server) for its fields, strict refusals, cancellation, and remote harnesses.
+
 **Examples**
 
 - `tts text Welcome to Janissary. --voice-name George --play` speaks a sentence in the George voice and plays it.

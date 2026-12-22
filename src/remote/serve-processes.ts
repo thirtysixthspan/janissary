@@ -75,7 +75,7 @@ export class RemoteProcesses {
       this.entries.set(frame.id, { ...this.spawnPty(frame, undefined, options), frame });
       return;
     }
-    const endpoint = this.mcp ??= new FarSideMcp(this.send, frame.id, this.disconnectedAt, this.tokens, this.delegation);
+    const endpoint = this.mcp ??= new FarSideMcp(this.send, frame.id, this.workspaceDir, this.disconnectedAt, this.tokens, this.delegation);
     this.pending.begin(frame.id);
     return this.spawnWithMcp(frame, endpoint, options);
   }

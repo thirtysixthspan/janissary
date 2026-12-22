@@ -13,6 +13,7 @@ import {
   validateOpenArgs,
 } from './file-tools.js';
 import { validateQuestionArgs } from './question-tool.js';
+import { TTS_DESCRIPTION, TTS_TOOL, ttsInputSchema, validateTtsArgs } from './tts-tool.js';
 import { WEB_DESCRIPTION, WEB_TOOL, validateWebArgs, webInputSchema } from './web-tool.js';
 import {
   HARNESS_ACTIONS,
@@ -150,6 +151,12 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: WEB_DESCRIPTION,
     inputSchema: webInputSchema,
     validate: validateWebArgs,
+  },
+  {
+    name: TTS_TOOL,
+    description: TTS_DESCRIPTION,
+    inputSchema: ttsInputSchema,
+    validate: validateTtsArgs,
   },
   {
     name: OPEN_TOOL,
