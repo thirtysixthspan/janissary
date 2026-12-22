@@ -10,6 +10,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import type * as Fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +18,13 @@ import { atomicWriteFile } from '../atomic-write.js';
 import type * as AtomicWrite from '../atomic-write.js';
 import type { TtsCommand } from './command.js';
 import { writeTtsClip } from './write-clip.js';
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof Fs>();
+  return { ...actual, mkdirSync: vi.fn(actual.mkdirSync) };
+});
+
+const actualFs = await vi.importActual<typeof Fs>('node:fs');
 
 vi.mock('../atomic-write.js', async (importOriginal) => {
   const actual = await importOriginal<typeof AtomicWrite>();
@@ -27,6 +35,7 @@ let root: string;
 let outside: string;
 
 beforeEach(() => {
+  vi.clearAllMocks();
   root = realpathSync(mkdtempSync(path.join(tmpdir(), 'janus-tts-write-')));
   outside = realpathSync(mkdtempSync(path.join(tmpdir(), 'janus-tts-write-outside-')));
 });
@@ -45,6 +54,14 @@ const DEFAULT_NAME = 'tts-20261221-143005.wav';
 function command(output?: string): TtsCommand {
   const base: TtsCommand = { kind: 'text', text: 'Hi', provider: 'auto', play: false };
   return output === undefined ? base : { ...base, output };
+}
+
+function swapForOutsideLinkOnMkdir(directory: string): void {
+  vi.mocked(mkdirSync).mockImplementationOnce((...args: Parameters<typeof mkdirSync>) => {
+    rmSync(directory, { recursive: true });
+    symlinkSync(outside, directory);
+    return actualFs.mkdirSync(...args);
+  });
 }
 
 describe('writeTtsClip', () => {
@@ -73,6 +90,28 @@ describe('writeTtsClip', () => {
       error: `Outside the workspace: ${path.join('.janissary', 'tts', DEFAULT_NAME)}.`,
     });
     expect(readdirSync(outside)).toStrictEqual([]);
+  });
+
+  it('refuses an --output whose parent is swapped for an outside symlink while its directory is created', () => {
+    mkdirSync(path.join(root, 'link'));
+    swapForOutsideLinkOnMkdir(path.join(root, 'link'));
+
+    expect(writeTtsClip(root, command('link/hi.wav'), 'wav', NOW, BYTES)).toStrictEqual({
+      error: 'Outside the workspace: link/hi.wav.',
+    });
+    expect(readdirSync(outside)).toStrictEqual([]);
+    expect(atomicWriteFile).not.toHaveBeenCalled();
+  });
+
+  it('refuses a default target whose .janissary/tts is swapped for an outside symlink while it is created', () => {
+    mkdirSync(path.join(root, '.janissary', 'tts'), { recursive: true });
+    swapForOutsideLinkOnMkdir(path.join(root, '.janissary', 'tts'));
+
+    expect(writeTtsClip(root, command(), 'wav', NOW, BYTES)).toStrictEqual({
+      error: `Outside the workspace: ${path.join('.janissary', 'tts', DEFAULT_NAME)}.`,
+    });
+    expect(readdirSync(outside)).toStrictEqual([]);
+    expect(atomicWriteFile).not.toHaveBeenCalled();
   });
 
   it('creates .janissary/tts for the default target and writes the clip there', () => {

@@ -54,7 +54,7 @@ Without `--output`, the file is `.janissary/tts/tts-<YYYYMMDD-HHMMSS>.<format>` 
 
 A workspaced tab's workspace is its clone, so its default clip and every `--output` are written inside that clone and are removed with it. A local clone is removed when the last tab using it closes, and any clone still present is cleared at the next launch. A remote workspaced tab's clips go when the remote server removes that clone, when its ssh session ends. See [[workspaced-agent]] for clone lifetime.
 
-`tts file` reads the file as `file read` does and prints the same refusal lines, such as `Outside the workspace: <path>.`, `File not found: <path>.`, and `Not a text file: <path>.`. A file holding only whitespace prints `TTS: nothing to speak in <path>.`. Nothing is written when the command fails. A filesystem error while writing prints `file write`'s reason line for the typed `--output` or the default file's workspace-relative path.
+`tts file` reads the file as `file read` does and prints the same refusal lines, such as `Outside the workspace: <path>.`, `File not found: <path>.`, and `Not a text file: <path>.`. A file holding only whitespace prints `TTS: nothing to speak in <path>.`. Nothing is written when the command fails. The target is checked again after its directories are created, so a directory swapped for a link leading outside the workspace during the write is refused with `Outside the workspace: <path>.`. A filesystem error while writing prints `file write`'s reason line for the typed `--output` or the default file's workspace-relative path.
 
 ### Playback
 

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Cover the write path's re-check after directory creation, which no test reaches, so the promised symlink-swap refusal is pinned where the plan places it.
-
-Existing Issue: `writeTtsClip` in `src/tts/write-clip.ts` checks the target, creates the parent directory, and checks again, but every symlink test in `src/tts/write-clip.test.ts` and `src/tts/run.test.ts` is refused by the first check, so deleting the second check leaves the whole suite green. Severity: 4/10
-
-Existing Risk: 5/10 - The second check is the only guard against a parent or `.janissary/tts` swapped for an outside symlink between the first check and `mkdirSync`, and a refactor that drops it would let a clip be written outside the workspace with no failing test.
-
-Proposal Risk: 2/10 - The guard is pinned by a test, but the race it defends against stays narrow and real filesystem timing is still simulated rather than reproduced.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "add a test that reaches writeTtsClip's re-check after creating the directory". In `src/tts/write-clip.test.ts`, add two cases that make the first check pass and then swap the target's parent for a symlink to the test's `outside` directory during directory creation: for a typed `--output` such as `link/hi.wav` (where `link` starts as a real directory) and for the default target's `.janissary/tts`. Do this by spying on `node:fs` `mkdirSync` (or by wrapping `runFileOperation` from `src/file-navigator/file-operation-result.js`) so that the first call removes the real directory, creates the symlink, and then performs the original call. Assert the result is `{ error: 'Outside the workspace: link/hi.wav.' }` or the `.janissary/tts/<default name>` line respectively, that `readdirSync(outside)` is empty, and that `atomicWriteFile` was never called. Do not change `src/tts/write-clip.ts`; the existing write-clip and run tests must keep passing unchanged.
-
-
 * Pin requirement 21's promise that the `--output` and source-file refusals run before any provider is resolved.
 
 Existing Issue: The refusal cases in `src/tts/run.test.ts` all use a tokenless fake provider that always counts as configured, so moving provider resolution ahead of the extension, confinement, and `tts file` checks in `prepare` in `src/tts/run.ts` would still pass every test. Severity: 3/10
