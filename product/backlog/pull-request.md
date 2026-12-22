@@ -1,3 +1,24 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
+
+* Handle a voices page cursor that cycles back to an earlier page, so a voice-name lookup always finishes instead of paging forever.
+
+Existing Issue: The voice-name walk only stops on a `next_page_token` equal to the one it just sent, so a cursor sequence that returns to an older page, such as A then B then A, keeps requesting pages forever with a fresh 300-second timeout on each request, even though the module comment says a looping page cannot hang the attempt. Severity: 3/10
+
+Existing Risk: 3/10 - A misbehaving or proxied voices endpoint that cycles its cursor hangs `tts --voice-name` until the user cancels, and the only bound left is the per-request timeout, which never fires while each page answers promptly.
+
+Proposal Risk: 1/10 - The walk ends on any cursor it has already sent and after a fixed number of pages. The one remaining hazard is a cap set too low for an account with a very large voice library, which the cap test would show.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "end the voice-name page walk on any repeated cursor, not only an immediate repeat". In `src/tts/providers/elevenlabs-voices.ts`, change `resolveVoiceId` to keep a `Set<string>` of every `next_page_token` it has sent and to stop when the next token is already in it, in place of the `page.nextToken !== token` comparison. Also add a named module constant for the most pages one lookup may fetch, for example 50 pages of 100 voices. Reaching the cap should end the walk and match the voices collected so far, the same way a missing cursor does today. Update the module comment so it describes exactly these two stops. In `src/tts/providers/elevenlabs-voices.test.ts`, keep the existing test "stops when has_more is true and the token repeats the one just sent" unchanged. Add a test that serves pages with cursors A, B, then A again and asserts the walk resolves after three `fetch` calls. Add another test that serves pages with endlessly distinct cursors and asserts the call count equals the cap. The other existing tests in that file cover URL building, matching, and the error paths, and they must keep passing untouched.
+
+
+* Keep the ElevenLabs API key from leaving the ElevenLabs origin, through a caller-supplied URL or a cross-origin redirect.
+
+Existing Issue: `elevenlabsRequest` attaches the `xi-api-key` header to whatever `url` its caller passes and leaves `fetch` on its default redirect mode, which follows redirects and forwards custom headers such as `xi-api-key` to a cross-origin target (the Fetch standard strips only `Authorization` on a cross-origin redirect). So nothing enforces the module comment's claim that this is the one place the ElevenLabs host lives. Severity: 3/10
+
+Existing Risk: 3/10 - A later caller that builds its URL from response data, or a redirect from the API host to another origin, sends the user's ElevenLabs key to a third party with no error and nothing in the logs.
+
+Proposal Risk: 1/10 - The key reaches only `https://api.elevenlabs.io`. A legitimate same-origin redirect from ElevenLabs would then fail with a printable reason instead of being followed, which the new redirect test would show if the API ever started relying on one.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "pin elevenlabsRequest's API key to the ElevenLabs origin and refuse redirects". In `src/tts/providers/elevenlabs-request.ts`, have `elevenlabsRequest` parse its `url` with `new URL(url, ELEVENLABS_API_ORIGIN)`. When the resulting `origin` differs from `ELEVENLABS_API_ORIGIN`, throw a plain `Error`, a programming fault that the provider contract treats as a plugin failure, before any header is set or `fetch` runs. Also pass `redirect: 'error'` in the init handed to `capability.fetch`, so a redirect rejects inside the existing `try` and `classifyRequestError` turns it into a `ProviderRequestError` with the network error's first line. The `Omit<RequestInit, 'signal'>` parameter type could also omit `redirect` so callers cannot override it. The callers are `fetchPage` in `src/tts/providers/elevenlabs-voices.ts` and the synthesis provider from the next subplan. Both build their URLs from `ELEVENLABS_API_ORIGIN`, so neither needs to change. In `src/tts/providers/elevenlabs-request.test.ts`, extend the first test "sends the request with the api key header, the caller headers, and a signal" to assert `init.redirect` is `'error'`, and add a test that passes `https://example.com/v1/x` and asserts `fetch` is never called. The other tests in that file and all of `src/tts/providers/elevenlabs-voices.test.ts` cover the unchanged behavior and must keep passing.
