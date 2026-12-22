@@ -1638,9 +1638,10 @@ describe('runCorePrompt tts routing', () => {
     expect(dispatchNativeLine).not.toHaveBeenCalled();
   });
 
-  it('treats a tts line as prose when the role grants neither tts command', () => {
+  it('draws the shared correction for a tts block when the role grants neither tts command and leaves a bare line as prose', () => {
     const { start } = harness({ settings: settingsWith({}) });
     const { deps } = start('ask', ['file read']);
+    expect(deps.extractCommand(block('tts text hi'))).toEqual({ kind: 'mistake', commands: 1 });
     expect(deps.extractCommand('tts text hi')).toEqual({ kind: 'absent' });
     expect(mocks.runTtsInTab).not.toHaveBeenCalled();
   });

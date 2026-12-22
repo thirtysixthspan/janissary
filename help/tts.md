@@ -78,7 +78,7 @@ The speech runs in the Janissary process, which reads the key itself, so the key
 
 **Agent tool**
 
-An `ask` or `tell` agent or a subagent can speak text when its role grants `tts text` or `tts file`. The built-in `tell` role grants both, and the built-in `ask` role grants neither. To speak, the agent puts exactly one lowercase `tts text …` or `tts file …` command inside a final fenced block whose info string is exactly `janissary`. An answer that begins a sentence with `TTS …` stays prose, and so does a `tts` line when the role grants neither command.
+An `ask` or `tell` agent or a subagent can speak text when its role grants `tts text` or `tts file`. The built-in `tell` role grants both, and the built-in `ask` role grants neither. To speak, the agent puts exactly one lowercase `tts text …` or `tts file …` command inside a final fenced block whose info string is exactly `janissary`. An answer that begins a sentence with `TTS …` stays prose, and a bare `tts` line outside the block is prose that ends the turn. When the role grants neither command, a `tts` command in the block is not recognized and draws the shared correction instead of running.
 
 ````text
 ```janissary
