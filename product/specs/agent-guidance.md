@@ -4,6 +4,10 @@
 
 `AGENTS.md` is the repository’s canonical instruction file for coding agents. It states the project structure, implementation constraints, verification workflow, and commit conventions, and directs agents to the relevant binding guidelines in `ai/guidelines/`, which carry the package-safety gate, the script runner, and plan storage among other conventions. Agent-facing task prompts and guidance link to this file and to the relevant guideline when they need repository-wide instructions.
 
+### Shared instruction templates
+
+Repeated task guidance is extracted into a module under `ai/shared/`, and every task cites the module and the section it needs instead of copying the block. This keeps one owner for a template several tasks reproduce, such as the empty pull request backlog skeleton.
+
 ### Backlog entries
 
 The backlog guideline owns the item types every entry under `product/backlog/` belongs to: Question Items in `research.md`; Problem Items in `bugs.md`, `issues.md`, and `pull-request.md`; Change Items in `features.md`, `issues.md`, `technical-debt.md`, and `pull-request.md`; and Work Items in `chores.md`, `pull-request.md`, and `documentation.md`. Each type has a minimum template, and a human-written item may be only its summary bullet while an agent-written one must carry every field the type names. The guideline also owns the layout rules common to all entries: one entry per top-level bullet, one blank line between an entry’s parts and two between entries, append-only integration, file paths rather than line numbers, and never migrating an existing entry to a newer shape. Each backlog file’s header names the types it accepts and points at the guideline, and tasks that write backlog items link to it instead of restating those rules while keeping their own templates, scales, and worked examples.
