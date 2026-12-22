@@ -85,7 +85,7 @@ async function synthesize(
       continue;
     }
     const duration = audioDurationSeconds(prepared.format, outcome.bytes);
-    if (duration !== undefined) return { bytes: outcome.bytes, duration };
+    if (duration !== undefined && duration > 0) return { bytes: outcome.bytes, duration };
     failures.push({ name: manifest.id, reason: 'invalid response' });
   }
   return failures;

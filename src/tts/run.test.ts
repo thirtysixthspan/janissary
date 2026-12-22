@@ -226,6 +226,25 @@ describe('runTts provider walk', () => {
     expect(outcome.text).toBe(`Wrote ${defaultFile()} (1.00 s).`);
   });
 
+  it('falls back to the next provider after a zero-second clip', async () => {
+    const first = fakeProvider('first', async () => buildWav({ dataLength: 0 }));
+    const second = fakeProvider('second');
+
+    const outcome = await runTts(root, text(), deps([first, second]));
+
+    expect(outcome.text).toBe(`Wrote ${defaultFile()} (1.00 s).`);
+    expect(second.synthesize).toHaveBeenCalledOnce();
+  });
+
+  it('fails a zero-second clip from the only provider with invalid response and writes nothing', async () => {
+    const provider = fakeProvider('elevenlabs', async () => buildWav({ dataLength: 0 }));
+
+    const outcome = await runTts(root, text(), deps([provider]));
+
+    expect(outcome).toStrictEqual({ kind: 'failure', text: 'TTS failed (elevenlabs): invalid response.' });
+    expect(existsSync(defaultDirectory())).toBe(false);
+  });
+
   it('calls the reporter once when a provider throws a non-request error', async () => {
     const reportDisabled = vi.fn();
     const first = fakeProvider('first', async () => {
