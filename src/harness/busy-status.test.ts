@@ -1400,7 +1400,8 @@ describe('busyStatusHandler idle escalation', () => {
     }
   });
 
-  it.each([false, true])('holds a terminal event through delivery or a failed paste (fails: %s)', async (fails) => {
+  it.each(['none', 'thrown', 'rejected'])('holds a terminal event through delivery or a failed paste (failure: %s)', async (failure) => {
+    const fails = failure !== 'none';
     const { managers, harness, handler, child, input, messages } = delegation();
     const { record, settle, service } = launch(managers, harness, child, true);
     idle(handler);
@@ -1414,7 +1415,8 @@ describe('busyStatusHandler idle escalation', () => {
     await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS);
     expect(record.events.entries).toEqual([expect.objectContaining({ event: 'terminal' })]);
     expectQuiet(harness);
-    if (fails) input.mockImplementationOnce(() => { throw new Error('paste failed'); });
+    if (failure === 'thrown') input.mockImplementationOnce(() => { throw new Error('paste failed'); });
+    else if (failure === 'rejected') input.mockImplementationOnce(() => false);
     service.callerWrites.resume();
     await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS);
     expect(record.events.entries).toEqual([]);

@@ -1283,20 +1283,25 @@ describe('RemoteProcesses run-host leases', () => {
     expect(f.send).toHaveBeenCalledWith(idleFrame('r1', true, true));
   });
 
-  it('rechecks an idle caller when its last event paste fails', async () => {
+  it.each(['thrown paste', 'rejected paste', 'rejected Enter'])('rechecks an idle caller when its last event write fails (%s)', async (failure) => {
     const f = await running(true);
     await feedAt(0, READY_TEXT);
     await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS + ENTER_DELAY_MS);
     expect(f.callerWrite).toHaveBeenCalledWith(expect.stringContaining('event started'));
     f.callerWrite.mockClear();
     await feedAt(0, READY_TEXT);
-    f.callerWrite.mockImplementationOnce(() => { throw new Error('paste failed'); });
+    f.callerWrite.mockImplementation((data: string) => {
+      if (failure === 'thrown paste') throw new Error('paste failed');
+      if ((data === '\r') === (failure === 'rejected Enter')) return false;
+    });
     await cancel(f.delegation);
     expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
 
-    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS);
+    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS + ENTER_DELAY_MS);
 
-    expect(f.callerWrite).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('event terminal'));
+    expect(f.callerWrite.mock.calls.map(([data]) => data)).toEqual(failure === 'rejected Enter'
+      ? [expect.stringContaining('event terminal'), '\r']
+      : [expect.stringContaining('event terminal')]);
     expect(f.send).toHaveBeenCalledWith(idleFrame('r1', true));
   });
 

@@ -1773,6 +1773,40 @@ describe('caller writes', () => {
     }
   });
 
+  it('publishes no delivery when a local event Enter is rejected', async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn((data: string) => (data === '\r' ? false : undefined));
+    const managers = callerManagers(vi.fn());
+    const pty = new PseudoterminalManager(managers);
+    const spawn = vi.spyOn(ptyModule, 'spawnPty').mockReturnValue({
+      id: 'caller-pty', program: 'claude', write: input, resize: vi.fn(), kill: vi.fn(),
+    });
+    const terminal = callerTerminalState();
+    const delivered: unknown[] = [];
+    const subscription = messageBus.on('delegation', 'outstanding-changed', (event) => {
+      delivered.push(event.delivered);
+    });
+
+    try {
+      pty.spawn(caller.label, 'claude', 'claude', '/workspace');
+      new EventDelivery(callerRun('run-a'), { pty, terminal: () => terminal, writes }).start();
+      await tick();
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+
+      expect(input.mock.calls.map(([data]) => data)).toEqual([
+        expect.stringContaining('"runId":"run-a"'), '\r',
+      ]);
+      expect(delivered.length).toBeGreaterThan(0);
+      expect(delivered).not.toContain(true);
+      expect(writes.hasPendingWrites(caller.incarnation)).toBe(false);
+    } finally {
+      subscription.unsubscribe();
+      writes.dispose();
+      pty.closeAll();
+      spawn.mockRestore();
+    }
+  });
+
   it('keeps a replacement question pending when the aborted question’s Enter fails', async () => {
     const writes = new CallerWrites();
     const input = vi.fn();

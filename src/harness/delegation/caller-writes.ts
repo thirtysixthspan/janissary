@@ -82,7 +82,7 @@ export class CallerWriteQueue {
         const finish = (submitted: boolean): void => { this.finish(write, submitted, entry.onFailure); };
         try {
           typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName,
-            entry.prompt, finish, entry.onFailure !== undefined);
+            entry.prompt, finish, true);
         } catch {
           finish(false);
         }
