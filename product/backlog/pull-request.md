@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the two How to verify step 4 anchors in the pull request description that no longer land on the tests they name (description fidelity).
-
-Existing Issue: Step 4 cites `src/remote/filesystem/tts-operation.test.ts:93` for "runs `runTts` at the remote root", but that line is now the closing brace of the "names no paths" test because a later test-tightening commit added two lines above it, and it cites `src/tts/tab-tts.test.ts:136` for "the tab prints the remote text unchanged", which is a blank line one above the `it.each` that tests it, so two anchors the anchoring fix plan promised would "open on the symbol or test it names at the pushed head" open on nothing. Severity: 2/10
-
-Existing Risk: 3/10 - A reviewer checking the remote-tab claims from the description lands on unrelated lines, cannot confirm the remote run and pass-through behavior from the anchors, and either approves on trust or burns time hunting the right test.
-
-Proposal Risk: 1/10 - Line anchors in a description can drift again with the next test edit above them, which a reader would notice only by opening the anchor.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "repoint the two stale How to verify step 4 test anchors in the description". Read the body with `gh pr view 2674 --json body` and, in How to verify step 4 only, replace the `src/remote/filesystem/tts-operation.test.ts` anchor with the line of the test "runs runTts once against the root and tokens and answers an ok outcome" in that file, and the `src/tts/tab-tts.test.ts` anchor with the line of the `it.each` titled "prints the remote text unchanged when speak resolves with ok %j" in that file, each read at the head you push. While there, open every other `path:line` anchor in the body at that head and confirm it lands on the symbol or test it names, repointing any other that has drifted, since `src/tts/run.test.ts`, `src/mcp/tts-executor.test.ts`, `src/completion/tts.test.ts`, `src/tts/write-clip.test.ts`, and `src/tts/providers/registry.test.ts` all changed after the anchors were written. Apply the corrected body with `gh pr edit --body-file`, changing no claim, caption, or other text, and confirm it with `gh pr view 2674 --json body`. No code or test changes; there is nothing to regress beyond the description itself.
-
-
 * Deliver the plan's ElevenLabs timeout test so it pins the 300-second request deadline itself, not only the reason text a timeout produces (plan fidelity).
 
 Existing Issue: Every timeout case in `src/tts/providers/elevenlabs-request.test.ts` injects a ready-made `TimeoutError` from the fake fetch, and the expected `timed out after 300 s` comes from the `classifyRequestError(..., TTS_PROVIDER_TIMEOUT_MS)` call rather than from the timer, while `src/tts/providers/contract.test.ts` only checks the constant's value, so nothing asserts that `elevenlabsRequest` arms `attemptSignal` with `TTS_PROVIDER_TIMEOUT_MS`, the one deliberate difference from the web providers' 30-second deadline. Severity: 3/10
