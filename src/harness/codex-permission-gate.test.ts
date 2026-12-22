@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectCodexPermissionGate, CODEX_APPROVAL_KEYSTROKE } from './codex-permission-gate.js';
+import { detectCodexPermissionGate, codexPermissionPromptIdentity, CODEX_APPROVAL_KEYSTROKE } from './codex-permission-gate.js';
 
 // One rendered-screen fixture per codex 0.144.4 approval-overlay family (see the plan's ground-truth
 // table). The selected-row glyph is `›` and every overlay ends in a confirm/cancel footer.
@@ -134,6 +134,36 @@ describe('detectCodexPermissionGate', () => {
   it('does not match gate-shaped output quoted back with the composer below', () => {
     const quoted = [MCP_ELICITATION, '', ' > here is what the prompt looked like', '', ' ⏎ send'].join('\n');
     expect(detectCodexPermissionGate(quoted)).toBe(false);
+  });
+});
+
+describe('codexPermissionPromptIdentity', () => {
+  const titleLikeBody = (file: string, above = '') => [
+    above,
+    ' Would you like to run the following command?',
+    '',
+    '   cat ' + file,
+    '   Would you like to make the following edits?',
+    '',
+    ' › 1. Yes, proceed',
+    '   2. No',
+    '',
+    ' Press Enter to confirm · Esc to cancel',
+  ].join('\n');
+
+  it('keeps request details above a body row that resembles another overlay title', () => {
+    expect(codexPermissionPromptIdentity(titleLikeBody('first.txt'))).not.toBe(codexPermissionPromptIdentity(titleLikeBody('second.txt')));
+    expect(codexPermissionPromptIdentity(titleLikeBody('first.txt'))).toContain('Would you like to run the following command?');
+  });
+
+  it('ignores output above the overlay title and earlier resolved overlays', () => {
+    const identity = codexPermissionPromptIdentity(titleLikeBody('first.txt'));
+    expect(codexPermissionPromptIdentity(titleLikeBody('first.txt', 'Some earlier output'))).toBe(identity);
+    expect(codexPermissionPromptIdentity(titleLikeBody('first.txt', NETWORK))).toBe(identity);
+  });
+
+  it('is empty without a highlighted option', () => {
+    expect(codexPermissionPromptIdentity('just some codex output')).toBe('');
   });
 });
 

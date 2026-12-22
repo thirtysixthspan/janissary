@@ -1137,6 +1137,38 @@ describe('busyStatusHandler idle escalation', () => {
     }
   });
 
+  const codexTitleLikeBodyPrompt = (file: string, redraw: string) => [
+    redraw, 'Would you like to run the following command?', '', '  cat ' + file, '  Would you like to make the following edits?', '',
+    '› 1. Yes, proceed', '  2. No', '', 'Press Enter to confirm · Esc to cancel',
+  ].join('\n');
+
+  it('codex badges a changed command above a title-like body row after delivered input', async () => {
+    const { managers, harness, handler, child, input } = delegation('codex');
+    handler(capture(codexTitleLikeBodyPrompt('first.txt', 'Old surrounding output?')));
+    expect(harness.hasUnread).toBe(true);
+    managers.tab.clearUnread(harness.label);
+    expectQuiet(harness);
+
+    const { service, caller } = launch(managers, harness, child);
+    const signal = new AbortController();
+    const asked = askCaller(managers, service, identity(child), { tab: child.label, kind: 'ask', question: 'Which port?' }, signal.signal);
+    try {
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, '\r');
+      expect(service.isOutstanding(caller.incarnation)).toBe(false);
+      handler(capture(codexTitleLikeBodyPrompt('second.txt', 'New surrounding output?')));
+      expect(harness.hasUnread).toBe(true);
+      const escalation = harness.runtime?.idleEscalation;
+      expect(escalation).toBeDefined();
+      await vi.advanceTimersByTimeAsync(1000);
+      handler(capture(codexTitleLikeBodyPrompt('second.txt', 'Another redraw?')));
+      expect(harness.runtime?.idleEscalation).toBe(escalation);
+    } finally {
+      signal.abort();
+      await asked;
+    }
+  });
+
   const clippedClaudePrompt = (file: string) => [
     '  cat ' + file, '  Print the ' + file + ' file', '', GATE, '', 'Esc to cancel',
   ].join('\n');

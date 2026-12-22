@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Anchor Codex badge identity to the recognized permission overlay.
-
-Existing Issue: The Codex identity selects the last title-like line above the choices, so request body text that resembles another overlay title can hide request details higher in the same overlay. Severity: 4/10
-
-Existing Risk: 4/10 - An already-read request can leave a visibly different command quiet when the changed detail appears before the title-like body row.
-
-Proposal Risk: 2/10 - A capture missing the entire overlay header can still provide incomplete evidence.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2669 "use the recognized Codex overlay to locate request details". In `src/harness/codex-permission-gate.ts`, use the matching overlay family, highlighted option, and footer to select the title for prompt identity. Preserve existing approval decisions. Add a fixture with a command request body that includes a line resembling a different overlay title, then change the visible command text above that line. In `src/harness/busy-status.test.ts`, verify that the hidden caller badges on the first replacement capture after delivery and that a redraw preserves its timer.
-
-
 * Preserve OpenCode request details when excluding sidebar content from its badge identity.
 
 Existing Issue: The OpenCode identity splits each row at the first stretch of eight spaces, allowing internal request spacing to hide visible command or path details. Severity: 5/10
