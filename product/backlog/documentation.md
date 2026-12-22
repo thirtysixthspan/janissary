@@ -1,5 +1,7 @@
 # documentation
 
+<!-- Accepts Work Items. Format: ai/guidelines/backlog.md -->
+
 ## ready
 
 
