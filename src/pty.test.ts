@@ -228,13 +228,13 @@ describe('spawnPty', () => {
     expect(proc.write).not.toHaveBeenCalled();
   });
 
-  it('ignores a write error and stops accepting later input', () => {
+  it('reports a write error without throwing and stops accepting later input', () => {
     const session = spawnPty('ssh', 'ssh host', '/tmp', { onData: vi.fn(), onExit: vi.fn() });
     const proc = mockPtySpawn.mock.results[0].value as ReturnType<typeof mockPtyProc>;
     proc.write.mockImplementationOnce(() => { throw new Error('EIO'); });
 
-    expect(() => session.write('shutdown')).not.toThrow();
-    session.write('late input');
+    expect(session.write('shutdown')).toBe(false);
+    expect(session.write('late input')).toBe(false);
 
     expect(proc.write).toHaveBeenCalledTimes(1);
   });

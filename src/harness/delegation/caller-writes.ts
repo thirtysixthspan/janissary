@@ -12,11 +12,13 @@ export type CallerWriteDeps = Readonly<{
   gone?: () => boolean;
 }>;
 
+type CallerWrite = { prompt: string; onFailure: (() => void) | undefined };
+
 // One serialized write queue per caller terminal. Every prompt written into a caller's terminal
 // goes through it, so events from concurrent runs and caller-routed questions each get their own
 // paste and Enter.
 export class CallerWriteQueue {
-  private readonly pending: string[] = [];
+  private readonly pending: CallerWrite[] = [];
   private inFlight: symbol | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private paused = false;
@@ -27,8 +29,8 @@ export class CallerWriteQueue {
     return this.pending.length > 0 || this.inFlight !== undefined;
   }
 
-  enqueue(prompt: string): void {
-    this.pending.push(prompt);
+  enqueue(prompt: string, onFailure?: () => void): void {
+    this.pending.push({ prompt, onFailure });
     if (this.timer === undefined && !this.paused) this.tick();
   }
 
@@ -73,16 +75,16 @@ export class CallerWriteQueue {
     }
     const terminal = this.deps.terminal();
     if (this.inFlight === undefined && canDeliver(terminal)) {
-      const prompt = this.pending.shift();
-      if (prompt !== undefined) {
+      const entry = this.pending.shift();
+      if (entry !== undefined) {
         const write = Symbol();
         this.inFlight = write;
+        const finish = (submitted: boolean): void => { this.finish(write, submitted, entry.onFailure); };
         try {
-          typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, (submitted) => {
-            this.finish(write, submitted);
-          });
+          typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName,
+            entry.prompt, finish, entry.onFailure !== undefined);
         } catch {
-          this.finish(write, false);
+          finish(false);
         }
       }
     }
@@ -94,9 +96,10 @@ export class CallerWriteQueue {
     }
   }
 
-  private finish(write: symbol, submitted: boolean): void {
+  private finish(write: symbol, submitted: boolean, onFailure: (() => void) | undefined): void {
     if (this.inFlight !== write) return;
     this.inFlight = undefined;
+    if (!submitted) onFailure?.();
     messageBus.emit('delegation', {
       type: 'outstanding-changed',
       callerIncarnation: this.callerIncarnation,

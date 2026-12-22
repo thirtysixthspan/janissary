@@ -12,7 +12,7 @@ import { withoutHarnessIdentity } from './harness/identity-env.js';
 export type PtySession = {
   id: string;
   program: string;
-  write: (data: string) => void;
+  write: (data: string) => void | false;
   resize: (cols: number, rows: number) => void;
   kill: () => void;
 };
@@ -96,8 +96,13 @@ export function spawnPty(
     id,
     program,
     write: (data) => {
-      if (!writable) return;
-      try { proc.write(data); } catch { writable = false; }
+      if (!writable) return false;
+      try {
+        proc.write(data);
+      } catch {
+        writable = false;
+        return false;
+      }
     },
     resize: (c, r) => {
       try { proc.resize(Math.max(1, c), Math.max(1, r)); } catch { /* process may have exited */ }

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Release a caller-routed question when its terminal write fails.
-
-Existing Issue: A failed paste or Enter drains the caller write slot while the question stays pending, so the outstanding-work query treats the caller as eligible even though the question was never submitted. Severity: 6/10
-
-Existing Risk: 6/10 - The child waits until cancellation or timeout for an answer the caller has no reason to send, and the caller can badge at its old prompt as though the question had arrived.
-
-Proposal Risk: 2/10 - A PTY can accept Enter and still fail to display the prompt, which remains outside the write callback's visibility.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2669 "release caller-routed questions when terminal submission fails". Pass each question's completion through the shared queue in `src/harness/delegation/caller-writes.ts` from the local adapter in `src/harness/delegation/caller-question.ts` and the remote adapter in `src/remote/serve-delegation.ts`. On failure, release only the matching pending question, restore the live run to running, and return a delivery error. Make the resulting state readable when the write slot clears and the recheck runs. Preserve successful Enter, explicit cancellation, and ordinary event failure handling. Extend `src/harness/delegation/delivery.test.ts` and `src/remote/serve-processes.test.ts` with events-off failures for both paste and delayed Enter, and assert the child receives the error and the live run remains outstanding.
-
-
 * Badge a delegated Codex or OpenCode child when its usage limit has no schedulable reset.
 
 Existing Issue: The non-Claude continuation mirrors only an existing scheduled resume, so a child at a usage-limit screen with an untrusted reset keeps its running status and its new delegation suppression. Severity: 6/10

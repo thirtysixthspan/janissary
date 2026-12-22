@@ -163,7 +163,9 @@ export function callerQuestionPrompt(record: RunRecord, questionId: string, requ
 // question never shares a paste-and-submit with an event from any run of that caller. The recorded
 // incarnation must still own the tab, so a reused label never receives a question meant for an
 // ended session.
-function deliver(managers: Managers, service: RunService, caller: RunCaller, text: string): boolean {
+function deliver(
+  managers: Managers, service: RunService, caller: RunCaller, text: string, onFailure: () => void,
+): boolean {
   const tab = managers.tab.byLabel(caller.label);
   if (tab === undefined || tabIncarnation(tab) !== caller.incarnation) return false;
   const ptyId = managers.pty.terminalIdFor(tab.label);
@@ -172,11 +174,11 @@ function deliver(managers: Managers, service: RunService, caller: RunCaller, tex
     pty: managers.pty,
     terminal: () => callerTerminal(caller, managers),
     gone: () => callerTerminalGone(caller, managers),
-  }).enqueue(text);
+  }).enqueue(text, onFailure);
   return true;
 }
 
-export type CallerDeliver = (record: RunRecord, prompt: string) => boolean;
+export type CallerDeliver = (record: RunRecord, prompt: string, onFailure: () => void) => boolean;
 
 // The wait shared by the local and far-side adapters: find the asking child's run, hold its
 // question, deliver the prompt through the adapter, and resolve with the answer, the cancellation,
@@ -192,29 +194,30 @@ export async function waitForCallerAnswer(
   const record = asker === undefined ? undefined : service.clarificationTarget(asker);
   if (record === undefined) return { error: CALLER_QUESTION_NO_RUN };
   if (signal.aborted) return { answer: QUESTION_CANCELLED };
-  let settle: (answer: QuestionAnswer) => void = () => {};
+  let settle: (outcome: CallerQuestionOutcome) => void = () => {};
   // The web project typechecks this shared module with an ES2023 library, which predates
   // Promise.withResolvers.
   // eslint-disable-next-line unicorn/prefer-promise-with-resolvers
-  const answer = new Promise<QuestionAnswer>((resolve) => { settle = resolve; });
-  let enqueued = false;
-  const questionId = await beginClarification(record, request, settle, signal, undefined, (id) => {
-    enqueued = deliverPrompt(record, callerQuestionPrompt(record, id, request));
-    if (!enqueued) endClarification(record, id);
+  const outcome = new Promise<CallerQuestionOutcome>((resolve) => { settle = resolve; });
+  const questionId = await beginClarification(record, request, (answer) => {
+    settle({ answer });
+  }, signal, undefined, (id) => {
+    const fail = (): void => {
+      if (record.pendingClarification?.questionId !== id) return;
+      if (!signal.aborted) settle({ error: CALLER_QUESTION_UNREACHABLE });
+      endClarification(record, id);
+    };
+    if (!deliverPrompt(record, callerQuestionPrompt(record, id, request), fail)) fail();
   });
   if (questionId === undefined) {
     if (signal.aborted) return { answer: QUESTION_CANCELLED };
     return { error: record.terminalStatus === undefined ? CALLER_QUESTION_UNREACHABLE : CALLER_QUESTION_ENDED };
   }
-  if (!enqueued) return { error: CALLER_QUESTION_UNREACHABLE };
-  if (signal.aborted) {
-    endClarification(record, questionId);
-    return { answer: QUESTION_CANCELLED };
-  }
   const onAbort = (): void => { endClarification(record, questionId); };
-  signal.addEventListener('abort', onAbort, { once: true });
+  if (signal.aborted) onAbort();
+  else signal.addEventListener('abort', onAbort, { once: true });
   try {
-    return { answer: await answer };
+    return await outcome;
   } finally {
     signal.removeEventListener('abort', onAbort);
   }
@@ -231,5 +234,5 @@ export async function askCaller(
   signal: AbortSignal,
 ): Promise<CallerQuestionOutcome> {
   return waitForCallerAnswer(service, asker, request, signal,
-    (record, prompt) => deliver(managers, service, record.caller, prompt));
+    (record, prompt, onFailure) => deliver(managers, service, record.caller, prompt, onFailure));
 }

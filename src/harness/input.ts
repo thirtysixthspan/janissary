@@ -20,7 +20,7 @@ export const ENTER_DELAY_MS = 50;
 // automated writers on one PTY and holds human typing out of the paste-and-Enter span. A writer
 // without one (a test double, a plugin terminal) just writes.
 export type HarnessPty = {
-  input: (id: string, data: string) => void;
+  input: (id: string, data: string) => void | false;
   boundary?: WriteBoundary;
 };
 
@@ -30,28 +30,34 @@ export function typeIntoHarness(
   name: string,
   text: string,
   onFinished?: (submitted: boolean) => void,
+  detectRejection = false,
 ): void {
   const payload = PASTE_FRAME_NAMES.has(name) ? `${PASTE_START}${text}${PASTE_END}` : text;
   const boundary = pty.boundary;
   const write = (lease?: WriteLease): void => {
-    pty.input(ptyId, payload);
+    const finish = (submitted: boolean): void => {
+      try {
+        lease?.release();
+      } catch {
+        // A held-input replay failure must not prevent the write's completion.
+      }
+      onFinished?.(submitted);
+    };
+    if (pty.input(ptyId, payload) === false && detectRejection) {
+      finish(false);
+      return;
+    }
     setTimeout(() => {
       let submitted = false;
       try {
         // A PTY closed or replaced under the lease must not receive the submit meant for the old one.
         if (lease === undefined || boundary?.owns(lease)) {
-          pty.input(ptyId, '\r');
-          submitted = true;
+          submitted = pty.input(ptyId, '\r') !== false || !detectRejection;
         }
       } catch {
         // A failed delayed submit has no synchronous caller to receive the error.
       } finally {
-        try {
-          lease?.release();
-        } catch {
-          // A held-input replay failure must not escape the timer.
-        }
-        onFinished?.(submitted);
+        finish(submitted);
       }
     }, ENTER_DELAY_MS);
   };

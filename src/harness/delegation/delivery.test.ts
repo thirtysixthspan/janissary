@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageBus } from '../../bus.js';
 import type { Managers } from '../../managers.js';
+import * as ptyModule from '../../pty.js';
+import { PseudoterminalManager } from '../../pseudoterminal-manager.js';
 import { QUESTION_CANCELLED } from '../../questions.js';
 import type { LaunchCapabilities, RoleSnapshot } from './admission.js';
 import { answerClarification, askCaller, beginClarification } from './caller-question.js';
@@ -1692,6 +1694,103 @@ describe('caller writes', () => {
     } finally {
       subscription.unsubscribe();
       controller.abort();
+      service.dispose();
+    }
+  });
+
+  it.each(['paste', 'Enter'])('releases an events-off question before notifying on local %s failure', async (stage) => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    const { service, record } = startedService(writes, false);
+    const managers = callerManagers(input);
+    managers.pty = new PseudoterminalManager(managers);
+    const spawn = vi.spyOn(ptyModule, 'spawnPty').mockReturnValue({
+      id: 'caller-pty', program: 'claude', write: input, resize: vi.fn(), kill: vi.fn(),
+    });
+    const controller = new AbortController();
+    const reads: unknown[] = [];
+    const subscription = messageBus.on('delegation', 'outstanding-changed', (event) => {
+      reads.push({
+        status: record.status,
+        question: record.pendingClarification?.questionId,
+        queued: writes.hasPendingWrites(caller.incarnation),
+        outstanding: service.isOutstanding(caller.incarnation),
+        delivered: event.delivered,
+      });
+    });
+
+    try {
+      managers.pty.spawn(caller.label, 'claude', 'claude', '/workspace');
+      input.mockImplementation((data: string) => {
+        if ((data === '\r') === (stage === 'Enter')) return false;
+      });
+      const asked = askCaller(
+        managers, service, { label: 'child', incarnation: 'child-one' },
+        { tab: 'child', kind: 'ask', question: 'Which port?', audience: 'caller' }, controller.signal,
+      );
+      if (stage === 'Enter') {
+        expect(record.status).toBe('waiting_for_input');
+        expect(writes.hasPendingWrites(caller.incarnation)).toBe(true);
+        reads.length = 0;
+      }
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+
+      expect(input.mock.calls.map(([data]) => data)).toEqual(stage === 'paste'
+        ? [expect.stringContaining('Which port?')]
+        : [expect.stringContaining('Which port?'), '\r']);
+      expect(reads.length).toBeGreaterThan(0);
+      for (const read of reads) {
+        expect(read).toEqual({
+          status: 'running', question: undefined, queued: false, outstanding: true, delivered: undefined,
+        });
+      }
+      await expect(asked).resolves.toEqual({ error: 'The delegated caller is not reachable.' });
+      expect(record.events.entries).toEqual([]);
+    } finally {
+      subscription.unsubscribe();
+      controller.abort();
+      service.dispose();
+      managers.pty.closeAll();
+      spawn.mockRestore();
+    }
+  });
+
+  it('keeps a replacement question pending when the aborted question’s Enter fails', async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    const { service, record } = startedService(writes, false);
+    const managers = callerManagers(input);
+    const child = { label: 'child', incarnation: 'child-one' };
+    const first = new AbortController();
+    const second = new AbortController();
+
+    try {
+      const cancelled = askCaller(managers, service, child,
+        { tab: 'child', kind: 'ask', question: 'Which port?', audience: 'caller' }, first.signal);
+      const firstId = record.pendingClarification?.questionId;
+      expect(firstId).toBeDefined();
+      await flush();
+      first.abort();
+      await expect(cancelled).resolves.toEqual({ answer: QUESTION_CANCELLED });
+
+      const replacement = askCaller(managers, service, child,
+        { tab: 'child', kind: 'ask', question: 'Which host?', audience: 'caller' }, second.signal);
+      const next = record.pendingClarification;
+      expect(next?.question).toBe('Which host?');
+      expect(next?.questionId).not.toBe(firstId);
+      input.mockImplementationOnce(() => { throw new Error('Enter failed'); });
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+
+      expect(input).toHaveBeenLastCalledWith('caller-pty', '\r');
+      expect(record.pendingClarification).toBe(next);
+      expect(record.status).toBe('waiting_for_input');
+      await tick(2);
+      expect(written(input).slice(-2)).toEqual([expect.stringContaining('Which host?'), '\r']);
+      expect(service.answer(record.runId, caller, next!.questionId, 'localhost')).toHaveProperty('record');
+      await expect(replacement).resolves.toEqual({ answer: 'localhost' });
+    } finally {
+      first.abort();
+      second.abort();
       service.dispose();
     }
   });

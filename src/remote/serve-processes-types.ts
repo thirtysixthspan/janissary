@@ -22,7 +22,7 @@ import type { PendingQuestions } from './serve-pending-questions.js';
 // second record that could disagree with them.
 export type ProcessResources = {
   kill: () => void;
-  writer: (data: string) => void;
+  writer: (data: string) => void | false;
   resizer?: (cols: number, rows: number) => void;
   detection?: HarnessDetection;
   browser?: BrowserHandle;

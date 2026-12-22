@@ -1291,6 +1291,50 @@ describe('RemoteProcesses run-host leases', () => {
     }
   });
 
+  it.each(['paste', 'Enter'])('releases an events-off question without badging after far-host %s failure', async (stage) => {
+    const f = await running(false);
+    f.processes.linkChanged(performance.now());
+    const controller = new AbortController();
+    const pending = f.delegation.callerQuestion('question', {
+      tab: 'claude run-1', kind: 'ask', question: 'Which port?', audience: 'caller',
+    }, controller.signal, CHILD);
+    const reads: unknown[] = [];
+    const subscription = messageBus.on('delegation', 'outstanding-changed', (event) => {
+      if (event.callerIncarnation === 'r1') {
+        reads.push({ outstanding: f.delegation.isOutstanding('r1'), delivered: event.delivered });
+      }
+    });
+
+    try {
+      await feedAt(0, READY_TEXT);
+      expect(f.send).toHaveBeenCalledWith(idleFrame('r1', false));
+      expect(f.callerWrite).not.toHaveBeenCalled();
+      f.callerWrite.mockImplementation((data: string) => {
+        if ((data === '\r') === (stage === 'Enter')) return false;
+      });
+      f.processes.linkChanged(undefined);
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+
+      expect(f.callerWrite.mock.calls.map(([data]) => data)).toEqual(stage === 'paste'
+        ? [expect.stringContaining('Which port?')]
+        : [expect.stringContaining('Which port?'), '\r']);
+      expect(reads.length).toBeGreaterThan(0);
+      for (const read of reads) expect(read).toEqual({ outstanding: true, delivered: undefined });
+      const status = await f.delegation.harness('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+      expect(status.structuredContent).toMatchObject({ status: 'running' });
+      expect(status.structuredContent).not.toHaveProperty('questionId');
+      expect(status.structuredContent).not.toHaveProperty('question');
+      await expect(pending).resolves.toEqual({ text: 'The delegated caller is not reachable.', isError: true });
+      expect(f.send).toHaveBeenCalledWith({ type: 'child-state', id: 'run-1', runId: 'run-1', state: 'resumed' });
+      await feedAt(0, READY_TEXT);
+      expect(f.send).not.toHaveBeenCalledWith(expect.objectContaining(idleFrame('r1', true)));
+    } finally {
+      subscription.unsubscribe();
+      controller.abort();
+      await pending;
+    }
+  });
+
   it('releases a ready lease exactly once after its child stops', async () => {
     const f = fixture();
     await spawnCaller(f.processes);

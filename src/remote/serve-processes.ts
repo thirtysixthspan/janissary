@@ -112,7 +112,7 @@ export class RemoteProcesses {
   clearStore(id: string): void { clearEntryStore(this.entries, id, this.send, () => this.states()); }
 
   // Raw write: automated prompt writers, pending spawns, and detection keystrokes.
-  input(id: string, data: string): void { this.writes.write(id, data); }
+  input(id: string, data: string): void | false { return this.writes.write(id, data); }
 
   // Client keystrokes: held while an automated write owns the process and replayed after it.
   humanInput(id: string, data: string): void { this.writes.input(id, data); }
