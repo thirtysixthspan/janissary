@@ -8,6 +8,8 @@ import { harnessSpawnEnv } from '../harness/scratch-dir.js';
 import { ENTER_DELAY_MS, typeIntoHarness } from '../harness/input.js';
 import { DELIVERY_RETRY_MS } from '../harness/delegation/delivery.js';
 import { buildHarnessCommand } from '../harness/index.js';
+import { RESUME_PROMPT } from '../harness/auto-resume.js';
+import { UNSCHEDULED_LIMITS } from '../harness/usage-limit-test-fixture.js';
 import { spawnPty } from '../pty.js';
 import { killShellGroup, spawnShell } from '../shell/index.js';
 import { messageBus } from '../bus.js';
@@ -1139,9 +1141,9 @@ describe('RemoteProcesses run-host leases', () => {
     return { processes, clones, delegation, workspace, send };
   }
 
-  function launch(delegation: RemoteDelegation, events?: boolean): ReturnType<RemoteDelegation['harness']> {
+  function launch(delegation: RemoteDelegation, events?: boolean, harness = 'claude'): ReturnType<RemoteDelegation['harness']> {
     return delegation.harness(
-      'harness', { action: 'launch', launch: { harness: 'claude', command: 'go', events } }, signal(), CALLER,
+      'harness', { action: 'launch', launch: { harness, command: 'go', events } }, signal(), CALLER,
     );
   }
 
@@ -1171,11 +1173,11 @@ describe('RemoteProcesses run-host leases', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  async function running(events: boolean) {
+  async function running(events: boolean, harness?: string) {
     vi.useFakeTimers();
     const f = fixture();
     await spawnCaller(f.processes);
-    const reply = await launch(f.delegation, events);
+    const reply = await launch(f.delegation, events, harness);
     expect(reply.isError).toBe(false);
     await vi.advanceTimersByTimeAsync(0);
     f.workspace.settle();
@@ -1215,6 +1217,42 @@ describe('RemoteProcesses run-host leases', () => {
     await Promise.resolve();
     expect(f.send.mock.calls.filter(([frame]) => frame.type === 'busy-transition'
       && frame.id === 'r1' && frame.unread)).toHaveLength(1);
+  });
+
+  it.each(UNSCHEDULED_LIMITS)('reports a far-host %s child badge at an unscheduled limit and keeps its caller quiet', async (name, limit) => {
+    const f = await running(false, name);
+    await feedAt(0, READY_TEXT);
+    await feedAt(1, `\u{1B}]0;child\u{7}${limit}`);
+
+    const status = await f.delegation.harness('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(status.structuredContent).toMatchObject({ status: 'waiting_for_usage_limit' });
+    expect(status.structuredContent).not.toHaveProperty('resumeAt');
+    expect(f.processes.detectionFor('run-1')?.parked()).toBe(false);
+    expect(f.send).toHaveBeenCalledWith(expect.objectContaining(idleFrame('run-1', true)));
+    expect(f.send).toHaveBeenCalledWith(idleFrame('r1', false));
+    expect(f.send).not.toHaveBeenCalledWith(expect.objectContaining(idleFrame('r1', true)));
+  });
+
+  it('keeps a far-host Codex child and its caller quiet while the host owns the scheduled resume', async () => {
+    const f = await running(false, 'codex');
+    vi.setSystemTime(new Date('2026-12-07T00:00:00.000Z'));
+    const childWrite = vi.mocked(spawnPty).mock.results[1]?.value.write as ReturnType<typeof vi.fn>;
+    await feedAt(0, READY_TEXT);
+    await feedAt(1, '\u{1B}]0;child\u{7}■ You’ve hit your usage limit. Try again in 2 minutes.');
+
+    const status = await f.delegation.harness('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(status.structuredContent).toMatchObject({ status: 'waiting_for_usage_limit', resumeAt: expect.any(String) });
+    expect(f.processes.detectionFor('run-1')?.parked()).toBe(true);
+    expect(f.send).not.toHaveBeenCalledWith(expect.objectContaining(idleFrame('run-1', true)));
+    expect(f.send).not.toHaveBeenCalledWith(expect.objectContaining(idleFrame('r1', true)));
+    expect(f.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'resume-event', id: 'run-1' }));
+    expect(childWrite).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(3 * 60_000 + 2 * CAPTURE_MS + ENTER_DELAY_MS);
+    expect(childWrite.mock.calls.filter(([text]) => String(text).includes(RESUME_PROMPT))).toHaveLength(1);
+    await feedAt(1, READY_TEXT);
+    const resumed = await f.delegation.harness('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(resumed.structuredContent).toMatchObject({ status: 'running' });
   });
 
   it('keeps the caller quiet through the terminal paste and restarts the ready debounce on Enter', async () => {

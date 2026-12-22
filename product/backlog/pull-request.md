@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Badge a delegated Codex or OpenCode child when its usage limit has no schedulable reset.
-
-Existing Issue: The non-Claude continuation mirrors only an existing scheduled resume, so a child at a usage-limit screen with an untrusted reset keeps its running status and its new delegation suppression. Severity: 6/10
-
-Existing Risk: 6/10 - A hidden child at an unschedulable limit can stay quiet until the run times out, even though the harness spec says a limit without a scheduled resume can badge and escalate.
-
-Proposal Risk: 2/10 - New harness screen formats can still evade limit recognition.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2669 "badge delegated children at unschedulable Codex and OpenCode usage limits". In `src/harness/auto-resume.ts` and `src/harness/delegation/continuation.ts`, distinguish a recognized live limit notice from a reset that passes the existing scheduling policy. Record a recognized unscheduled pause without a continuation so `src/harness/delegation/run-outstanding.ts` allows the child's ordinary idle badge while its caller remains quiet. Keep the duration ceiling, parked-resume behavior, and role-attempt handling. Reuse the rejected OpenCode duration fixture from `src/harness/auto-resume.test.ts` and add local and far-host capture coverage for child badging, caller suppression, and an unchanged scheduled-resume case.
-
-
 * Preserve the local idle deadline when a second delivery makes an already-unread caller eligible.
 
 Existing Issue: After one post-delivery ready commit is suppressed by another run, the local tracker can retain the live unread flag with a false report baseline, and a second successful delivery turns the next eligible commit into an unconditional timer restart. Severity: 5/10

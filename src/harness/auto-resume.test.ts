@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   detectResumeLimit,
+  observeResumeLimit,
   resumeInstant,
   supportsHarnessAutoResume,
   autoResumeHarnessNames,
@@ -12,9 +13,33 @@ import {
 } from './auto-resume.js';
 import type { ScreenCapture } from './screen.js';
 import { observeClaudeLimit } from './claude-continuation.js';
+import { opencodeBanner, opencodeFooter, UNSCHEDULED_LIMITS } from './usage-limit-test-fixture.js';
 
 const BANNER = `■ You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at 1:20 PM.`;
 const ACCOUNT_BANNER = 'You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 12:33 PM.';
+
+describe('observeResumeLimit', () => {
+  it.each(UNSCHEDULED_LIMITS)('recognizes a live %s limit with no trusted reset', (harness, text) => {
+    expect(observeResumeLimit(text, harness)).toEqual({});
+    expect(detectResumeLimit(text, harness)).toBeUndefined();
+    const history = [text, ...Array.from({ length: 16 }, () => 'New transcript row')].join('\n');
+    expect(observeResumeLimit(history, harness)).toBeUndefined();
+    expect(observeResumeLimit(text, harness === 'codex' ? 'opencode' : 'codex')).toBeUndefined();
+  });
+
+  it('recognizes the live OpenCode notice with an unreadable or absent reset', () => {
+    expect(observeResumeLimit(opencodeNoticeScreen({ reset: 'soon' }), 'opencode')).toEqual({});
+    const noReset = opencodeNoticeScreen().replace('Resets 7:48 PM today. ', '');
+    expect(observeResumeLimit(noReset, 'opencode')).toEqual({});
+    const prompt = ['  ┃', '  ┃  resume the task you were working on.', '  ┃'];
+    expect(observeResumeLimit(opencodeNoticeScreen({ reset: 'soon', below: prompt }), 'opencode')).toBeUndefined();
+  });
+
+  it('ignores ordinary mentions of a limit in current output', () => {
+    expect(observeResumeLimit('The message said you’ve hit your usage limit.', 'codex')).toBeUndefined();
+    expect(observeResumeLimit('I handled a daily usage limit reached message.', 'opencode')).toBeUndefined();
+  });
+});
 
 // The banner as codex actually paints it: it wraps mid-sentence across two rows.
 const WRAPPED = ['■ You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/codex/settings/usage to', 'purchase more credits or try again at 1:20 PM.'].join('\n');
@@ -352,21 +377,6 @@ function opencodeNoticeScreen(options: { title?: string; reset?: string; below?:
 // A limit banner whose reset is `clause` — the part after `try again`.
 function limit(clause: string): string {
   return `■ You’ve hit your usage limit. Upgrade to Pro, or try again ${clause}.`;
-}
-
-// opencode's banner, as its session retry logic builds it: the usage window named when the response
-// carried one (`5 hour`, `weekly`, `monthly`), the sentence it derives from `retry-after`, and the
-// settings link it appends.
-function opencodeBanner(limitName: string, duration: string): string {
-  const name = limitName === '' ? 'Usage limit' : `${limitName} usage limit`;
-  return `${name} reached. It will reset in ${duration}. To continue using this model now, enable usage from your available balance - https://opencode.ai/workspace/wrk_01K6XGM22R6FM8JVABE9XDQXGH/go`;
-}
-
-// The footer row opencode paints from that banner: the message cut to 80 characters with an ellipsis,
-// then the affordance for reading it whole and the retry counter, on the same row.
-function opencodeFooter(limitName: string, duration: string): string {
-  const message = opencodeBanner(limitName, duration);
-  return `${message.length > 80 ? `${message.slice(0, 80)}…` : message} (click to expand) [retrying in ~2 hours attempt #1]`;
 }
 
 function makeResumer(overrides: Partial<{ harnessName: string; scheduledAt: number[]; delivered: number; cancelled: number }> = {}) {

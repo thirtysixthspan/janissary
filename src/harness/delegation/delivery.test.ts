@@ -390,7 +390,7 @@ describe('run continuation', () => {
   const RESUME_AT = new Date('2026-10-03T13:21:00').getTime();
   const RESUME_AT_ISO = new Date(RESUME_AT).toISOString();
 
-  function continuation(options: { harness?: string; parked?: boolean; entry?: number } = {}) {
+  function continuation(options: { harness?: string; parked?: boolean; entry?: number; committed?: boolean } = {}) {
     const record = runningRecord();
     const scheduled: number[] = [];
     let cancelled = 0;
@@ -398,9 +398,11 @@ describe('run continuation', () => {
     let parked = options.parked ?? false;
     let entry = options.entry;
     let now = PINNED;
+    const reportLimit = vi.fn();
     const machine = new RunContinuation({
       record,
       harnessName: options.harness ?? 'claude',
+      ...(options.committed !== undefined && { limit: { committed: () => options.committed === true, reportLimit } }),
       now: () => now,
       parked: () => parked,
       pending: () => (entry === undefined ? undefined : { nextRun: entry }),
@@ -408,7 +410,7 @@ describe('run continuation', () => {
       cancel: () => { cancelled++; settled?.(); },
     });
     return {
-      record, machine, scheduled,
+      record, machine, scheduled, reportLimit,
       cancelled: () => cancelled,
       settle: () => settled?.(),
       setParked: (value: boolean) => { parked = value; },
@@ -592,6 +594,22 @@ describe('run continuation', () => {
     machine.observe(capture('anything', 2));
     expect(record.status).toBe('running');
     expect(record.events.entries.map((entry) => entry.event)).toEqual(['started', 'blocked', 'resumed']);
+  });
+
+  it.each([false, true])('honors the role attempt gate at an unscheduled Codex limit (committed: %s)', (committed) => {
+    const { record, machine, scheduled, reportLimit } = continuation({ harness: 'codex', committed });
+    const limit = '■ You’ve hit your usage limit. Try again later.';
+    machine.observe(capture(limit, 1));
+    machine.observe(capture(limit, 2));
+
+    expect(reportLimit).toHaveBeenCalledTimes(committed ? 0 : 1);
+    expect(record.status).toBe(committed ? 'waiting_for_usage_limit' : 'running');
+    expect(record.continuation).toBeUndefined();
+    expect(scheduled).toEqual([]);
+    machine.observe(capture('Ready for work', 3));
+    expect(record.status).toBe('running');
+    expect(record.events.entries.map((entry) => entry.event))
+      .toEqual(committed ? ['started', 'blocked', 'resumed'] : ['started']);
   });
 });
 

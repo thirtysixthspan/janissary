@@ -1,5 +1,5 @@
 import { observeClaudeLimit, type ClaudeLimitObservation } from '../claude-continuation.js';
-import { resumeInstant } from '../auto-resume.js';
+import { observeResumeLimit, resumeInstant } from '../auto-resume.js';
 import type { ScreenCapture } from '../screen.js';
 import type { RunContinuation as PendingContinuation, RunRecord } from './run-record.js';
 import { pauseForUsageLimit, resumeFromUsageLimit } from './run-pause.js';
@@ -63,7 +63,7 @@ export class RunContinuation {
       return;
     }
     if (this.deps.harnessName === 'claude') this.observeClaude(capture);
-    else this.mirrorParked();
+    else this.observeAutoResume(capture);
   }
 
   // The scheduled entry left the tab schedule, delivered or cancelled: the pause is over either
@@ -140,15 +140,19 @@ export class RunContinuation {
     });
   }
 
-  private mirrorParked(): void {
+  private observeAutoResume(capture: ScreenCapture): void {
     const entry = this.deps.pending();
-    if (!this.deps.parked() || entry === undefined) {
-      this.clear();
+    if (this.deps.parked()) {
+      if (entry === undefined) this.clear();
+      else if (!this.reportLimitIfUncommitted()) {
+        const resumeAt = new Date(entry.nextRun).toISOString();
+        this.block(resumeAt, { kind: 'scheduled', resumeAt });
+      }
       return;
     }
-    if (this.reportLimitIfUncommitted()) return;
-    const resumeAt = new Date(entry.nextRun).toISOString();
-    this.block(resumeAt, { kind: 'scheduled', resumeAt });
+    const limit = observeResumeLimit(capture.text, this.deps.harnessName);
+    if (limit === undefined || limit.reset !== undefined) this.clear();
+    else if (!this.reportLimitIfUncommitted()) this.block(undefined);
   }
 
   private block(resumeAt: string | undefined, continuation?: PendingContinuation, beforeNotify?: () => void): void {

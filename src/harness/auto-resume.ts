@@ -114,21 +114,23 @@ function parseNoticeReset(clause: string): ResumeReset | undefined {
   return time ? { kind: 'on', month: date.month, day: date.day, time } : undefined;
 }
 
-// The reset a harness's limit screen states, or undefined when the screen is not one, states no
-// reset, or states one the app will not trust. Each of the harness's detectors reads its own
-// trailing window, in table order. Pure and deterministic; any harness without a table entry
-// returns undefined.
 export function detectResumeLimit(text: string, harnessName: string): ResumeReset | undefined {
+  return observeResumeLimit(text, harnessName)?.reset;
+}
+
+export function observeResumeLimit(text: string, harnessName: string): { reset?: ResumeReset } | undefined {
   const entry = RESUME_TABLE[harnessName];
   if (!entry) return undefined;
   const lines = text.split('\n').filter((row) => row.trim() !== '');
+  let recognized = false;
   for (const detector of entry.detectors) {
-    const tail = lines.slice(-detector.windowRows).join(' ').replaceAll(/\s+/g, ' ');
-    const match = detector.pattern.exec(tail);
+    const tail = lines.slice(-detector.windowRows);
+    const match = detector.pattern.exec(tail.join(' ').replaceAll(/\s+/g, ' '));
     const reset = match ? detector.read(match) : undefined;
-    if (reset) return reset;
+    if (reset) return { reset };
+    if (match || detector.withoutReset.test(tail.map((row) => row.trim()).join('\n'))) recognized = true;
   }
-  return undefined;
+  return recognized ? {} : undefined;
 }
 
 // When the resume is due for a stated `reset`: the reset itself plus the margin, or — when the
@@ -154,7 +156,12 @@ function dateAt(reset: ResumeReset, now: Date): number {
 
 // One limit-screen form: the pattern that finds it, how many trailing rows it is read from, and
 // the reader that turns its match into a reset.
-type ResumeDetector = { pattern: RegExp; windowRows: number; read: (match: RegExpExecArray) => ResumeReset | undefined };
+type ResumeDetector = {
+  pattern: RegExp;
+  withoutReset: RegExp;
+  windowRows: number;
+  read: (match: RegExpExecArray) => ResumeReset | undefined;
+};
 
 type ResumeEntry = { detectors: ResumeDetector[] };
 
@@ -167,11 +174,28 @@ const readTryAgainClause = (match: RegExpExecArray) => parseResetClause(match[1]
 // for. claude is absent because it resumes itself (`autoContinueAtUsageLimit`); its observation,
 // native wait versus a stop the delegated run may cover, lives in `claude-continuation.ts`.
 const RESUME_TABLE: Record<string, ResumeEntry> = {
-  codex: { detectors: [{ pattern: LIMIT_PATTERN, windowRows: LIMIT_WINDOW_ROWS, read: readTryAgainClause }] },
+  codex: {
+    detectors: [{
+      pattern: LIMIT_PATTERN,
+      withoutReset: /^(?:■ )?you(?:['’]ve| have) hit your usage limit\b/im,
+      windowRows: LIMIT_WINDOW_ROWS,
+      read: readTryAgainClause,
+    }],
+  },
   opencode: {
     detectors: [
-      { pattern: OPENCODE_LIMIT_PATTERN, windowRows: LIMIT_WINDOW_ROWS, read: readTryAgainClause },
-      { pattern: OPENCODE_NOTICE_PATTERN, windowRows: NOTICE_WINDOW_ROWS, read: (match) => parseNoticeReset(match[1]) },
+      {
+        pattern: OPENCODE_LIMIT_PATTERN,
+        withoutReset: /^(?:usage|(?:\d+ hour|hourly|daily|weekly|monthly) usage) limit reached(?:\.|$)/im,
+        windowRows: LIMIT_WINDOW_ROWS,
+        read: readTryAgainClause,
+      },
+      {
+        pattern: OPENCODE_NOTICE_PATTERN,
+        withoutReset: /^┃ [^\n]*usage limit reached\n┃ +switch to a free model/im,
+        windowRows: NOTICE_WINDOW_ROWS,
+        read: (match) => parseNoticeReset(match[1]),
+      },
     ],
   },
 };

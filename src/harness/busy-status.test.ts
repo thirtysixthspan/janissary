@@ -5,6 +5,7 @@ import { HarnessScreenReader, type ScreenCapture } from './screen.js';
 import { HarnessAutoApprover } from './auto-approve.js';
 import type { HarnessAutoResumer } from './auto-resume.js';
 import { detectCapture } from './capture/detect.js';
+import { captureWiring } from './capture/wire.js';
 import { HARNESS_IDLE_ESCALATION_MS, disposeHarnessIdleEscalations } from './idle-notification.js';
 import { NotificationQueue } from '../notifications/queue.js';
 import { fakeNotificationsHost } from '../notifications/tab-test-fixture.js';
@@ -18,9 +19,11 @@ import { disposeHarnessDelegation } from './busy-delegation.js';
 import { localDelegationService } from './delegation/local-service.js';
 import { askCaller } from './delegation/caller-question.js';
 import { DELIVERY_RETRY_MS } from './delegation/delivery.js';
+import { startContinuation } from './delegation/local-delivery.js';
 import { pauseForUsageLimit } from './delegation/run-pause.js';
 import { attachRunChild, settleRun, transitionRun } from './delegation/run-settlement.js';
 import { ENTER_DELAY_MS } from './input.js';
+import { UNSCHEDULED_LIMITS } from './usage-limit-test-fixture.js';
 
 // Title fixtures from the live spot-checks (claude 2.1.210, codex-cli 0.144.4).
 const CLAUDE_BUSY_TITLE = '⠂ Write a haiku about the sea';
@@ -891,6 +894,43 @@ describe('busyStatusHandler idle escalation', () => {
       expect(messages()).toEqual(kind === undefined ? ["Agent 'child' is waiting"] : []);
     },
   );
+
+  it.each(UNSCHEDULED_LIMITS)('badges a local %s child at an unscheduled limit and keeps its caller quiet', async (name, limit) => {
+    const { managers, harness, handler, child, messages } = delegation(name);
+    const { record } = launch(managers, harness, child);
+    const id = child.harness!.ptyId;
+    const { handler: onCapture, autoResumer } = captureWiring(managers, name, child.label, id, false, true);
+    const reader = new HarnessScreenReader(id, 80, 24, onCapture);
+    const schedule = { add: vi.fn(), get: () => [], cancel: vi.fn() };
+    Object.assign(managers, { terminalRuntime: new Map([[id, { reader, autoResumer }]]), schedule });
+    const stop = startContinuation(record, managers);
+    expect(stop).toBeDefined();
+
+    const feed = async (text: string) => {
+      messageBus.emit('pty', { type: 'data', id, data: `\u{1B}]0;${CODEX_IDLE_TITLE}\u{7}\u{1B}[2J\u{1B}[H${text}` });
+      await vi.advanceTimersByTimeAsync(2100);
+    };
+    try {
+      idle(handler);
+      await feed(limit);
+
+      expect(record.status).toBe('waiting_for_usage_limit');
+      expect(record).not.toHaveProperty('continuation');
+      expect(record).not.toHaveProperty('resumeAt');
+      expect(schedule.add).not.toHaveBeenCalled();
+      expect(child.hasUnread).toBe(true);
+      expectQuiet(harness);
+      await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS);
+      expect(messages()).toEqual(["Agent 'child' is waiting"]);
+
+      await feed('Ready for work');
+      expect(record.status).toBe('running');
+      expectQuiet(harness);
+    } finally {
+      stop?.();
+      reader.dispose();
+    }
+  });
 
   it('checks a settled child independently as a caller and leaves its former parent waiting on event delivery', async () => {
     const { managers, harness, handler, child, childHandler, input } = delegation();
