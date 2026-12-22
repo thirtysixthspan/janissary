@@ -14,7 +14,7 @@ import { isFileExistsCommandLine, parseFileExists } from '../file-exists/command
 import { fileExists } from '../file-exists/exists-core.js';
 import { isFileHeadTailCommandLine, parseFileHeadTail } from '../file-head-tail/command.js';
 import { headTail } from '../file-head-tail/head-tail-core.js';
-import { getProjectTokens, type ProjectTokens } from '../project/tokens.js';
+import { providerWorkspaceDeps, type ProviderWorkspaceOptions } from '../web/workspace-deps.js';
 import { isWebCommandLine, webSubcommand, WEB_USAGE } from '../web/command-line.js';
 import { parseWebFetch } from '../web/fetch/command.js';
 import { webFetch } from '../web/fetch/fetch.js';
@@ -23,23 +23,14 @@ import { webSearch } from '../web/search/search.js';
 import { isTtsCommandLine } from '../tts/command.js';
 import { runWorkspaceTtsCommand } from '../tts/workspace-run.js';
 
-type WorkspaceCommandOptions = {
-  tokens?: ProjectTokens;
-  fetch?: typeof fetch;
-  reportDisabled?: (name: string, reason: string) => void;
+type WorkspaceCommandOptions = ProviderWorkspaceOptions & {
   reportTtsDisabled?: (name: string, reason: string) => void;
 };
 
 function runWorkspaceWebCommand(
   line: string, signal: AbortSignal | undefined, options: WorkspaceCommandOptions,
 ): string | Promise<string> {
-  const { reportDisabled } = options;
-  const deps = {
-    tokens: options.tokens ?? getProjectTokens(),
-    fetch: options.fetch ?? globalThis.fetch,
-    signal,
-    ...(reportDisabled !== undefined && { reportDisabled }),
-  };
+  const deps = providerWorkspaceDeps(signal, options);
   const subcommand = webSubcommand(line);
   if (subcommand === 'fetch') {
     const parsed = parseWebFetch(line);

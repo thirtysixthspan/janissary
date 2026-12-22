@@ -1,5 +1,5 @@
 import type { Managers } from '../managers.js';
-import { parseTts } from './command.js';
+import { parseTts, TTS_AGENT_PLAY_REFUSAL } from './command.js';
 import type { TtsCommand } from './command.js';
 import { runTts } from './run.js';
 import type { ProviderTabRoute } from '../web/tab-route.js';
@@ -7,8 +7,6 @@ import { routeProviderCommandInTab } from '../web/tab-route.js';
 import { runPlay } from '../play/run.js';
 
 export type TtsTabOptions = { caller: 'user' | 'agent'; signal?: AbortSignal };
-
-const AGENT_PLAY_REFUSAL = 'TTS: --play is not available to agents.';
 
 const REMOTE_PLAY_REFUSAL = 'TTS: --play is not available in a remote tab.';
 
@@ -38,6 +36,6 @@ export async function runTtsInTab(
 ): Promise<string> {
   const parsed = parseTts(input);
   if ('error' in parsed) return parsed.error;
-  if (options.caller !== 'user' && parsed.play) return AGENT_PLAY_REFUSAL;
+  if (options.caller !== 'user' && parsed.play) return TTS_AGENT_PLAY_REFUSAL;
   return routeProviderCommandInTab(managers, label, parsed, options.signal, ttsRoute(managers, label));
 }

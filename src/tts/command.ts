@@ -26,6 +26,8 @@ export const TTS_FILE_USAGE = `Usage: tts file <path> ${TTS_FLAGS_USAGE}`;
 
 export const TTS_USAGE = `${TTS_TEXT_USAGE}\n${TTS_FILE_USAGE}`;
 
+export const TTS_AGENT_PLAY_REFUSAL = 'TTS: --play is not available to agents.';
+
 type ScannedOptions = Partial<TtsOptions>;
 
 type WordField = 'provider' | 'model' | 'output';
