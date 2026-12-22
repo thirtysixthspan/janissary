@@ -64,8 +64,6 @@ export const ttsInputSchema = z.strictObject({
   { message: TTS_VOICE_CONFLICT },
 );
 
-export type TtsRequest = z.infer<typeof ttsInputSchema>;
-
 type Args = Record<string, unknown>;
 type Refusal = { error: string };
 

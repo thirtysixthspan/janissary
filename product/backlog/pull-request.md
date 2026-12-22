@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Remove the tts tool's unused, misleadingly named request type, which describes the unvalidated schema shape instead of the validated command, to pay down the technical debt it adds.
-
-Existing Issue: The tts tool module exports a `TtsRequest` type inferred from the raw input schema that nothing imports, while the web tool's `WebRequest` of the same name pattern is the validator's checked output, so the two tools now give one name to opposite sides of the validation seam. Severity: 2/10
-
-Existing Risk: 3/10 - The project's knip check (`npm run knip`, part of `check:full`) reports it as an unused exported type, and a later executor modeled on the web tool can type itself on `TtsRequest` and so accept arguments that never passed `validateTtsArgs`'s blank-text, blank-path, and voice-conflict refusals.
-
-Proposal Risk: 1/10 - With the type gone, the only exported request shape is the validated `TtsCommand`, so the remaining hazard is a future caller reintroducing a schema-inferred type, which a knip run or review would surface.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "remove the unused schema-inferred TtsRequest type from the MCP tts tool". In `src/mcp/tts-tool.ts`, delete the `export type TtsRequest = z.infer<typeof ttsInputSchema>;` declaration; first confirm with `git grep -e TtsRequest` that nothing in `src/` or `web/src/` imports it, and if a consumer has landed since, retype that consumer on `TtsCommand` from `src/tts/command.ts` (the output of `validateTtsArgs`) rather than keeping the schema-shaped alias, so the executor in `src/mcp/dispatch.ts` stays typed on validated arguments the way `validated(validateWebArgs, web)` is. No behavior changes: `src/mcp/tts-tool.test.ts` does not import the type and must pass unchanged, and running `npm run typecheck` and `npm run knip` verifies the removal leaves no dangling reference and no unused tts export.
-
-
 * Share the MCP tools' other-action field check and string-argument helper between the web and tts tools instead of copying them, to pay down the duplication this change adds.
 
 Existing Issue: The tts tool copies `hasAnyField` and `givenString` verbatim from the web tool, so the rule that refuses fields belonging to the other action, which both tools' strict schemas depend on, now has two independent definitions. Severity: 2/10
