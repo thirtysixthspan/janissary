@@ -6,7 +6,7 @@
 
 ### Shared instruction templates
 
-Repeated task guidance is extracted into a module under `ai/shared/`, and every task cites the module and the section it needs instead of copying the block. This keeps one owner for a template several tasks reproduce, such as the empty pull request backlog skeleton.
+Repeated task guidance is extracted into a file under `ai/shared/`, and every task cites that file instead of copying the block. This keeps one owner for a template several tasks reproduce, such as the empty pull request backlog skeleton.
 
 ### Backlog entries
 

@@ -124,7 +124,7 @@ When the diff changes a command, correct its row in `help/commands.md` and its d
 
 ## Step 7 — Clear the backlog
 
-When `./product/backlog/pull-request.md` holds any entry, updating the pull request ends its revision cycle, so the entries go. First keep each entry's lead `*` summary bullet for the report. Then rewrite the file to the master skeleton, byte-for-byte, the state `work-pull-request-issue.md` Step 7 leaves a drained backlog in. Read `ai/shared/pull-request-backlog-template.md` in full and follow the “The empty file skeleton” section at this point.
+When `./product/backlog/pull-request.md` holds any entry, updating the pull request ends its revision cycle, so the entries go. First keep each entry's lead `*` summary bullet for the report. Then rewrite the file to the master skeleton, byte-for-byte, the state `work-pull-request-issue.md` Step 7 leaves a drained backlog in. The master skeleton is the exact content of `ai/shared/pull-request-backlog-template.md`.
 
 Leave a file already at the skeleton alone, and leave a missing file missing. Never delete the file.
 
