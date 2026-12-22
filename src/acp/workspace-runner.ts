@@ -20,11 +20,14 @@ import { parseWebFetch } from '../web/fetch/command.js';
 import { webFetch } from '../web/fetch/fetch.js';
 import { parseWebSearch } from '../web/search/command.js';
 import { webSearch } from '../web/search/search.js';
+import { isTtsCommandLine } from '../tts/command.js';
+import { runWorkspaceTtsCommand } from '../tts/workspace-run.js';
 
 type WorkspaceCommandOptions = {
   tokens?: ProjectTokens;
   fetch?: typeof fetch;
   reportDisabled?: (name: string, reason: string) => void;
+  reportTtsDisabled?: (name: string, reason: string) => void;
 };
 
 function runWorkspaceWebCommand(
@@ -54,6 +57,11 @@ export function runWorkspaceCommandIn(
 ): string | Promise<string> {
   const normalized = command.trim().replace(/^\//, '');
   if (isWebCommandLine(normalized)) return runWorkspaceWebCommand(normalized, signal, options);
+  if (isTtsCommandLine(normalized)) {
+    return runWorkspaceTtsCommand(dir, normalized, signal, {
+      tokens: options.tokens, fetch: options.fetch, reportDisabled: options.reportTtsDisabled,
+    });
+  }
   if (isFileMutationCommandLine(normalized)) {
     return runFileMutation(new LocalFileSystemPort(), dir, normalized);
   }

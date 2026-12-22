@@ -76,6 +76,20 @@ ElevenLabs reads its key from `elevenlabs-token`. Put the file in the project's 
 
 The speech runs in the Janissary process, which reads the key itself, so the key is never set in a workspaced shell, harness, or agent's environment. A remote tab uses its workspace's tokens, where a token forwarded from the local machine wins over a file on the remote machine.
 
+**Agent tool**
+
+An `ask` or `tell` agent or a subagent can speak text when its role grants `tts text` or `tts file`. The built-in `tell` role grants both, and the built-in `ask` role grants neither. To speak, the agent puts exactly one lowercase `tts text …` or `tts file …` command inside a final fenced block whose info string is exactly `janissary`. An answer that begins a sentence with `TTS …` stays prose, and so does a `tts` line when the role grants neither command.
+
+````text
+```janissary
+tts text Welcome to the demo. --output narration/intro.wav
+```
+````
+
+If a granted row is disabled or agent-off, the tool refuses with `Command is disabled: tts text.` or `Command is disabled: tts file.`. Disabling the parent `tts` row refuses both. An agent's `--play` is refused with `TTS: --play is not available to agents.` and nothing is sent. An `agent` run refuses every `tts` line.
+
+A local tab runs the command on the machine running Janissary, in the tab's workspace. A remote tab runs it on the remote machine in that workspace, including when the tab's agent session fell back to a local one. A remote-hosted run and a subagent run it in their own workspace with that host's tokens. Cancelling the prompt or the run stops a request that runs in the same process, tries no further provider, and writes no file. A request the tab forwards to its remote machine has no cancellation on the caller's side.
+
 **Examples**
 
 - `tts text Welcome to Janissary. --voice-name George --play` speaks a sentence in the George voice and plays it.

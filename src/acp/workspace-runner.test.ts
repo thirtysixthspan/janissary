@@ -18,6 +18,7 @@ import { parseWebFetch, WEB_FETCH_USAGE } from '../web/fetch/command.js';
 import * as fetchCore from '../web/fetch/fetch.js';
 import { parseWebSearch, WEB_SEARCH_USAGE } from '../web/search/command.js';
 import * as searchCore from '../web/search/search.js';
+import * as ttsWorkspace from '../tts/workspace-run.js';
 
 const mocks = vi.hoisted(() => ({ globWorkspaceCommand: vi.fn(), grepWorkspaceCommand: vi.fn() }));
 const home = vi.hoisted(() => ({ dir: '' }));
@@ -103,6 +104,47 @@ describe('runWorkspaceCommandIn web routing', () => {
     expect(runWorkspaceCommandIn(target, line)).toBe(usage);
     expect(search).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('runWorkspaceCommandIn tts routing', () => {
+  it('normalizes a tts line and forwards the signal, dependencies, and the tts reporter', async () => {
+    const speak = vi.spyOn(ttsWorkspace, 'runWorkspaceTtsCommand').mockResolvedValue('Wrote a.wav (1.00 s).');
+    const search = vi.spyOn(searchCore, 'webSearch').mockResolvedValue('search output');
+    const signal = new AbortController().signal;
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    const reportDisabled = vi.fn();
+    const reportTtsDisabled = vi.fn();
+    const tokens = {};
+
+    await expect(runWorkspaceCommandIn(target, ' /tts text hi ', signal, {
+      tokens, fetch, reportDisabled, reportTtsDisabled,
+    })).resolves.toBe('Wrote a.wav (1.00 s).');
+
+    expect(speak).toHaveBeenCalledExactlyOnceWith(target, 'tts text hi', signal, {
+      tokens, fetch, reportDisabled: reportTtsDisabled,
+    });
+    expect(search).not.toHaveBeenCalled();
+  });
+
+  it('never hands the web reporter to a tts line', async () => {
+    const speak = vi.spyOn(ttsWorkspace, 'runWorkspaceTtsCommand').mockResolvedValue('ok');
+    const reportDisabled = vi.fn();
+
+    await runWorkspaceCommandIn(target, 'tts file a.txt', undefined, { reportDisabled });
+
+    expect(speak).toHaveBeenCalledExactlyOnceWith(target, 'tts file a.txt', undefined, {
+      tokens: undefined, fetch: undefined, reportDisabled: undefined,
+    });
+  });
+
+  it('keeps a web search line away from the tts runner', async () => {
+    const speak = vi.spyOn(ttsWorkspace, 'runWorkspaceTtsCommand').mockResolvedValue('ok');
+    vi.spyOn(searchCore, 'webSearch').mockResolvedValue('search output');
+
+    await expect(runWorkspaceCommandIn(target, 'web search x', undefined, { tokens: {} })).resolves.toBe('search output');
+
+    expect(speak).not.toHaveBeenCalled();
   });
 });
 

@@ -77,3 +77,13 @@ When a local `tts` disables a provider, one `plugin-failure` notification, `TTS 
 ElevenLabs reads its key from `.janissary/elevenlabs-token`, the project's own file first and `~/.janissary/` second. A file holding only whitespace counts as absent. Tokens are read once at startup, so a new file takes effect after a restart. The command runs in the Janissary process, which reads the key itself, so the key is never set in a workspaced shell, harness, or agent's environment.
 
 On a remote tab, `tts` uses the workspace's merged tokens: a token forwarded from the local machine wins over the remote machine's own file.
+
+### Agent tool
+
+An ACP `ask` or `tell` session or a subagent can speak text when its role grants the native command `tts text` or `tts file`. The built-in `tell` role grants both, the built-in `ask` role grants neither, and a saved roles file is not migrated, so a saved role keeps the grants it lists. The grammar is the typed command's without `--play`, and the output is the same `Wrote <path> (<seconds> s).` line or failure line the typed command prints. [[acp]] states the exact primer an agent is given and the gate's refusal messages.
+
+The agent asks for speech by putting exactly one `tts text` or `tts file` command inside a final fenced block whose info string is exactly `janissary`. Only a lowercase command in that block counts, so `TTS text hi` or `Tts file a.txt` is prose. A role granting neither subcommand receives no TTS tool, so a `tts` line stays prose.
+
+A disabled or agent-off `tts text` or `tts file` row refuses that subcommand with `Command is disabled: <row>.`, and the other subcommand still runs. Disabling the parent `tts` row refuses both, each naming its own row. An agent line carrying `--play` answers `TTS: --play is not available to agents.` and sends nothing.
+
+A granted `tts` runs on the side that owns the tab. A local tab's agent runs it on the machine running Janissary, with that machine's tokens and the tab's workspace. A remote tab's agent runs it on the remote host in that workspace, including a local-fallback session. A remote-hosted loop and a subagent run it in their own workspace directory with that host's tokens. Cancelling the prompt or the run aborts a request that runs in the same process, tries no further provider, and writes no file; a request the tab forwards to its remote machine has no cancellation on the caller's side, and only its late result is suppressed. A subagent's local provider disable posts `TTS provider "<name>" disabled: <reason>.` attributed to the subagent's caller tab, and a remote-hosted loop's disable posts none. An `agent` run refuses every `tts` line; see [[agent-command]].

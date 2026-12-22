@@ -146,7 +146,7 @@ describe('native ACP commands', () => {
       expect(nativeCommandName(name)).toBe(name);
       const matched = tools.filter((tool) => tool.match(name));
       const owned = matched.filter((tool) => tool !== fallThrough);
-      if (nativeCommandTool(name) === 'database' || nativeCommandTool(name) === 'tts') {
+      if (nativeCommandTool(name) === 'database') {
         expect(matched).toEqual([fallThrough]);
       } else {
         expect(owned).toHaveLength(1);

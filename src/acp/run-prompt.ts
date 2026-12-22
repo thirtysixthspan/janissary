@@ -27,6 +27,8 @@ import { isFileHeadTailCommandLine } from '../file-head-tail/command.js';
 import { headTailInTab } from '../file-head-tail/tab-head-tail.js';
 import { isWebCommandLine } from '../web/command-line.js';
 import { runWebInTab } from '../web/tab-web.js';
+import { isTtsCommandLine } from '../tts/command.js';
+import { runTtsInTab } from '../tts/tab-tts.js';
 import { coreActivity, promptCoreRecord, replyCoreRecord } from './record-feed.js';
 import type { AcpSessionRecords } from '../acp-records/manager.js';
 import { acpRoleRuntime } from './role-state.js';
@@ -112,6 +114,9 @@ export function runCorePrompt(
       if (!active()) throw new Error('ACP: prompt cancelled.');
       const normalized = command.trim().replace(/^\//, '');
       if (isWebCommandLine(normalized)) return runWebInTab(managers, label, command, request.abort.signal);
+      if (isTtsCommandLine(normalized)) {
+        return runTtsInTab(managers, label, command, { caller: 'agent', signal: request.abort.signal });
+      }
       if (isFileMutationCommandLine(normalized)) return mutateFileInTab(managers, label, command);
       if (isFileGlobCommandLine(normalized)) return globFilesInTab(managers, label, command, request.abort.signal);
       if (isFileGrepCommandLine(normalized)) return grepFilesInTab(managers, label, command);

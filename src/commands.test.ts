@@ -199,6 +199,9 @@ describe('getOutput help pages', () => {
     expect(text.startsWith('### tts')).toBe(true);
     expect(text).toContain(TTS_TEXT_USAGE);
     expect(text).toContain(TTS_FILE_USAGE);
+    expect(text.indexOf('**Agent tool**')).toBeGreaterThan(-1);
+    expect(text.indexOf('**Agent tool**')).toBeLessThan(text.indexOf('**Examples**'));
+    expect(text).toContain('TTS: --play is not available to agents.');
     expect(outputText('help TTS')).toBe(text);
   });
 

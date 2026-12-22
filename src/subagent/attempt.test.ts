@@ -276,7 +276,8 @@ describe('runSubagentEntry', () => {
       const execution = runSubagentEntry(options);
       await vi.waitFor(() => expect(record.activity.mock.calls).toEqual([['tool', 'file read a.md', 'command']]));
       expect(mocks.runWorkspaceCommandIn).toHaveBeenCalledWith(
-        '/clone', 'file read a.md', expect.any(AbortSignal), { reportDisabled: expect.any(Function) },
+        '/clone', 'file read a.md', expect.any(AbortSignal),
+        { reportDisabled: expect.any(Function), reportTtsDisabled: expect.any(Function) },
       );
       gate.resolve('1\tone');
       expect(await execution).toMatchObject({ status: 'completed', response: 'done', reason: 'answered' });

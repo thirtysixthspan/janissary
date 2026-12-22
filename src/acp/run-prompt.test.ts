@@ -54,6 +54,7 @@ const mocks = vi.hoisted(() => ({
   runAcpToolLoop: vi.fn(), notify: vi.fn(), readFileInTab: vi.fn(), mutateFileInTab: vi.fn(),
   globFilesInTab: vi.fn(), grepFilesInTab: vi.fn(), runWebInTab: vi.fn(), runToolLoop: vi.fn(),
   listFilesInTab: vi.fn(), statFileInTab: vi.fn(), fileExistsInTab: vi.fn(), headTailInTab: vi.fn(),
+  runTtsInTab: vi.fn(),
 }));
 const home = vi.hoisted(() => ({ dir: '' }));
 
@@ -104,6 +105,7 @@ vi.mock('../file-head-tail/tab-head-tail.js', async (importOriginal) => {
   return { ...actual, headTailInTab: mocks.headTailInTab };
 });
 vi.mock('../web/tab-web.js', () => ({ runWebInTab: mocks.runWebInTab }));
+vi.mock('../tts/tab-tts.js', () => ({ runTtsInTab: mocks.runTtsInTab }));
 vi.mock('./drive-loop.js', async (importOriginal) => {
   const actual = await importOriginal<typeof DriveLoop>();
   mocks.runToolLoop.mockImplementation(actual.runToolLoop);
@@ -1568,6 +1570,79 @@ describe('runCorePrompt web routing', () => {
       input: '[far] web search x', output: 'result', acp: true,
     });
     expect(mocks.runWebInTab).not.toHaveBeenCalled();
+  });
+});
+
+describe('runCorePrompt tts routing', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.runTtsInTab.mockResolvedValue('Wrote /project/a.wav (1.00 s).');
+    mocks.runWebInTab.mockResolvedValue('search results');
+  });
+
+  it('runs a tts line through the tab service as an agent with the prompt signal', async () => {
+    const { start, dispatchNativeLine, managers } = harness({ tab: { workspaceDir: '/project' } });
+    const { host, request } = start('tell', ['tts text']);
+
+    await expect(host.runWorkspace('tts text hi')).resolves.toBe('Wrote /project/a.wav (1.00 s).');
+
+    expect(mocks.runTtsInTab).toHaveBeenCalledWith(
+      managers, 'shell', 'tts text hi', { caller: 'agent', signal: request.abort.signal },
+    );
+    expect(mocks.runWebInTab).not.toHaveBeenCalled();
+    expect(mocks.readFileInTab).not.toHaveBeenCalled();
+    expect(dispatchNativeLine).not.toHaveBeenCalled();
+  });
+
+  it('routes a local fallback session on a remote tab through the tab service', async () => {
+    const { start, managers } = harness({ tab: { remote: { host: 'far' } } });
+    const { host } = start('tell', ['tts file']);
+
+    await host.runWorkspace('tts file a.txt');
+
+    expect(mocks.runTtsInTab).toHaveBeenCalledWith(
+      managers, 'shell', 'tts file a.txt', { caller: 'agent', signal: expect.any(AbortSignal) },
+    );
+    expect(mocks.readFileInTab).not.toHaveBeenCalled();
+  });
+
+  it('throws before speaking when the prompt is already aborted', () => {
+    const { start } = harness();
+    const { host } = start('tell', ['tts text'], 'tell', undefined, true);
+
+    expect(() => host.runWorkspace('tts text hi')).toThrow('ACP: prompt cancelled.');
+    expect(mocks.runTtsInTab).not.toHaveBeenCalled();
+  });
+
+  it('leaves a web search line to the tab search', async () => {
+    const { start } = harness();
+    const { host } = start('tell', ['web search', 'tts text']);
+
+    await host.runWorkspace('web search x');
+
+    expect(mocks.runWebInTab).toHaveBeenCalled();
+    expect(mocks.runTtsInTab).not.toHaveBeenCalled();
+  });
+
+  it('refuses a disabled tts text row synchronously and raises the disabled notification', () => {
+    const { start, managers, dispatchNativeLine } = harness({
+      settings: settingsWith({ 'tts text': { effectiveEnabled: false } }),
+    });
+    const { deps, handlers } = start('tell', ['tts text']);
+    const refusal = deps.runCommand('tts text hi');
+    expect(refusal).toBe('Command is disabled: tts text.');
+    handlers.ranCommand('tts text hi', refusal as string);
+    expect(mocks.notify).toHaveBeenCalledWith(managers, 'command-disabled', 'shell', 'Command is disabled: tts text.');
+    expect(mocks.runTtsInTab).not.toHaveBeenCalled();
+    expect(mocks.readFileInTab).not.toHaveBeenCalled();
+    expect(dispatchNativeLine).not.toHaveBeenCalled();
+  });
+
+  it('treats a tts line as prose when the role grants neither tts command', () => {
+    const { start } = harness({ settings: settingsWith({}) });
+    const { deps } = start('ask', ['file read']);
+    expect(deps.extractCommand('tts text hi')).toEqual({ kind: 'absent' });
+    expect(mocks.runTtsInTab).not.toHaveBeenCalled();
   });
 });
 
