@@ -2,6 +2,10 @@
 
 ## ready
 
+* implement  Add a test-lint layer to the existing ESLint gate from deterministic-test-suite-quality-checks.md.
+
+
+
 
 ## development
 
