@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan's "disable once and report once" test promise for every disable path in the TTS provider registry, not only the throwing one.
-
-Existing Issue: In `src/tts/providers/registry.test.ts` only the throwing-`synthesize` case shows a single report across two attempts; the missing-`synthesize` and version-mismatch cases run one attempt, and the non-byte-output cases pass no reporter at all, although the plan's Tests section promises report-once coverage for all four. Severity: 3/10
-
-Existing Risk: 3/10 - A regression that skips or repeats the `TTS provider "<name>" disabled: <reason>.` notification on one disable path would ship unnoticed, leaving a provider silently gone or flooding the notifications feed.
-
-Proposal Risk: 1/10 - The four disable paths share one tested contract; the residual risk is a fifth disable path added later without its own case.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "assert report-once for every TTS registry disable path". In `src/tts/providers/registry.test.ts`, change "disables a module whose provider has no synthesize" and "refuses a different provider API version without activating" to run `runAttempt` twice with the same `vi.fn()` reporter and assert `toHaveBeenCalledOnce()` plus the stored line from `resolveAttempts`; and give the `it.each` "disables a provider whose synthesize resolves to %s" a reporter, run two attempts, and assert one call with `('elevenlabs', 'provider failed: synthesize did not return bytes')`. Do not change `src/tts/providers/registry.ts` or the shared `createAttemptGuards` in `src/web/providers/attempt-guards.ts`.
-
-
 * Tighten three new tts tests whose key assertions cannot fail, so each one tests what its title says.
 
 Existing Issue: In `src/completion/tts.test.ts` "completes a file path that starts with a dash as a path" asserts no candidates for `tts file -` against a root with no dash-named file, in `src/remote/filesystem/tts-operation.test.ts` "decodes a full command to exactly its keys and rebuilds the voice" compares the decoded voice with a different object than the one it passed in, and in `src/mcp/tts-executor.test.ts` "forwards a remote tab whose entry is gone rather than running locally" asserts on its own `entryOf` fake, which the executor never calls. Severity: 2/10

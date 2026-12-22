@@ -209,40 +209,57 @@ describe('createTtsProviderRegistry', () => {
       .toEqual({ kind: 'plugin-failed', reason: 'provider failed: cannot load module' });
   });
 
-  it('disables a module whose provider has no synthesize', async () => {
+  it('disables a module whose provider has no synthesize, reporting once', async () => {
     const manifest = fakeManifest('elevenlabs', { module: { provider: {} } });
     const registry = createTtsProviderRegistry([manifest]);
     const report = vi.fn();
+    const expected = { kind: 'plugin-failed', reason: 'provider failed: module has no synthesize' };
 
-    const outcome = await registry.runAttempt(manifest, REQUEST, capability(), report);
+    const first = await registry.runAttempt(manifest, REQUEST, capability(), report);
+    const again = await registry.runAttempt(manifest, REQUEST, capability(), report);
 
-    expect(outcome).toEqual({ kind: 'plugin-failed', reason: 'provider failed: module has no synthesize' });
+    expect(first).toEqual(expected);
+    expect(again).toEqual(expected);
+    expect(report).toHaveBeenCalledOnce();
     expect(report).toHaveBeenCalledWith('elevenlabs', 'provider failed: module has no synthesize');
+    expect(line(registry.resolveAttempts('elevenlabs', 'wav', TOKENS)))
+      .toBe('TTS failed (elevenlabs): provider failed: module has no synthesize.');
   });
 
-  it('refuses a different provider API version without activating', async () => {
+  it('refuses a different provider API version without activating, reporting once', async () => {
     const manifest = fakeManifest('elevenlabs', { apiVersion: 2 });
     const registry = createTtsProviderRegistry([manifest]);
     const report = vi.fn();
+    const expected = { kind: 'plugin-failed', reason: 'requires provider API 2' };
 
-    const outcome = await registry.runAttempt(manifest, REQUEST, capability(), report);
+    const first = await registry.runAttempt(manifest, REQUEST, capability(), report);
+    const again = await registry.runAttempt(manifest, REQUEST, capability(), report);
 
-    expect(outcome).toEqual({ kind: 'plugin-failed', reason: 'requires provider API 2' });
+    expect(first).toEqual(expected);
+    expect(again).toEqual(expected);
     expect(manifest.activate).not.toHaveBeenCalled();
+    expect(report).toHaveBeenCalledOnce();
     expect(report).toHaveBeenCalledWith('elevenlabs', 'requires provider API 2');
+    expect(line(registry.resolveAttempts('elevenlabs', 'wav', TOKENS)))
+      .toBe('TTS failed (elevenlabs): requires provider API 2.');
   });
 
   it.each([
     ['a string', 'not bytes'],
     ['a plain array', [1, 2, 3]],
-  ])('disables a provider whose synthesize resolves to %s', async (_label, value) => {
+  ])('disables a provider whose synthesize resolves to %s, reporting once', async (_label, value) => {
     const manifest = fakeManifest('elevenlabs', { module: returning(value) });
     const registry = createTtsProviderRegistry([manifest]);
+    const report = vi.fn();
+    const expected = { kind: 'plugin-failed', reason: 'provider failed: synthesize did not return bytes' };
 
-    expect(await registry.runAttempt(manifest, REQUEST, capability())).toEqual({
-      kind: 'plugin-failed',
-      reason: 'provider failed: synthesize did not return bytes',
-    });
+    const first = await registry.runAttempt(manifest, REQUEST, capability(), report);
+    const again = await registry.runAttempt(manifest, REQUEST, capability(), report);
+
+    expect(first).toEqual(expected);
+    expect(again).toEqual(expected);
+    expect(report).toHaveBeenCalledOnce();
+    expect(report).toHaveBeenCalledWith('elevenlabs', 'provider failed: synthesize did not return bytes');
     expect(line(registry.resolveAttempts('elevenlabs', 'wav', TOKENS)))
       .toBe('TTS failed (elevenlabs): provider failed: synthesize did not return bytes.');
   });
