@@ -1,0 +1,2787 @@
+{
+  "scripts/check-diff.test.mjs": {
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "vitest/no-conditional-expect": {
+      "count": 2
+    }
+  },
+  "scripts/ci-workflow.test.mjs": {
+    "vitest/valid-expect": {
+      "count": 4
+    }
+  },
+  "scripts/e2e/system-schedules-fixtures.test.mjs": {
+    "vitest/no-import-node-test": {
+      "count": 1
+    }
+  },
+  "scripts/janus-launcher-per-run.test.mjs": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "scripts/pr-commit-research.test.mjs": {
+    "vitest/valid-expect": {
+      "count": 15
+    }
+  },
+  "src/acp/ask-role.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/acp/drive-loop.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 4
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/acp/index.test.ts": {
+    "no-restricted-syntax": {
+      "count": 6
+    },
+    "vitest/prefer-called-with": {
+      "count": 5
+    },
+    "vitest/valid-expect": {
+      "count": 1
+    }
+  },
+  "src/acp/manager-fallback.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 12
+    }
+  },
+  "src/acp/manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 21
+    }
+  },
+  "src/acp/native-commands.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 2
+    }
+  },
+  "src/acp/plugin-session.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 11
+    }
+  },
+  "src/acp/prompt-control.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/acp/record-feed.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 2
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 3
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/acp/response.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/acp/run-prompt.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 11
+    },
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/activity-log/logger.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/activity-log/reap.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/agent/command-tools.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 5
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/agent/execute.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 9
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 8
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    },
+    "vitest/valid-expect": {
+      "count": 1
+    }
+  },
+  "src/agent/fresh-workspace.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "src/agent/manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 8
+    }
+  },
+  "src/agent/readiness.test.ts": {
+    "vitest/valid-expect": {
+      "count": 1
+    }
+  },
+  "src/application-commands.claims.test.ts": {
+    "vitest/valid-expect": {
+      "count": 2
+    }
+  },
+  "src/atomic-write.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/background.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/bounded-append-file.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 9
+    }
+  },
+  "src/browser/browser-log.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/browser/e2e-guard.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/browser/e2e-ready.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/browser/e2e-server-lazy.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "vitest/valid-expect": {
+      "count": 2
+    }
+  },
+  "src/browser/e2e-server-lifecycle.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/browser/playwright-paths.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/browser/tab.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "src/bus.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 12
+    }
+  },
+  "src/capture/execute-and-capture.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/cdp-pipe.test.ts": {
+    "vitest/valid-expect": {
+      "count": 1
+    }
+  },
+  "src/cdp-window-resize.test.ts": {
+    "vitest/valid-expect": {
+      "count": 1
+    }
+  },
+  "src/chrome-extension.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/cli-args.test.ts": {
+    "vitest/valid-title": {
+      "count": 4
+    }
+  },
+  "src/command/manager.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/commands.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 3
+    }
+  },
+  "src/commands/agent.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 13
+    },
+    "vitest/no-standalone-expect": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 30
+    }
+  },
+  "src/commands/commands.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 2
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 4
+    }
+  },
+  "src/commands/file.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 7
+    },
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/commands/notifications.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/commands/parse-layout.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/commands/resolve.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 5
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 5
+    }
+  },
+  "src/commands/roles.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    }
+  },
+  "src/commands/schedule.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/completion/index.test.ts": {
+    "vitest/valid-expect": {
+      "count": 2
+    }
+  },
+  "src/connection/catalog.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/controller.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/controller/create-managers.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 5
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/controller/events.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/controller/file/navigator-adapter.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/controller/memory.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/controller/plugin-adapter.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/controller/tab-adapter.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/controller/tab-view-events.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/conversations/manager.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/no-standalone-expect": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 9
+    }
+  },
+  "src/conversations/responder.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/conversations/sessions.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/database/browser.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 28
+    }
+  },
+  "src/database/export.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 8
+    }
+  },
+  "src/database/manager.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/db.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/editor-suggest/handler.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/editor/rename.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/editor/resync.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/editor/save-synced-stale.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/editor/save.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/editor/watch-manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 8
+    }
+  },
+  "src/eslint-plugin-boundaries.test.ts": {
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "src/eslint-serve-web-boundary.test.ts": {
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "src/file-glob/glob.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 3
+    },
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/file-grep/candidates.test.ts": {
+    "vitest/no-standalone-expect": {
+      "count": 2
+    },
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/file-grep/command.test.ts": {
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "src/file-grep/deadline.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/file-grep/filter-worker.test.ts": {
+    "vitest/expect-expect": {
+      "count": 3
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/file-grep/grep.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 12
+    }
+  },
+  "src/file-grep/path-target.test.ts": {
+    "vitest/no-standalone-expect": {
+      "count": 4
+    }
+  },
+  "src/file-grep/read-candidate.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/file-grep/scan.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 21
+    }
+  },
+  "src/file-grep/tab-grep.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "src/file-list/command.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/file-navigator/filesystem-cache.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 3
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/file-navigator/filesystem.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 2
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 3
+    }
+  },
+  "src/file-navigator/manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 15
+    }
+  },
+  "src/file-navigator/manager/close.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/file-navigator/manager/files.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/file-navigator/manager/profile.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/file-navigator/moves.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/file-navigator/open-command.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/file-navigator/open.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/file-navigator/paste.test.ts": {
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "src/file-navigator/remote/file-cache.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/file-navigator/remote/port-git.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/file-navigator/remote/port-requests.test.ts": {
+    "vitest/valid-expect": {
+      "count": 5
+    }
+  },
+  "src/file-navigator/remote/port.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    },
+    "vitest/valid-expect": {
+      "count": 9
+    }
+  },
+  "src/file-navigator/replay-protocol.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/file-navigator/watch.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 8
+    }
+  },
+  "src/file-patch/apply.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 3
+    },
+    "vitest/no-disabled-tests": {
+      "count": 3
+    }
+  },
+  "src/file-patch/command.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/file-patch/commit.test.ts": {
+    "vitest/no-standalone-expect": {
+      "count": 1
+    }
+  },
+  "src/file-patch/view.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 7
+    },
+    "vitest/no-disabled-tests": {
+      "count": 6
+    }
+  },
+  "src/file-read/canonical.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    }
+  },
+  "src/file-read/policy.test.ts": {
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "src/file-read/read.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "src/file-stat/command.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/file-write/bounded-read.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 2
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    }
+  },
+  "src/file-write/command-parse.test.ts": {
+    "vitest/valid-title": {
+      "count": 3
+    }
+  },
+  "src/file-write/tab-write.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 8
+    }
+  },
+  "src/file-write/target.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/no-disabled-tests": {
+      "count": 1
+    }
+  },
+  "src/git/repository-url.test.ts": {
+    "vitest/valid-title": {
+      "count": 3
+    }
+  },
+  "src/git/status.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/git/sync.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/harness/browser-started.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/harness/busy-status.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 7
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 8
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/harness/capture/file.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/harness/capture/remote.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/harness/capture/wire.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/harness/command-parse.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/harness/delegation/delivery.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 9
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/harness/delegation/local-service.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/harness/delegation/run-outstanding.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 4
+    }
+  },
+  "src/harness/delegation/run.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 34
+    },
+    "vitest/no-standalone-expect": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/harness/manager.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 16
+    }
+  },
+  "src/harness/observers.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/harness/recorder-backpressure.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 6
+    }
+  },
+  "src/harness/recorder.test.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "src/harness/recording-file.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/harness/runtime-registry.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 8
+    }
+  },
+  "src/harness/transcript-file.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/harness/transcript/opencode.test.ts": {
+    "vitest/expect-expect": {
+      "count": 3
+    }
+  },
+  "src/harness/transcript/tailer.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 8
+    }
+  },
+  "src/harness/write-boundary.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/index.test.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    },
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 16
+    }
+  },
+  "src/launch-sweeps.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/mcp/executor.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/mcp/guard.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 6
+    }
+  },
+  "src/mcp/handler.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    },
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/mcp/listener.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/mcp/manager-close.integration.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/mcp/manager-http.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/mcp/manager.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 7
+    }
+  },
+  "src/mcp/roles-resource.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/mcp/tts-executor.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/memory/command.test.ts": {
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "src/memory/probe.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/memory/query.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/memory/validate.test.ts": {
+    "vitest/expect-expect": {
+      "count": 10
+    },
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "src/message/handler.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    },
+    "vitest/valid-title": {
+      "count": 33
+    }
+  },
+  "src/message/plugin.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/models/manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/monitor/ask.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/monitor/parsing.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/monitor/stop.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/monitor/targets.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/notifications/primer.test.ts": {
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "src/notifications/system-schedule.integration.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/open/file-manager.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 4
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/open/glob.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/open/route.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/plugins/acp-records.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/plugins/agent-monitor/activate.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    }
+  },
+  "src/plugins/commands/payload.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/plugins/commands/shared.test.ts": {
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "src/plugins/context.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 7
+    }
+  },
+  "src/plugins/conversations/activate.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    }
+  },
+  "src/plugins/default-menu.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/plugins/diff/activate.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/plugins/diff/context-diff.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 4
+    }
+  },
+  "src/plugins/diff/tab-state.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/plugins/dispatch-deadline.test.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/plugins/edit-presentation.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/plugins/fixture-v1/compatibility.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/plugins/fixture-v2/compatibility.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/plugins/guard.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "vitest/valid-expect": {
+      "count": 2
+    }
+  },
+  "src/plugins/host.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 15
+    }
+  },
+  "src/plugins/hosts/hosts-file.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/plugins/hosts/ssh-config/parse.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "src/plugins/hosts/ssh-config/section.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "src/plugins/intent.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/plugins/invoke.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/plugins/launch-origin.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/plugins/launch-tab-remote.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/plugins/launcher/activate.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 16
+    }
+  },
+  "src/plugins/launcher/host-lifecycle.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 5
+    }
+  },
+  "src/plugins/launcher/shared.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/plugins/notifications.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "src/plugins/page/activate.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/plugins/pdf/shared.test.ts": {
+    "vitest/valid-expect": {
+      "count": 4
+    }
+  },
+  "src/plugins/search/activate.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/plugins/search/scan.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/plugins/search/scope.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/plugins/selection.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/plugins/serve/activate.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/plugins/serve/parse-argument.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/plugins/shell/activate.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/plugins/teardown.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 6
+    }
+  },
+  "src/plugins/topics.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 3
+    },
+    "vitest/prefer-called-with": {
+      "count": 21
+    }
+  },
+  "src/positive-integer.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/profile/command.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/profile/manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/profiles.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/project/init.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/pseudoterminal-manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/pty-reap.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/pty.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/remote/acp-session.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 3
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    },
+    "vitest/valid-expect": {
+      "count": 1
+    },
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/remote/attach.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 4
+    },
+    "vitest/prefer-called-with": {
+      "count": 9
+    }
+  },
+  "src/remote/channel/agent-requests.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/valid-expect": {
+      "count": 3
+    }
+  },
+  "src/remote/channel/index.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 3
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 6
+    },
+    "vitest/prefer-called-with": {
+      "count": 17
+    },
+    "vitest/valid-expect": {
+      "count": 6
+    }
+  },
+  "src/remote/channel/pending-requests.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    },
+    "vitest/valid-expect": {
+      "count": 2
+    }
+  },
+  "src/remote/channel/sql-requests.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/remote/channel/types.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/remote/clone-prompt.test.ts": {
+    "vitest/valid-title": {
+      "count": 3
+    }
+  },
+  "src/remote/filesystem/grep-files-operation.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/remote/filesystem/tts-operation.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    },
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/remote/frame/decode-acp-run.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "src/remote/manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 12
+    }
+  },
+  "src/remote/mcp-relay.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 8
+    }
+  },
+  "src/remote/memory-tabs.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/remote/protocol.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/valid-title": {
+      "count": 14
+    }
+  },
+  "src/remote/pty-session.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "src/remote/replay-history.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 3
+    }
+  },
+  "src/remote/resume.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/remote/saved-host.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/remote/serve-acp-loop.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 6
+    }
+  },
+  "src/remote/serve-acp.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 6
+    }
+  },
+  "src/remote/serve-file-navigator.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 3
+    },
+    "vitest/prefer-called-with": {
+      "count": 16
+    }
+  },
+  "src/remote/serve-mcp.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 30
+    },
+    "vitest/prefer-called-with": {
+      "count": 11
+    },
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/remote/serve-processes.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 6
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 6
+    },
+    "vitest/prefer-called-with": {
+      "count": 12
+    }
+  },
+  "src/remote/serve-provision.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 6
+    }
+  },
+  "src/remote/serve-root-lock.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/remote/serve-root-offer.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/remote/serve-run-clones.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "src/remote/serve-start.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/remote/serve.test.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    },
+    "vitest/no-conditional-expect": {
+      "count": 3
+    },
+    "vitest/prefer-called-with": {
+      "count": 8
+    }
+  },
+  "src/request-boundary.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/sandbox/browser/port.sandbox.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/sandbox/browser/profile.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/sandbox/browser/spawn.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 6
+    }
+  },
+  "src/sandbox/harness-spawn.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "src/sandbox/live.sandbox.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 11
+    }
+  },
+  "src/sandbox/opencode-data-security.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 2
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    }
+  },
+  "src/sandbox/serve-web.sandbox.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/schedule/index.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 9
+    }
+  },
+  "src/schedule/manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/schedule/system/manager.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 6
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 22
+    },
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 6
+    }
+  },
+  "src/schedule/system/storage.integration.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/search/matches.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/search/matching-worker.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 8
+    }
+  },
+  "src/serve-web/handler.test.ts": {
+    "vitest/valid-expect": {
+      "count": 5
+    }
+  },
+  "src/server-log/directory.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/sessions/actions.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/sessions/attach.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/sessions/harness-roundtrip.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 7
+    }
+  },
+  "src/sessions/manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/shell/index.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/shell/manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/shell/sentinel-strip.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/shell/transcript/manager.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 5
+    },
+    "vitest/prefer-called-with": {
+      "count": 13
+    }
+  },
+  "src/shell/transcript/transcript-file.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/shell/transcript/writer.test.ts": {
+    "no-restricted-syntax": {
+      "count": 7
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/shell/unsandboxed.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/shell/zsh-startup/zsh-startup.zsh.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/ssh-manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/state/dirs.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/state/retention.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/subagent/command-policy.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 13
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 4
+    }
+  },
+  "src/subagent/execute-session.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 11
+    }
+  },
+  "src/subagent/execute.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/subagent/launch.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 6
+    }
+  },
+  "src/subagent/remote-workspace.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 12
+    }
+  },
+  "src/subagent/settle.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 9
+    }
+  },
+  "src/system-shell.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 14
+    },
+    "vitest/prefer-called-with": {
+      "count": 8
+    }
+  },
+  "src/tab/arrange.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/tab/hidden-lifecycle.integration.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "src/tab/manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/tab/opening-state.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/tab/view.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    }
+  },
+  "src/terminal-runtime/manager.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/tts/providers/default-registry.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/tts/providers/elevenlabs-request.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/tts/providers/fixture-v1/compatibility.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/tts/providers/registry.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 4
+    },
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/tts/run.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "src/tts/tab-tts.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "src/value-guards.test.ts": {
+    "vitest/valid-title": {
+      "count": 4
+    }
+  },
+  "src/web/disabled-notice.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/web/fetch/fetch.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 21
+    }
+  },
+  "src/web/fetch/tab-fetch.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 3
+    },
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "src/web/providers/contract.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/web/providers/default-registry.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/web/providers/fixture-v1/compatibility.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/web/providers/local-rules.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/web/providers/registry.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 7
+    },
+    "vitest/prefer-called-with": {
+      "count": 8
+    }
+  },
+  "src/web/providers/tinyfish.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "src/web/search/search.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 11
+    }
+  },
+  "src/web/search/tab-search.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/web/tab-run.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "src/web/tab-web.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "src/workspace/label.test.ts": {
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "src/workspace/manager.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 6
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 15
+    },
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "src/workspace/provision-wire.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/App.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "web/src/QuitDialog/useQuitConfirm.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/TabStrip.test.tsx": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/ViewTabBody.test.tsx": {
+    "vitest/no-identical-title": {
+      "count": 1
+    }
+  },
+  "web/src/client-page-lifecycle.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "web/src/context-menu/DefaultContextMenu.test.tsx": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "web/src/context-menu/selection-entries.test.ts": {
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "web/src/editor/EditorCommitButton.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/editor/EditorMetaName.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "web/src/editor/EditorRevealButton.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/editor/EditorTab.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "web/src/editor/applyKeyAction.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/editor/draft-sync.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/editor/handleSuggestKeyDown.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 6
+    }
+  },
+  "web/src/editor/plugins/commenting/index.test.ts": {
+    "vitest/valid-expect": {
+      "count": 3
+    },
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "web/src/editor/plugins/commenting/toggle.test.ts": {
+    "vitest/valid-expect": {
+      "count": 3
+    }
+  },
+  "web/src/editor/plugins/host.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "web/src/editor/plugins/indenting/shift.test.ts": {
+    "vitest/valid-expect": {
+      "count": 1
+    }
+  },
+  "web/src/editor/plugins/registry.test.ts": {
+    "vitest/valid-expect": {
+      "count": 3
+    }
+  },
+  "web/src/editor/plugins/useEditorPlugins.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/editor/useEditor.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "web/src/editor/useEditorFile.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 11
+    }
+  },
+  "web/src/editor/useEditorInteractions.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 12
+    }
+  },
+  "web/src/editor/useEditorMouse.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 14
+    }
+  },
+  "web/src/editor/useEditorSuggest.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/editor/useEditorSync.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "web/src/file-navigator/FileNavigatorCommitButton.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/file-navigator/FileNavigatorCommitPopup.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    },
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "web/src/file-navigator/FileNavigatorGithubButton.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/file-navigator/FileNavigatorHeader.test.tsx": {
+    "vitest/valid-expect": {
+      "count": 1
+    }
+  },
+  "web/src/file-navigator/FileNavigatorOverlays.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "web/src/file-navigator/FileNavigatorPullButton.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/file-navigator/FileNavigatorTab.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "web/src/file-navigator/file/navigator-chords.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 7
+    }
+  },
+  "web/src/file-navigator/file/navigator-menu-items.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/file-navigator/file/search-match.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "web/src/file-navigator/useFileNavigatorDrag.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 3
+    },
+    "vitest/prefer-called-with": {
+      "count": 7
+    }
+  },
+  "web/src/file-navigator/useFileNavigatorOpener.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/file-navigator/useFileNavigatorSearch.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/harness/HarnessTab.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "web/src/harness/HarnessTabMeta.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/harness/NestedHarnessStrip.test.tsx": {
+    "vitest/no-identical-title": {
+      "count": 1
+    }
+  },
+  "web/src/notifications/native-notifications.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 9
+    }
+  },
+  "web/src/notifications/useNativeNotifications.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "web/src/overlay-plugins/clipboard-history/Popup.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/overlay-plugins/clipboard-history/store.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/overlay-plugins/guarded-overlay.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/overlay-plugins/host.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/pickers/QuickOpen.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/pickers/task-picker-keys.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    },
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/ConnectionsDockedHeader.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/DockedPluginBody.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 6
+    }
+  },
+  "web/src/plugins/PluginBody.test.tsx": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "web/src/plugins/PluginChords.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/PluginTabLayer.test.tsx": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 4
+    },
+    "vitest/prefer-called-with": {
+      "count": 13
+    }
+  },
+  "web/src/plugins/SessionsDockedHeader.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/api.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/asciicast/AsciicastTab.test.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/asciicast/TransportBar.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/asciicast/useAsciicastSource.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/asciicast/useAsciicastTerminal.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/audio/AudioTab.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/audio/useAudioKeys.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    }
+  },
+  "web/src/plugins/background-replies.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/connections/ConnectionList.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/diff/DiffTab.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/diff/diff-styles.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/fixture-v1/compatibility.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/hosts/HostForm.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/image/ImageEditToolbar.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 6
+    }
+  },
+  "web/src/plugins/image/ImageEditor.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/image/ImageTab.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/image/edit-render.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/launcher/LauncherTab.test.tsx": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/markdown/MarkdownTab.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/page/PageTab.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "web/src/plugins/pdf/PdfTab.test.tsx": {
+    "vitest/no-conditional-in-test": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "web/src/plugins/pdf/pdf-document.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/pdf/pdf-find-marks.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 3
+    },
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/pdf/usePdfDocument.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/registry.test.tsx": {
+    "vitest/valid-expect": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/schedules/DeleteScheduleDialog.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 6
+    },
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/schedules/SchedulesTab.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/scripts/DeleteScriptDialog.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 7
+    }
+  },
+  "web/src/plugins/scripts/ScriptRowActions.test.tsx": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/scripts/ScriptsTab.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/search/useSearchController.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/serve/ServeTab.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/serve/useServeTerminal.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 7
+    }
+  },
+  "web/src/plugins/shell/ShellTab.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 4
+    },
+    "vitest/valid-expect": {
+      "count": 3
+    }
+  },
+  "web/src/plugins/shell/ShellTabMeta.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/shell/markdown-block.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/shell/queued-command-adapter.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/shell/shell-bar-keys.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 10
+    }
+  },
+  "web/src/plugins/shell/shell-scroll-keys.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/shell/thinking-marker-decoration.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "web/src/plugins/shell/useShellCommandQueue.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/shell/useShellReplyWriters.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "web/src/plugins/shell/useShellTerminal.test.ts": {
+    "vitest/no-conditional-in-test": {
+      "count": 3
+    }
+  },
+  "web/src/plugins/shell/useShellTerminalStatus.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/shell/write-shell-reply.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 5
+    }
+  },
+  "web/src/plugins/sql/ColumnResize.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/sql/DataGrid.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/plugins/sql/SqlConsole.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/sql/column-fit.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/plugins/video/VideoTab.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "web/src/shared/ConfirmDialog.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 7
+    }
+  },
+  "web/src/shared/ContextMenu.test.tsx": {
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "web/src/shared/RecordingFlag.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/shared/SplitTabButton.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/shared/app-chords.test.ts": {
+    "vitest/valid-expect": {
+      "count": 1
+    }
+  },
+  "web/src/shared/command-availability.parity.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    }
+  },
+  "web/src/shared/command-bar/AppCommandBar.test.tsx": {
+    "vitest/valid-expect": {
+      "count": 2
+    }
+  },
+  "web/src/shared/command-bar/ghost-suggestion.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "web/src/shared/command-bar/textarea-splice.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/shared/fuzzy-match.test.ts": {
+    "vitest/no-disabled-tests": {
+      "count": 1
+    },
+    "vitest/valid-title": {
+      "count": 2
+    }
+  },
+  "web/src/shared/line-find/LineFind.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/shared/model-search/ModelSearchInput.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 8
+    }
+  },
+  "web/src/shared/questions/BatchQuestionForm.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/shared/questions/PickActions.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "web/src/shared/questions/PickQuestionForm.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/shared/questions/QuestionPanel.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "web/src/shared/questions/useAnswerButtons.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 12
+    }
+  },
+  "web/src/shared/status-windows/StatusPanels.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/shared/terminal/app-terminal.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/shared/terminal/pty-actions.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/shared/terminal/terminal/selection.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/shared/terminal/useSelectionLayer.lifecycle.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/shared/terminal/useSelectionLayer.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 8
+    }
+  },
+  "web/src/shared/terminal/useXterm.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 3
+    }
+  },
+  "web/src/shared/terminal/window-chords.test.ts": {
+    "vitest/valid-title": {
+      "count": 8
+    }
+  },
+  "web/src/shared/transcript/ansi.test.ts": {
+    "vitest/valid-title": {
+      "count": 1
+    }
+  },
+  "web/src/shared/transcript/transcript-line.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/shared/transcript/useTranscriptPin.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/shared/transcript/useTranscriptScroll.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 11
+    }
+  },
+  "web/src/shared/use-launch-dialog.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 6
+    }
+  },
+  "web/src/shared/ws/server-event-dispatch.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/shared/ws/ws.test.ts": {
+    "vitest/prefer-called-exactly-once-with": {
+      "count": 2
+    },
+    "vitest/prefer-called-with": {
+      "count": 9
+    }
+  },
+  "web/src/unsaved-work/CloseSaveGuard.named-close.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/unsaved-work/CloseSaveGuard.quit-walk.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 16
+    }
+  },
+  "web/src/unsaved-work/CloseSaveGuard.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 15
+    }
+  },
+  "web/src/unsaved-work/SaveChangesDialog.test.tsx": {
+    "vitest/no-conditional-expect": {
+      "count": 3
+    },
+    "vitest/no-conditional-in-test": {
+      "count": 1
+    },
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/useConnectionStatus.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 1
+    }
+  },
+  "web/src/useQuestionFocusReturn.test.tsx": {
+    "vitest/prefer-called-with": {
+      "count": 2
+    }
+  },
+  "web/src/useWindowKeys.test.ts": {
+    "vitest/prefer-called-with": {
+      "count": 19
+    }
+  }
+}

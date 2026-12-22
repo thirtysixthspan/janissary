@@ -36,6 +36,35 @@ The `agent-lint` package lint ignores its generated build output, so its results
 
 The root lint covers the `serve-web` launcher in `bin/`, which has no file extension, with the same options and Node globals as the package's other `bin/` scripts. Linting that file by name reports its problems rather than skipping it as unmatched.
 
+### Test lint
+
+The root lint holds test files (`*.test.ts`, `*.test.tsx`, and `*.test.mjs`) to extra rules, every one reported as an error. They run through the existing `lint` and `lint:files` commands, so CI's `lint` job and the diff-scoped check apply them with no command of their own.
+
+Every rule in the Vitest plugin's recommended preset applies, including the bans on focused, disabled, and commented-out tests. On top of the preset:
+
+- A test needs an assertion. `expect`, any function whose name starts with `expect`, `assert`, and any `assert.*` call count.
+- An `it` or `test` title has at least three words and doesn't start with "should". The title is judged as written in the source, so `rejects %s` counts as two words.
+- A call check names its expected arguments. A positive `toHaveBeenCalled()`, `toBeCalled()`, or `toHaveBeenCalledOnce()` is reported, and the negated forms are not.
+- A test body has no `if` statement.
+- Snapshot matchers are reported with "Snapshot assertions are not used in this repository; assert the specific values instead."
+- A `new Promise` that calls `setTimeout` with a delay other than the literal `0`, and any import from `timers/promises`, are reported with "Avoid real sleeps in tests: use fake timers (vi.useFakeTimers with vi.advanceTimersByTimeAsync), vi.waitFor, or await the event itself." A zero-delay tick and a `setTimeout` outside a `new Promise` are allowed.
+- `Math.random` is reported with "Use fixed or seeded values in tests; Math.random makes a failure unrepeatable." Random functions from `node:crypto` and `Date.now()` are allowed.
+- A `fetch`, `http.request`, `http.get`, `https.request`, or `https.get` call whose literal URL names a host other than `127.0.0.1`, `localhost`, or `[::1]` is reported with "Tests must not reach a non-loopback host; serve the response from a local server on 127.0.0.1 or stub fetch." A URL that isn't a literal is not checked.
+
+An inline `eslint-disable` comment works for these rules as it does for any other. The ban on re-exports still applies to server test files.
+
+### Test lint baseline
+
+Violations that predate the test lint are recorded in `eslint-suppressions.json` at the repository root, as a count per file and rule. Lint passes while a file stays at its recorded counts. One new violation puts the file over its count, and lint then reports every violation of that rule in the file, old ones included. A renamed file loses its entries.
+
+The baseline only shrinks. After a recorded violation is fixed, lint exits 2 until `npx eslint . --prune-suppressions` lowers the count, and the smaller file is committed with the fix. To record the existing violations of a newly added rule, run `npx eslint . --suppress-rule <rule>` with that rule's name. `--suppress-all` is never used, because it would also hide violations of rules that have no baseline.
+
+Two limits are known. The sleep check, the network check, and the re-export ban share one rule name, `no-restricted-syntax`, so they share one count. A server test file with recorded sleeps can lose a sleep and gain a re-export or a remote request without lint noticing. And ESLint's `--fix` rewrites `toHaveBeenCalled()` to `toHaveBeenCalledWith()`, recorded violations included, which asserts a call with no arguments. Fill in the expected arguments after running it on a test file.
+
+### Runtime assertion check
+
+A server or client test that finishes without running an `expect` assertion fails with "expected any number of assertion, but got none". This catches a test whose assertion sits in a branch or callback that never runs, which lint can't see. Only `expect` counts at runtime, so a test that relies on `node:assert` or on a query that throws needs an `expect` as well. The opt-in browser, sandbox, and unsandboxed projects don't apply the check.
+
 ### Type tests
 
 Ordinary server tests are not typechecked, so a compile-time rule, such as a field that must stay readonly, is pinned in a type test instead. A type test is a `*.test-d.ts` file beside the code it covers. `npm run typecheck` and the diff-scoped `npm run typecheck:diff` compile every type test, so an expected type error that stops occurring fails the typecheck. Vitest does not run type tests, coverage does not count them, and the production build does not emit them.
@@ -66,7 +95,7 @@ A successful quiet check prints one status line and nothing else, with no path t
 
 ### Quiet lint wrapper
 
-`lint-files --quiet` gives a caller captured lint output. ESLint's stdout and stderr reach the caller unchanged, and the wrapper adds no `lint-files: linting N file(s)` line, no status line, and no log path. The command that owns capture prints the only status line and, on failure, the path to the retained log. Lint errors still exit nonzero, and a clean run reports no log path. When ESLint is present but cannot be started, the quiet wrapper exits 1 with no wrapper-added output, so a startup failure is distinguishable from the lint failure's own nonzero status.
+`lint-files --quiet` gives a caller captured lint output. ESLint's stdout and stderr reach the caller unchanged, and the wrapper adds no `lint-files: linting N file(s)` line, no status line, and no log path. The command that owns capture prints the only status line and, on failure, the path to the retained log. Lint errors still exit nonzero, and a clean run reports no log path. Baseline entries left over after a fix make ESLint, and so `lint` and `lint-files`, exit 2 with "There are suppressions left that do not occur anymore". When ESLint is present but cannot be started, the quiet wrapper exits 1 with no wrapper-added output, so a startup failure is distinguishable from the lint failure's own nonzero status.
 
 `--eslint-quiet` is the spelling for ESLint's own warning suppression and reaches ESLint as `--quiet`. A bare `--quiet` belongs to the wrapper and never reaches ESLint; the two flags can be used together. Explicit paths, `--fix`, base-ref handling, and the `--cache --concurrency=auto` arguments behave exactly as they do in a detailed run.
 

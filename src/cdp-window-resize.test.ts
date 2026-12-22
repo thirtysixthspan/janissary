@@ -48,6 +48,8 @@ describe('resizeAppWindow', () => {
   it('ignores malformed JSON and unrelated ids before matching the response', async () => {
     const writePipe = new PassThrough();
     const readPipe = new PassThrough();
+    const written: string[] = [];
+    writePipe.on('data', (chunk: Buffer) => { written.push(chunk.toString('utf8')); });
 
     const promise = resizeAppWindow(new CdpPipe(writePipe, readPipe), 1440, 900);
     readPipe.write('not json at all\0');
@@ -58,6 +60,14 @@ describe('resizeAppWindow', () => {
     await new Promise((resolve) => { setImmediate(resolve); });
     readPipe.write(`${JSON.stringify({ id: 3, result: {} })}\0`);
     await promise;
+
+    const requests = written.join('').split('\0').filter(Boolean)
+      .map((raw) => JSON.parse(raw) as { id: number; method: string; params: unknown });
+    expect(requests).toEqual([
+      { id: 1, method: 'Target.getTargets', params: {} },
+      { id: 2, method: 'Browser.getWindowForTarget', params: { targetId: 'abc' } },
+      { id: 3, method: 'Browser.setWindowBounds', params: { windowId: 7, bounds: { width: 1440, height: 900 } } },
+    ]);
   });
 
   it('rejects when the pipe never responds before the timeout', async () => {

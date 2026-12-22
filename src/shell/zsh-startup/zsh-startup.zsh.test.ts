@@ -114,7 +114,9 @@ describe.skipIf(!existsSync(ZSH))('zsh startup files', () => {
 
     const ready = await shell.waitFor(PROMPT_MARKER);
     shell.write('echo "env=$USER_ENV_RAN rc=$USER_RC_RAN dir=$ZDOTDIR"\r');
-    await shell.waitFor(`env=yes rc=zdotdir dir=${zdotdir}`, ready);
+    const reported = `env=yes rc=zdotdir dir=${zdotdir}`;
+    const end = await shell.waitFor(reported, ready);
+    expect(shell.output().slice(ready, end)).toContain(reported);
     shell.write('exit\r');
     await shell.exited;
   }, 20_000);

@@ -1,0 +1,82 @@
+// Lint rules for test files: the Vitest plugin's recommended preset, a few of its opt-in rules, and
+// the repository's own determinism rules (no real sleeps, no unseeded randomness, no real network).
+//
+// Every rule is an `error`, because only errors can be held in `eslint-suppressions.json`, the
+// baseline of the violations that predate this layer. `src/eslint-test-lint.test.ts` exercises each
+// rule with a rejected and an allowed case.
+import vitest from '@vitest/eslint-plugin';
+
+const REEXPORT_MESSAGE = 'Import the symbol from its defining module instead of re-exporting it (ai/guidelines/imports-and-barrel-files.md).';
+const SLEEP_MESSAGE = 'Avoid real sleeps in tests: use fake timers (vi.useFakeTimers with vi.advanceTimersByTimeAsync), vi.waitFor, or await the event itself.';
+const RANDOM_MESSAGE = 'Use fixed or seeded values in tests; Math.random makes a failure unrepeatable.';
+const NETWORK_MESSAGE = 'Tests must not reach a non-loopback host; serve the response from a local server on 127.0.0.1 or stub fetch.';
+const SNAPSHOT_MESSAGE = 'Snapshot assertions are not used in this repository; assert the specific values instead.';
+
+export const reexportSelectors = [
+  { selector: 'ExportNamedDeclaration[source]', message: REEXPORT_MESSAGE },
+  { selector: 'ExportAllDeclaration', message: REEXPORT_MESSAGE },
+];
+
+// An absolute URL whose literal text names a host that is not loopback. A host that is itself
+// interpolated leaves nothing after the scheme to judge, so it does not match.
+const REMOTE_URL = String.raw`/^https?:\/\/(?!(?:127\.0\.0\.1|localhost|\[::1\])(?:[:\/?#]|$))[^\/]/`;
+const REQUEST_CALL = 'CallExpression:matches([callee.name="fetch"], [callee.object.name=/^https?$/][callee.property.name=/^(?:request|get)$/])';
+
+const determinismSelectors = [
+  {
+    selector: 'NewExpression[callee.name="Promise"]:has(CallExpression[callee.name="setTimeout"][arguments.length>1]:not([arguments.1.value=0]))',
+    message: SLEEP_MESSAGE,
+  },
+  {
+    selector: 'ImportDeclaration:matches([source.value="timers/promises"], [source.value="node:timers/promises"])',
+    message: SLEEP_MESSAGE,
+  },
+  { selector: `${REQUEST_CALL}[arguments.0.value=${REMOTE_URL}]`, message: NETWORK_MESSAGE },
+  { selector: `${REQUEST_CALL}[arguments.0.quasis.0.value.raw=${REMOTE_URL}]`, message: NETWORK_MESSAGE },
+];
+
+const SNAPSHOT_MATCHERS = [
+  'toMatchSnapshot',
+  'toMatchInlineSnapshot',
+  'toMatchFileSnapshot',
+  'toThrowErrorMatchingSnapshot',
+  'toThrowErrorMatchingInlineSnapshot',
+];
+
+// The rule compares the whole matcher chain, so the promise modifiers need entries of their own.
+const restrictedMatchers = Object.fromEntries(
+  ['', 'resolves.', 'rejects.'].flatMap((modifier) =>
+    SNAPSHOT_MATCHERS.map((matcher) => [`${modifier}${matcher}`, SNAPSHOT_MESSAGE])),
+);
+
+const AT_LEAST_THREE_WORDS = String.raw`^\s*\S+(?:\s+\S+){2,}`;
+const LEADING_SHOULD = String.raw`^\s*[Ss]hould\b`;
+
+export const testLint = [
+  {
+    files: ['**/*.test.{ts,tsx,mjs}'],
+    plugins: { vitest },
+    rules: {
+      ...vitest.configs.recommended.rules,
+      'vitest/no-disabled-tests': 'error',
+      'vitest/expect-expect': ['error', { assertFunctionNames: ['expect', 'expect*', 'assert', 'assert.*'] }],
+      'vitest/prefer-called-with': 'error',
+      'vitest/no-restricted-matchers': ['error', restrictedMatchers],
+      'vitest/valid-title': ['error', {
+        mustMatch: { it: AT_LEAST_THREE_WORDS, test: AT_LEAST_THREE_WORDS },
+        mustNotMatch: { it: LEADING_SHOULD, test: LEADING_SHOULD },
+      }],
+      'vitest/no-conditional-in-test': 'error',
+      'no-restricted-properties': ['error', { object: 'Math', property: 'random', message: RANDOM_MESSAGE }],
+      'no-restricted-syntax': ['error', ...determinismSelectors],
+    },
+  },
+  // A later block replaces an earlier block's options for the same rule, so the server tests list
+  // the re-export ban again beside the determinism selectors.
+  {
+    files: ['src/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', ...reexportSelectors, ...determinismSelectors],
+    },
+  },
+];

@@ -355,13 +355,13 @@ describe('connectAcp', () => {
   it('releases drain on an unexpected process exit during a held prompt', async () => {
     const { session } = connect('exit-held');
     const held = Promise.withResolvers<void>();
-    const ended = Promise.withResolvers<void>();
+    const ended = Promise.withResolvers<string>();
     session.prompt('hold', {
-      onChunk: held.resolve, onEnd: () => ended.reject(new Error('unexpected end')), onError: () => ended.resolve(),
+      onChunk: held.resolve, onEnd: () => ended.reject(new Error('unexpected end')), onError: ended.resolve,
     });
     await held.promise;
     await session.cancel();
-    await ended.promise;
+    expect(['ACP agent exited.', 'ACP connection closed']).toContain(await ended.promise);
   });
 
   it('releases cancellation on kill before handshake and publishes no late identity', async () => {

@@ -132,6 +132,7 @@ describe('shouldNotify — ambient events', () => {
   });
 
   it('is suppressed when the event toggle is off', () => {
+    expect(shouldNotify(allOff, 'state-change', 'build', 'janus')).toBe(false);
   });
 
   it('is suppressed for the notifications tab\'s own label', () => {

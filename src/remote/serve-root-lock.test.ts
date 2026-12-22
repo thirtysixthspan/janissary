@@ -59,6 +59,8 @@ describe('acquireRootLock', () => {
     const one = await acquireRootLock('/srv/one', { home });
     const two = await acquireRootLock('/srv/two', { home });
     one();
+    expect(existsSync(rootLockPath('/srv/one', home))).toBe(false);
+    expect(readFileSync(rootLockPath('/srv/two', home), 'utf8')).toBe(String(process.pid));
     two();
   });
 

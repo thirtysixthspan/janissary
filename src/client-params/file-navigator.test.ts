@@ -25,7 +25,9 @@ const CASES: Array<[
     { label: 'files', fromRelPath: 'a', toRelPath: [] },
     { label: 'files', fromRelPath: 'a', toRelPath: 'b', overwrite: 'yes' },
   ]],
-  ['moveFileNavigatorItem', { label: 'files', fromRelPath: 'a', toRelPath: 'b', overwrite: true }, []],
+  ['moveFileNavigatorItem', { label: 'files', fromRelPath: 'a', toRelPath: 'b', overwrite: true }, [
+    { label: 'files', fromRelPath: 'a', toRelPath: 'b', overwrite: 1 },
+  ]],
   ['moveFileNavigatorItems', { label: 'files', sourcePaths: ['a'], destinationPath: 'b', policy: 'overwrite-all' }, [
     { label: 'files', sourcePaths: 'a', destinationPath: 'b' },
     { label: 'files', sourcePaths: ['a', 2], destinationPath: 'b' },
@@ -42,7 +44,9 @@ const CASES: Array<[
     { label: 'files', relPath: 'a', newName: 1 },
     { label: 'files', relPath: 'a', newName: 'b', overwrite: 'yes' },
   ]],
-  ['renameFileNavigatorItem', { label: 'files', relPath: 'a', newName: 'b', overwrite: true }, []],
+  ['renameFileNavigatorItem', { label: 'files', relPath: 'a', newName: 'b', overwrite: true }, [
+    { label: 'files', relPath: 'a', newName: 'b', overwrite: 1 },
+  ]],
   ['fileNavigatorSearch', { index: 0 }, [{ index: {} }]],
   ['revealFileNavigatorItem', { index: 0, relPath: 'a/b' }, [{ index: 0, relPath: null }]],
   ['fileNavigatorOpeners', { index: 0, relPath: 'a', edit: true, all: false }, [
@@ -53,7 +57,9 @@ const CASES: Array<[
   ['fileNavigatorOpen', { index: 0, relPath: 'a', command: 'open external' }, [
     { index: 0, relPath: 'a', command: 'launch' },
   ]],
-  ['fileNavigatorOpen', { index: 0, relPath: 'a', command: 'edit text' }, []],
+  ['fileNavigatorOpen', { index: 0, relPath: 'a', command: 'edit text' }, [
+    { index: 0, relPath: 'a', command: 'edit image' },
+  ]],
   ['fileNavigatorServeDirectory', { label: 'files', root: '/repo', relPath: 'site' }, [
     { label: 'files', root: '/repo' },
     { label: 'files', root: 0, relPath: 'site' },
