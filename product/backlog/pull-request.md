@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Anchor each behavior example, screenshot claim, and How to verify expectation in the pull request description to the code or test that proves it.
-
-Existing Issue: The description's Behavior examples transcript, its four Screenshots captions, and the Expect lines of its seven How to verify steps name no code path, line, or test assertion, so none of those claims can be checked against the implementation from the description alone. Severity: 3/10
-
-Existing Risk: 3/10 - A reviewer approves the user-visible lines (`TTS: no provider configured.`, `Protected file: .janissary/hi.wav.`, `TTS: --play is not available in a remote tab.`, the `Wrote …` line) on trust, and a later change that alters one of them leaves the description silently stale.
-
-Proposal Risk: 1/10 - Only the description gains references; the residual risk is an anchor that points at the wrong line, which a reviewer following it would notice at once.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "anchor the description's behavior examples, screenshot claims, and How to verify expectations to code or tests". Edit the body with `gh pr edit 2674 --body-file <file>` and add, beside each Behavior examples line and each How to verify Expect line, the code path or test that proves it: the parser usage lines in `src/tts/command.ts` and `src/tts/command.test.ts`; the `--output` extension refusal in `ttsOutputRefusal` in `src/tts/output-path.ts` and its case in `src/tts/run.test.ts`; the protected-path refusal through `resolveTtsOutput` and its `.janissary` case in `src/tts/output-path.test.ts`; `TTS: no provider configured.` in `autoAttempts` in `src/tts/providers/resolution.ts` and `src/tts/providers/resolution.test.ts`; the remote `--play` refusal in `src/tts/tab-tts.ts` and `src/tts/tab-tts.test.ts`; the `Wrote …` line in `runTts` in `src/tts/run.ts`; the agent fenced block in `isTtsReplyLine` and the `tts` entry in `src/acp/tool-table.ts` with `src/acp/tool-table.test.ts`; and the MCP call in `validateTtsArgs` in `src/mcp/tts-tool.ts` with `src/mcp/tts-tool.test.ts`. For each screenshot caption, name the command row source (`COMMAND_FORMS` in `src/commands/forms.ts`, `NATIVE_ACP_COMMANDS` in `src/plugins/roles/shared.ts`, `DEFAULT_ROLES` in `src/plugins/roles/default-roles.ts`, `help/tts.md`). Cite paths and symbols, not counts or commit SHAs, and leave the claims themselves unchanged.
-
-
 * Cover the write path's re-check after directory creation, which no test reaches, so the promised symlink-swap refusal is pinned where the plan places it.
 
 Existing Issue: `writeTtsClip` in `src/tts/write-clip.ts` checks the target, creates the parent directory, and checks again, but every symlink test in `src/tts/write-clip.test.ts` and `src/tts/run.test.ts` is refused by the first check, so deleting the second check leaves the whole suite green. Severity: 4/10
