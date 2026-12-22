@@ -1,7 +1,8 @@
 import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProviderRequestError, type WebSearchCapability } from '../../web/providers/contract.js';
+import { TTS_PROVIDER_TIMEOUT_MS } from './contract.js';
 import { elevenlabsFailureReason, elevenlabsRequest, readBody } from './elevenlabs-request.js';
 
 const URL_TEXT = 'https://api.elevenlabs.io/v1/text-to-speech/voice';
@@ -45,6 +46,10 @@ async function listen(handler: RequestListener) {
 }
 
 describe('elevenlabsRequest', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('sends the request with the api key header, the caller headers, and a signal', async () => {
     const requests: { url: string; init: RequestInit | undefined }[] = [];
     const fetcher = vi.fn<typeof fetch>(async (input, init) => {
@@ -141,6 +146,20 @@ describe('elevenlabsRequest', () => {
 
     await expect(result).rejects.toBeInstanceOf(ProviderRequestError);
     await expect(result).rejects.toThrow(/^timed out after 300 s$/u);
+  });
+
+  it('arms the request signal with the 300-second TTS deadline', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    let received: AbortSignal | undefined;
+    const fetcher: typeof fetch = async (_input, init) => {
+      received = init?.signal ?? undefined;
+      return new Response('audio');
+    };
+
+    await elevenlabsRequest(capability(fetcher), URL_TEXT, REQUEST);
+
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(TTS_PROVIDER_TIMEOUT_MS);
+    expect(received).toBe(timeout.mock.results[0]?.value);
   });
 
   it('classifies a timeout while reading an error body', async () => {
