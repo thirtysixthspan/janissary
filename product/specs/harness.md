@@ -664,6 +664,8 @@ If the child reports progress while its question still awaits an answer, a newly
 
 A delegated child has outstanding work while its run is active. During a usage-limit wait, it counts only while the harness is expected to resume on its own or Janissary has scheduled a resume. The child starts or stops counting as soon as that expectation changes, even if the run stays paused and its reset time stays the same. For runs with events enabled, one blocked event is queued when the wait begins. Events still awaiting delivery to its caller do not extend the child's own run. A nested harness can have outstanding work in either of its direct roles. Work belongs to the current session that owns it, so a replacement tab with the same label starts with no outstanding work from the prior session.
 
+Checking a tab for outstanding work reads only the runs it called and the run it serves as a child, if any. Settled runs retained for other sessions add no cost to that check, so the check stays as cheap late in a long delegation session as it was at the start. A child whose tab closed, or whose role attempt was replaced by a new child tab, stops counting in that run as soon as the replacement takes over.
+
 ### Launch prompt (`with <prompt>`)
 
 A trailing `with <prompt>` clause gives the new harness an initial prompt that is typed and

@@ -6,6 +6,7 @@ import { RunContinuation } from './continuation.js';
 import { DELIVERY_RETRY_MS, firstPrompt } from './delivery.js';
 import { EventDelivery } from './events.js';
 import { NON_TERMINAL_RUN_STATUSES, type RunRecord } from './run-record.js';
+import { RunRegistry } from './run-registry.js';
 import { RunService } from './run-service.js';
 import { attachRunChild, settleRun, transitionRun } from './run-settlement.js';
 
@@ -341,6 +342,91 @@ describe('run host outstanding delegation', () => {
     expect(input).toHaveBeenLastCalledWith(ready.ptyId, rejectedInput);
     expect(samples).toEqual([{ event: change, callerOutstanding: false, childOutstanding: false }]);
     expect(boundary.hold(ready.ptyId, 'later')).toBe(false);
+  });
+
+  it('reads only the incarnation\'s own records without copying the registry', () => {
+    for (let index = 0; index < 5; index += 1) {
+      const other = launch({ label: `other-${index}`, incarnation: `other-${index}` });
+      settleRun(other, { status: 'completed', now: NOW });
+    }
+    const all = vi.spyOn(RunRegistry.prototype, 'all');
+    const children = vi.spyOn(RunRegistry.prototype, 'directChildren');
+
+    expect(service.isOutstanding(caller.incarnation)).toBe(false);
+    expect(service.isOutstanding(child.incarnation)).toBe(false);
+    const record = launch();
+    attachRunChild(record, child, NOW);
+    expect(service.isOutstanding(caller.incarnation)).toBe(true);
+    expect(service.isOutstanding(child.incarnation)).toBe(true);
+
+    expect(all).not.toHaveBeenCalled();
+    expect(children).not.toHaveBeenCalled();
+    all.mockRestore();
+    children.mockRestore();
+  });
+
+  it('keeps a caller outstanding only through a settled run\'s undelivered event', () => {
+    const live = launch({ label: 'other', incarnation: 'other-one' });
+    const record = launch(caller, true);
+    attachRunChild(record, child, NOW);
+
+    expect(service.complete(record.runId, child, 'done')).toHaveProperty('record');
+
+    expect(record.terminalStatus).toBe('completed');
+    expect(record.events.entries.map(({ event }) => event)).toEqual(['terminal']);
+    expect(service.isOutstanding(caller.incarnation)).toBe(true);
+    expect(service.isOutstanding(child.incarnation)).toBe(false);
+    record.events.entries.length = 0;
+    expect(service.isOutstanding(caller.incarnation)).toBe(false);
+    expect(service.isOutstanding(live.caller.incarnation)).toBe(true);
+  });
+
+  it('follows a role attempt that replaces the child incarnation', async () => {
+    const record = launch();
+    const next = { ...child, incarnation: 'child-two', processId: 'child-two-pty' };
+    attachRunChild(record, child, NOW);
+    await Promise.resolve();
+    if (retireChild === undefined) throw new Error('Expected a child retirement callback.');
+
+    retireChild();
+    attachRunChild(record, next, NOW);
+
+    expect(service.isOutstanding(child.incarnation)).toBe(false);
+    expect(service.isOutstanding(next.incarnation)).toBe(true);
+    attachRunChild(record, { ...next, incarnation: 'child-three' }, NOW);
+    expect(service.isOutstanding(next.incarnation)).toBe(false);
+    expect(service.isOutstanding('child-three')).toBe(true);
+  });
+
+  it('forgets a discarded caller\'s live child and keeps other callers', () => {
+    const record = launch();
+    const sibling = launch();
+    const other = { label: 'caller', incarnation: 'caller-two' };
+    const kept = launch(other);
+    attachRunChild(record, child, NOW);
+
+    service.discardCallerSession(caller);
+
+    expect(service.get(record.runId)).toBeUndefined();
+    expect(service.get(sibling.runId)).toBeUndefined();
+    expect(service.isOutstanding(child.incarnation)).toBe(false);
+    expect(service.isOutstanding(caller.incarnation)).toBe(false);
+    expect(service.isOutstanding(other.incarnation)).toBe(true);
+    attachRunChild(record, { ...child, incarnation: 'child-late' }, NOW);
+    expect(service.isOutstanding('child-late')).toBe(false);
+    expect(service.list(other).runs.map(({ runId }) => runId)).toEqual([kept.runId]);
+  });
+
+  it('forgets every record on disposal', () => {
+    const record = launch();
+    attachRunChild(record, child, NOW);
+
+    service.dispose();
+
+    expect(service.isOutstanding(caller.incarnation)).toBe(false);
+    expect(service.isOutstanding(child.incarnation)).toBe(false);
+    attachRunChild(record, { ...child, incarnation: 'child-late' }, NOW);
+    expect(service.isOutstanding('child-late')).toBe(false);
   });
 
   it('ignores a completion after its caller queue is discarded', () => {

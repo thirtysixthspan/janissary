@@ -3,12 +3,10 @@ import type { RunRegistry } from './run-registry.js';
 
 export function isRunOutstanding(incarnation: string, runs: RunRegistry, writes: CallerWrites): boolean {
   if (writes.hasPendingWrites(incarnation)) return true;
-  const callerOutstanding = runs.all().some((record) =>
-    record.caller.incarnation === incarnation
-    && (record.events.entries.length > 0
-      || (record.terminalStatus === undefined && record.pendingClarification === undefined)),
-  );
-  if (callerOutstanding) return true;
+  for (const record of runs.callerRecords(incarnation)) {
+    if (record.events.entries.length > 0) return true;
+    if (record.terminalStatus === undefined && record.pendingClarification === undefined) return true;
+  }
   const childRun = runs.childRun(incarnation);
   return childRun !== undefined
     && childRun.terminalStatus === undefined

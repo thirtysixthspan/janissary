@@ -171,7 +171,11 @@ export function attachRunChild(record: RunRecord, child: RunChild, now: string):
   if (record.terminalStatus !== undefined) return false;
   record.childLabel = child.label;
   record.childProcessId = child.processId;
-  if (child.incarnation !== undefined) record.childIncarnation = child.incarnation;
+  if (child.incarnation !== undefined) {
+    const previous = record.childIncarnation;
+    record.childIncarnation = child.incarnation;
+    record.childIncarnationChanged?.(previous);
+  }
   record.updatedAt = now;
   return true;
 }
