@@ -274,8 +274,8 @@ describe('runTts early refusals', () => {
     ['an --output outside the root', text({ output: '../hi.wav' }), 'Outside the workspace: ../hi.wav.'],
     ['a tts file outside the root', file('../notes.txt'), 'Outside the workspace: ../notes.txt.'],
     ['a missing tts file', file('missing.txt'), 'File not found: missing.txt.'],
-  ])('refuses %s before any provider call', async (_name, command, line) => {
-    const provider = fakeProvider('first');
+  ])('refuses %s before resolving a provider', async (_name, command, line) => {
+    const provider = fakeProvider('elevenlabs', async () => WAV, { token: 'elevenlabs' });
 
     const outcome = await runTts(root, command, deps([provider]));
 
@@ -284,9 +284,9 @@ describe('runTts early refusals', () => {
     expect(existsSync(defaultDirectory())).toBe(false);
   });
 
-  it('refuses an empty tts file before any provider call', async () => {
+  it('refuses an empty tts file before resolving a provider', async () => {
     writeFileSync(path.join(root, 'empty.txt'), '  \n');
-    const provider = fakeProvider('first');
+    const provider = fakeProvider('elevenlabs', async () => WAV, { token: 'elevenlabs' });
 
     const outcome = await runTts(root, file('empty.txt'), deps([provider]));
 

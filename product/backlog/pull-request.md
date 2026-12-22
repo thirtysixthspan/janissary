@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Pin requirement 21's promise that the `--output` and source-file refusals run before any provider is resolved.
-
-Existing Issue: The refusal cases in `src/tts/run.test.ts` all use a tokenless fake provider that always counts as configured, so moving provider resolution ahead of the extension, confinement, and `tts file` checks in `prepare` in `src/tts/run.ts` would still pass every test. Severity: 3/10
-
-Existing Risk: 4/10 - A reorder would make a user with no ElevenLabs token see `TTS: no provider configured.` instead of `TTS: --output must name a .mp3 file.` or `File not found: <path>.`, hiding the real mistake in the typed line, and nothing would catch it.
-
-Proposal Risk: 1/10 - The order becomes a tested contract; the only remaining exposure is a new refusal added later without its own ordering case.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "pin that tts refusals run before provider resolution". In `src/tts/run.test.ts`, extend the "refuses … before any provider call" cases (or add a sibling `it.each`) with a fake manifest that declares `token: 'elevenlabs'` and run it with empty tokens, so resolution would answer `TTS: no provider configured.`. Assert that each of the four inputs (a mismatched `--format`/`--output`, an `--output` outside the root, a `tts file` outside the root, and a missing `tts file`) still prints its own refusal line and that the provider's `activate` is never called; add the empty-file case (`TTS: nothing to speak in empty.txt.`) the same way. No source change in `src/tts/run.ts`; the existing ordering in `prepare` should already satisfy the new cases.
-
-
 * Deliver the plan's "disable once and report once" test promise for every disable path in the TTS provider registry, not only the throwing one.
 
 Existing Issue: In `src/tts/providers/registry.test.ts` only the throwing-`synthesize` case shows a single report across two attempts; the missing-`synthesize` and version-mismatch cases run one attempt, and the non-byte-output cases pass no reporter at all, although the plan's Tests section promises report-once coverage for all four. Severity: 3/10
