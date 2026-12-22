@@ -103,9 +103,14 @@
 //    triggering screen capture. It travels through the existing detached-peer replay buffer
 //    unchanged, so one already reached while detached queues and replays exactly like `output` does.
 //  - `busy-transition` reports the harness's current busy/ready state and whether the tab should be
-//    marked unread. Unlike `gate-event`, it is a snapshot of current state, not a log entry: it is
-//    never queued while detached, and exactly one is sent on a successful attach, carrying only
-//    whatever the far side's classifier currently holds.
+//    marked unread. The far side discards live reports while detached. Each successful attach sends
+//    one snapshot per running harness with current `busy` and `unread: false`, even at an unanswered
+//    permission prompt. A ready snapshot preserves an existing badge. A busy snapshot clears it.
+//    The snapshot resets duplicate suppression to that pair. Live reports then store the classifier
+//    decision as the baseline. A conditional post-delivery report has an unread classifier decision
+//    and can repeat a prior live decision with `unreadIfClear: true`. The near side checks its current
+//    badge and preserves any existing escalation. Older readers use the wire `unread` value, which
+//    is false if the decision repeats the baseline and true if it differs.
 //  - `capture-request`/`capture-reply` let `harness capture <name>` ask the far side for a fresh
 //    snapshot on demand — over the live channel while attached, or through a lightweight query that
 //    reaches a parked peer without attaching it, while fully detached.

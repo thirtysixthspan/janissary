@@ -27,7 +27,7 @@ export function captureWiring(
 ): CaptureWiring {
   const approver = autoApprove ? buildAutoApprover(managers, name, label, id) : undefined;
   const resumer = autoResume ? buildAutoResumer(managers, name, label) : undefined;
-  const busyHandler = busyStatusHandler(name, label, managers);
+  const busyHandler = busyStatusHandler(name, label, managers, id);
   if (!approver && !resumer && !busyHandler) return { handler: undefined, autoApprover: undefined, autoResumer: undefined };
   return {
     autoApprover: approver,

@@ -506,6 +506,82 @@ describe('createRemotePtySession', () => {
     }
   });
 
+  it.each([
+    { read: true, unread: false, unreadIfClear: true, fresh: true },
+    { read: false, unread: false, unreadIfClear: true, fresh: false },
+    { read: false, unread: true, unreadIfClear: true, fresh: false },
+    { read: false, unread: true, unreadIfClear: undefined, fresh: true },
+  ] as const)('applies an idle report with read=$read, unread=$unread and unreadIfClear=$unreadIfClear', ({ read, unread, unreadIfClear, fresh }) => {
+    vi.useFakeTimers();
+    const tab = makeTab('claude', 'red');
+    const managers = escalateManagers([makeTab('janus', 'blue'), tab]);
+    try {
+      const { channel } = attachedChannel();
+      createRemotePtySession(channel, managers, {
+        id: 'r1', program: 'claude', command: 'claude', harness: 'claude', cols: 80, rows: 24, agentName: 'claude',
+      }, vi.fn());
+      const idle = { type: 'busy-transition', id: 'r1', busy: false, unread: true } as const;
+      channel.receive(`${encodeFrame(idle)}\n`);
+      const original = tab.runtime?.idleEscalation;
+      expect(original).toBeDefined();
+
+      const elapsed = 1000;
+      vi.advanceTimersByTime(elapsed);
+      if (read) {
+        managers.tab.clearUnread(tab.label);
+        expect(tab.runtime?.idleEscalation).toBeUndefined();
+      }
+      channel.receive(`${encodeFrame({ ...idle, unread, ...(unreadIfClear && { unreadIfClear }) })}\n`);
+
+      expect(tab.hasUnread).toBe(true);
+      expect(tab.runtime?.idleEscalation).toBeDefined();
+      expect(tab.runtime?.idleEscalation === original).toBe(!fresh);
+      vi.advanceTimersByTime(HARNESS_IDLE_ESCALATION_MS - (fresh ? 0 : elapsed) - 1);
+      expect(notify).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(notify).toHaveBeenCalledExactlyOnceWith(managers, 'harness-idle', tab.label, undefined, { openTab: tab.label });
+    } finally {
+      disposeHarnessIdleEscalations(managers);
+      vi.useRealTimers();
+    }
+  });
+
+  it('applies a held busy snapshot before a live idle report using the current badge', async () => {
+    vi.useFakeTimers();
+    const tab = makeTab('claude', 'red');
+    const managers = escalateManagers([makeTab('janus', 'blue'), tab]);
+    try {
+      const { channel } = attachedChannel();
+      channel.sessionId = '11111111-2222-3333-4444-555555555555';
+      channel.replaceTransport({ id: 'ssh2', write: vi.fn(), kill: vi.fn() });
+      channel.receive(`${encodeHandshake()}\n`);
+      channel.receive(`${encodeFrame({ type: 'attach-result', accepted: true })}\n`);
+      const snapshot = { type: 'busy-transition', id: 'r1', busy: true, unread: false } as const;
+      channel.receive(`${encodeFrame(snapshot)}\n`);
+      channel.receive(`${encodeFrame({ ...snapshot, busy: false, unread: true, unreadIfClear: true })}\n`);
+      managers.tab.markUnread(tab.label);
+      createRemotePtySession(channel, managers, {
+        id: 'r1', program: 'claude', command: 'claude', harness: 'claude', cols: 80, rows: 24, agentName: 'claude',
+      }, vi.fn());
+      channel.discardUnclaimed();
+      expect(managers.tab.addBusy).not.toHaveBeenCalled();
+      expect(managers.tab.deleteBusy).not.toHaveBeenCalled();
+      expect(tab.hasUnread).toBe(true);
+      managers.tab.clearUnread(tab.label);
+      expect(tab.hasUnread).toBe(false);
+
+      await Promise.resolve();
+      expect(tab.hasUnread).toBe(true);
+      expect(tab.runtime?.idleEscalation).toBeDefined();
+      expect(managers.tab.addBusy).toHaveBeenCalledExactlyOnceWith(tab.label);
+      expect(managers.tab.deleteBusy).toHaveBeenCalledExactlyOnceWith(tab.label);
+      expect(managers.tab.addBusy).toHaveBeenCalledBefore(managers.tab.deleteBusy);
+    } finally {
+      disposeHarnessIdleEscalations(managers);
+      vi.useRealTimers();
+    }
+  });
+
   it('cancels the idle escalation when the far side reports the harness busy again', () => {
     vi.useFakeTimers();
     const managers = escalateManagers([makeTab('janus', 'blue'), makeTab('claude', 'red')]);

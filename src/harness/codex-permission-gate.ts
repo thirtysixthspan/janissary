@@ -90,3 +90,16 @@ export function detectCodexPermissionGate(text: string): boolean {
   const lines = text.split('\n').map((line) => line.trim());
   return CODEX_FAMILIES.some((family) => matchesFamily(lines, family));
 }
+
+export function codexPermissionPromptIdentity(text: string): string {
+  const lines = text.split('\n').map((line) => line.trim());
+  const option = lines.findLastIndex((line) => selectedFirstOptionText(line) !== undefined);
+  if (option === -1) return '';
+  const optionText = selectedFirstOptionText(lines[option]) ?? '';
+  const previousFooter = lines.findLastIndex((line, index) => index < option && isConfirmCancelFooter(line));
+  const title = lines.findIndex((line, index) => index > previousFooter && index < option
+    && CODEX_FAMILIES.some((family) => family.title(line) && family.firstOption(optionText)));
+  const footer = lines.findIndex((line, index) => index > option && isConfirmCancelFooter(line));
+  if (title === -1 || footer === -1) return '';
+  return lines.slice(title, footer).filter(Boolean).join('\n');
+}

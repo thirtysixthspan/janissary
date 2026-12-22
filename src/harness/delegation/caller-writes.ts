@@ -1,3 +1,4 @@
+import { messageBus } from '../../bus.js';
 import { typeIntoHarness, type HarnessPty } from '../input.js';
 import { canDeliver, DELIVERY_RETRY_MS, type DeliveryTerminal } from './delivery.js';
 import type { RunCaller } from './run-record.js';
@@ -11,19 +12,25 @@ export type CallerWriteDeps = Readonly<{
   gone?: () => boolean;
 }>;
 
+type CallerWrite = { prompt: string; onFailure: (() => void) | undefined };
+
 // One serialized write queue per caller terminal. Every prompt written into a caller's terminal
 // goes through it, so events from concurrent runs and caller-routed questions each get their own
 // paste and Enter.
 export class CallerWriteQueue {
-  private readonly pending: string[] = [];
+  private readonly pending: CallerWrite[] = [];
   private inFlight: symbol | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private paused = false;
 
-  constructor(private readonly deps: CallerWriteDeps) {}
+  constructor(private readonly deps: CallerWriteDeps, private readonly callerIncarnation: string) {}
 
-  enqueue(prompt: string): void {
-    this.pending.push(prompt);
+  hasPendingWrites(): boolean {
+    return this.pending.length > 0 || this.inFlight !== undefined;
+  }
+
+  enqueue(prompt: string, onFailure?: () => void): void {
+    this.pending.push({ prompt, onFailure });
     if (this.timer === undefined && !this.paused) this.tick();
   }
 
@@ -47,8 +54,7 @@ export class CallerWriteQueue {
   // cannot turn one progress slot into several prompts.
   canAccept(): boolean {
     return !this.paused
-      && this.inFlight === undefined
-      && this.pending.length === 0
+      && !this.hasPendingWrites()
       && canDeliver(this.deps.terminal());
   }
 
@@ -69,16 +75,16 @@ export class CallerWriteQueue {
     }
     const terminal = this.deps.terminal();
     if (this.inFlight === undefined && canDeliver(terminal)) {
-      const prompt = this.pending.shift();
-      if (prompt !== undefined) {
+      const entry = this.pending.shift();
+      if (entry !== undefined) {
         const write = Symbol();
         this.inFlight = write;
+        const finish = (submitted: boolean): void => { this.finish(write, submitted, entry.onFailure); };
         try {
-          typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {
-            if (this.inFlight === write) this.inFlight = undefined;
-          });
+          typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName,
+            entry.prompt, finish, true);
         } catch {
-          this.inFlight = undefined;
+          finish(false);
         }
       }
     }
@@ -88,6 +94,17 @@ export class CallerWriteQueue {
         this.tick();
       }, DELIVERY_RETRY_MS);
     }
+  }
+
+  private finish(write: symbol, submitted: boolean, onFailure: (() => void) | undefined): void {
+    if (this.inFlight !== write) return;
+    this.inFlight = undefined;
+    if (!submitted) onFailure?.();
+    messageBus.emit('delegation', {
+      type: 'outstanding-changed',
+      callerIncarnation: this.callerIncarnation,
+      ...(submitted && { delivered: true }),
+    });
   }
 }
 
@@ -101,10 +118,14 @@ export class CallerWrites {
   for(caller: RunCaller, deps: CallerWriteDeps): CallerWriteQueue {
     const existing = this.queues.get(caller.incarnation);
     if (existing !== undefined) return existing;
-    const queue = new CallerWriteQueue(deps);
+    const queue = new CallerWriteQueue(deps, caller.incarnation);
     if (this.paused) queue.pause();
     this.queues.set(caller.incarnation, queue);
     return queue;
+  }
+
+  hasPendingWrites(incarnation: string): boolean {
+    return this.queues.get(incarnation)?.hasPendingWrites() ?? false;
   }
 
   discard(caller: RunCaller): void {

@@ -556,6 +556,8 @@ A delegated child can ask the harness that launched it instead of the human pane
 
 The `answer` action names the run, the pending question ID, and the answer. Only the question that is still pending settles: a wrong ID, a question that was already answered, and an answer the panel's own per-kind or batch validation refuses all return `invalid_state` and leave the pending question unchanged. A batch answer is the JSON text of the id-keyed object the panel submits, so it must answer every batch item validly. A matching answer clears the pending question before the child's waiting call resolves with the formatted answer, so the child continues exactly as a panel answer lets it. Aborting the child's call, the child exiting, and the run reaching a terminal status all release the pending question, and a later answer is refused.
 
+If the caller's terminal fails to accept the question's paste or Enter, the child's question call returns `The delegated caller is not reachable.` The failed question clears, and the live run returns to `running`. A later answer to that question ID is refused.
+
 ### Delegated launch admission and retries
 
 A delegated launch is checked before any run exists. The harness must be one the application knows, the command must contain something other than whitespace, a supplied memory ID must be a lowercase UUID, and a supplied timeout must be a whole number of milliseconds from 0 to 24 hours. Context is optional and may be blank; when present it is kept exactly as given, including internal spacing and line breaks. An invalid launch is refused with `invalid_request`, and it creates no run, starts no child, and requests no workspace. It also records no retry entry, so a later launch under the same request ID is checked afresh and is never refused as a `request_conflict` against the refused one. A delegated role launch names the role in place of harness, model, and effort; admission resolves it against only the role names in the file in effect and snapshots the catalog-enabled entries in file order before any run exists, so an unknown role is likewise refused before any run exists, with no run, child, workspace request, or retry entry (the exact texts are in [[mcp-server]]). A role launch whose resolved snapshot has no entries is refused as `invalid_request` with the reason `Role "<name>" lists no models.`, using the snapshot's stored name, before any run exists, so it creates no run, starts no child, requests no workspace, and records no retry entry. A supplied `events` must be a boolean: a present `events` of any other type, such as `"false"`, `0`, or `null`, is refused with `invalid_request` and the text `Invalid harness request. launch requires a harness name, a nonblank command, and typed optional fields.` before a run exists, with no retry entry recorded.
@@ -614,7 +616,7 @@ A delegated child receives its task and any context the caller supplied as one f
 
 The caller can send follow-ups while the child is provisioning, working, asking a question, or paused on a usage limit. The task and follow-ups are submitted in order on both local and remote hosts. Each prompt waits until the registered child terminal is still running, the harness is ready, and any pending question or usage-limit pause clears. A question panel on the child tab also holds delivery. Once a prompt’s paste and Enter finish, the next prompt can proceed. Delegation assumes no external typing and never waits for the input box to look empty. Closing the child tab or settling the run discards queued prompts. If a paste or Enter fails, that prompt is dropped, the next prompt can proceed, and the run keeps its status.
 
-A child that has received its prompt stays `running` until it reports a terminal outcome, even while its screen looks idle. `waiting_for_input` is reported while a caller-routed question is held on the run, and `waiting_for_usage_limit` while a usage-limit resume is pending; the run returns to `running` when either clears. A question open on the child's own tab through the ordinary question panel blocks prompt delivery without changing the run's status.
+A child that has received its prompt stays `running` until it reports a terminal outcome, even while its screen looks idle. `waiting_for_input` is reported while a caller-routed question is held on the run, and `waiting_for_usage_limit` while the run is paused at a usage limit. The run returns to `running` when either wait clears. A question open on the child's own tab through the ordinary question panel blocks prompt delivery without changing the run's status.
 
 ### Delegated usage-limit continuation
 
@@ -622,7 +624,7 @@ A delegated child that stops on a subscription or usage limit is continued by th
 
 For Claude, which resumes itself by default, the app first observes whether Claude is holding the session for the reset. A native wait owns the resumption: the run stays blocked until Claude continues on its own, and Janissary schedules no resume beside it. A limit is recognized only from Claude's own notice wording, a limit reached or hit followed by when it resets, so ordinary output that mentions a limit and a reset, or Claude's approaching-limit warning, never pauses the run. The reset is read from the notice's own row, up to a full stop or the end of that row and before any parenthesised suffix such as a time zone, so a notice with no trailing full stop, or one followed by Claude's status and composer rows, still yields its reset. A recognizable stop qualifies for a Janissary fallback when the reset parses successfully and Claude has no native wait active. At most one fallback is scheduled per blockage, as an `auto-resume` entry on the child's own schedule carrying the same resume prompt an ordinary auto-resume uses; an unchanged limit screen never re-arms it, even after its stated reset has passed and the entry has fired, and a native wait withdraws one already scheduled. When the reset cannot be parsed, the run stays blocked and badged until the limit clears on its own.
 
-For OpenCode and Codex the existing detection, scheduling, margin, and opt-out are unchanged, and the run's blocked status simply mirrors the tab's pending resume. When the wait ends, whether the harness resumed itself or the scheduled entry fired or was cancelled, the run returns to `running` and one resumed lifecycle event is queued for the caller.
+For OpenCode and Codex, the run mirrors a scheduled resume when the child has one. A recognized live notice without a trusted reset also pauses the run, with no resume time or scheduled entry. The hidden child can then raise its ordinary idle badge and escalation when it becomes ready. The paused run still counts as outstanding work for its caller. When the notice clears or a scheduled resume leaves the schedule, the run returns to `running` and queues one resumed lifecycle event for the caller if events are enabled.
 
 A delegated child whose run executes on a remote host is continued by that host, not by the caller's side: the same limit handling runs beside the child, so its record is badged and its blocked and resumed events are queued exactly as for a local child. The caller's side never schedules a resume for a delegated child, so one limit always has one resumer. An ordinary remote harness tab that is not a delegated child keeps the existing split, where the far side reports the limit and the caller's side schedules the resume.
 
@@ -651,6 +653,18 @@ A caller terminal that can never accept a write again is distinguished from one 
 Every run of one caller writes through one shared queue for that caller's terminal, and a caller-routed question joins the same queue. Each question or event waits for the preceding paste and Enter to finish before it can submit. The queue ends with the caller session, dropping anything still waiting.
 
 The terminal event is the last event and is delivered exactly once, carrying the run's final answer and run link when available. The answer and link are recorded before the child is closed, so a terminal event delivered after the child tab has gone still names the run and its result. Ending or replacing the caller's session discards the queued events with the run record; they are never delivered into a later tab that reuses the caller's label.
+
+### Outstanding delegated work
+
+A caller's new run counts as outstanding as soon as the launch is accepted, before the workspace or child starts. This applies even when the launch uses `events: false`.
+
+A caller has outstanding delegated work while any direct run is active and has no pending caller-routed question, or while it has any queued event or pending terminal write from its runs. Queued events can keep work outstanding after a run settles. When a child asks the caller a question, the caller stays outstanding as the question joins its delivery queue, including when the launch used `events: false`. If the caller is unreachable at registration or the question's terminal write fails, the live run returns to running and the caller stays outstanding throughout. Once the caller's delivery queues drain, a delivered question that still awaits an answer contributes no outstanding work. A terminal write counts until its Enter succeeds or the write is dropped. A paste or Enter that the caller's terminal fails to accept drops the write, so it never counts as delivered.
+
+If the child reports progress while its question still awaits an answer, a newly queued progress event counts as outstanding caller work as soon as it enters the queue, even while the caller's terminal cannot accept the write. A report that replaces an already queued progress event keeps that work outstanding. With `events: false`, progress reports add no outstanding caller work.
+
+A delegated child has outstanding work while its run is active. During a usage-limit wait, it counts only while the harness is expected to resume on its own or Janissary has scheduled a resume. The child starts or stops counting as soon as that expectation changes, even if the run stays paused and its reset time stays the same. For runs with events enabled, one blocked event is queued when the wait begins. Events still awaiting delivery to its caller do not extend the child's own run. A nested harness can have outstanding work in either of its direct roles. Work belongs to the current session that owns it, so a replacement tab with the same label starts with no outstanding work from the prior session.
+
+Checking a tab for outstanding work reads only the runs it called and the run it serves as a child, if any. Settled runs retained for other sessions add no cost to that check, so the check stays as cheap late in a long delegation session as it was at the start. A child whose tab closed, or whose role attempt was replaced by a new child tab, stops counting in that run as soon as the replacement takes over.
 
 ### Launch prompt (`with <prompt>`)
 
@@ -1118,10 +1132,19 @@ switching to the tab first.
 Once a hidden (backgrounded, undocked) harness tab's working→idle transition commits, the tab is
 marked with the unread badge to call attention to it — the harness has either finished its current
 run or is otherwise waiting, and the badge is what surfaces that without switching to the tab
-first. A visible tab going idle is unaffected; only a hidden one is badged. One exception: for
-claude, if the last thing it printed before returning to its own prompt was a `recap:`-prefixed
-summary line, the transition is exempted from the badge — the busy dot still stops blinking, but a
-recap alone is not treated as new information worth flagging.
+first. Only a hidden tab gets a new badge at this point. A Claude `recap:` summary just above its
+prompt stops the dot and leaves the badge clear. Outstanding delegated work can also suppress
+the badge at an idle commit, as described below.
+
+If an ordinary idle prompt has already been reported as unread, seeing the same prompt during
+delegation produces no duplicate report while the previous unread report is still the baseline.
+While that baseline holds, finishing delegation without delivering a terminal write leaves the
+badge and any idle escalation countdown as they were.
+
+When a remote harness reattaches at an ordinary idle prompt, its status snapshot reports idle
+with no unread signal. That becomes the new baseline for duplicate reports. An existing badge
+stays in place when the idle snapshot arrives. The same prompt can report unread again once
+delegation ends and the prompt is eligible.
 
 The badge means the harness is waiting, so it clears as soon as busy tracking sees the harness
 working again (`applyBusyTransition` in `src/harness/busy-status.ts`, shared by the local handler
@@ -1151,6 +1174,42 @@ escalation below is never armed for it either. A limit screen the app cannot sch
 gets no such exemption: it badges and escalates exactly as any other stop (see
 [Auto-resume after a usage limit](#auto-resume-after-a-usage-limit---auto-resume----no-auto-resume)).
 
+A hidden harness with [outstanding delegated work](#outstanding-delegated-work) goes idle
+with a steady dot and no new unread badge or idle escalation. Its caller and child roles count
+independently. A child paused on a usage limit without a native wait or scheduled resume can
+still badge and escalate while its caller stays quiet. An unanswered permission prompt still
+raises the badge and arms escalation immediately. A pending human question still raises the
+badge as soon as it is registered. Remote harnesses apply the same delegation rule on the host
+running them.
+
+A run can keep its caller quiet for its entire lifetime, up to its 24-hour deadline. Queued
+events and terminal writes can keep the caller quiet even after the run settles. With events off
+and no writes pending, the last settlement lets a hidden caller badge at its committed idle prompt
+without new output. With writes outstanding, the caller becomes eligible once the final write
+leaves the queue. A dropped write can let the existing idle prompt badge. After a successful
+delivery, an ordinary idle prompt requires two fresh consecutive ready captures, even if the
+caller stays at its prompt. A busy capture interrupts that debounce. For local and remote callers,
+if the user reads the previous badge before delivery or during the fresh debounce, the next eligible
+idle commit raises a new badge and starts a new escalation. For a remote caller, the app showing the
+tab uses the badge state when it applies the fresh idle report. Reattaching gives the current
+busy state, and transitions that occurred while detached are discarded.
+Delivery alone leaves an existing badge and its deadline in place. If the caller stays unread at
+its idle prompt through delivery and the next eligible idle commit, with no intervening suppressed
+idle commit, it keeps the same deadline. If another run is still outstanding at the fresh idle
+commit, that commit also leaves the existing badge and deadline in place. The final run can then
+settle without another delivery and mark the caller unread again at that prompt, replacing any
+escalation still pending. If that remaining work instead finishes with another successful delivery,
+a caller still unread at the next eligible idle commit keeps its original deadline, and a caller
+whose badge was read in between is badged again with a new escalation. The same delivery rule
+applies to a caller-routed question.
+Once its prompt has been delivered, the unanswered question lets the caller badge at its next
+idle commit if no other work is outstanding. A settlement or delivery for a closed tab cannot
+badge a new tab that reuses its label.
+
+On the remote host, a queued delegation update for an exited harness leaves a replacement's busy status and unread badge alone, even if the host reuses the process ID.
+
+For a local or remote caller whose previous badge was cleared, a new unanswered permission prompt after delivery raises a new badge immediately and starts a fresh escalation when the tab is hidden. A prompt with different visible request details, such as a different command with the same choices, counts as new even when it immediately replaces the previous one. This holds when a tall Claude request pushes its heading out of view: the request rows still visible above the question decide, so a different command beneath a clipped heading is new, while the same request whose heading scrolls away is not. A Codex request's details run from its approval overlay's own title, so a body row that merely resembles another approval title never hides a changed detail above it. An OpenCode request's details exclude only the sidebar beside its panel, so a request detail after a long run of spaces still counts while a sidebar redraw beside an unchanged request does not. Transcript rows above a prompt never count as request details. A local or remote caller keeps its deadline if its badge is still unread when that fresh decision is applied. When the same prompt remains visible across delivery, unrelated redraws leave a read badge clear and preserve an unread badge's existing deadline. A capture without an unanswered prompt lets a subsequent unanswered prompt badge as a new gate.
+
 A harness without its own recognition signals keeps the previous coarse behavior — the dot blinks
 for as long as the process is alive. All three launchable harnesses have signals today, so this
 applies only to harnesses added later.
@@ -1164,10 +1223,10 @@ link that focuses it. Thirty seconds is long enough that a user reading a transc
 answering something, or simply mid-thought is not interrupted, and short enough that a tab which
 finished an overnight run is not still silent the next morning.
 
-The escalation is armed only when the committed transition actually raised the badge, so a harness
-tab that was on screen — or docked into a sidebar — never starts the clock. Both causes the badge
-has arm it: the debounced working→idle commit above, and an unanswered permission gate, since a
-harness blocked on a prompt cannot continue until the user answers it.
+Local and remote harness tabs use the same escalation clock. It starts when an eligible tab is
+marked unread at a debounced idle commit, an unanswered permission gate, or after outstanding
+delegated work clears. A harness tab on screen or docked into a sidebar starts no clock on
+these paths.
 
 There is at most one escalation pending per tab, and a new commit **replaces** a pending one rather
 than queuing behind it — the interval runs from the most recent idle, so a harness running short

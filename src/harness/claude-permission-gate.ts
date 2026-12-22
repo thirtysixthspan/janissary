@@ -35,3 +35,21 @@ export function detectClaudePermissionGate(text: string): boolean {
   if (noIndex === -1) return false;
   return lines.slice(noIndex + 1).every((line) => !isClaudeInputCaretLine(line));
 }
+
+export function claudePermissionPromptIdentity(text: string): string {
+  const lines = text.split('\n').map((line) => line.trim());
+  const yesIndex = lines.findLastIndex((line) => isYesDefaultLine(line));
+  const noIndex = lines.findIndex((line, index) => index > yesIndex && isNoOptionLine(line));
+  if (yesIndex === -1 || noIndex === -1) return '';
+
+  const beforeMenu = lines.slice(0, yesIndex);
+  const boundary = beforeMenu.findLastIndex((line) => /^[●✻]|^─+$|^Esc to cancel/u.test(line)
+    || isYesDefaultLine(line) || isNoOptionLine(line) || isClaudeInputCaretLine(line));
+  const question = beforeMenu.findLastIndex((line, index) => index > boundary && line.endsWith('?'));
+  const header = beforeMenu.findLastIndex((line, index) => index > boundary
+    && /^(?:Bash command|Tool use|Fetch|Read file|Edit file|Write file)(?:$| · )/u.test(line));
+  const requestTop = boundary === -1 || /^─+$/u.test(lines[boundary]) ? boundary + 1 : undefined;
+  const fallback = question === -1 ? yesIndex : question;
+  const start = header === -1 ? (requestTop ?? fallback) : header + 1;
+  return lines.slice(start, noIndex + 1).filter(Boolean).join('\n');
+}

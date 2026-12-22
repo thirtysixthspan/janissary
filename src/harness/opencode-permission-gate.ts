@@ -19,8 +19,10 @@ function panelText(line: string): string {
 // carries a different title, is never answered. The row is matched by prefix rather than for
 // equality because opencode paints its sidebar into the same screen rows: beside a sidebar the
 // title's row also carries the sidebar's text, far to the right of the panel.
+const PERMISSION_TITLE = '△ Permission required';
+
 function isTitleLine(text: string): boolean {
-  return text.startsWith('△ Permission required');
+  return text.startsWith(PERMISSION_TITLE);
 }
 
 // The option row, led by the default one-time choice. `Allow always` is not required between them,
@@ -90,8 +92,10 @@ function isSubmitFooter(text: string): boolean {
 // option vary with configuration and stay out of the match, as do the rest of the question line
 // and any wrapped continuation of the first option. Only this built-in question is answered;
 // other question panels with the same shape still wait for the user.
+const WEB_SEARCH_TITLE = 'Web Search';
+
 function isWebSearchQuestion(lines: string[]): boolean {
-  const titleIndex = lines.findIndex((line) => line.startsWith('Web Search'));
+  const titleIndex = lines.findIndex((line) => line.startsWith(WEB_SEARCH_TITLE));
   if (titleIndex === -1) return false;
   const questionIndex = lines.findIndex(
     (line, i) => i > titleIndex && line.startsWith('Allow OpenCode to search the web'),
@@ -119,4 +123,47 @@ function isWebSearchQuestion(lines: string[]): boolean {
 export function detectOpencodePermissionGate(text: string): boolean {
   const lines = text.split('\n').map((line) => panelText(line));
   return isPermissionPanel(lines) || isWebSearchQuestion(lines);
+}
+
+// A rendered line with opencode's leading panel border removed but the panel text's own indentation
+// kept, so every panel row's columns line up with the others.
+function panelBody(line: string): string {
+  return line.trimStart().replace(/^┃+/u, '').trimEnd();
+}
+
+function indentOf(body: string): number {
+  return body.length - body.trimStart().length;
+}
+
+// The column where opencode's sidebar starts beside the panel rows from `title` to `last`: the
+// leftmost text on a row holding nothing but sidebar, which begins right of where the title's own
+// text ends. undefined when no row there shows the sidebar on its own.
+function sidebarColumn(bodies: string[], title: number, last: number, anchor: string): number | undefined {
+  const titleEnd = indentOf(bodies[title]) + anchor.length;
+  const columns = bodies
+    .slice(title + 1, last + 1)
+    .filter((body) => body.trim() !== '')
+    .map((body) => indentOf(body))
+    .filter((column) => column > titleEnd);
+  return columns.length === 0 ? undefined : Math.min(...columns);
+}
+
+export function opencodePermissionPromptIdentity(text: string): string {
+  const bodies = text.split('\n').map((line) => panelBody(line));
+  const lines = bodies.map((body) => body.trim());
+  const title = lines.findLastIndex((line) => isTitleLine(line) || line.startsWith(WEB_SEARCH_TITLE));
+  if (title === -1) return '';
+
+  const permission = isTitleLine(lines[title]);
+  const last = permission
+    ? lines.findIndex((line, index) => index > title && isOptionRow(line))
+    : lines.findIndex((line, index) => index > title && line.startsWith('3. Disable web search'));
+  if (last === -1) return '';
+
+  const column = sidebarColumn(bodies, title, last, permission ? PERMISSION_TITLE : WEB_SEARCH_TITLE);
+  const panel = (body: string) => (column === undefined ? body : body.slice(0, column)).trim();
+  if (!permission) return bodies.slice(title, last + 1).map((body) => panel(body)).filter(Boolean).join('\n');
+
+  const choices = lines[last].slice(0, lines[last].indexOf('Reject') + 'Reject'.length);
+  return [...bodies.slice(title, last).map((body) => panel(body)), choices].filter(Boolean).join('\n');
 }

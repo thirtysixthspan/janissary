@@ -149,7 +149,7 @@ describe('SessionRouter — busy-transition', () => {
     const l = listener();
     router.attach('r1', l);
     router.route({ type: 'busy-transition', id: 'r1', busy: true, unread: false });
-    expect(l.onBusyTransition).toHaveBeenCalledWith(true, false);
+    expect(l.onBusyTransition).toHaveBeenCalledWith(true, false, undefined);
   });
 
   it('is held for an id whose tab is still being built, then delivered on attach', () => {
@@ -158,7 +158,7 @@ describe('SessionRouter — busy-transition', () => {
     router.route({ type: 'busy-transition', id: 'r1', busy: false, unread: true });
     const l = listener();
     router.attach('r1', l);
-    expect(l.onBusyTransition).toHaveBeenCalledWith(false, true);
+    expect(l.onBusyTransition).toHaveBeenCalledWith(false, true, undefined);
   });
 
   it('is dropped for an unregistered id on an ordinary channel (not mid-attach)', () => {

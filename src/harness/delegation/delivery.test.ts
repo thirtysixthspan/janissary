@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { messageBus } from '../../bus.js';
 import type { Managers } from '../../managers.js';
+import * as ptyModule from '../../pty.js';
+import { PseudoterminalManager } from '../../pseudoterminal-manager.js';
 import { QUESTION_CANCELLED } from '../../questions.js';
 import type { LaunchCapabilities, RoleSnapshot } from './admission.js';
 import { answerClarification, askCaller, beginClarification } from './caller-question.js';
@@ -387,7 +390,7 @@ describe('run continuation', () => {
   const RESUME_AT = new Date('2026-10-03T13:21:00').getTime();
   const RESUME_AT_ISO = new Date(RESUME_AT).toISOString();
 
-  function continuation(options: { harness?: string; parked?: boolean; entry?: number } = {}) {
+  function continuation(options: { harness?: string; parked?: boolean; entry?: number; committed?: boolean } = {}) {
     const record = runningRecord();
     const scheduled: number[] = [];
     let cancelled = 0;
@@ -395,9 +398,11 @@ describe('run continuation', () => {
     let parked = options.parked ?? false;
     let entry = options.entry;
     let now = PINNED;
+    const reportLimit = vi.fn();
     const machine = new RunContinuation({
       record,
       harnessName: options.harness ?? 'claude',
+      ...(options.committed !== undefined && { limit: { committed: () => options.committed === true, reportLimit } }),
       now: () => now,
       parked: () => parked,
       pending: () => (entry === undefined ? undefined : { nextRun: entry }),
@@ -405,7 +410,7 @@ describe('run continuation', () => {
       cancel: () => { cancelled++; settled?.(); },
     });
     return {
-      record, machine, scheduled,
+      record, machine, scheduled, reportLimit,
       cancelled: () => cancelled,
       settle: () => settled?.(),
       setParked: (value: boolean) => { parked = value; },
@@ -589,6 +594,22 @@ describe('run continuation', () => {
     machine.observe(capture('anything', 2));
     expect(record.status).toBe('running');
     expect(record.events.entries.map((entry) => entry.event)).toEqual(['started', 'blocked', 'resumed']);
+  });
+
+  it.each([false, true])('honors the role attempt gate at an unscheduled Codex limit (committed: %s)', (committed) => {
+    const { record, machine, scheduled, reportLimit } = continuation({ harness: 'codex', committed });
+    const limit = '■ You’ve hit your usage limit. Try again later.';
+    machine.observe(capture(limit, 1));
+    machine.observe(capture(limit, 2));
+
+    expect(reportLimit).toHaveBeenCalledTimes(committed ? 0 : 1);
+    expect(record.status).toBe(committed ? 'waiting_for_usage_limit' : 'running');
+    expect(record.continuation).toBeUndefined();
+    expect(scheduled).toEqual([]);
+    machine.observe(capture('Ready for work', 3));
+    expect(record.status).toBe('running');
+    expect(record.events.entries.map((entry) => entry.event))
+      .toEqual(committed ? ['started', 'blocked', 'resumed'] : ['started']);
   });
 });
 
@@ -1470,7 +1491,10 @@ describe('caller writes', () => {
   }
 
   function startedService(writes: CallerWrites, events?: boolean): { service: RunService; record: RunRecord } {
-    const service = new RunService({ newRunId: () => 'run-1', capabilities: CAPABILITIES, callerWrites: writes });
+    let runCount = 0;
+    const service = new RunService({
+      newRunId: () => `run-${++runCount}`, capabilities: CAPABILITIES, callerWrites: writes,
+    });
     service.launch(caller, {
       harness: 'claude', command: 'task',
       ...(events !== undefined && { events }),
@@ -1641,6 +1665,282 @@ describe('caller writes', () => {
     expect(service.answer('run-1', caller, questionId, '3000')).toHaveProperty('record');
     await expect(asked).resolves.toEqual({ answer: '3000' });
     service.dispose();
+  });
+
+  it.each([false, true])('holds an events-off question through delivery (other live run: %s)', async (otherRun) => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    const { service, record } = startedService(writes, false);
+    const managers = callerManagers(input);
+    const controller = new AbortController();
+    if (otherRun) {
+      service.launch(caller, { harness: 'claude', command: 'separate task', events: false });
+    }
+    const reads: Array<{ delivered: boolean | undefined; outstanding: boolean }> = [];
+    const subscription = messageBus.on('delegation', 'outstanding-changed', (event) => {
+      reads.push({ delivered: event.delivered, outstanding: service.isOutstanding(caller.incarnation) });
+    });
+
+    try {
+      writes.pause();
+      const asked = askCaller(
+        managers,
+        service,
+        { label: 'child', incarnation: 'child-one' },
+        { tab: 'child', kind: 'ask', question: 'Which port?' },
+        controller.signal,
+      );
+      expect(record.status).toBe('waiting_for_input');
+      expect(record.events.entries).toEqual([]);
+      expect(input).not.toHaveBeenCalled();
+      expect(reads).toEqual([{ delivered: undefined, outstanding: true }]);
+
+      writes.resume();
+      expect(written(input)).toEqual([expect.stringContaining('Delegated question')]);
+      expect(service.isOutstanding(caller.incarnation)).toBe(true);
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expect(written(input)).toEqual([expect.stringContaining('Delegated question'), '\r']);
+      expect(reads).toEqual([
+        { delivered: undefined, outstanding: true },
+        { delivered: true, outstanding: otherRun },
+      ]);
+      expect(service.isOutstanding(caller.incarnation)).toBe(otherRun);
+      const questionId = record.pendingClarification?.questionId;
+      if (questionId === undefined) throw new Error('Expected the delivered question to await an answer.');
+      expect(service.answer(record.runId, caller, questionId, '3000')).toHaveProperty('record');
+      await expect(asked).resolves.toEqual({ answer: '3000' });
+    } finally {
+      subscription.unsubscribe();
+      controller.abort();
+      service.dispose();
+    }
+  });
+
+  it.each(['paste', 'Enter'])('releases an events-off question before notifying on local %s failure', async (stage) => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    const { service, record } = startedService(writes, false);
+    const managers = callerManagers(input);
+    managers.pty = new PseudoterminalManager(managers);
+    const spawn = vi.spyOn(ptyModule, 'spawnPty').mockReturnValue({
+      id: 'caller-pty', program: 'claude', write: input, resize: vi.fn(), kill: vi.fn(),
+    });
+    const controller = new AbortController();
+    const reads: unknown[] = [];
+    const subscription = messageBus.on('delegation', 'outstanding-changed', (event) => {
+      reads.push({
+        status: record.status,
+        question: record.pendingClarification?.questionId,
+        queued: writes.hasPendingWrites(caller.incarnation),
+        outstanding: service.isOutstanding(caller.incarnation),
+        delivered: event.delivered,
+      });
+    });
+
+    try {
+      managers.pty.spawn(caller.label, 'claude', 'claude', '/workspace');
+      input.mockImplementation((data: string) => {
+        if ((data === '\r') === (stage === 'Enter')) return false;
+      });
+      const asked = askCaller(
+        managers, service, { label: 'child', incarnation: 'child-one' },
+        { tab: 'child', kind: 'ask', question: 'Which port?', audience: 'caller' }, controller.signal,
+      );
+      if (stage === 'Enter') {
+        expect(record.status).toBe('waiting_for_input');
+        expect(writes.hasPendingWrites(caller.incarnation)).toBe(true);
+        reads.length = 0;
+      }
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+
+      expect(input.mock.calls.map(([data]) => data)).toEqual(stage === 'paste'
+        ? [expect.stringContaining('Which port?')]
+        : [expect.stringContaining('Which port?'), '\r']);
+      expect(reads.length).toBeGreaterThan(0);
+      for (const read of reads) {
+        expect(read).toEqual({
+          status: 'running', question: undefined, queued: false, outstanding: true, delivered: undefined,
+        });
+      }
+      await expect(asked).resolves.toEqual({ error: 'The delegated caller is not reachable.' });
+      expect(record.events.entries).toEqual([]);
+    } finally {
+      subscription.unsubscribe();
+      controller.abort();
+      service.dispose();
+      managers.pty.closeAll();
+      spawn.mockRestore();
+    }
+  });
+
+  it('publishes no delivery when a local event Enter is rejected', async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn((data: string) => (data === '\r' ? false : undefined));
+    const managers = callerManagers(vi.fn());
+    const pty = new PseudoterminalManager(managers);
+    const spawn = vi.spyOn(ptyModule, 'spawnPty').mockReturnValue({
+      id: 'caller-pty', program: 'claude', write: input, resize: vi.fn(), kill: vi.fn(),
+    });
+    const terminal = callerTerminalState();
+    const delivered: unknown[] = [];
+    const subscription = messageBus.on('delegation', 'outstanding-changed', (event) => {
+      delivered.push(event.delivered);
+    });
+
+    try {
+      pty.spawn(caller.label, 'claude', 'claude', '/workspace');
+      new EventDelivery(callerRun('run-a'), { pty, terminal: () => terminal, writes }).start();
+      await tick();
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+
+      expect(input.mock.calls.map(([data]) => data)).toEqual([
+        expect.stringContaining('"runId":"run-a"'), '\r',
+      ]);
+      expect(delivered.length).toBeGreaterThan(0);
+      expect(delivered).not.toContain(true);
+      expect(writes.hasPendingWrites(caller.incarnation)).toBe(false);
+    } finally {
+      subscription.unsubscribe();
+      writes.dispose();
+      pty.closeAll();
+      spawn.mockRestore();
+    }
+  });
+
+  it('keeps a replacement question pending when the aborted question’s Enter fails', async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    const { service, record } = startedService(writes, false);
+    const managers = callerManagers(input);
+    const child = { label: 'child', incarnation: 'child-one' };
+    const first = new AbortController();
+    const second = new AbortController();
+
+    try {
+      const cancelled = askCaller(managers, service, child,
+        { tab: 'child', kind: 'ask', question: 'Which port?', audience: 'caller' }, first.signal);
+      const firstId = record.pendingClarification?.questionId;
+      expect(firstId).toBeDefined();
+      await flush();
+      first.abort();
+      await expect(cancelled).resolves.toEqual({ answer: QUESTION_CANCELLED });
+
+      const replacement = askCaller(managers, service, child,
+        { tab: 'child', kind: 'ask', question: 'Which host?', audience: 'caller' }, second.signal);
+      const next = record.pendingClarification;
+      expect(next?.question).toBe('Which host?');
+      expect(next?.questionId).not.toBe(firstId);
+      input.mockImplementationOnce(() => { throw new Error('Enter failed'); });
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+
+      expect(input).toHaveBeenLastCalledWith('caller-pty', '\r');
+      expect(record.pendingClarification).toBe(next);
+      expect(record.status).toBe('waiting_for_input');
+      await tick(2);
+      expect(written(input).slice(-2)).toEqual([expect.stringContaining('Which host?'), '\r']);
+      expect(service.answer(record.runId, caller, next!.questionId, 'localhost')).toHaveProperty('record');
+      await expect(replacement).resolves.toEqual({ answer: 'localhost' });
+    } finally {
+      first.abort();
+      second.abort();
+      service.dispose();
+    }
+  });
+
+  it.each([true, false])('signals progress queued after an unanswered question drains (events: %s)', async (events) => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    const terminal = callerTerminalState();
+    const { service, record } = startedService(writes, events);
+    const delivery = new EventDelivery(record, { pty: { input }, terminal: () => terminal, writes });
+    const controller = new AbortController();
+    const child = { label: 'child', incarnation: 'child-one' };
+    const observed = vi.fn();
+    const subscription = messageBus.on('delegation', 'outstanding-changed', (event) => {
+      observed(event, service.isOutstanding(caller.incarnation));
+    });
+
+    try {
+      delivery.start();
+      await tick(2);
+      const asked = askCaller(
+        callerManagers(input), service, child, { tab: 'child', kind: 'ask', question: 'Which port?' },
+        controller.signal,
+      );
+      await tick(2);
+      const questionId = record.pendingClarification?.questionId;
+      if (questionId === undefined) throw new Error('Expected the delivered question to await an answer.');
+      const delivered = writtenPrompts(input);
+      expect(delivered).toEqual(events
+        ? ['event started', 'Delegated question', 'event blocked'].map((text) => expect.stringContaining(text))
+        : [expect.stringContaining('Delegated question')]);
+      expect(service.isOutstanding(caller.incarnation)).toBe(false);
+      observed.mockClear();
+      terminal.busy = true;
+
+      expect(service.progress(record.runId, child, 'first update')).toHaveProperty('record');
+      if (events) {
+        expect(observed).toHaveBeenCalledExactlyOnceWith({
+          type: 'outstanding-changed', callerIncarnation: caller.incarnation,
+        }, true);
+      } else {
+        expect(observed).not.toHaveBeenCalled();
+      }
+      expect(service.progress(record.runId, child, 'latest update')).toHaveProperty('record');
+      await tick();
+
+      expect(observed).toHaveBeenCalledTimes(events ? 1 : 0);
+      expect(service.isOutstanding(caller.incarnation)).toBe(events);
+      expect(writtenPrompts(input)).toEqual(delivered);
+
+      terminal.busy = false;
+      await tick(2);
+      expect(writtenPrompts(input)).toEqual(events
+        ? [...delivered, expect.stringContaining('latest update')]
+        : delivered);
+      expect(service.isOutstanding(caller.incarnation)).toBe(false);
+      expect(service.answer(record.runId, caller, questionId, '3000')).toHaveProperty('record');
+      await expect(asked).resolves.toEqual({ answer: '3000' });
+    } finally {
+      subscription.unsubscribe();
+      controller.abort();
+      service.dispose();
+    }
+  });
+
+  it.each([false, true])('publishes only cleared state after caller-question registration fails (events: %s)', async (events) => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    const { service, record } = startedService(writes, events);
+    const managers = callerManagers(input);
+    vi.spyOn(managers.pty, 'terminalIdFor').mockReturnValue(undefined);
+    const reads: Array<{ outstanding: boolean; status: RunRecord['status']; hasQuestion: boolean }> = [];
+    const subscription = messageBus.on('delegation', 'outstanding-changed', () => {
+      reads.push({
+        outstanding: service.isOutstanding(caller.incarnation),
+        status: record.status,
+        hasQuestion: record.pendingClarification !== undefined,
+      });
+    });
+
+    try {
+      const asked = askCaller(
+        managers,
+        service,
+        { label: 'child', incarnation: 'child-one' },
+        { tab: 'child', kind: 'ask', question: 'Which port?' },
+        new AbortController().signal,
+      );
+      await expect(asked).resolves.toEqual({ error: 'The delegated caller is not reachable.' });
+      expect(reads).toEqual([{ outstanding: true, status: 'running', hasQuestion: false }]);
+      expect(record.events.entries.map((entry) => entry.event)).toEqual(
+        events ? ['started', 'blocked', 'resumed'] : [],
+      );
+      expect(input).not.toHaveBeenCalled();
+    } finally {
+      subscription.unsubscribe();
+      service.dispose();
+    }
   });
 
   it('delivers a caller question despite pre-existing input text', async () => {

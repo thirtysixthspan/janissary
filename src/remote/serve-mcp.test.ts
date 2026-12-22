@@ -30,6 +30,7 @@ import { decodeFrame, encodeFrame } from './protocol.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 import { FarSideMcp } from './serve-mcp.js';
 import { RemoteProcesses } from './serve-processes.js';
+import type { HarnessDetection } from './serve-processes-detect.js';
 import { RemoteDelegation } from './serve-delegation.js';
 
 // The far side's endpoint is exercised through the executor the real handler factory is handed.
@@ -1339,6 +1340,40 @@ describe('delegation on the far host', () => {
     });
   }
 
+  function mockTerminalBusy(processes: RemoteProcesses, busy: (id: string) => boolean): void {
+    const detectionFor = processes.detectionFor.bind(processes);
+    const mockedDetections = new WeakSet<HarnessDetection>();
+    vi.spyOn(processes, 'detectionFor').mockImplementation((id) => {
+      const detection = detectionFor(id);
+      if (detection !== undefined && !mockedDetections.has(detection)) {
+        vi.spyOn(detection, 'currentBusy').mockImplementation(() => busy(id));
+        mockedDetections.add(detection);
+      }
+      return detection;
+    });
+  }
+
+  it('rechecks the live caller detector with terminal readiness mocked', async () => {
+    const { processes } = fixture();
+    try {
+      await spawnCaller(processes);
+      const detection = processes.detectionFor(CALLER.incarnation);
+      if (detection === undefined) throw new Error('expected the caller detection');
+      const recheck = vi.spyOn(detection, 'recheck');
+      mockTerminalBusy(processes, (id) => id !== CALLER.incarnation);
+
+      messageBus.emit('delegation', {
+        type: 'outstanding-changed', callerIncarnation: CALLER.incarnation, delivered: true,
+      });
+      await Promise.resolve();
+
+      expect(recheck.mock.calls).toEqual([[true]]);
+      expect(detection.currentBusy()).toBe(false);
+    } finally {
+      processes.killAll();
+    }
+  });
+
   function farSideExecutor(): ToolExecutor {
     const executor = mcpMock.executor;
     if (executor === undefined) throw new Error('expected the far-side executor');
@@ -1710,7 +1745,7 @@ describe('delegation on the far host', () => {
     const execute = farSideExecutor();
     const writes = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    mockTerminalBusy(f.processes, () => false);
 
     const pending = execute('question', { tab: 'claude run-1', kind: 'ask', question: 'Which port?', audience: 'caller' }, signal(), CHILD);
     await vi.advanceTimersByTimeAsync(1000);
@@ -1737,7 +1772,7 @@ describe('delegation on the far host', () => {
     vi.spyOn(f.processes, 'latestCapture').mockReturnValue({
       text: '❯ pre-existing text', capturedAt: Date.now(), settled: true,
     });
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    mockTerminalBusy(f.processes, () => false);
     await launched(f);
 
     const response = await farSideExecutor()(
@@ -1754,7 +1789,7 @@ describe('delegation on the far host', () => {
   it('blocks a queued follow-up while a relayed question is pending, then drains it', async () => {
     const f = fixture();
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    mockTerminalBusy(f.processes, () => false);
     await launched(f);
     const execute = farSideExecutor();
     const toChild = written(CHILD_PTY);
@@ -1781,7 +1816,7 @@ describe('delegation on the far host', () => {
   it('keeps a process blocked while a second relayed question from it is still pending', async () => {
     const f = fixture();
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    mockTerminalBusy(f.processes, () => false);
     await launched(f);
     const execute = farSideExecutor();
     const toChild = written(CHILD_PTY);
@@ -1817,7 +1852,7 @@ describe('delegation on the far host', () => {
     const execute = farSideExecutor();
     const writes = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    mockTerminalBusy(f.processes, () => false);
     const controller = new AbortController();
     vi.mocked(send).mockImplementation((frame: ServerFrame) => {
       if (frame.type === 'child-state' && frame.state === 'blocked') controller.abort();
@@ -2003,7 +2038,7 @@ describe('delegation on the far host', () => {
   it('holds caller events through the outage and delivers them after a reconnect', async () => {
     const f = fixture();
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    mockTerminalBusy(f.processes, () => false);
     await launched(f);
     const callerWrite = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
     const terminalPrompts = (): string[] => callerWrite.mock.calls
@@ -2024,7 +2059,7 @@ describe('delegation on the far host', () => {
   it('reads, answers, and cancels an existing run while the link is down', async () => {
     const f = fixture();
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    mockTerminalBusy(f.processes, () => false);
     await launched(f);
     const execute = farSideExecutor();
     const callerWrite = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
@@ -2069,7 +2104,7 @@ describe('delegation on the far host', () => {
   it('delivers one terminal event and one child close for a completed remote run', async () => {
     const f = fixture();
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    mockTerminalBusy(f.processes, () => false);
     await launched(f);
     const callerWrite = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
 
@@ -2095,7 +2130,7 @@ describe('delegation on the far host', () => {
   it('writes no event prompt for a completed remote run launched with events false', async () => {
     const f = fixture();
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    mockTerminalBusy(f.processes, () => false);
     await launched(f, 'claude', { events: false });
     const callerWrite = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
 
@@ -2244,7 +2279,7 @@ describe('delegation on the far host', () => {
   it('pauses a delegated child on a far-side limit and resumes it from this host', async () => {
     const f = fixture();
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    mockTerminalBusy(f.processes, () => false);
     await launched(f);
     const execute = farSideExecutor();
     const toCaller = written(CALLER_PTY);
@@ -2349,7 +2384,7 @@ describe('delegation on the far host', () => {
     await vi.advanceTimersByTimeAsync(2500);
     exitChildAt(GRANDCHILD_PTY);
     await vi.advanceTimersByTimeAsync(0);
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    mockTerminalBusy(f.processes, () => false);
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(vi.mocked(spawnPty).mock.calls.slice(1).map(([program]) => program)).toEqual(['codex', 'codex', 'claude']);
@@ -2373,7 +2408,7 @@ describe('delegation on the far host', () => {
       models: [{ harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' }],
     }]));
     const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    mockTerminalBusy(f.processes, () => false);
     await launchedRole(f);
     await vi.advanceTimersByTimeAsync(1000);
     expect(written(CHILD_PTY)('fix it')).toBe(true);
@@ -2404,7 +2439,7 @@ describe('delegation on the far host', () => {
     }]));
     const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    mockTerminalBusy(f.processes, () => false);
     await launchedRole(f);
     const execute = farSideExecutor();
     await execute('harness', { action: 'progress', runId: 'run-1', message: 'working on it' }, signal(), CHILD);
@@ -2507,10 +2542,7 @@ describe('delegation on the far host', () => {
     const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
     let childBusy = false;
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
-    vi.spyOn(f.processes, 'busyStates').mockImplementation(() => [
-      { id: 'r1', busy: false, unread: false },
-      { id: 'run-1', busy: childBusy, unread: false },
-    ]);
+    mockTerminalBusy(f.processes, (id) => id === 'run-1' && childBusy);
     await launchedRole(f);
     await vi.advanceTimersByTimeAsync(1000);
     expect(written(CHILD_PTY)('fix it')).toBe(true);
@@ -2576,7 +2608,7 @@ describe('delegation on the far host', () => {
     expect(ptyAt(CHILD_PTY).write).not.toHaveBeenCalled();
     exitChildAt(CHILD_PTY);
     await vi.advanceTimersByTimeAsync(0);
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    mockTerminalBusy(f.processes, () => false);
     await vi.advanceTimersByTimeAsync(1000);
 
     const nextWrites = writesOf(GRANDCHILD_PTY);
@@ -2601,7 +2633,7 @@ describe('delegation on the far host', () => {
       models: [{ harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' }],
     }]));
     const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    mockTerminalBusy(f.processes, () => false);
     const writesOf = (index: number): string => ptyAt(index).write.mock.calls.map(([text]) => String(text)).join('');
     const occurrences = (text: string, needle: string): number => text.split(needle).length - 1;
     await launchedRole(f);
@@ -2845,7 +2877,7 @@ describe('delegation on the far host', () => {
       models: [{ harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' }],
     }]));
     const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    mockTerminalBusy(f.processes, () => false);
     await launchedRole(f, 'Planning', { timeoutMs: 1000 });
     await vi.advanceTimersByTimeAsync(1000);
     childScreen('run-1', SIGN_IN_SCREEN);
@@ -3152,7 +3184,7 @@ describe('delegation on the far host', () => {
     });
     const { childWrite } = separatePtys();
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
-    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'run-1', busy: false, unread: false }]);
+    mockTerminalBusy(f.processes, () => false);
 
     await launchOpenCode(f);
 

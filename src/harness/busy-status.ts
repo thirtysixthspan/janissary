@@ -1,14 +1,19 @@
 import type { ScreenCapture } from './screen.js';
 import { detectPermissionGate } from './auto-approve.js';
+import { permissionPromptIdentity } from './permission-prompt-identity.js';
 import type { CaptureObservation } from './capture/detect.js';
 import { BUSY_TABLE, classifyBusy, endsWithRecap } from './busy-classify.js';
 import { armHarnessIdleEscalation } from './idle-notification.js';
 import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
 import { recordGateNeedsUser } from '../plugins/activity.js';
+import { tabIncarnation, tabRuntime } from '../tab/runtime.js';
+import { isHarnessTab } from '../tab/view-guards.js';
+import { subscribeBusyDelegation } from './busy-delegation.js';
+import { delegationServiceFor } from './delegation/local-service.js';
 
-export type BusyTransition = { busy: boolean; unread: boolean };
-type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean };
+export type BusyTransition = { busy: boolean; unread: boolean; unreadIfClear?: true };
+type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean; delegating?: boolean; hasUnread?: boolean | 'remote' };
 
 // The busy/ready/unread decision for one harness's capture stream, decoupled from `Managers` so it
 // can run identically wherever the capture stream lives — locally against a client's own tab state,
@@ -23,11 +28,13 @@ type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean };
 // attention when the app is about to bring it back itself. A busy→ready transition is debounced to
 // two consecutive ready captures so a brief mid-generation pause does not flicker the dot off;
 // ready→busy is applied immediately. Once a busy→ready transition commits, `unread` is raised too —
-// the harness finished its current run, same as hitting an unanswered permission gate — except for
-// claude, where a `recap:`-prefixed summary line just above its own prompt is not new information
-// worth flagging.
+// the harness finished its current run, same as hitting an unanswered permission gate. Outstanding
+// delegation and a Claude `recap:` summary just above the prompt exempt the ready commit from unread.
 export class BusyTracker {
   private pendingReady = false;
+  private awaitingReadyAfterDelivery = false;
+  private previousUnansweredPrompt: string | undefined;
+  private readyRecapExempt: boolean | undefined;
   private busy = true;
   private reported: BusyTransition | undefined;
 
@@ -48,24 +55,75 @@ export class BusyTracker {
   // The transition to report for this capture, or undefined when nothing changed (still busy, or a
   // ready capture that only started the debounce window).
   observe(
-    capture: ScreenCapture, harnessName: string, { gate, stuck, parked = false }: BusyObservation,
+    capture: ScreenCapture, harnessName: string,
+    { gate, stuck, parked = false, delegating = false, hasUnread }: BusyObservation,
   ): BusyTransition | undefined {
+    const permissionGate = !parked && (gate ?? detectPermissionGate(capture.text, harnessName));
+    const unansweredGate = permissionGate && stuck;
+    const continuingGate = this.observeUnansweredPrompt(capture.text, harnessName, unansweredGate);
+
     let decision: BusyTransition | undefined;
-    if (parked || (gate ?? detectPermissionGate(capture.text, harnessName))) {
-      this.pendingReady = false;
+    let afterDelivery = false;
+    if (parked || permissionGate) {
+      if (unansweredGate && !continuingGate) afterDelivery = this.reconcileUnreadAfterDelivery(hasUnread);
+      this.resetReady(continuingGate && this.awaitingReadyAfterDelivery);
       this.busy = false;
-      decision = parked ? { busy: false, unread: false } : { busy: false, unread: stuck };
+      if (continuingGate && this.awaitingReadyAfterDelivery) return undefined;
+      decision = { busy: false, unread: unansweredGate };
     } else if (classifyBusy(capture, harnessName) === 'busy') {
-      this.pendingReady = false;
+      this.resetReady();
       this.busy = true;
       decision = { busy: true, unread: false };
     } else if (this.pendingReady) {
       this.busy = false;
-      decision = { busy: false, unread: harnessName !== 'claude' || !endsWithRecap(capture.text) };
+      afterDelivery = this.reconcileUnreadAfterDelivery(hasUnread);
+      this.awaitingReadyAfterDelivery = false;
+      const recapExempt = harnessName === 'claude' && endsWithRecap(capture.text);
+      if (delegating && !recapExempt && this.readyRecapExempt === false && this.reported?.unread) {
+        return undefined;
+      }
+      this.readyRecapExempt = recapExempt;
+      decision = this.readyDecision(delegating);
     } else this.pendingReady = true;
-    if (!decision || (this.reported?.busy === decision.busy && this.reported.unread === decision.unread)) return undefined;
+    return decision && this.report(decision, afterDelivery);
+  }
+
+  recheck(delegating: boolean, delivered: boolean): BusyTransition | undefined {
+    if (delivered) this.resetReady(true);
+    const decision = this.readyDecision(delegating);
+    return decision.unread ? this.report(decision) : undefined;
+  }
+
+  private observeUnansweredPrompt(text: string, harnessName: string, unanswered: boolean): boolean {
+    const previous = this.previousUnansweredPrompt;
+    this.previousUnansweredPrompt = unanswered ? permissionPromptIdentity(text, harnessName) : undefined;
+    return unanswered && this.previousUnansweredPrompt === previous;
+  }
+
+  private reconcileUnreadAfterDelivery(hasUnread: BusyObservation['hasUnread']): boolean {
+    if (!this.awaitingReadyAfterDelivery) return false;
+    if (hasUnread === false && this.reported?.unread) {
+      this.reported = { ...this.reported, unread: false };
+    }
+    return hasUnread === true || hasUnread === 'remote';
+  }
+
+  private resetReady(awaitingReadyAfterDelivery = false): void {
+    this.pendingReady = false;
+    this.awaitingReadyAfterDelivery = awaitingReadyAfterDelivery;
+    this.readyRecapExempt = undefined;
+  }
+
+  private readyDecision(delegating: boolean): BusyTransition {
+    return { busy: false, unread: !delegating && this.readyRecapExempt === false };
+  }
+
+  private report(decision: BusyTransition, afterDelivery = false): BusyTransition | undefined {
+    const unchanged = this.reported?.busy === decision.busy && this.reported.unread === decision.unread;
+    const unreadIfClear = afterDelivery && decision.unread;
+    if (unchanged && !unreadIfClear) return undefined;
     this.reported = decision;
-    return decision;
+    return unreadIfClear ? { ...decision, unread: !unchanged, unreadIfClear } : decision;
   }
 }
 
@@ -98,7 +156,8 @@ export function applyBusyTransition(managers: Managers, label: string, transitio
     managers.tab.clearUnread(label);
   } else {
     managers.tab.deleteBusy(label);
-    if (transition.unread && managers.tab.markUnread(label)) armHarnessIdleEscalation(managers, label);
+    const unread = transition.unreadIfClear ? managers.tab.byLabel(label)?.hasUnread !== true : transition.unread;
+    if (unread && managers.tab.markUnread(label)) armHarnessIdleEscalation(managers, label);
   }
 }
 
@@ -109,16 +168,45 @@ export function applyBusyTransition(managers: Managers, label: string, transitio
 // unread badge, `state: dirty` is emitted so clients see the change immediately — without it, a
 // backgrounded tab's dot would sit stale until the next unrelated state push.
 export function busyStatusHandler(
-  name: string, label: string, managers: Managers,
+  name: string, label: string, managers: Managers, ptyId?: string,
 ): ((capture: ScreenCapture, observation: CaptureObservation) => void) | undefined {
   if (!Object.hasOwn(BUSY_TABLE, name)) return undefined;
   const tracker = new BusyTracker();
-  return (capture, observation) => {
-    // The snapshot decides whether to emit at all, and the gate is part of it: a tab flipping into or out
-    // of a permission prompt with no busy or badge change is still a change the launcher's needs-input
-    // tier has to hear about, and comparing only the dot would leave it silent until some unrelated
-    // mutation moved something else.
+  const tab = managers.tab.byLabel(label);
+  const incarnation = tab === undefined ? undefined : tabIncarnation(tab);
+
+  function isCurrent(): boolean {
+    const live = managers.tab.byLabel(label);
+    if (live === undefined || live.sessionTerminated !== undefined || incarnation === undefined
+      || live.runtime?.incarnation !== incarnation
+      || live.runtime.closing || live.runtime.recheckBusyDelegation !== recheck) return false;
+    if (isHarnessTab(live) && live.harness.status === 'exited') return false;
+    return ptyId === undefined
+      || (isHarnessTab(live) && live.harness.status === 'running' && live.harness.ptyId === ptyId
+        && managers.pty.isRunningFor(ptyId, [label]));
+  }
+
+  function isDelegating(): boolean {
+    return incarnation !== undefined && delegationServiceFor(managers)?.isOutstanding(incarnation) === true;
+  }
+
+  function report(transition: BusyTransition | undefined, needsUser?: boolean): void {
     const before = dotSnapshot(managers, label);
+    if (transition) applyBusyTransition(managers, label, transition);
+    if (needsUser !== undefined) recordGateNeedsUser(managers, label, needsUser);
+    if (dotSnapshot(managers, label) !== before) messageBus.emit('state', { type: 'dirty' });
+  }
+
+  function recheck(delivered: boolean): void {
+    if (!isCurrent()) return;
+    const transition = tracker.recheck(isDelegating(), delivered);
+    if (transition) report(transition);
+  }
+
+  if (tab !== undefined) tabRuntime(tab).recheckBusyDelegation = recheck;
+  subscribeBusyDelegation(managers);
+  return (capture, observation) => {
+    if (!isCurrent()) return;
     // What the tab is recorded as is not whether a gate is on screen but whether anybody has to answer
     // it — the same question `observe` is asked through `stuck`, from the same inputs. A gate the
     // approver is clearing, and a tab parked on a resume the application has already scheduled, are
@@ -126,13 +214,12 @@ export function busyStatusHandler(
     // for a prompt that is already being answered.
     const { gate, stuck, parked } = observation;
     const needsUser = gate && !parked && stuck;
-    const transition = tracker.observe(capture, name, observation);
-    if (transition) applyBusyTransition(managers, label, transition);
+    const hasUnread = managers.tab.byLabel(label)?.hasUnread ?? false;
+    const transition = tracker.observe(capture, name, { ...observation, delegating: isDelegating(), hasUnread });
     // A gate is a screen state the tab has to remember, because nothing downstream can re-read the
     // capture it was seen in — the launcher's needs-input tier asks whether this tab is waiting on the
     // user long after the frame is gone. Detection stays pure in auto-approve; this is the record of
     // what the last capture meant.
-    recordGateNeedsUser(managers, label, needsUser);
-    if (dotSnapshot(managers, label) !== before) messageBus.emit('state', { type: 'dirty' });
+    report(transition, needsUser);
   };
 }

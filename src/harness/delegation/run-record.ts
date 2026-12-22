@@ -126,6 +126,9 @@ export type RunRecord = {
   // copied from the admitted launch only when that launch opts out.
   eventsOff?: true;
   eventLoop?: RunDeliveryLoop;
+  // The registry's hook for keeping its child index current. A child identity write calls it with
+  // the incarnation it replaced; it stays host-local and is never projected.
+  childIncarnationChanged?: (previous: string | undefined) => void;
 };
 
 export type RunRecordInit = Readonly<{

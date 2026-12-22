@@ -127,10 +127,11 @@ export class PseudoterminalManager {
   }
 
   // Forward client keystrokes to a PTY, or to a transport's own input handler when it has one.
-  input(id: string, data: string): void {
+  input(id: string, data: string): void | false {
     const entry = this.ptys.get(id);
-    if (entry?.onInput) entry.onInput(data);
-    else entry?.session.write(data);
+    if (entry === undefined) return false;
+    if (entry.onInput !== undefined) return entry.onInput(data);
+    return entry.session.write(data);
   }
 
   // Client keystrokes: held while an automated prompt write owns this PTY, so they replay after

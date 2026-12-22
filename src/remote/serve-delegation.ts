@@ -68,11 +68,11 @@ async function askCaller(
   signal: AbortSignal,
 ): Promise<ToolResult> {
   let held: RunRecord | undefined;
-  const outcome = await waitForCallerAnswer(service, asker, request, signal, (record, prompt) => {
+  const outcome = await waitForCallerAnswer(service, asker, request, signal, (record, prompt, onFailure) => {
     announceState(send, record, 'blocked');
     held = record;
     if (remoteTerminal(processes, record.caller.label) === undefined) return false;
-    service.callerWrites.for(record.caller, callerTerminalDeps(processes, record.caller)).enqueue(prompt);
+    service.callerWrites.for(record.caller, callerTerminalDeps(processes, record.caller)).enqueue(prompt, onFailure);
     return true;
   });
   if (held !== undefined) announceState(send, held, 'resumed');
@@ -162,6 +162,8 @@ export class RemoteDelegation implements ProcessDelegation {
     this.catalog = copyModelCatalog(next);
     messageBus.emit('models', { type: 'changed' });
   }
+
+  isOutstanding(id: string): boolean { return this.service.isOutstanding(id); }
 
   processFinished(id: string): void {
     this.forgetTranscript?.(id);

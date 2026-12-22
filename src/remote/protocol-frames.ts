@@ -17,6 +17,7 @@ import type { RemoteChildFrame } from './frame/decode-child.js';
 import type { RemoteRunCloneAction, RemoteRunCloneResult } from './run-clone-frames.js';
 import type { RemoteSpawnFrame } from './protocol-spawn-frame.js';
 import type { ModelCatalog } from '../models/catalog-file.js';
+import type { BusyTransition } from '../harness/busy-status.js';
 
 // The frame shapes of the remote protocol, split out of `protocol.ts` so the wire *codec* and the
 // wire *grammar* are two files: this one says what a frame may carry, `protocol.ts` says how one is
@@ -235,11 +236,15 @@ export type ServerFrame =
   // `capture` is the triggering screen text, inline and base64-encoded like `output`, so the client
   // writes the same capture file a local detector would have without a second round trip.
   | { type: 'gate-event'; id: string; message: string; capturedAt: number; capture?: string }
-  // The harness's current busy/ready state, and whether the tab should be marked unread because of
-  // this transition. A snapshot of current state rather than a log entry — see version 18's comment
-  // above — so this is sent live on every real change while attached, and exactly once (reflecting
-  // whatever is current) on a successful attach; never queued while detached.
-  | { type: 'busy-transition'; id: string; busy: boolean; unread: boolean }
+  // Attach sends one snapshot per running harness with current `busy` and always `unread: false`,
+  // including at an unanswered permission prompt. A ready snapshot preserves an existing badge.
+  // A busy snapshot clears it. The snapshot resets the duplicate-suppression baseline.
+  // Live reports update the baseline with the classifier's busy/unread decision. An eligible
+  // post-delivery report carries `unreadIfClear: true` when the classifier decides unread, even if
+  // it repeats a prior live decision. The near side uses the current badge and keeps any existing
+  // escalation. Older readers use the wire `unread` value, false for a repeated decision and true
+  // for a changed one. The far side discards live reports while detached.
+  | ({ type: 'busy-transition'; id: string } & BusyTransition)
   // A subscription-limit screen the far side recognized, carrying the reset the harness stated as the
   // detector parsed it — a clock time, a date, or a duration (`ResumeReset` in
   // `../harness/auto-resume.js`, which is plain JSON). Detection runs far side for the same reason

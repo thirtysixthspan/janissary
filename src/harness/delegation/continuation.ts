@@ -1,7 +1,7 @@
 import { observeClaudeLimit, type ClaudeLimitObservation } from '../claude-continuation.js';
-import { resumeInstant } from '../auto-resume.js';
+import { observeResumeLimit, resumeInstant } from '../auto-resume.js';
 import type { ScreenCapture } from '../screen.js';
-import type { RunRecord } from './run-record.js';
+import type { RunContinuation as PendingContinuation, RunRecord } from './run-record.js';
 import { pauseForUsageLimit, resumeFromUsageLimit } from './run-pause.js';
 
 // The role-walk gate on a limit observation: asked whether the attempt has committed, and, when
@@ -63,7 +63,7 @@ export class RunContinuation {
       return;
     }
     if (this.deps.harnessName === 'claude') this.observeClaude(capture);
-    else this.mirrorParked();
+    else this.observeAutoResume(capture);
   }
 
   // The scheduled entry left the tab schedule, delivered or cancelled: the pause is over either
@@ -102,26 +102,31 @@ export class RunContinuation {
       return;
     }
     if (this.reportLimitIfUncommitted()) return;
-    const resumeAt = observation.reset === undefined ? undefined : resumeInstant(observation.reset, this.deps.now());
+    const resumeAt = observation.reset === undefined
+      ? undefined
+      : new Date(resumeInstant(observation.reset, this.deps.now()));
     if (observation.native) {
-      this.blockNative(resumeAt);
+      this.blockNative(resumeAt?.toISOString());
       return;
     }
-    this.block(resumeAt);
     // A blockage the app already acted on is not re-armed by the same screen redrawn unchanged,
     // even after its entry fired and the clock moved the instant the reset resolves to.
     const notice = noticeKey(observation);
-    if (notice === this.armedNotice) return;
-    if (resumeAt === undefined || this.ownsSchedule) return;
+    if (notice === this.armedNotice || resumeAt === undefined || this.ownsSchedule) {
+      this.block(resumeAt?.toISOString(), this.ownsSchedule ? this.deps.record.continuation : undefined);
+      return;
+    }
     this.armedNotice = notice;
     this.ownsSchedule = true;
-    this.deps.record.continuation = { kind: 'scheduled', resumeAt: new Date(resumeAt).toISOString() };
-    this.deps.schedule(resumeAt, () => { this.settled(); });
+    const resumeAtIso = resumeAt.toISOString();
+    this.block(resumeAtIso, { kind: 'scheduled', resumeAt: resumeAtIso }, () => {
+      this.deps.schedule(resumeAt.getTime(), () => { this.settled(); });
+    });
   }
 
   // A native wait owns the resumption: any fallback already scheduled is withdrawn, and the
   // cancellation it triggers must not read as a delivered resume.
-  private blockNative(resumeAt: number | undefined): void {
+  private blockNative(resumeAt: string | undefined): void {
     if (this.ownsSchedule) {
       this.superseding = true;
       this.deps.cancel();
@@ -129,29 +134,29 @@ export class RunContinuation {
       this.ownsSchedule = false;
       this.armedNotice = undefined;
     }
-    this.block(resumeAt);
-    this.deps.record.continuation = {
+    this.block(resumeAt, {
       kind: 'native',
-      ...(resumeAt !== undefined && { resumeAt: new Date(resumeAt).toISOString() }),
-    };
+      ...(resumeAt !== undefined && { resumeAt }),
+    });
   }
 
-  private mirrorParked(): void {
+  private observeAutoResume(capture: ScreenCapture): void {
     const entry = this.deps.pending();
-    if (!this.deps.parked() || entry === undefined) {
-      this.clear();
+    if (this.deps.parked()) {
+      if (entry === undefined) this.clear();
+      else if (!this.reportLimitIfUncommitted()) {
+        const resumeAt = new Date(entry.nextRun).toISOString();
+        this.block(resumeAt, { kind: 'scheduled', resumeAt });
+      }
       return;
     }
-    if (this.reportLimitIfUncommitted()) return;
-    this.block(entry.nextRun);
-    this.deps.record.continuation = { kind: 'scheduled', resumeAt: new Date(entry.nextRun).toISOString() };
+    const limit = observeResumeLimit(capture.text, this.deps.harnessName);
+    if (limit === undefined || limit.reset !== undefined) this.clear();
+    else if (!this.reportLimitIfUncommitted()) this.block(undefined);
   }
 
-  private block(resumeAt: number | undefined): void {
-    const resumeAtIso = resumeAt === undefined ? undefined : new Date(resumeAt).toISOString();
-    const record = this.deps.record;
-    if (record.status === 'waiting_for_usage_limit' && record.resumeAt === resumeAtIso) return;
-    pauseForUsageLimit(record, resumeAtIso, this.deps.now().toISOString());
+  private block(resumeAt: string | undefined, continuation?: PendingContinuation, beforeNotify?: () => void): void {
+    pauseForUsageLimit(this.deps.record, resumeAt, this.deps.now().toISOString(), continuation, beforeNotify);
   }
 
   // The blockage is over: withdraw the entry this machine scheduled, if it is still pending, and

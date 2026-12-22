@@ -22,7 +22,7 @@ import type { PendingQuestions } from './serve-pending-questions.js';
 // second record that could disagree with them.
 export type ProcessResources = {
   kill: () => void;
-  writer: (data: string) => void;
+  writer: (data: string) => void | false;
   resizer?: (cols: number, rows: number) => void;
   detection?: HarnessDetection;
   browser?: BrowserHandle;
@@ -60,6 +60,7 @@ export type FarSideDelegation = Readonly<{
 // The run host's own edges into the process table beside the endpoint wiring: a process that
 // finished, a link that came or went, and the whole table going away.
 export type ProcessDelegation = FarSideDelegation & Readonly<{
+  isOutstanding: (id: string) => boolean;
   processFinished: (id: string) => void;
   processClosed: (id: string) => void;
   linkChanged: (disconnectedAt: number | undefined) => void;

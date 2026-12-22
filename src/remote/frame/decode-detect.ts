@@ -85,7 +85,8 @@ export function decodeResumeAddressed(type: 'resume-ack' | 'resume-cancel', reco
 }
 
 export function decodeBusyTransition(record: Record<string, unknown>): DecodeResult {
-  const { id, busy, unread } = record;
+  const { id, busy, unread, unreadIfClear } = record;
   if (!nonEmptyString(id) || typeof busy !== 'boolean' || typeof unread !== 'boolean') return malformed('busy-transition');
-  return { type: 'busy-transition', id, busy, unread };
+  if (unreadIfClear !== undefined && unreadIfClear !== true) return malformed('busy-transition');
+  return { type: 'busy-transition', id, busy, unread, ...(unreadIfClear && { unreadIfClear }) };
 }

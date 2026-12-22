@@ -1,3 +1,4 @@
+import { messageBus } from '../../bus.js';
 import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
 import { recordRunEvent } from './events.js';
 import type {
@@ -77,10 +78,19 @@ export function settleRun(record: RunRecord, settlement: RunSettlement): boolean
   const waiters = [...record.settlementWaiters];
   record.settlementWaiters.clear();
   for (const notify of waiters) notify();
+  messageBus.emit('delegation', {
+    type: 'outstanding-changed',
+    callerIncarnation: record.caller.incarnation,
+    ...(record.childIncarnation !== undefined && { childIncarnation: record.childIncarnation }),
+  });
   return true;
 }
 
-export function transitionRun(record: RunRecord, transition: RunTransition): boolean {
+export function transitionRun(
+  record: RunRecord,
+  transition: RunTransition,
+  beforeNotify?: () => void,
+): boolean {
   if (record.terminalStatus !== undefined) return false;
   const previous = record.status;
   record.status = transition.status;
@@ -91,6 +101,15 @@ export function transitionRun(record: RunRecord, transition: RunTransition): boo
   else record.resumeAt = transition.resumeAt;
   const event = transitionEvent(previous, transition.status);
   if (event !== undefined) recordRunEvent(record, event);
+  if (beforeNotify !== undefined) {
+    beforeNotify();
+    if (record.status !== transition.status) return true;
+  }
+  messageBus.emit('delegation', {
+    type: 'outstanding-changed',
+    callerIncarnation: record.caller.incarnation,
+    ...(record.childIncarnation !== undefined && { childIncarnation: record.childIncarnation }),
+  });
   return true;
 }
 
@@ -102,7 +121,11 @@ export function writeRunProgress(record: RunRecord, progress: string, now: strin
 }
 
 export function queueRunProgressEvent(record: RunRecord): void {
-  recordRunEvent(record, 'progress');
+  if (!recordRunEvent(record, 'progress')) return;
+  messageBus.emit('delegation', {
+    type: 'outstanding-changed',
+    callerIncarnation: record.caller.incarnation,
+  });
 }
 
 export function setRunProgress(record: RunRecord, progress: string, now: string): boolean {
@@ -148,7 +171,11 @@ export function attachRunChild(record: RunRecord, child: RunChild, now: string):
   if (record.terminalStatus !== undefined) return false;
   record.childLabel = child.label;
   record.childProcessId = child.processId;
-  if (child.incarnation !== undefined) record.childIncarnation = child.incarnation;
+  if (child.incarnation !== undefined) {
+    const previous = record.childIncarnation;
+    record.childIncarnation = child.incarnation;
+    record.childIncarnationChanged?.(previous);
+  }
   record.updatedAt = now;
   return true;
 }

@@ -14,7 +14,7 @@ import type { RemoteProcesses } from './serve-processes.js';
 export function remoteTerminal(processes: RemoteProcesses, id: string): DeliveryTerminal | undefined {
   const spawned = processes.states().find((process) => process.id === id);
   if (spawned?.harness === undefined) return undefined;
-  const busy = processes.busyStates().find((process) => process.id === id)?.busy ?? false;
+  const busy = processes.detectionFor(id)?.currentBusy() ?? false;
   return {
     ptyId: id,
     harnessName: spawned.harness,

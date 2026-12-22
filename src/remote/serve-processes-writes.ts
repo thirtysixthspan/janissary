@@ -15,9 +15,11 @@ export class ProcessWrites {
 
   // Raw write: the automated writer's own paste, Enter, and replay, a pending spawn's held frames,
   // and detection keystrokes all reach the process directly.
-  write(id: string, data: string): void {
+  write(id: string, data: string): void | false {
     if (this.pending.input(id, data)) return;
-    this.entries.get(id)?.writer(data);
+    const entry = this.entries.get(id);
+    if (entry === undefined) return false;
+    return entry.writer(data);
   }
 
   // Client keystrokes: held while an automated write owns the process, so they replay after its
