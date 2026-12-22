@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The new runtime assertion check fails six sandbox browser spawning tests on any host without macOS Seatbelt, so the pull request's own CI tests job is red.
-
-Severity: 9/10, Risk: 9/10
-
-`vitest.config.ts` now sets `expect: { requireAssertions: true }` on the `server` project, which includes `src/sandbox/browser/spawn.test.ts`. Six tests in that file open with `if (!sandboxAvailable()) return;` before any `expect`: "gives a spawn with no browser the same band-denying profile as any other", "binds the Playwright params to real directories for every sandboxed spawn", "selects the browser profile and its own short param list", "wraps a browser spawn when no harness workspace is in play", "injects no credentials into a browser spawn", and "hands a confined browser no provider keys either". `sandboxAvailable` in `src/sandbox/confinement.ts` is true only on `darwin` with `/usr/bin/sandbox-exec` present, so on Linux each test returns without asserting and now fails with "expected any number of assertion, but got none". The `tests` job in `.github/workflows/ci.yml` runs on `ubuntu-latest`, and its run for this pull request failed on exactly these six tests and no others. The plan's requirement 16 says every existing test that fails once the option is enabled is given a real assertion so `npm run test` passes, and the description's first "How to verify" step expects `npm run test` to exit 0. The file is not changed by the pull request, and a run on macOS does not show the failure.
-
-The pull request cannot merge with a green test job, and if it merges anyway every later pull request inherits a failing `tests` check that hides real regressions. Contributors on Linux also lose a passing local suite.
-
-
 * The existing `lint:fix` script now rewrites the bare call assertions across the test suite into assertions that the mock was called with no arguments.
 
 Severity: 5/10, Risk: 5/10

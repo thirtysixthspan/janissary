@@ -63,7 +63,7 @@ Two limits are known. The sleep check, the network check, and the re-export ban 
 
 ### Runtime assertion check
 
-A server or client test that finishes without running an `expect` assertion fails with "expected any number of assertion, but got none". This catches a test whose assertion sits in a branch or callback that never runs, which lint can't see. Only `expect` counts at runtime, so a test that relies on `node:assert` or on a query that throws needs an `expect` as well. The opt-in browser, sandbox, and unsandboxed projects don't apply the check.
+A server or client test that finishes without running an `expect` assertion fails with "expected any number of assertion, but got none". This catches a test whose assertion sits in a branch or callback that never runs, which lint can't see. Only `expect` counts at runtime, so a test that relies on `node:assert` or on a query that throws needs an `expect` as well. A test that needs something the host lacks, such as macOS Seatbelt, is reported as skipped there, because returning early would leave it without an assertion. The opt-in browser, sandbox, and unsandboxed projects don't apply the check.
 
 ### Type tests
 
