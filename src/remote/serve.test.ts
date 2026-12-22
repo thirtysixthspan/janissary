@@ -720,7 +720,7 @@ describe('RemoteServer', { timeout: 30_000 }, () => {
   });
 
   it('reports a failed shared MCP endpoint to a later harness before exiting it', async () => {
-    const probe = new FarSideMcp(vi.fn(), 'probe');
+    const probe = new FarSideMcp(vi.fn(), 'probe', '/remote/workspace');
     const probeLaunch = await probe.launch();
     const port = Number(new URL(probeLaunch.url).port);
     await new Promise<void>((resolve) => setImmediate(resolve));

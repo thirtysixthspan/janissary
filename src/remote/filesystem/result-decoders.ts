@@ -68,6 +68,8 @@ export const resultDecoders = {
     && typeof value.text === 'string' && value.text.length > 0),
   'apply-patch': decodeResult<{ text: string }>((value): value is { text: string } => record(value)
     && typeof value.text === 'string' && value.text.length > 0),
+  tts: decodeResult<{ text: string; ok: boolean }>((value): value is { text: string; ok: boolean } => record(value)
+    && typeof value.text === 'string' && value.text.length > 0 && typeof value.ok === 'boolean'),
   'write-file': decodeResult<FileOperationResult>((value): value is FileOperationResult => result(value)
     && (value.ok ? !Object.hasOwn(value, 'value') || value.value === undefined : typeof value.reason === 'string')),
   move: decodeResult<MoveOneResult>((value): value is MoveOneResult => result(value)

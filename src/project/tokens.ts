@@ -15,9 +15,10 @@ import { loadOpencodeOauth } from './opencode-oauth.js';
 //
 // `spawn` is the one opt-out: it defaults to true, and a row that sets it false names a credential
 // only the janissary process reads. Such a row is still loaded at startup and still forwarded to a
-// remote, but no spawned shell, harness, or ACP agent is handed it. The two web provider keys are
-// the only rows that use it: `web search` and `web fetch` run in the janissary process and read them
-// through `getProjectTokens`, so a spawn has no use for either variable.
+// remote, but no spawned shell, harness, or ACP agent is handed it. The janissary-process-only
+// keys use it: the two web provider keys and the ElevenLabs key. `web search`, `web fetch`, and `tts`
+// run in the janissary process and read them through `getProjectTokens`, so a spawn has no use for
+// any of those variables.
 //
 // Every file is user-provisioned and read-only to janissary: absent by default, and absent means no
 // injection and a workspace that behaves exactly as it did before the file existed.
@@ -84,12 +85,21 @@ export const PROJECT_TOKENS = [
     env: ['TINYFISH_API_KEY'],
     spawn: false,
   },
+  {
+    name: 'elevenlabs',
+    file: 'elevenlabs-token',
+    // An ElevenLabs API key for the bundled `tts` provider. The `tts` command runs in the janissary
+    // process, which reads the key through `getProjectTokens`; no spawned process reads it, so the
+    // row opts out of the spawn environment on the same terms as the Tavily row.
+    env: ['ELEVENLABS_API_KEY'],
+    spawn: false,
+  },
 ] as const;
 
 export type ProjectTokenRow = (typeof PROJECT_TOKENS)[number];
 
 // Whether a spawned process is handed this row's credential. True unless the row opts out, which
-// only the two search rows do.
+// only the janissary-process-only rows do: the two search rows and the ElevenLabs row.
 export function isSpawnedCredential(row: ProjectTokenRow): boolean {
   return 'spawn' in row ? row.spawn : true;
 }

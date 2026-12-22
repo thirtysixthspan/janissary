@@ -28,4 +28,16 @@ describe('reportProviderDisabled', () => {
       'Web provider "tavily" disabled: provider failed: boom.',
     );
   });
+
+  it('posts the notice with the given subject', () => {
+    const report = reportProviderDisabled(managers, 'janus', 'TTS');
+    report('elevenlabs', 'provider failed: boom');
+    expect(mocks.notify).toHaveBeenCalledOnce();
+    expect(mocks.notify).toHaveBeenCalledWith(
+      managers,
+      'plugin-failure',
+      'janus',
+      'TTS provider "elevenlabs" disabled: provider failed: boom.',
+    );
+  });
 });

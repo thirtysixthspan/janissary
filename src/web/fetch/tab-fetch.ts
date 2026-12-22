@@ -7,7 +7,7 @@ export async function fetchWebInTab(managers: Managers, label: string, input: st
   return runWebSubcommandInTab<WebFetchCommand>(managers, label, input, signal, {
     parse: parseWebFetch,
     remoteOperation: 'web-fetch',
-    remote: (port, parsed) => port.webFetch(parsed),
+    remote: (port, parsed) => port.pathFree().webFetch(parsed),
     core: webFetch,
   });
 }

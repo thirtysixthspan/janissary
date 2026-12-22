@@ -29,8 +29,9 @@ export function scrubEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 // Every credential this spawn is deliberately handed: each configured token whose row allows it,
 // under every variable that row names. Most rows name one; the gemini row names two, because
 // opencode detects its Google provider from one variable and loads the key from another. A row with
-// `spawn: false` is left out entirely — the search keys belong to the janissary process, which is
-// their only reader (see `src/project/tokens.ts`). `GH_TOKEN` is the one deliberate exception to "a
+// `spawn: false` is left out entirely — the janissary-process-only keys (the two web keys and the
+// ElevenLabs key) belong to the janissary process, which is their only reader (see
+// `src/project/tokens.ts`). `GH_TOKEN` is the one deliberate exception to "a
 // scrubbed env var never comes back" — it isn't the ambient value `scrubEnv` just stripped, it's a
 // fresh one chosen for this spawn. The LLM provider keys are not on `ENV_SCRUB_PATTERNS` at all (the
 // scrub deliberately exempts them, see paths.ts), so an ambient value survives and a configured
@@ -61,10 +62,11 @@ function tokenVariables(tokens: ProjectTokens, include: (name: ProjectTokenName)
 }
 
 // The credentials an ACP agent outside any workspace is handed: every harness token a spawned process
-// reads, none of GitHub's, and never the search keys. Such an agent is unconfined and has no private
-// `gh` config directory to redirect to, so a `GH_TOKEN` would only replace the user's own `gh` login
-// for a process that never asked for one; the search keys are read by the janissary process, which
-// runs the search itself, so a spawned agent has no use for them either.
+// reads, none of GitHub's, and never the janissary-process-only keys (the two web keys and the
+// ElevenLabs key). Such an agent is unconfined and has no private `gh` config directory to redirect
+// to, so a `GH_TOKEN` would only replace the user's own `gh` login for a process that never asked for
+// one; the janissary-process-only keys are read by the janissary process, which runs the search or
+// the synthesis itself, so a spawned agent has no use for them either.
 export function agentCredentialEnv(tokens: ProjectTokens): Record<string, string> {
   return tokenVariables(tokens, (name) => name !== 'github');
 }

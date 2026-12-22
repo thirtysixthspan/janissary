@@ -4,6 +4,7 @@
 
 ## ready
 
+* roles (2/10) — stale tell-role grant count and command list after `tts text` and `tts file` joined the native vocabulary: both pages say the built-in tell role grants thirty-four of the thirty-six native commands, but it now grants thirty-six of thirty-eight, still leaving out `tab` and `memory export`, and neither page's list of what tell starts with mentions speaking text or a text file into an audio file with `tts text` and `tts file`. Fix the count and add the two commands to tell's list in `documentation/user-documentation/tab-types/roles.md` and `documentation/user-documentation/advanced-agents/acp-agent.md`, matching the wording of `help/roles.md` and `product/specs/roles.md`, evidenced by `NATIVE_ACP_COMMANDS` in `src/plugins/roles/shared.ts`, the tell defaults in `src/plugins/roles/default-roles.ts`, and `help/tell.md`.
 
 ## development
 

@@ -992,7 +992,7 @@ describe('RemoteFileSystemPort.webSearch', () => {
   it('sends exactly the five command fields and resolves to the reply text', async () => {
     const h = harness();
     const args = { ...command, extra: 'ignored' };
-    const pending = h.port.webSearch(args);
+    const pending = h.port.pathFree().webSearch(args);
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     const request = lastRequest(h.sent);
     expect(request).toMatchObject({ operation: 'web-search', args: command });
@@ -1004,7 +1004,7 @@ describe('RemoteFileSystemPort.webSearch', () => {
 
   it('rejects in-flight work when the channel closes', async () => {
     const h = harness();
-    const pending = h.port.webSearch(command);
+    const pending = h.port.pathFree().webSearch(command);
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     h.listener()?.onClose?.();
     await expect(pending).rejects.toThrow(new Error(ENDED_REASON));
@@ -1015,7 +1015,7 @@ describe('RemoteFileSystemPort.webSearch', () => {
     await vi.waitFor(() => expect(h.sent).toHaveLength(1));
     h.port.dispose();
 
-    await expect(h.port.webSearch(command)).rejects.toThrow(new Error(CLOSED_REASON));
+    await expect(h.port.pathFree().webSearch(command)).rejects.toThrow(new Error(CLOSED_REASON));
     expect(hasRequest(h.sent)).toBe(false);
   });
 });
@@ -1030,7 +1030,7 @@ describe('RemoteFileSystemPort.webFetch', () => {
   it('sends exactly the six fields and resolves to the reply text', async () => {
     const h = harness();
     const args = { ...command, extra: 'ignored' };
-    const pending = h.port.webFetch(args);
+    const pending = h.port.pathFree().webFetch(args);
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     const request = lastRequest(h.sent);
     expect(request).toMatchObject({ operation: 'web-fetch', args: command });
@@ -1042,7 +1042,7 @@ describe('RemoteFileSystemPort.webFetch', () => {
 
   it('rejects in-flight work when the channel closes', async () => {
     const h = harness();
-    const pending = h.port.webFetch(command);
+    const pending = h.port.pathFree().webFetch(command);
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     h.listener()?.onClose?.();
     await expect(pending).rejects.toThrow(new Error(ENDED_REASON));
@@ -1053,7 +1053,7 @@ describe('RemoteFileSystemPort.webFetch', () => {
     await vi.waitFor(() => expect(h.sent).toHaveLength(1));
     h.port.dispose();
 
-    await expect(h.port.webFetch(command)).rejects.toThrow(new Error(CLOSED_REASON));
+    await expect(h.port.pathFree().webFetch(command)).rejects.toThrow(new Error(CLOSED_REASON));
     expect(hasRequest(h.sent)).toBe(false);
   });
 
@@ -1061,7 +1061,7 @@ describe('RemoteFileSystemPort.webFetch', () => {
     vi.useFakeTimers();
     try {
       const h = harness();
-      const pending = h.port.webFetch(command);
+      const pending = h.port.pathFree().webFetch(command);
       let settled = false;
       const observe = (async () => {
         try {
@@ -1086,11 +1086,68 @@ describe('RemoteFileSystemPort.webFetch', () => {
 
   it('rejects a far-side error reply with its message unchanged', async () => {
     const h = harness();
-    const pending = h.port.webFetch(command);
+    const pending = h.port.pathFree().webFetch(command);
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     const assertion = expect(pending).rejects.toThrow(new Error('Web fetch: boom.'));
     h.reply(undefined, 'Web fetch: boom.');
     await assertion;
+  });
+});
+
+describe('RemoteFileSystemPort.pathFree().speak', () => {
+  const hasRequest = (sent: ClientFrame[]) => sent.some((frame) => frame.type === 'filesystem-request');
+  const lastRequest = (sent: ClientFrame[]) => sent.findLast((frame) => frame.type === 'filesystem-request');
+  const command = {
+    kind: 'file', path: 'notes/a.txt', provider: 'elevenlabs', model: 'eleven_multilingual_v2',
+    voice: { name: 'George' }, format: 'mp3', output: 'clips/a.mp3', play: false,
+  } as const;
+
+  it('sends exactly the command fields with play false and resolves to the reply', async () => {
+    const h = harness();
+    const pending = h.port.pathFree().speak({ ...command, play: true, extra: 'ignored' } as typeof command & { play: boolean });
+    await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
+    const request = lastRequest(h.sent);
+    expect(request).toMatchObject({ operation: 'tts', args: command });
+    expect(request?.type === 'filesystem-request' && Object.keys(request.args).toSorted((a, b) => a.localeCompare(b)))
+      .toEqual(['format', 'kind', 'model', 'output', 'path', 'play', 'provider', 'voice']);
+    h.reply({ text: 'Wrote /remote/ws/clips/a.mp3 (1.42 s).', ok: true });
+    await expect(pending).resolves.toEqual({ text: 'Wrote /remote/ws/clips/a.mp3 (1.42 s).', ok: true });
+  });
+
+  it('sends only the fields a minimal text command carries', async () => {
+    const h = harness();
+    const pending = h.port.pathFree().speak({ kind: 'text', text: 'Hello', provider: 'auto', play: false });
+    await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
+    const request = lastRequest(h.sent);
+    expect(request?.type === 'filesystem-request' && request.args)
+      .toEqual({ kind: 'text', text: 'Hello', provider: 'auto', play: false });
+    h.reply({ text: 'TTS failed (elevenlabs): not configured.', ok: false });
+    await expect(pending).resolves.toEqual({ text: 'TTS failed (elevenlabs): not configured.', ok: false });
+  });
+
+  it('rejects with the text of an error reply', async () => {
+    const h = harness();
+    const pending = h.port.pathFree().speak(command);
+    await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
+    h.reply(undefined, 'EACCES: permission denied');
+    await expect(pending).rejects.toThrow(new Error('EACCES: permission denied'));
+  });
+
+  it('rejects in-flight work when the channel closes', async () => {
+    const h = harness();
+    const pending = h.port.pathFree().speak(command);
+    await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
+    h.listener()?.onClose?.();
+    await expect(pending).rejects.toThrow(new Error(ENDED_REASON));
+  });
+
+  it('reports a request made after disposal without ever sending it', async () => {
+    const h = harness();
+    await vi.waitFor(() => expect(h.sent).toHaveLength(1));
+    h.port.dispose();
+
+    await expect(h.port.pathFree().speak(command)).rejects.toThrow(new Error(CLOSED_REASON));
+    expect(hasRequest(h.sent)).toBe(false);
   });
 });
 

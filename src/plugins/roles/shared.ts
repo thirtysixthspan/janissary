@@ -26,6 +26,8 @@ export const NATIVE_ACP_COMMANDS = [
   'file tail',
   'web search',
   'web fetch',
+  'tts text',
+  'tts file',
   'roles list',
   'subagent',
   'tab',

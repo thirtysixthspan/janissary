@@ -16,6 +16,7 @@ import { grepWorkspace } from '../file-grep/grep.js';
 import { OUTSIDE_ROOT_REASON } from '../file-navigator/file-operation-result.js';
 import { webSearch } from '../web/search/search.js';
 import { webFetch } from '../web/fetch/fetch.js';
+import { runTts } from '../tts/run.js';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof fileSystemPromises>();
@@ -30,6 +31,8 @@ vi.mock('../file-grep/grep.js', async (importOriginal) => {
 vi.mock('../web/search/search.js', () => ({ webSearch: vi.fn() }));
 
 vi.mock('../web/fetch/fetch.js', () => ({ webFetch: vi.fn() }));
+
+vi.mock('../tts/run.js', () => ({ runTts: vi.fn() }));
 
 type Request = Extract<ClientFrame, { type: 'filesystem-request' }>;
 
@@ -919,6 +922,57 @@ describe('RemoteFileNavigators', () => {
       const reply = await replyOn(holder, 'files2', 'web-search', command);
 
       expect(reply).toMatchObject({ error: 'the web is closed' });
+      expect(reply).not.toHaveProperty('result');
+      holder.dispose();
+    });
+  });
+
+  describe('a tts request', () => {
+    const command = { kind: 'text', text: 'Hello from the remote', provider: 'auto', play: false } as const;
+
+    beforeEach(() => {
+      vi.mocked(runTts).mockReset();
+    });
+
+    it('runs the render in the session root with the tokens it was given and answers its line', async () => {
+      const base = mkdtempSync(path.join(tmpdir(), 'janus-remote-files-base-'));
+      outsideRoots.push(base);
+      const entry = path.join(base, 'entry-clone');
+      const child = path.join(base, 'run-clone');
+      mkdirSync(entry);
+      mkdirSync(child);
+      const line = `Wrote ${path.join(child, '.janissary', 'tts', 'tts-20261221-143005.wav')} (1.42 s).`;
+      vi.mocked(runTts).mockResolvedValue({ kind: 'ok', text: line, path: path.join(child, '.janissary', 'tts', 'tts-20261221-143005.wav') });
+      const tokens = { elevenlabs: 'xi-key' };
+      const holder = new RemoteFileNavigators((frame) => { frames.push(frame); }, entry, undefined, tokens, base);
+      holder.open('child-files', child);
+
+      const reply = await replyOn(holder, 'child-files', 'tts', command);
+
+      expect(reply).toEqual({
+        type: 'filesystem-reply', session: 'child-files', request: expect.any(String),
+        result: { text: line, ok: true },
+      });
+      expect(runTts).toHaveBeenCalledOnce();
+      expect(runTts).toHaveBeenCalledWith(child, command, { tokens, fetch: globalThis.fetch });
+      holder.dispose();
+    });
+
+    it('answers a failure line with ok false', async () => {
+      vi.mocked(runTts).mockResolvedValue({ kind: 'failure', text: 'Outside the workspace: ../a.txt.' });
+
+      expect(await request('tts', { kind: 'file', path: '../a.txt', provider: 'auto', play: false }))
+        .toMatchObject({ result: { text: 'Outside the workspace: ../a.txt.', ok: false } });
+      expect(runTts).toHaveBeenCalledWith(root, { kind: 'file', path: '../a.txt', provider: 'auto', play: false }, { tokens: {}, fetch: globalThis.fetch });
+    });
+
+    it('answers a rejected render as an error reply', async () => {
+      vi.mocked(runTts).mockRejectedValue(new Error('EACCES: permission denied, mkdir'));
+      const holder = overPort({});
+
+      const reply = await replyOn(holder, 'files2', 'tts', command);
+
+      expect(reply).toMatchObject({ error: 'EACCES: permission denied, mkdir' });
       expect(reply).not.toHaveProperty('result');
       holder.dispose();
     });

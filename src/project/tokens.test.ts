@@ -8,6 +8,7 @@ const GITHUB_FILE = 'github-token';
 const GEMINI_FILE = 'gemini-token';
 const TAVILY_FILE = 'tavily-token';
 const TINYFISH_FILE = 'tinyfish-token';
+const ELEVENLABS_FILE = 'elevenlabs-token';
 
 function project(): string {
   const dir = mkdtempSync(path.join(tmpdir(), 'project-tokens-'));
@@ -124,6 +125,18 @@ describe('loadProjectTokens with a home directory', () => {
     expect(loadProjectTokens(dir, homeDir)).toEqual({ tavily: 'tvly_home', tinyfish: 'tinyfish_home' });
   });
 
+  // The `tts` key follows the same per-file rule, whitespace fallback included.
+  it('resolves the ElevenLabs key across both places, falling back on a whitespace project file', () => {
+    const dir = project();
+    const homeDir = home();
+    write(dir, ELEVENLABS_FILE, 'el_project\n');
+    write(homeDir, ELEVENLABS_FILE, 'el_home\n');
+    expect(loadProjectTokens(dir, homeDir)).toEqual({ elevenlabs: 'el_project' });
+
+    write(dir, ELEVENLABS_FILE, '  \n');
+    expect(loadProjectTokens(dir, homeDir)).toEqual({ elevenlabs: 'el_home' });
+  });
+
   // The cache must be replaced by what the second project resolves to, and a home credential is
   // resolved the same way a project one is — not carried over from the load before it.
   it('replaces a cached home credential when the next project overrides it', () => {
@@ -152,11 +165,11 @@ describe('PROJECT_TOKENS', () => {
     expect(new Set(variables).size).toBe(variables.length);
   });
 
-  // The two web command keys are the only credentials no spawned process reads: `web search` and
-  // `web fetch` run in the janissary process. A row that lost its opt-out would put the key back in
-  // every workspaced environment.
-  it('marks exactly the two search rows as not handed to a spawn', () => {
+  // The two web command keys and the ElevenLabs key are the only credentials no spawned process
+  // reads: `web search`, `web fetch`, and `tts` run in the janissary process. A row that lost its
+  // opt-out would put the key back in every workspaced environment.
+  it('marks exactly the three Janissary-process-only rows as not handed to a spawn', () => {
     const serverOnly = PROJECT_TOKENS.filter((row) => !isSpawnedCredential(row)).map(({ name }) => name);
-    expect(serverOnly).toEqual(['tavily', 'tinyfish']);
+    expect(serverOnly).toEqual(['tavily', 'tinyfish', 'elevenlabs']);
   });
 });

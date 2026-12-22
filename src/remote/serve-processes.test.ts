@@ -34,9 +34,9 @@ const farSide = vi.hoisted(() => ({
 }));
 vi.mock('./serve-mcp.js', () => ({
   FarSideMcp: class {
-    constructor(send: unknown, id: unknown, disconnectedAt: unknown, tokens: unknown) {
+    constructor(send: unknown, id: unknown, workspaceDir: unknown, disconnectedAt: unknown, tokens: unknown) {
       farSide.created();
-      farSide.constructedWith(send, id, disconnectedAt, tokens);
+      farSide.constructedWith(send, id, workspaceDir, disconnectedAt, tokens);
       farSide.instances.push({ revoke: this.revoke, revokeAll: this.revokeAll, restoreScope: this.restoreScope, dispose: this.dispose });
     }
     launch = farSide.launch;
@@ -1016,7 +1016,7 @@ describe('RemoteProcesses offline spawn and endpoint tokens', () => {
     const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude', CREDENTIALS);
     processes.spawn(frame({ mcp: true }));
 
-    expect(farSide.constructedWith).toHaveBeenCalledWith(expect.any(Function), 'r1', undefined, CREDENTIALS);
+    expect(farSide.constructedWith).toHaveBeenCalledWith(expect.any(Function), 'r1', '/remote/workspace', undefined, CREDENTIALS);
   });
 });
 

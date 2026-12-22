@@ -21,10 +21,10 @@ describe('agentCredentialEnv', () => {
     });
   });
 
-  // The search runs in the janissary process, so an agent outside a workspace has no use for either
-  // key even when both token files are configured.
-  it('leaves the two search keys out even when they are configured', () => {
-    expect(agentCredentialEnv({ tavily: 't', tinyfish: 'tf' })).toEqual({});
+  // The search and the synthesis run in the janissary process, so an agent outside a workspace has
+  // no use for any of these keys even when every token file is configured.
+  it('leaves the Janissary-process-only keys out even when they are configured', () => {
+    expect(agentCredentialEnv({ tavily: 't', tinyfish: 'tf', elevenlabs: 'el' })).toEqual({});
   });
 
   it('leaves the GitHub token and its config redirect out', () => {
@@ -43,9 +43,10 @@ describe('agentCredentialEnv', () => {
 describe('workspace credentials', () => {
   const workspaceDir = path.join(process.cwd(), 'temp', 'workspace credentials');
 
-  it('hands a workspaced spawn every spawned credential but neither search key', () => {
+  it('hands a workspaced spawn every spawned credential but no Janissary-process-only key', () => {
     const env = workspaceEnv(`${workspaceDir}.tmp`, {
       github: 'gh', claude: 'c', opencode: 'o', kilo: 'k', gemini: 'g', tavily: 't', tinyfish: 'tf',
+      elevenlabs: 'el',
     });
 
     expect(env.GH_TOKEN).toBe('gh');
@@ -56,6 +57,7 @@ describe('workspace credentials', () => {
     expect(env.GOOGLE_GENERATIVE_AI_API_KEY).toBe('g');
     expect(env).not.toHaveProperty('TAVILY_API_KEY');
     expect(env).not.toHaveProperty('TINYFISH_API_KEY');
+    expect(env).not.toHaveProperty('ELEVENLABS_API_KEY');
   });
 
   it('adds no search key from a configured token on the pass-through path', () => {
@@ -69,9 +71,12 @@ describe('workspace credentials', () => {
 
   // The pass-through path scrubs nothing else, so this is the one place a credential only the
   // janissary process reads has to be removed by hand.
-  it('drops an ambient search key from a pass-through spawn and keeps the rest of the environment', () => {
+  it('drops an ambient Janissary-process-only key from a pass-through spawn and keeps the rest of the environment', () => {
     const env = withWorkspaceCredentials(
-      { PATH: '/usr/bin', TAVILY_API_KEY: 'ambient', TINYFISH_API_KEY: 'ambient', NPM_TOKEN: 'keep' },
+      {
+        PATH: '/usr/bin', TAVILY_API_KEY: 'ambient', TINYFISH_API_KEY: 'ambient',
+        ELEVENLABS_API_KEY: 'ambient', NPM_TOKEN: 'keep',
+      },
       { workspaceDir, tokens: { opencode: 'o' } },
     );
 
@@ -80,6 +85,7 @@ describe('workspace credentials', () => {
     expect(env.PATH).toBe('/usr/bin');
     expect(env).not.toHaveProperty('TAVILY_API_KEY');
     expect(env).not.toHaveProperty('TINYFISH_API_KEY');
+    expect(env).not.toHaveProperty('ELEVENLABS_API_KEY');
   });
 });
 

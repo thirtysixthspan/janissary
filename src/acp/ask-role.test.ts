@@ -43,7 +43,7 @@ const TELL_COMMANDS = [
   'browser goto', 'browser content', 'browser eval', 'question ask', 'question approve', 'question choose', 'question pick', 'question batch', 'file read',
   'file glob', 'file grep', 'file write', 'file edit', 'file patch',
   'file list', 'file stat', 'file exists', 'file head', 'file tail',
-  'web search', 'web fetch', 'roles list', 'subagent',
+  'web search', 'web fetch', 'tts text', 'tts file', 'roles list', 'subagent',
   'memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list', 'notify',
 ];
 
@@ -104,7 +104,7 @@ describe('readRoleSettings', () => {
     });
     const tell = readRoleSettings(root, 'tell', home);
     expect(tell.commands).toEqual(TELL_COMMANDS);
-    expect(tell.commands).toHaveLength(34);
+    expect(tell.commands).toHaveLength(36);
     expect(tell.commands).toEqual(expect.arrayContaining([
       'file glob', 'file grep', 'file write', 'file edit', 'file patch', 'web search', 'web fetch', 'subagent',
       'notify',

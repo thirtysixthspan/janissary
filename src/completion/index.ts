@@ -19,6 +19,7 @@ import { completeRunscriptCommand } from './runscript-commands.js';
 import { completeFilesCommand, type FilesCompletions } from './files.js';
 import { completeFileReadCommand } from './file-read.js';
 import { completeWebCommand } from './web.js';
+import { completeTtsCommand } from './tts.js';
 import { completeSavedHost, isSavedHostSlot } from './hosts.js';
 import { listHelpPages } from '../help-pages.js';
 import path from 'node:path';
@@ -49,6 +50,11 @@ const HELP_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '
  *   completes the flags not yet used after the query and the values of `--depth` and `--provider`;
  *   for `web fetch`, the flags not yet used after the URL and the values of `--format` and
  *   `--provider`. The query, the URL, and numeric values get no candidates and no path fallback.
+ * - For `tts`, completes the `text` and `file` subcommands the policy allows, the flags not yet used
+ *   after the text or path (a used voice flag hides the other), the values of `--provider` and
+ *   `--format`, and the `tts file` path and `--output` value against `fileReadRoot`; with no root (a
+ *   remote tab) it offers no paths. The text and the `--model`, `--voice-id`, and `--voice-name`
+ *   values get no candidates and no path fallback.
  * - At a saved-host argument (`ssh`, `hosts remove`, or the token after `on` in `shell`, `harness`
  *   and `agent`), offers names from `hostNames` before falling back to filesystem paths. The provider
  *   is consulted only in one of those slots, so unrelated completions do no catalog I/O.
@@ -95,6 +101,7 @@ export function completeCommandLine(
     completeLayoutCommand(cursor) ??
     completeFileReadCommand(cursor, fileReadRoot, policy) ??
     completeWebCommand(cursor, policy) ??
+    completeTtsCommand(cursor, fileReadRoot, policy) ??
     (modelsFor ? completeHarnessModel(cursor, modelsFor) : null);
   return result
     ?? (hostNames !== undefined && isSavedHostSlot(cursor) ? completeSavedHost(cursor, hostNames()) : null)

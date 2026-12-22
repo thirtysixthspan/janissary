@@ -17,11 +17,14 @@ export type SubagentAttemptHostOptions = Readonly<{
 
 export function createSubagentAttemptHost(options: SubagentAttemptHostOptions): AcpToolHost {
   const { run, invocation, managers, executionDir, active } = options;
-  const webOptions = { reportDisabled: reportProviderDisabled(managers, run.caller.label) };
+  const workspaceOptions = {
+    reportDisabled: reportProviderDisabled(managers, run.caller.label),
+    reportTtsDisabled: reportProviderDisabled(managers, run.caller.label, 'TTS'),
+  };
   return {
     runWorkspace: (command) => {
       if (!active()) throw new Error('Subagent attempt ended.');
-      return runWorkspaceCommandIn(executionDir, command, run.abortController.signal, webOptions);
+      return runWorkspaceCommandIn(executionDir, command, run.abortController.signal, workspaceOptions);
     },
     runCaller: async (command) => {
       if (!active()) throw new Error('Subagent attempt ended.');

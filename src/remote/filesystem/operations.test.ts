@@ -19,7 +19,7 @@ import {
 // the table is still caught here. Adding one to the protocol means adding it in both places.
 const ALL_OPERATIONS: RemoteFilesystemOperation[] = [
   'read-directory', 'stat', 'watch', 'unwatch', 'git', 'git-pull', 'git-commit', 'search',
-  'search-text', 'read-file', 'read-lines', 'glob-paths', 'grep-files', 'web-search', 'web-fetch', 'write-file', 'edit-file', 'apply-patch', 'move', 'move-many', 'delete', 'delete-many', 'rename', 'paste',
+  'search-text', 'read-file', 'read-lines', 'glob-paths', 'grep-files', 'web-search', 'web-fetch', 'write-file', 'edit-file', 'apply-patch', 'tts', 'move', 'move-many', 'delete', 'delete-many', 'rename', 'paste',
   'create-file', 'create-directory', 'replay', 'change-set',
   'list-directory', 'stat-path', 'path-exists', 'head-lines', 'tail-lines',
 ];
@@ -70,6 +70,11 @@ const PATH_CASES: PathCase[] = [
   ['write-file', { path: 'a.txt', content: '', editor: { authorizedRoot: '/source/ws', sourceId: 'source-id' } }, ['a.txt']],
   ['edit-file', { path: 'a.txt', oldString: 'b2xk', newString: '', replaceAll: false }, ['a.txt']],
   ['apply-patch', { patchText: Buffer.from('*** Add File: a.md\n+hi\n*** End Patch').toString('base64') }, []],
+  ['tts', { kind: 'text', text: 'Hello', provider: 'auto', play: false }, []],
+  ['tts', {
+    kind: 'file', path: '../a.txt', provider: 'elevenlabs', model: 'eleven_multilingual_v2',
+    voice: { id: 'JBFqnCBsd6RMkjVDRZzb' }, format: 'mp3', output: 'clips/a.mp3', play: false,
+  }, []],
   ['move', { from: 'a.txt', to: 'dest' }, ['a.txt', 'dest']],
   ['move', { from: 'a.txt', to: 'dest', overwrite: true }, ['a.txt', 'dest']],
   ['move-many', { sources: ['a.txt', 'b.txt'], destination: 'dest' }, ['a.txt', 'b.txt', 'dest']],
@@ -198,6 +203,8 @@ const INVALID_CASES: [RemoteFilesystemOperation, Record<string, unknown>][] = [
   ['apply-patch', { patchText: Buffer.from('*** Add File: a.md\n+hi').toString('base64'), extra: true }],
   ['apply-patch', { patchText: '!!' }],
   ['apply-patch', { patchText: Buffer.from([0xff]).toString('base64') }],
+  ['tts', { kind: 'text', text: 'Hello', provider: 'auto', play: true }],
+  ['tts', { kind: 'text', text: 'Hello', provider: 'auto', voice: { id: 'a', name: 'b' }, play: false }],
   ['move', { from: 'a.txt' }],
   ['move', { from: 'a.txt', to: 'dest', overwrite: 'yes' }],
   ['move-many', { sources: ['a.txt'], destination: 'dest', policy: 'nonsense' }],
@@ -238,6 +245,7 @@ const VALID_RESULTS: { [K in RemoteFilesystemOperation]: RemoteFilesystemOperati
   'write-file': { ok: false, reason: 'denied' },
   'edit-file': { ok: true, value: { replacements: 2 } },
   'apply-patch': { text: 'Patched 1 file:\nA a.md' },
+  tts: { text: 'Wrote /ws/.janissary/tts/a.wav (1.00 s).', ok: true },
   move: { ok: true, value: { from: 'a.txt', to: 'dest/a.txt' } },
   'move-many': { total: 1, failedPaths: [], moved: [{ from: 'a.txt', to: 'dest/a.txt' }], mutated: true },
   delete: { ok: false, reason: 'denied' },
@@ -469,6 +477,14 @@ describe('FILESYSTEM_OPERATIONS', () => {
       .toEqual({ text: '1. [Vitest](https://vitest.dev)' });
     for (const bad of [{}, { text: 3 }, { text: '' }]) {
       expect(() => decodeFilesystemResult('web-search', bad)).toThrow('Invalid remote filesystem operation result.');
+    }
+  });
+
+  it('accepts a tts result only with non-empty text and a boolean ok', () => {
+    expect(decodeFilesystemResult('tts', { text: 'Outside the workspace: ../a.txt.', ok: false }))
+      .toEqual({ text: 'Outside the workspace: ../a.txt.', ok: false });
+    for (const bad of [{}, { text: '', ok: true }, { text: 'x' }]) {
+      expect(() => decodeFilesystemResult('tts', bad)).toThrow('Invalid remote filesystem operation result.');
     }
   });
 

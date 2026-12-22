@@ -299,3 +299,48 @@ describe('web rows', () => {
     expect(disabledApplicationCommand('web fetch https://x', settings)?.name).toBe('web fetch');
   });
 });
+
+describe('tts rows', () => {
+  it('refuses a typed tts text through its disabled native row and leaves tts file running', () => {
+    const settings = current({ 'tts text': { enabled: false } });
+    expect(disabledApplicationCommand('tts text hi', settings)?.name).toBe('tts text');
+    expect(disabledApplicationCommand('tts file a.txt', settings)).toBeUndefined();
+    expect(disabledApplicationCommand('tts', settings)).toBeUndefined();
+  });
+
+  it('refuses a typed tts file through its disabled native row and leaves tts text running', () => {
+    const settings = current({ 'tts file': { enabled: false } });
+    expect(disabledApplicationCommand('tts file a.txt', settings)?.name).toBe('tts file');
+    expect(disabledApplicationCommand('tts text hi', settings)).toBeUndefined();
+    expect(disabledApplicationCommand('tts', settings)).toBeUndefined();
+  });
+
+  it('refuses every typed tts line when the tts parent is disabled, naming the child for a child form', () => {
+    const settings = current({ tts: { enabled: false } });
+    expect(effectiveCommandSetting(settings, 'tts text').effectiveEnabled).toBe(false);
+    expect(effectiveCommandSetting(settings, 'tts file').effectiveEnabled).toBe(false);
+    expect(disabledApplicationCommand('tts text hi', settings)?.name).toBe('tts text');
+    expect(disabledApplicationCommand('tts file a.txt', settings)?.name).toBe('tts file');
+    expect(disabledApplicationCommand('tts', settings)?.name).toBe('tts');
+    expect(disabledApplicationCommand('tts speak x', settings)?.name).toBe('tts');
+  });
+});
+
+describe('tts row', () => {
+  it('refuses every typed tts line when the tts row is disabled', () => {
+    const settings = current({ tts: { enabled: false } });
+    expect(disabledApplicationCommand('tts', settings)?.name).toBe('tts');
+    expect(disabledApplicationCommand('tts text hi', settings)).toBeDefined();
+    expect(disabledApplicationCommand('tts file a.txt', settings)).toBeDefined();
+    expect(disabledApplicationCommand('TTS TEXT hi', settings)).toBeDefined();
+  });
+
+  it('allows a typed tts line with its default setting', () => {
+    expect(disabledApplicationCommand('tts text hi', current({}))).toBeUndefined();
+  });
+
+  it('keeps the tts and web rows apart', () => {
+    expect(disabledApplicationCommand('web search x', current({ tts: { enabled: false } }))).toBeUndefined();
+    expect(disabledApplicationCommand('tts text hi', current({ web: { enabled: false } }))).toBeUndefined();
+  });
+});

@@ -11,18 +11,18 @@ export type AttemptFailure =
 
 export type AttemptGuards = {
   disable: (
-    manifest: WebSearchProviderManifest,
+    manifest: Pick<WebSearchProviderManifest, 'id'>,
     reason: string,
     reportDisabled?: ReportDisabled,
   ) => AttemptFailure;
   classifyActivationFailure: (
-    manifest: WebSearchProviderManifest,
+    manifest: Pick<WebSearchProviderManifest, 'id'>,
     error: unknown,
     capability: WebSearchCapability,
     reportDisabled?: ReportDisabled,
   ) => AttemptFailure;
   classifyCallFailure: (
-    manifest: WebSearchProviderManifest,
+    manifest: Pick<WebSearchProviderManifest, 'id'>,
     error: unknown,
     capability: WebSearchCapability,
     reportDisabled?: ReportDisabled,
@@ -31,7 +31,7 @@ export type AttemptGuards = {
 
 export function createAttemptGuards(disabled: Map<string, string>): AttemptGuards {
   function disable(
-    manifest: WebSearchProviderManifest,
+    manifest: Pick<WebSearchProviderManifest, 'id'>,
     reason: string,
     reportDisabled?: ReportDisabled,
   ): AttemptFailure {
@@ -43,7 +43,7 @@ export function createAttemptGuards(disabled: Map<string, string>): AttemptGuard
   }
 
   function classifyActivationFailure(
-    manifest: WebSearchProviderManifest,
+    manifest: Pick<WebSearchProviderManifest, 'id'>,
     error: unknown,
     capability: WebSearchCapability,
     reportDisabled?: ReportDisabled,
@@ -53,7 +53,7 @@ export function createAttemptGuards(disabled: Map<string, string>): AttemptGuard
   }
 
   function classifyCallFailure(
-    manifest: WebSearchProviderManifest,
+    manifest: Pick<WebSearchProviderManifest, 'id'>,
     error: unknown,
     capability: WebSearchCapability,
     reportDisabled?: ReportDisabled,

@@ -5,6 +5,8 @@ import { createToolDispatch } from './dispatch.js';
 import { EDIT_TOOL, type EditArgs } from './file-tools.js';
 import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
 import { MEMORY_TOOL, QUESTION_TOOL, unknownToolError, type TypedToolExecutor } from './tools.js';
+import { TTS_TEXT_REQUIRED, TTS_TOOL } from './tts-tool.js';
+import type { TtsCommand } from '../tts/command.js';
 import { WEB_TOOL, type WebRequest } from './web-tool.js';
 import { WEB_SEARCH_USAGE } from '../web/search/command.js';
 
@@ -145,6 +147,28 @@ describe('createToolDispatch', () => {
     expect(web).toHaveBeenCalledWith(WEB_TOOL, {
       action: 'search', query: 'IANA example domains', numResults: 10, maxChars: 10_000, depth: 'basic', provider: 'auto',
     }, signal, undefined);
+  });
+
+  it('passes a raw tts call to the fifth handler in its validated shape with the caller identity', async () => {
+    const tts = vi.fn<TypedToolExecutor<TtsCommand>>(async () => ({ text: 'Wrote clip.wav (0.72 s).', isError: false }));
+
+    const result = await createToolDispatch(
+      vi.fn<TypedToolExecutor<QuestionArgs>>(), undefined, undefined, undefined, tts,
+    )(TTS_TOOL, { action: 'text', text: 'Hello' }, signal, identity);
+
+    expect(result).toEqual({ text: 'Wrote clip.wav (0.72 s).', isError: false });
+    expect(tts).toHaveBeenCalledWith(TTS_TOOL, { kind: 'text', text: 'Hello', provider: 'auto', play: false }, signal, identity);
+  });
+
+  it('refuses a blank tts text without reaching the tts handler', async () => {
+    const tts = vi.fn<TypedToolExecutor<TtsCommand>>(async () => ({ text: 'unexpected', isError: false }));
+
+    const result = await createToolDispatch(
+      vi.fn<TypedToolExecutor<QuestionArgs>>(), undefined, undefined, undefined, tts,
+    )(TTS_TOOL, { action: 'text', text: ' '.repeat(3) }, signal, identity);
+
+    expect(result).toEqual({ text: TTS_TEXT_REQUIRED, isError: true });
+    expect(tts).not.toHaveBeenCalled();
   });
 
   it('refuses an invalid edit line without reaching the file handler', async () => {

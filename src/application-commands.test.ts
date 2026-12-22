@@ -54,6 +54,13 @@ describe('application command inventory', () => {
     });
     expect(resolveApplicationCommand('web fetch https://example.com')?.name).toBe('web fetch');
     expect(resolveApplicationCommand('WEB FETCH x')?.name).toBe('web fetch');
+    for (const name of ['tts text', 'tts file']) {
+      expect(rows.find((row) => row.name === name)).toEqual({
+        name, kind: 'native', aliases: [], forms: [name], parent: 'tts', nativeTool: 'tts',
+      });
+    }
+    expect(rows.find((row) => row.name === 'tts')).toMatchObject({ kind: 'builtin' });
+    expect(resolveApplicationCommand('TTS TEXT hi')?.name).toBe('tts text');
     expect(resolveApplicationCommand('file glob *.ts')?.name).toBe('file glob');
     expect(resolveApplicationCommand('file write {"path":"a.md"}')?.name).toBe('file write');
     expect(resolveApplicationCommand('file edit {')?.name).toBe('file edit');
@@ -126,6 +133,10 @@ describe('application command inventory', () => {
   it('falls back to the web command for words that only start with web fetch', () => {
     expect(resolveApplicationCommand('web fetcher x'))
       .toMatchObject({ name: 'web', kind: 'builtin', forms: ['web'] });
+  });
+
+  it('falls back to the tts command for words that only start with tts text', () => {
+    expect(resolveApplicationCommand('tts texts x')?.name).toBe('tts');
   });
 
   it('gives each built-in fixed subcommand form its own row linked to its parent', () => {

@@ -30,7 +30,7 @@ export function e2eServerMocks() {
   return mocks;
 }
 
-vi.mock('node:child_process', () => ({ spawn: mocks.spawn }));
+vi.mock('node:child_process', () => ({ spawn: mocks.spawn, execFile: vi.fn() }));
 vi.mock('./e2e-guard.js', () => ({ startE2EGuard: mocks.startE2EGuard }));
 vi.mock('../sandbox/index.js', () => ({ sandboxSpawn: mocks.sandboxSpawn }));
 vi.mock('./playwright-paths.js', () => ({

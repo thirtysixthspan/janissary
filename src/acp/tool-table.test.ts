@@ -27,6 +27,7 @@ import { SUBAGENT_PRIMER } from '../subagent/primer.js';
 import { TAB_PRIMER } from '../commands/tab-primer.js';
 import { NOTIFY_PRIMER } from '../notifications/primer.js';
 import { MEMORY_PRIMER, memoryPrimer } from '../memory/command.js';
+import { ttsPrimer } from './tool-primers.js';
 
 const setup = (grants: readonly string[] = NATIVE_ACP_COMMANDS) => ({ tools: createAcpToolTable(grants) });
 const block = (command: string): string => '```janissary\n' + command + '\n```';
@@ -44,6 +45,7 @@ describe('createAcpToolTable', () => {
       'question primer text',
       `${FILE_READ_PRIMER}\n\n${FILE_GLOB_PRIMER}\n\n${FILE_GREP_PRIMER}\n\n${FILE_MUTATION_PRIMER}\n\n${FILE_PATCH_PRIMER}\n\n${FILE_LIST_PRIMER}\n\n${FILE_STAT_PRIMER}\n\n${FILE_EXISTS_PRIMER}\n\n${FILE_HEAD_PRIMER}\n\n${FILE_TAIL_PRIMER}`,
       `${WEB_SEARCH_PRIMER}\n\n${WEB_FETCH_PRIMER}`,
+      ttsPrimer(NATIVE_ACP_COMMANDS),
       SUBAGENT_PRIMER,
       TAB_PRIMER,
       NOTIFY_PRIMER,
@@ -92,6 +94,29 @@ describe('createAcpToolTable', () => {
     expect(tools[0].primer).toBe(`${WEB_SEARCH_PRIMER}\n\n${WEB_FETCH_PRIMER}`);
   });
 
+  it('builds one workspace tts tool from a tts text grant', () => {
+    const tools = createAcpToolTable(['tts text']);
+    expect(tools).toHaveLength(1);
+    expect(tools[0].runsOn).toBe('workspace');
+    expect(tools[0].primer).toBe(ttsPrimer(['tts text']));
+  });
+
+  it('recognizes only lowercase tts text and tts file reply lines', () => {
+    const [tool] = createAcpToolTable(['tts text']);
+    expect(tool.isCommandLine('tts text hi')).toBe(true);
+    expect(tool.isCommandLine('tts file a.txt')).toBe(true);
+    for (const line of ['TTS text hi', 'Tts file a.txt', 'tts voices']) {
+      expect(tool.isCommandLine(line)).toBe(false);
+    }
+  });
+
+  it('extracts a tts block only when a tts command is granted', () => {
+    expect(toolExtractor(createAcpToolTable(['file read']))(block('tts text hi')))
+      .toEqual({ kind: 'mistake', commands: 1 });
+    expect(toolExtractor(createAcpToolTable(['tts text']))(block('tts text hi')))
+      .toMatchObject({ kind: 'batch', commands: [{ command: 'tts text hi' }] });
+  });
+
   it('omits the web tool and its primer unless a web command is granted', () => {
     const without = NATIVE_ACP_COMMANDS.filter((command) => command !== 'web search' && command !== 'web fetch');
     const tools = createAcpToolTable(without);
@@ -125,9 +150,9 @@ describe('createAcpToolTable', () => {
     expect(toolExtractor(tools)('browser goto x')).toEqual({ kind: 'absent' });
   });
 
-  it('runs the file and web entries on the workspace and the others on the caller side', () => {
+  it('runs the file, web, and tts entries on the workspace and the others on the caller side', () => {
     const { tools } = setup();
-    expect(tools.map((tool) => tool.runsOn)).toEqual(['caller', 'caller', 'workspace', 'workspace', 'caller', 'caller', 'caller', 'caller', 'caller']);
+    expect(tools.map((tool) => tool.runsOn)).toEqual(['caller', 'caller', 'workspace', 'workspace', 'workspace', 'caller', 'caller', 'caller', 'caller', 'caller']);
   });
 
   it('keeps the database entry last when it is included', () => {
@@ -244,6 +269,34 @@ describe('gateCommand', () => {
   it('allows a granted command whose row is enabled with agent access', () => {
     const rows = [{ name: 'browser goto', effectiveEnabled: true, effectiveAgentAccess: true }];
     expect(gateCommand(core({ rows }), gateTools, 'browser goto https://x')).toStrictEqual({ runsOn: 'caller' });
+  });
+
+  describe('tts rows', () => {
+    const ttsTools = createAcpToolTable(['tts text', 'tts file']);
+    const grants = ['tts text', 'tts file'];
+
+    it('refuses a disabled tts text row and still runs tts file on the workspace', () => {
+      const rows = [{ name: 'tts text', effectiveEnabled: false, effectiveAgentAccess: true }];
+      expect(gateCommand(core({ grants, rows }), ttsTools, 'tts text hi')).toStrictEqual({
+        refusal: 'Command is disabled: tts text.', refused: 'disabled',
+      });
+      expect(gateCommand(core({ grants, rows }), ttsTools, 'tts file a.txt')).toStrictEqual({ runsOn: 'workspace' });
+    });
+
+    it('refuses an agent-off tts file row', () => {
+      const rows = [{ name: 'tts file', effectiveEnabled: true, effectiveAgentAccess: false }];
+      expect(gateCommand(core({ grants, rows }), ttsTools, 'tts file a.txt')).toStrictEqual({
+        refusal: 'Command is disabled: tts file.', refused: 'disabled',
+      });
+      expect(gateCommand(core({ grants, rows }), ttsTools, 'tts text hi')).toStrictEqual({ runsOn: 'workspace' });
+    });
+
+    it('refuses tts text for a role that grants only tts file', () => {
+      const snapshot = core({ grants: ['tts file'], roleName: 'narrator' });
+      expect(gateCommand(snapshot, createAcpToolTable(['tts file']), 'tts text hi')).toStrictEqual({
+        refusal: 'Command not allowed for role "narrator": tts text.',
+      });
+    });
   });
 
   it('gates a granted tab command on the caller side', () => {

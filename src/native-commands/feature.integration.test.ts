@@ -17,6 +17,7 @@ import { commandNameCandidates, completionPolicy } from '../completion/command-p
 import { NATIVE_ACP_COMMANDS } from '../plugins/roles/shared.js';
 import { createAcpToolTable, gateCommand, toolExtractor, toolPrimer } from '../acp/tool-table.js';
 import type { AcpRunSnapshot } from '../acp/types.js';
+import { coreSnapshotRows } from '../acp/run-prompt.js';
 import { command as subagentCommand } from '../commands/subagent.js';
 import * as fileGrepCandidates from '../file-grep/candidates.js';
 import * as fileGrepScan from '../file-grep/scan.js';
@@ -290,6 +291,28 @@ describe('native command settings across the feature seams', () => {
       discover.mockRestore();
       scan.mockRestore();
     }
+  });
+});
+
+describe('tts native settings and the agent gate', () => {
+  it('refuses both agent tts subcommands by name when the parent tts row is disabled', async () => {
+    const { managers } = fixture();
+    await runCommandsTopicAction(managers, {
+      topic: 'commands', action: 'set', name: 'tts', setting: 'enabled', value: false,
+    });
+    const grants = ['tts text', 'tts file'];
+    const snapshot: AcpRunSnapshot = {
+      kind: 'core', role: 'tell', roleName: 'tell', grants,
+      rows: coreSnapshotRows(managers.nativeCommandSettings.current()), withoutTools: false,
+    };
+    const tools = createAcpToolTable(grants);
+
+    expect(gateCommand(snapshot, tools, 'tts text hi')).toStrictEqual({
+      refusal: 'Command is disabled: tts text.', refused: 'disabled',
+    });
+    expect(gateCommand(snapshot, tools, 'tts file a.txt')).toStrictEqual({
+      refusal: 'Command is disabled: tts file.', refused: 'disabled',
+    });
   });
 });
 

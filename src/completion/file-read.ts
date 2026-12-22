@@ -2,6 +2,7 @@ import type { CompletionCursor, CompletionResult } from './types.js';
 import { completeWord } from './helpers.js';
 import { completeFilePath } from './fs.js';
 import { unchanged } from './candidates.js';
+import { completePathArgument } from './arguments.js';
 import { completeFileGrepArgument } from './file-grep.js';
 import { ALL_ENABLED_POLICY, type CompletionPolicy } from './command-policy.js';
 
@@ -20,10 +21,6 @@ function completeGlobArgument(cursor: CompletionCursor, root: string | undefined
   }
   if (cursor.token.startsWith('--')) return completeWord(cursor, FILE_GLOB_FLAGS);
   return unchanged(cursor);
-}
-
-function completePathArgument(cursor: CompletionCursor, root: string | undefined): CompletionResult {
-  return root === undefined ? unchanged(cursor) : completeFilePath(cursor, root);
 }
 
 // Complete every `file` subcommand, including `file read <path> [--offset <line>] [--limit <lines>]`.

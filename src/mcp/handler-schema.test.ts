@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createToolDispatch } from './dispatch.js';
 import { createHandler } from './handler.js';
 import { rpc } from './http.test.fixture.js';
-import { MCP_INSTRUCTIONS, WEB_STARTUP_SENTENCE } from './instructions.js';
+import { MCP_INSTRUCTIONS, TTS_STARTUP_SENTENCE, WEB_STARTUP_SENTENCE } from './instructions.js';
 import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
 import type { ToolExecutor, TypedToolExecutor } from './tools.js';
 import type { WebRequest } from './web-tool.js';
@@ -162,9 +162,10 @@ describe('MCP server instructions', () => {
     expect(MCP_INSTRUCTIONS.indexOf(editSentence)).toBeLessThan(MCP_INSTRUCTIONS.indexOf(WEB_STARTUP_SENTENCE));
   });
 
-  it('introduces the web tool as the last startup sentence', () => {
+  it('introduces the tts tool as the last startup sentence, after the web sentence', () => {
+    expect(MCP_INSTRUCTIONS.endsWith(TTS_STARTUP_SENTENCE)).toBe(true);
     expect(MCP_INSTRUCTIONS).toContain(WEB_STARTUP_SENTENCE);
-    expect(MCP_INSTRUCTIONS.endsWith(WEB_STARTUP_SENTENCE)).toBe(true);
+    expect(MCP_INSTRUCTIONS.indexOf(WEB_STARTUP_SENTENCE)).toBeLessThan(MCP_INSTRUCTIONS.indexOf(TTS_STARTUP_SENTENCE));
   });
 
   it('names the catalog resource before the web sentence', async () => {
@@ -181,7 +182,7 @@ describe('MCP server instructions', () => {
     const instructions = (result as { instructions?: string }).instructions;
 
     expect(instructions?.split(catalogSentence)).toHaveLength(2);
-    expect(instructions?.endsWith(`${childSentence} ${catalogSentence} ${rolesSentence} ${WEB_STARTUP_SENTENCE}`)).toBe(true);
+    expect(instructions?.endsWith(`${childSentence} ${catalogSentence} ${rolesSentence} ${WEB_STARTUP_SENTENCE} ${TTS_STARTUP_SENTENCE}`)).toBe(true);
   });
 
   it('names the roles resources after the catalog sentence', async () => {
@@ -197,7 +198,7 @@ describe('MCP server instructions', () => {
     const instructions = (result as { instructions?: string }).instructions;
 
     expect(instructions?.split(rolesSentence)).toHaveLength(2);
-    expect(instructions?.endsWith(`${catalogSentence} ${rolesSentence} ${WEB_STARTUP_SENTENCE}`)).toBe(true);
+    expect(instructions?.endsWith(`${catalogSentence} ${rolesSentence} ${WEB_STARTUP_SENTENCE} ${TTS_STARTUP_SENTENCE}`)).toBe(true);
     expect(instructions?.indexOf(catalogSentence)).toBeLessThan(instructions?.indexOf(rolesSentence) ?? -1);
     expect(instructions?.indexOf(rolesSentence)).toBeLessThan(instructions?.indexOf(WEB_STARTUP_SENTENCE) ?? -1);
   });
@@ -289,6 +290,21 @@ describe('web tool through the real MCP input schema', () => {
     });
     expect(executor.mock.calls[0]?.[0]).toBe('web');
     expect(executor.mock.calls[0]?.[1]).toMatchObject({ action: 'search', query: 'IANA example domains' });
+  });
+});
+
+describe('tts tool through the real MCP input schema', () => {
+  it.each([
+    { label: 'a play field', args: { action: 'text', text: 'Hello', play: true } },
+    { label: 'an unknown field', args: { action: 'text', text: 'Hello', bogus: 1 } },
+  ])('refuses $label with the SDK validation text without calling the executor', async ({ args }) => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+
+    const result = await callTool(executor, 'tts', args);
+
+    expect(result.isError).toBe(true);
+    expect(result.text).toMatch(/^Input validation error: Invalid arguments for tool tts:/);
+    expect(executor).not.toHaveBeenCalled();
   });
 });
 

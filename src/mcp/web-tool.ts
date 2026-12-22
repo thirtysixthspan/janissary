@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { WEB_STARTUP_SENTENCE } from './instructions.js';
+import { givenString, hasAnyField } from './tool-args.js';
 import {
   isWebFetchFormat,
   isWebFetchUrl,
@@ -39,10 +40,6 @@ export const WEB_DESCRIPTION = [
 
 const SEARCH_ONLY_FIELDS = ['query', 'results', 'depth'];
 const FETCH_ONLY_FIELDS = ['url', 'format', 'timeout', 'offset'];
-
-function hasAnyField(args: Record<string, unknown>, fields: readonly string[]): boolean {
-  return fields.some((field) => Object.hasOwn(args, field));
-}
 
 export const webInputSchema = z.strictObject({
   action: z.enum(['search', 'fetch']).describe(
@@ -89,10 +86,6 @@ export type WebRequest =
 
 function givenNumber(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
-}
-
-function givenString(value: unknown): string | undefined {
-  return typeof value === 'string' ? value : undefined;
 }
 
 function searchRequest(args: Args): WebRequest | Refusal {

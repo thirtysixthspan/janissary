@@ -18,6 +18,8 @@ import * as notifications from '../notifications/index.js';
 import { Questions } from '../questions.js';
 import * as fetchCore from '../web/fetch/fetch.js';
 import * as searchCore from '../web/search/search.js';
+import * as ttsRun from '../tts/run.js';
+import { parseTts } from '../tts/command.js';
 import { createSubagentAttemptHost } from './attempt-host.js';
 
 const mocks = vi.hoisted(() => ({ globWorkspaceCommand: vi.fn(), homedir: vi.fn(() => '') }));
@@ -147,6 +149,26 @@ describe('createSubagentAttemptHost', () => {
     expect(notify).toHaveBeenCalledExactlyOnceWith(
       managers, 'plugin-failure', 'caller', 'Web provider "tavily" disabled: invalid response.',
     );
+  });
+
+  it('runs a workspace tts line in the clone with the run signal and a tts-worded disable notice', async () => {
+    const notify = vi.spyOn(notifications, 'notify').mockImplementation(() => {});
+    const speak = vi.spyOn(ttsRun, 'runTts').mockImplementation(async (_root, _command, { reportDisabled }) => {
+      reportDisabled?.('elevenlabs', 'invalid response');
+      return { kind: 'failure', text: 'TTS failed.' };
+    });
+    const { clone } = scratch();
+    const { host, run, managers, dispatch } = setup(clone);
+
+    await expect(host.runWorkspace('tts text hi')).resolves.toBe('TTS failed.');
+
+    expect(speak).toHaveBeenCalledExactlyOnceWith(
+      clone, parseTts('tts text hi'), expect.objectContaining({ signal: run.abortController.signal }),
+    );
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      managers, 'plugin-failure', 'caller', 'TTS provider "elevenlabs" disabled: invalid response.',
+    );
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('forwards captured caller fields with a fresh child id and run-owned settings', async () => {

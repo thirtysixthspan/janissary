@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
-import type { WebTabDeps, WebTabSpec } from './tab-run.js';
+import type { WebTabSpec } from './tab-run.js';
 import { runWebSubcommandInTab } from './tab-run.js';
+import type { ProviderTabDeps } from './tab-route.js';
 
 const mocks = vi.hoisted(() => ({
   localReadRoot: vi.fn(),
@@ -31,8 +32,8 @@ function makeSpec(): WebTabSpec<Parsed> {
   };
 }
 
-function depsOf(call: number): WebTabDeps {
-  return mocks.core.mock.calls[call][1] as WebTabDeps;
+function depsOf(call: number): ProviderTabDeps {
+  return mocks.core.mock.calls[call][1] as ProviderTabDeps;
 }
 
 function remotePort(reply: (parsed: Parsed) => Promise<string>): { webTest: ReturnType<typeof vi.fn> } {

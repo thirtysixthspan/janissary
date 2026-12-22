@@ -118,7 +118,8 @@ describe('searchWebInTab', () => {
   });
 
   it('searches on the remote machine for a remote tab', async () => {
-    const port = { webSearch: vi.fn().mockResolvedValue('remote results') };
+    const webSearch = vi.fn().mockResolvedValue('remote results');
+    const port = { pathFree: () => ({ webSearch }) };
     mocks.withRemoteTabPort.mockImplementation(
       (_managers: Managers, _label: string, _prefix: string, run: (port: unknown, workspace: string) => Promise<string>) =>
         run(port, '/remote/ws'),
@@ -126,7 +127,7 @@ describe('searchWebInTab', () => {
     const managers = remoteManagers();
     await expect(searchWebInTab(managers, 'far', 'web search node.js')).resolves.toBe('remote results');
     expect(mocks.withRemoteTabPort).toHaveBeenCalledWith(managers, 'far', 'web-search', expect.any(Function));
-    expect(port.webSearch).toHaveBeenCalledWith(PARSED);
+    expect(webSearch).toHaveBeenCalledWith(PARSED);
     expect(mocks.webSearch).not.toHaveBeenCalled();
   });
 
@@ -139,7 +140,8 @@ describe('searchWebInTab', () => {
   it.each(['The remote connection ended.', 'The remote machine did not answer in time.'])(
     'returns a remote rejection %j unchanged',
     async (message) => {
-      const port = { webSearch: vi.fn().mockRejectedValue(new Error(message)) };
+      const webSearch = vi.fn().mockRejectedValue(new Error(message));
+      const port = { pathFree: () => ({ webSearch }) };
       mocks.withRemoteTabPort.mockImplementation(
         (_managers: Managers, _label: string, _prefix: string, run: (port: unknown, workspace: string) => Promise<string>) =>
           run(port, '/remote/ws'),

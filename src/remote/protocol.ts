@@ -328,7 +328,14 @@
 // the far side runs as its own program found on its install `bin/`, put first on every spawn's PATH.
 // A version-54 peer has neither the program nor that PATH entry, so it would pass the handshake and
 // every remote `serve web` tab would close at spawn; the exact-version handshake refuses it instead.
-export const REMOTE_PROTOCOL_VERSION = 55;
+// Version 56 adds the `elevenlabs` name to the `provision` token map. A version-55 remote decodes
+// that map against its own table, refuses an unknown name, and so rejects the whole frame as
+// malformed the moment an ElevenLabs key is forwarded, which fails the provisioning instead of
+// leaving the key out. The same version adds the path-free `tts` mutation, which carries a parsed
+// `tts` command to the far side to run `runTts` there against the session's root and merged tokens.
+// A version-55 remote would refuse it as unknown after the handshake had already passed, so the
+// exact-version handshake refuses that pairing first.
+export const REMOTE_PROTOCOL_VERSION = 56;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it
 // cannot occur in ordinary ssh banner, motd, or authentication output.
@@ -339,7 +346,8 @@ export type RemoteHandshake = { version: number; session?: string; refusal?: str
 // The frame shapes live in `protocol-frames.ts`; this module is the codec over them.
 import { BINARY_FIELDS } from './base64-fields.js';
 import { decodeKnownFrame } from './frame/decode.js';
-import { CLIENT_FRAME_TYPES, SERVER_FRAME_TYPES, type RemoteFrame } from './protocol-frames.js';
+import type { RemoteFrame } from './protocol-frames.js';
+import { CLIENT_FRAME_TYPES, SERVER_FRAME_TYPES } from './frame-type-tables.js';
 
 // A predicate rather than a bare membership test, so the narrowed type reaches `decodeKnownFrame`
 // and its switch can be exhaustive over the union instead of over `string`.

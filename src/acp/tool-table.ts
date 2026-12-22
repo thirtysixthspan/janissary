@@ -16,8 +16,10 @@ import { isFileExistsCommandLine } from '../file-exists/command.js';
 import { isFileHeadTailCommandLine } from '../file-head-tail/command.js';
 import { filePrimer } from './file-primer.js';
 import { isWebCommandLine } from '../web/command-line.js';
-import { isWebSearchReplyLine, WEB_SEARCH_PRIMER } from '../web/search/command.js';
-import { isWebFetchReplyLine, WEB_FETCH_PRIMER } from '../web/fetch/command.js';
+import { isWebSearchReplyLine } from '../web/search/command.js';
+import { isWebFetchReplyLine } from '../web/fetch/command.js';
+import { isTtsReplyLine } from '../tts/command.js';
+import { ttsPrimer, webPrimer } from './tool-primers.js';
 import { SUBAGENT_PRIMER, isSubagentCommandLine } from '../subagent/primer.js';
 import { TAB_PRIMER, isTabCommandLine } from '../commands/tab-primer.js';
 import { NOTIFY_PRIMER, isNotifyCommandLine } from '../notifications/primer.js';
@@ -101,6 +103,15 @@ export function createAcpToolTable(grants: readonly string[]): AcpTool[] {
       },
     },
     {
+      owner: 'tts',
+      tool: {
+        primer: ttsPrimer(allowed),
+        match: (command) => nativeCommandTool(command) === 'tts',
+        isCommandLine: isTtsReplyLine,
+        runsOn: 'workspace',
+      },
+    },
+    {
       owner: 'subagent',
       tool: {
         primer: SUBAGENT_PRIMER,
@@ -149,13 +160,6 @@ export function createAcpToolTable(grants: readonly string[]): AcpTool[] {
   return ownedTools
     .filter(({ owner }) => allowed.some((command) => nativeCommandTool(command) === owner))
     .map(({ tool }) => tool);
-}
-
-function webPrimer(allowed: readonly string[]): string {
-  return [
-    ...(allowed.includes('web search') ? [WEB_SEARCH_PRIMER] : []),
-    ...(allowed.includes('web fetch') ? [WEB_FETCH_PRIMER] : []),
-  ].join('\n\n');
 }
 
 // The joined primer and canonical allow-list, in table and vocabulary order.
