@@ -1,5 +1,7 @@
 # technical-debt
 
+<!-- Accepts Change Items. Format: ai/guidelines/backlog.md -->
+
 ## ready
 
 

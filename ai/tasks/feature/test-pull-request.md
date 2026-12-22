@@ -182,7 +182,7 @@ A failure whose root cause you cannot locate is still filed. Say plainly that th
 4. **If nothing is new and no entry needs evidence, write nothing** and go to Step 11. Otherwise, if the file does not exist, create it with exactly the skeleton the review uses, a leading comment and one heading:
 
 ```
-<!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
+<!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. Accepts Problem Items, Change Items, and Work Items; format: ai/guidelines/backlog.md. -->
 
 # pull-request
 ```

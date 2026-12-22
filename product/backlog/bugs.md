@@ -1,5 +1,7 @@
 # bugs
 
+<!-- Accepts Problem Items. Format: ai/guidelines/backlog.md -->
+
 ## ready
 
 ## development

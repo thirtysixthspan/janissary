@@ -127,7 +127,7 @@ When the diff changes a command, correct its row in `help/commands.md` and its d
 When `./product/backlog/pull-request.md` holds any entry, updating the pull request ends its revision cycle, so the entries go. First keep each entry's lead `*` summary bullet for the report. Then rewrite the file to the master skeleton, byte-for-byte, the state `work-pull-request-issue.md` Step 7 leaves a drained backlog in:
 
 ```
-<!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
+<!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. Accepts Problem Items, Change Items, and Work Items; format: ai/guidelines/backlog.md. -->
 
 # pull-request
 ```

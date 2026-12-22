@@ -182,7 +182,7 @@ References to other tasks in these dimensions supply detection criteria only. Do
 3. **Otherwise write the file.** If it does not exist, create it with exactly this skeleton — a leading comment naming what the file is for, then one heading, and nothing else:
 
 ```
-<!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
+<!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. Accepts Problem Items, Change Items, and Work Items; format: ai/guidelines/backlog.md. -->
 
 # pull-request
 ```
