@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { TTS_DEFAULT_PROVIDER } from '../tts/command.js';
 import type { TtsCommand } from '../tts/command.js';
 import { TTS_FORMATS } from '../tts/format.js';
+import { givenString, hasAnyField } from './tool-args.js';
 
 export const TTS_TOOL = 'tts';
 
@@ -19,10 +20,6 @@ export const TTS_VOICE_CONFLICT = 'Pass voiceName or voiceId, not both.';
 
 const TEXT_ONLY_FIELDS = ['text'];
 const FILE_ONLY_FIELDS = ['path'];
-
-function hasAnyField(args: Record<string, unknown>, fields: readonly string[]): boolean {
-  return fields.some((field) => Object.hasOwn(args, field));
-}
 
 function hasBothVoices(args: Record<string, unknown>): boolean {
   return Object.hasOwn(args, 'voiceName') && Object.hasOwn(args, 'voiceId');
@@ -66,10 +63,6 @@ export const ttsInputSchema = z.strictObject({
 
 type Args = Record<string, unknown>;
 type Refusal = { error: string };
-
-function givenString(value: unknown): string | undefined {
-  return typeof value === 'string' ? value : undefined;
-}
 
 function nonBlankString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined;
