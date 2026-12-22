@@ -179,13 +179,7 @@ A failure whose root cause you cannot locate is still filed. Say plainly that th
 1. **Dedupe first.** Read `./product/backlog/pull-request.md` if it exists and treat **every** entry in it as the dedupe set, identifying each by its lead `*` bullet — including entries [`review-pull-request.md`](review-pull-request.md) wrote and entries inherited from `master`. Match on underlying behavior and cause, not wording.
 2. **A failure an entry already covers gets evidence, not a new entry.** Append one sentence beginning `re-observed on <YYYY-MM-DD>:` to the end of that entry's `Proposal` paragraph, carrying only the reproduction or root-cause detail it lacked. Leave the rest of the entry byte-for-byte untouched. When the entry already holds all of it, change nothing.
 3. **Every other finding is appended to the end of the file** as a new entry: a failing step from the description or the plan, a failing generated step, a step correction, and the missing-steps finding from Step 4. Leave every existing entry byte-for-byte untouched, and never add headings or sections.
-4. **If nothing is new and no entry needs evidence, write nothing** and go to Step 11. Otherwise, if the file does not exist, create it with exactly the skeleton the review uses, a leading comment and one heading:
-
-```
-<!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. Accepts Problem Items, Change Items, and Work Items; format: ai/guidelines/backlog.md. -->
-
-# pull-request
-```
+4. **If nothing is new and no entry needs evidence, write nothing** and go to Step 11. Otherwise, if the file does not exist, create it with exactly the skeleton the review uses. Read `ai/shared/pull-request-backlog-template.md` in full and follow the “The empty file skeleton” section at this point.
 
 5. **Verify.** `git status --porcelain` names `./product/backlog/pull-request.md` and nothing else, apart from a `temp/` line the start task may have added to `.gitignore`, which Step 12 reverts. When the backlog line is marked `??`, the file is new and `git diff` shows nothing for it: read it back and confirm it holds the comment, the heading, and your entries. When it carries a modification marker, `git diff` must show only lines appended to the end, plus any `re-observed on` sentences. Revert anything else this run can account for.
 

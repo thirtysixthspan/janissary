@@ -129,13 +129,7 @@ The fix needs a help update only when it changes a command, flag, or key binding
 3. If no entries remain, rewrite the file to the exact master skeleton, retaining the leading comment and `# pull-request` heading. Never delete it.
 4. If the resolved entry asks for a change under `documentation/user-documentation/` or `documentation/developer-documentation/`, do not implement that part of it. Remove the entry from the pull request backlog as above and append a ready item describing the documentation work to `product/backlog/documentation.md`, in that file's existing bullet style, leaving every other entry there untouched. Name the refiled item in the report and give "User and developer documentation is owned by `update-documentation.md`, not by a feature PR or plan." as the reason it was not implemented here.
 
-The empty skeleton is:
-
-```markdown
-<!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. Accepts Problem Items, Change Items, and Work Items; format: ai/guidelines/backlog.md. -->
-
-# pull-request
-```
+Read `ai/shared/pull-request-backlog-template.md` in full and follow the “The empty file skeleton” section at this point.
 
 ---
 
