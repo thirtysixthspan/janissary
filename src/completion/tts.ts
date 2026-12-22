@@ -2,8 +2,7 @@ import type { CompletionCursor, CompletionResult } from './types.js';
 import { completeWord } from './helpers.js';
 import { unchanged } from './candidates.js';
 import { ALL_ENABLED_POLICY, type CompletionPolicy } from './command-policy.js';
-import { completePathArgument } from './file-read.js';
-import { completeUnusedFlag } from './web.js';
+import { completePathArgument, completeUnusedFlag } from './arguments.js';
 import { ttsProviderRegistry } from '../tts/providers/default-registry.js';
 import { TTS_FORMATS } from '../tts/format.js';
 

@@ -1,6 +1,7 @@
 import type { CompletionCursor, CompletionResult } from './types.js';
 import { completeWord } from './helpers.js';
 import { unchanged } from './candidates.js';
+import { completeUnusedFlag } from './arguments.js';
 import { ALL_ENABLED_POLICY, type CompletionPolicy } from './command-policy.js';
 import { webSearchProviderNames } from '../web/search/search.js';
 import { webFetchProviderNames } from '../web/fetch/fetch.js';
@@ -10,14 +11,6 @@ const SEARCH_FLAGS = ['--results', '--max-chars', '--depth', '--provider'];
 const FETCH_FLAGS = ['--format', '--timeout', '--max-chars', '--offset', '--provider'];
 const DEPTH_VALUES = ['basic', 'advanced'];
 const FORMAT_VALUES = ['markdown', 'text', 'html'];
-
-export function completeUnusedFlag(cursor: CompletionCursor, flags: string[]): CompletionResult {
-  if (cursor.token.startsWith('-') && cursor.argumentIndex >= 3) {
-    const used = new Set(cursor.preceding.slice(2).filter((word) => flags.includes(word)));
-    return completeWord(cursor, flags.filter((flag) => !used.has(flag)));
-  }
-  return unchanged(cursor);
-}
 
 // Complete `web search <query> [--results <n>] [--max-chars <n>] [--depth <mode>] [--provider <name>]`:
 // the flags not yet used after the query, and the values of `--depth` and `--provider`. The query and
