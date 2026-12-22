@@ -20,6 +20,7 @@ beforeAll(() => {
   mkdirSync(path.join(root, 'notes'));
   writeFileSync(path.join(root, 'notes', 'intro.txt'), '');
   writeFileSync(path.join(root, 'notes.txt'), '');
+  writeFileSync(path.join(root, '-intro.txt'), '');
 });
 
 afterAll(() => {
@@ -134,7 +135,10 @@ describe('completeTtsCommand', () => {
   });
 
   it('completes a file path that starts with a dash as a path', () => {
-    expectNothing('tts file -');
+    const result = completeTtsCommand(at('tts file -'), root);
+
+    expect(result?.matches).toEqual(['-intro.txt']);
+    expect(result?.newInput).toBe('tts file -intro.txt ');
   });
 
   it('offers no paths without a root', () => {

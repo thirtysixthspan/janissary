@@ -68,10 +68,12 @@ describe('ttsOperation', () => {
   });
 
   it('decodes a full command to exactly its keys and rebuilds the voice', () => {
-    const decoded = ttsOperation.decode({ ...full, voice: { name: 'George' } });
+    const voice = { name: 'George' };
+    const decoded = ttsOperation.decode({ ...full, voice });
 
     expect(decoded).toEqual(full);
-    expect(decoded.voice).not.toBe(full.voice);
+    expect(decoded.voice).toEqual(voice);
+    expect(decoded.voice).not.toBe(voice);
   });
 
   it.each([

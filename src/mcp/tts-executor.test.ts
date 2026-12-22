@@ -35,7 +35,6 @@ type FakeTab = { label: string; workspaceDir?: string; remote?: unknown };
 function managersWith(tab: FakeTab | undefined): { managers: Managers; lookups: string[] } {
   const lookups: string[] = [];
   const managers = {
-    remote: { entryOf: vi.fn() },
     tab: {
       launchDir: '/launch',
       byLabel: (label: string) => {
@@ -131,10 +130,10 @@ describe('createTtsExecutor', () => {
   it('forwards a remote tab whose entry is gone rather than running locally', async () => {
     mocks.withRemoteTabPort.mockResolvedValue('Remote connection unavailable.');
     const { managers } = managersWith(REMOTE_TAB);
-    expect(managers.remote.entryOf('claude')).toBeUndefined();
     await expect(createTtsExecutor(managers)('tts', COMMAND, live(), CALLER)).resolves.toEqual({
       text: 'Remote connection unavailable.', isError: true,
     });
+    expect(mocks.withRemoteTabPort).toHaveBeenCalledWith(managers, 'claude', 'tts', expect.any(Function));
     expect(mocks.runTts).not.toHaveBeenCalled();
   });
 

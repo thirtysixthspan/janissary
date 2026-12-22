@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Tighten three new tts tests whose key assertions cannot fail, so each one tests what its title says.
-
-Existing Issue: In `src/completion/tts.test.ts` "completes a file path that starts with a dash as a path" asserts no candidates for `tts file -` against a root with no dash-named file, in `src/remote/filesystem/tts-operation.test.ts` "decodes a full command to exactly its keys and rebuilds the voice" compares the decoded voice with a different object than the one it passed in, and in `src/mcp/tts-executor.test.ts` "forwards a remote tab whose entry is gone rather than running locally" asserts on its own `entryOf` fake, which the executor never calls. Severity: 2/10
-
-Existing Risk: 3/10 - Routing `tts file`'s first argument away from path completion, or passing the remote voice object through by reference, would regress with these tests still green, and the titles tell a reader the behavior is pinned when it is not.
-
-Proposal Risk: 1/10 - The three assertions become able to fail; the residual risk is only that a fixture change later makes one vacuous again.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "tighten three tts tests whose assertions cannot fail". In `src/completion/tts.test.ts`, add a dash-named fixture file such as `-intro.txt` to the test root and assert that `tts file -` offers it, so path routing at argument index 2 in `completeTtsCommand` in `src/completion/tts.ts` is what makes the test pass. In `src/remote/filesystem/tts-operation.test.ts`, keep the voice object passed to `ttsOperation.decode` in a variable and assert `decoded.voice` equals it but is not the same object. In `src/mcp/tts-executor.test.ts`, drop the `managers.remote.entryOf('claude')` assertion (or replace it with one that the executor really consults, such as `mocks.withRemoteTabPort` being called with the tab label and prefix `tts`). Test files only; no source change.
-
-
 * Pin requirement 43's clause that `tts` is not a native command, so `commands disable agent tts` is refused.
 
 Existing Issue: Requirement 43 promises that `commands disable agent tts` answers `Not a native ACP command: tts.` while `commands disable agent tts text` succeeds, but no test anywhere asserts the `tts` refusal. Severity: 2/10
