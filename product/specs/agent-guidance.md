@@ -4,6 +4,10 @@
 
 `AGENTS.md` is the repository’s canonical instruction file for coding agents. It states the project structure, implementation constraints, verification workflow, and commit conventions, and directs agents to the relevant binding guidelines in `ai/guidelines/`, which carry the package-safety gate, the script runner, and plan storage among other conventions. Agent-facing task prompts and guidance link to this file and to the relevant guideline when they need repository-wide instructions.
 
+### Backlog entries
+
+The backlog guideline owns the shared shape of every entry under `product/backlog/`: structured scored findings with a summary bullet and four labeled paragraphs (`Existing Debt`, `Existing Bug`, or `Existing Issue` first), single-bullet findings that end in a severity, free-form prose idea bullets, and queue bullets. It also owns the layout rules common to all of them: one entry per top-level bullet, one blank line between an entry’s parts and two between entries, append-only integration, file paths rather than line numbers, and never migrating an existing entry to a newer shape. Tasks that write backlog items link to the guideline instead of restating those rules, and each keeps its own template, scales, and worked example.
+
 ### Claude Code compatibility
 
 `CLAUDE.md` contains exactly `@AGENTS.md`. Claude Code therefore receives the same instructions without maintaining a second copy that could drift from the canonical guide.

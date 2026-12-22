@@ -109,6 +109,8 @@ Finding zero candidates is a valid outcome. It means lint reports no cognitive-c
 
 ## Step 5 — Write each entry
 
+Read `ai/guidelines/backlog.md` in full and follow the “Single-bullet entries” section at this point.
+
 Match the existing style in `product/backlog/technical-debt.md`: one `*` bullet, one paragraph, imperative and concrete, no IDs and no scores beyond the severity rating. Each bullet must:
 
 - Name the file and the function, with the line number the warning reported.

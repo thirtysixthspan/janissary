@@ -131,6 +131,8 @@ Rules that keep scores honest:
 
 Write the actionable gaps to `product/backlog/documentation.md`. If the file already exists, **integrate** — update scores and descriptions for carried-over areas you re-verified, remove carried-over areas whose gaps are now closed, and add or update only new user-facing areas scoring 3–10 in `development` — touching only bullets this task owns (see Step 1 point 2). No-gap areas scoring 1–2 and internal-only areas never go into the active backlog. Never duplicate an area ID. Do not move a new candidate into `ready`; only existing carried-over `ready` entries may remain there or be updated.
 
+Read `ai/guidelines/backlog.md` in full and follow the “Queue entries” section at this point.
+
 Format the file like the other `product/backlog/` files: lowercase headings, flat `*` bullet lists, one entry per bullet — no tables, no timestamp anywhere in the file. Required shape:
 
 ```markdown

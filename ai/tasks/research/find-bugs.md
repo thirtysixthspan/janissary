@@ -110,7 +110,7 @@ A match under `## ready`, `## development`, or `## deferred` receives only missi
 
 ### The entry format
 
-Every entry is one `*` bullet carrying a one-sentence summary, followed by four labeled paragraphs: `Existing Bug`, `Existing Risk`, `Proposal Risk`, `Proposal`, in that order and no other. Nothing is indented and nothing is bolded. Every part sits flush at the left margin with a plain-text label, and a blank line separates it from the part before. No IDs, no extra parts beyond these five, and no scores beyond the three the template names:
+Read `ai/guidelines/backlog.md` in full and follow the “Structured entries” section at this point. No extra parts beyond these five, and no scores beyond the three the template names:
 
 ```
 * <one sentence, glanceable>
@@ -124,9 +124,7 @@ Proposal Risk: <N>/10 - <one sentence>
 Proposal: <the evidence and the fix, with code references an agent can act on>
 ```
 
-An entry begins at its `*` bullet and runs through its `Proposal` paragraph, and the next `*` bullet begins the next entry. Read `ai/shared/documentation.md` in full and follow the “Separate backlog entries with two blank lines” section at this point.
-
-This format is copied from [`find-technical-debt.md`](find-technical-debt.md) Step 4. It differs on purpose in three places. The first labeled paragraph is `Existing Bug` rather than `Existing Debt`. The severity scale is reworded for a runtime divergence from a spec. And the `Proposal` opens with the evidence this run gathered, because the agent that fixes the bug has to replicate it first. The risk scale is identical in both files.
+The shared shape is [`backlog.md`](../../guidelines/backlog.md)'s; this task owns the template above, the bug severity scale below, and what `Proposal` carries. This flavor differs from the technical-debt one in three places: the first labeled paragraph is `Existing Bug` rather than `Existing Debt`, the severity scale is reworded for a runtime divergence from a spec, and the `Proposal` opens with the evidence this run gathered, because the agent that fixes the bug has to replicate it first. The risk scale is identical in both.
 
 The five parts:
 

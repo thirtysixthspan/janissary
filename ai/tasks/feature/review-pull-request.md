@@ -200,7 +200,7 @@ References to other tasks in these dimensions supply detection criteria only. Do
 
 ### The entry format
 
-Every entry is one `*` bullet carrying a one-sentence summary, followed by four labeled paragraphs — `Existing Issue`, `Existing Risk`, `Proposal Risk`, `Proposal`, in that order and no other. Nothing is indented and nothing is bolded: every part sits flush at the left margin with a plain-text label, and a blank line separates it from the part before. No IDs, no `Category:` line, no per-dimension sub-headings, and no scores beyond the three the template names:
+Read `ai/guidelines/backlog.md` in full and follow the “Structured entries” section at this point. No `Category:` line, no per-dimension sub-headings, and no scores beyond the three the template names:
 
 ```
 * <one sentence, glanceable>
@@ -214,9 +214,7 @@ Proposal Risk: <N>/10 - <one sentence>
 Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md <number> "<concrete issue summary>". <The detailed implementation and verification plan, with code references an agent can act on.>
 ```
 
-Separate one entry from the next with **two** blank lines, not one. A single blank line separates an entry's own parts, so the wider gap is what makes the boundary between entries visible when scanning a long section.
-
-This format is an intentional copy of the one in [`find-technical-debt.md`](../research/find-technical-debt.md) Step 4, restated here so a task stands alone rather than sending its reader to another file mid-run — a change to the format or to either scale belongs in both. The two differ on purpose in exactly two places: the first labeled paragraph is `Existing Issue` here and `Existing Debt` there, and the severity scale below is reworded for pull-request review while the risk scale is identical in both.
+The shared shape is [`backlog.md`](../../guidelines/backlog.md)'s; this task owns the issue severity scale below and what `Proposal` must begin with. This flavor differs from the technical-debt one in exactly two places: the first labeled paragraph is `Existing Issue` rather than `Existing Debt`, and the severity scale below is reworded for pull-request review while the risk scale is identical in both.
 
 - **The summary bullet.** One sentence summarizing the whole proposal, readable at a glance, and naming which of the five dimensions it came from in plain words — "Correct the pull request description's claim that…", "Deliver the plan's…", "Handle the empty…". It carries no label. Write it as a change, not as a complaint. Keep it free of paths: the scope belongs in words, the file references belong in `Proposal`.
 - **Existing Issue.** One sentence naming what is wrong today within the proposal's scope — describe what *is*, not what should be done about it — then an **issue severity** score as a trailing `Severity: <N>/10` after that sentence's full stop.

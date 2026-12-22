@@ -146,7 +146,7 @@ Do not pad the list to hit the cap. Finding zero candidates is a valid outcome �
 
 ## Step 5 — Write each entry
 
-Read `ai/shared/specs.md` in full and follow the “Backlog entry format” section at this point.
+Read `ai/guidelines/backlog.md` in full and follow the “Structured entries” section at this point.
 
 ```
 * <one sentence, glanceable>
@@ -160,9 +160,7 @@ Proposal Risk: <N>/10 - <one sentence>
 Proposal: <the detailed plan, with the files, the action, and the blast radius>
 ```
 
-The `*` bullet is the entry's identity line — it is what a reader scans, and what other tasks quote when they list, defer, or resolve the item — so it has to stand on its own without the paragraphs beneath it. Those paragraphs belong to it: an entry begins at its `*` bullet and runs through its `Proposal` paragraph, and the next `*` bullet begins the next entry.
-
-Read `ai/shared/documentation.md` in full and follow the “Separate backlog entries with two blank lines” section at this point.
+The shared shape is [`backlog.md`](../../guidelines/backlog.md)'s; this task owns the template above, the debt severity scale below, and the requirement that `Existing Debt` name a guideline section and the evidence for it.
 
 ### The five parts
 

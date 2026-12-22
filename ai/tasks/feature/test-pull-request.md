@@ -191,7 +191,7 @@ A failure whose root cause you cannot locate is still filed. Say plainly that th
 
 ### The entry format
 
-Every entry is one `*` bullet carrying a one-sentence summary, followed by four labeled paragraphs — `Existing Issue`, `Existing Risk`, `Proposal Risk`, `Proposal`, in that order and no other. Nothing is indented and nothing is bolded. A blank line separates an entry's own parts, and **two** blank lines separate one entry from the next:
+Read `ai/guidelines/backlog.md` in full and follow the “Structured entries” section at this point. No extra parts beyond these five, and no scores beyond the three the template names:
 
 ```
 * <one sentence, glanceable>
@@ -205,7 +205,7 @@ Proposal Risk: <N>/10 - <one sentence>
 Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md <number> "<concrete issue summary>". <The replication, the cause, and the fix.>
 ```
 
-This is the format [`review-pull-request.md`](review-pull-request.md) Step 4 defines, restated so this task stands alone. That file, [`find-technical-debt.md`](../research/find-technical-debt.md), and this one share it, so a change to the format or to either scale belongs in all three.
+The shared shape is [`backlog.md`](../../guidelines/backlog.md)'s; [`review-pull-request.md`](review-pull-request.md) writes the same flavor, so the two share the template, the labels, and the issue severity scale below.
 
 - **The summary bullet.** One sentence written as a change, not a complaint, naming what the fix makes work and where a user meets it: "Make the empty queue show its placeholder after the last item is removed", "Correct the pull request's testing step that expects a toast after saving". No fixed opener and no paths.
 - **Existing Issue.** One sentence stating what is wrong today — the failure as observed, or the step as wrong — then a trailing `Severity: <N>/10`.

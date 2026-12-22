@@ -78,6 +78,8 @@ If you find zero genuine candidates after a good-faith search, that is a valid o
 
 ## Step 5 — Write each entry
 
+Read `ai/guidelines/backlog.md` in full and follow the “Prose entries” section at this point.
+
 Match the existing style in `product/backlog/features.md`'s `## development` section: free-form prose bullets describing the idea and its rationale (see the existing entries for tone, e.g. "Adjacent-tool feature mining" or "Feature gap matrix").
 
 Each new bullet must:

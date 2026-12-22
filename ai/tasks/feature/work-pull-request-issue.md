@@ -125,7 +125,7 @@ The fix needs a help update only when it changes a command, flag, or key binding
    ```bash
    mv ./product/plans/ready/<fix-name>.md ./product/plans/complete/<fix-name>.md
    ```
-2. Remove the resolved entry whole from `./product/backlog/pull-request.md`: its lead `*` bullet through its `Proposal` paragraph and separating blank lines. Leave every other entry byte-for-byte unchanged. Entries use the five-part format in [review-pull-request.md](review-pull-request.md). If the named work item was not recorded there, leave the backlog unchanged and skip item 3.
+2. Remove the resolved entry whole from `./product/backlog/pull-request.md`: its lead `*` bullet through its `Proposal` paragraph and separating blank lines. Leave every other entry byte-for-byte unchanged. Entries use the structured format in `ai/guidelines/backlog.md`, as [review-pull-request.md](review-pull-request.md) writes it. If the named work item was not recorded there, leave the backlog unchanged and skip item 3.
 3. If no entries remain, rewrite the file to the exact master skeleton, retaining the leading comment and `# pull-request` heading. Never delete it.
 4. If the resolved entry asks for a change under `documentation/user-documentation/` or `documentation/developer-documentation/`, do not implement that part of it. Remove the entry from the pull request backlog as above and append a ready item describing the documentation work to `product/backlog/documentation.md`, in that file's existing bullet style, leaving every other entry there untouched. Name the refiled item in the report and give "User and developer documentation is owned by `update-documentation.md`, not by a feature PR or plan." as the reason it was not implemented here.
 
