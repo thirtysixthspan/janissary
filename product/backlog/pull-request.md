@@ -1,3 +1,24 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
+
+* Remove the technical debt of a second hand-written tts format list in command completion by completing the `--format` value from the shared tts format tuple.
+
+Existing Issue: The tts completer keeps its own `['wav', 'mp3']` list for the `--format` value, while the parser and the remote tts operation both read the one format tuple that its own module documents as the single list. Severity: 2/10
+
+Existing Risk: 3/10 - When a format is added to or removed from the shared tuple, the parser and remote validator follow it but Tab keeps offering the old set, and the completion tests still pass because they pin the hard-coded values rather than the tuple.
+
+Proposal Risk: 1/10 - The completer would follow the tuple automatically, leaving only the chance that a future format value needs a different completion spelling than its parsed form, which the pinned test would surface.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "complete the tts --format value from TTS_FORMATS instead of a duplicate list". In `src/completion/tts.ts`, delete the module constant `FORMAT_VALUES` and have `completeTtsArgument` pass `TTS_FORMATS`, imported directly from `src/tts/format.ts` (no barrel, `.js` specifier), to `completeWord` from `src/completion/helpers.ts`, which already accepts a `readonly string[]`, so no cast or copy is needed. Leave `FORMAT_VALUES` in `src/completion/web.ts` alone; it is the web fetch format list and is out of scope. In `src/completion/tts.test.ts`, change the "completes the format values" case to derive its expected candidates from `TTS_FORMATS` sorted the way `completeWord` sorts (`localeCompare`), and keep the `--format m` to `--format mp3 ` assertion, so the test pins the coupling rather than the literal values. The rest of `src/completion/tts.test.ts` and the tts cases in `src/completion/index.test.ts` cover the other completion behavior and must pass untouched; `src/tts/providers/contract.test.ts` still pins the tuple's contents. Verify with the diff-scoped check from `ai/guidelines/testing-practices.md`.
+
+
+* Remove the technical debt of tts completion borrowing generic argument helpers from the web and file-read command completers by moving them into the shared completion helpers.
+
+Existing Issue: The tts completer imports `completeUnusedFlag` from the web command's completer and `completePathArgument` from the file-read command's completer, both newly exported for it, so two command-specific modules now also serve as the generic flag and path helpers for an unrelated command. Severity: 2/10
+
+Existing Risk: 3/10 - A later change made for `web` or `file read` alone, such as moving the argument index at which `web` offers flags, silently changes what `tts` offers, and nothing in either module tells its next editor that another command depends on it.
+
+Proposal Risk: 1/10 - The helpers sit in the shared module every completer already imports, so a command-specific change no longer reaches `tts`; what remains is that the shared helper's fixed argument-index rule still has to suit every caller, which its own tests would show.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "move completeUnusedFlag and completePathArgument out of the web and file-read completers into shared completion helpers". Move `completeUnusedFlag` from `src/completion/web.ts` and `completePathArgument` from `src/completion/file-read.ts` into `src/completion/helpers.ts`, or into a new focused module such as `src/completion/arguments.ts` if `helpers.ts` would take on an import of `unchanged` from `src/completion/candidates.ts` and `completeFilePath` that creates a cycle (check what `candidates.ts` and the module defining `completeFilePath` import first). Keep both signatures and behavior exactly as they are, give each a short comment stating its rule (flags only when the token starts with `-` at argument index 3 or later, with any flag in `preceding.slice(2)` counted as used; an undefined root offers nothing), and update the imports in `src/completion/web.ts`, `src/completion/file-read.ts`, and `src/completion/tts.ts` to the new home with direct `.js` imports and no re-export from the old modules, per `ai/guidelines/imports-and-barrel-files.md`. Run `git grep` for both names afterwards to confirm no other importer remains on the old paths. `src/completion/web.test.ts` (if present), `src/completion/file-read.test.ts` (if present), `src/completion/tts.test.ts`, and the web, file-read, and tts cases in `src/completion/index.test.ts` cover the behavior that must not move and must pass untouched. Verify with the diff-scoped check from `ai/guidelines/testing-practices.md`.
