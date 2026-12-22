@@ -45,7 +45,7 @@ Read `ai/shared/agents.md` in full and follow the “Run each command plainly”
 
 ## Step 1 — Load the existing backlog
 
-Read `product/backlog/technical-debt.md`. It has flat sections — `## ready`, `## development`, `## deferred`, `## declined` — each a plain `*` bullet list with no IDs or scores.
+Read `product/backlog/technical-debt.md`. It has flat sections — `## ready`, `## development`, `## deferred`, `## declined` — each a `*` bullet list. Older entries may have a different shape from the Change Items this task writes, and all of them count.
 
 Collect every existing bullet from all sections into one list. This is your dedupe set. If a function is already logged as a complexity candidate anywhere in the file, even worded differently, skip it this run. Also skip a function named in a bullet about something else when a complexity refactor would collide with that bullet's own proposal — a function slated to move into a new module, for example, should not also be logged for in-file extraction.
 
@@ -91,7 +91,7 @@ Note what you are **not** filtering on. `reduce-complexity.md` refactors whateve
 - The file handles security, crypto, shell execution, PTY/terminal, or network work.
 - The function is only slightly over the limit, or is not flagged by lint at all but reads as clearly tangled.
 
-These do not block the entry — they change how you describe it. Any candidate in that group is **risk-sensitive**, and its backlog bullet must say so plainly, in its own sentence, so the person who picks it up knows before they open the file that they are working somewhere that calls for extra care. A risk-sensitive entry never carries a severity above **medium**.
+These do not block the entry — they change how you describe it. Any candidate in that group is **risk-sensitive**, and its risks paragraph must say so plainly, so the person who picks it up knows before they open the file that they are working somewhere that calls for extra care. A risk-sensitive entry scores `Risk` at 4 or above.
 
 What survives is your candidate list. Record, for each: the file, the function name and starting line, the reported complexity against the allowed limit, the file's FTA score and line count, and whether it is risk-sensitive.
 
@@ -109,51 +109,53 @@ Finding zero candidates is a valid outcome. It means lint reports no cognitive-c
 
 ## Step 5 — Write each entry
 
-Read `ai/guidelines/backlog.md` in full and follow the “Single-bullet entries” section at this point.
+Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point. Write each hotspot as a Change Item, with exactly the fields that type names and nothing added. The type's `Complexity` score rates the refactor, not the function: the function's reported cognitive complexity belongs in the reason.
 
-Match the existing style in `product/backlog/technical-debt.md`: one `*` bullet, one paragraph, imperative and concrete, no IDs and no scores beyond the severity rating. Each bullet must:
+- **Description.** Name the function whose complexity comes down.
+- **Change plan.** Name the file and the function, and the kind of extraction or flattening that is likely to help: which block is self-contained enough to lift into a local helper, or which chain can be flattened. End with the trigger sentence below.
+- **Reason.** Give the reported complexity against the allowed limit (e.g. "34 against the allowed 15"), and the file's FTA score and line count. Say what the function does and where the complexity comes from — a nested retry loop, a long conditional chain, a `switch` whose arms each do real work — and whether `git log` shows the file is actively changing.
+- **Change risks.** Say what the refactor could break and which of its paths no test covers. Say plainly if the target is risk-sensitive, and why (see Step 3): `src/controller.ts`, `src/main.ts`, or security, crypto, shell, PTY, or network code.
 
-- Name the file and the function, with the line number the warning reported.
-- Give the reported complexity against the allowed limit (e.g. "34 against the allowed 15").
-- Give the file's FTA score and line count, as context for what the refactor is walking into.
-- Say what the function does and where the complexity comes from, in one clause — a nested retry loop, a long conditional chain, a `switch` whose arms each do real work — so the reader knows what kind of extraction is likely before they open the file.
-- **Say plainly if the target is risk-sensitive**, and why (see Step 3): `src/controller.ts`, `src/main.ts`, or security, crypto, shell, PTY, or network code. Omit this sentence only when none of those apply.
-- **Carry the trigger sentence, verbatim in this form:**
+The trigger sentence takes this form, verbatim:
 
-  ```
-  Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against <function> in <file>.
-  ```
+```
+Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against <function> in <file>.
+```
 
-  Every entry needs it, and the wording is not optional. [`resolve-technical-debt.md`](../resolve-technical-debt.md) routes an item to a hygiene playbook **only** when the entry names the playbook like this — an item that merely describes a complexity problem gets hand-planned instead, which is not what you want here. The same sentence also tells a human reader that the work is a scripted, in-file extraction with its own verification gates rather than a refactor they have to design from scratch.
-- Carry a severity rating.
+Every entry needs it, and the wording is not optional. [`resolve-technical-debt.md`](../resolve-technical-debt.md) routes an item to a hygiene playbook **only** when the entry names the playbook like this — an item that merely describes a complexity problem gets hand-planned instead, which is not what you want here. The same sentence also tells a human reader that the work is a scripted, in-file extraction with its own verification gates rather than a refactor they have to design from scratch.
 
-Rate severity by how far over the limit the function sits and how much the surrounding file is moving:
+Read `ai/shared/specs.md` in full and follow the “Complexity scale” section at this point.
 
-| Severity | Meaning |
-|----------|---------|
-| **high** | Complexity roughly double the allowed limit or worse, in a file that `git log` shows is actively changing. Every change landing here is being made by someone who cannot hold the function in their head. |
-| **medium** | Substantially over the limit, or moderately over in a churning file. Also the ceiling for any risk-sensitive entry, however bad the score. |
-| **low** | Barely over the limit, or well over but in a quiet corner nothing has touched in months. Worth doing, nothing is on fire. |
+Read `ai/shared/specs.md` in full and follow the “Risk scale” section at this point.
 
 An entry in the right shape reads roughly like this:
 
 ```
-* Reduce the cognitive complexity of `handleSessionEvent()` in `src/session-events.ts` (line 88), reported at 34 against the allowed 15 in a file scoring 62.4 FTA across 190 lines. The function dispatches every inbound session event through one nested chain of type checks, each arm doing its own state reconciliation inline, so each new event type adds another layer rather than another case. The event-shape validation and the reconnect branch are both self-contained enough to lift into local helpers without touching the file's exports. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `handleSessionEvent()` in `src/session-events.ts`. Severity: **high**.
+* Reduce the cognitive complexity of `handleSessionEvent()`.
+
+Complexity: 3/10, Risk: 3/10
+
+`handleSessionEvent()` in `src/session-events.ts` validates each event's shape and handles reconnects inline. Both blocks are self-contained enough to lift into local helpers without touching the file's exports. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `handleSessionEvent()` in `src/session-events.ts`.
+
+Lint reports the function at 34 against the allowed 15, in a file scoring 62.4 FTA across 190 lines that changes most weeks. It dispatches every inbound session event through one nested chain of type checks, each arm doing its own state reconciliation inline, so each new event type adds another layer rather than another case.
+
+The reconnect branch reads state the earlier arms set, so an extraction that captures it too early would reconcile against stale values. `src/session-events.test.ts` covers the dispatch but not a reconnect in the middle of an event.
 ```
 
 ---
 
 ## Step 6 — Integrate into the `## development` section
 
-Open `product/backlog/technical-debt.md` and add your new bullets to the end of the `## development` section only. Leave `## ready`, `## deferred`, and `## declined` exactly as they are — do not reorder, reword, or remove anything in any section, including `## development`'s existing entries.
+Open `product/backlog/technical-debt.md` and add your new entries to the end of the `## development` section only. Leave `## ready`, `## deferred`, and `## declined` exactly as they are — do not reorder, reword, or remove anything in any section, including `## development`'s existing entries.
 
 Before moving on, verify:
 
 1. `git status` shows `product/backlog/technical-debt.md` as the **only** changed file. No file under `src/` or `web/src/` may appear. If one does, you edited code, which this task never does — revert it.
 2. `git diff` shows the only changes are new lines appended inside `## development` — nothing removed, nothing changed elsewhere in the file.
-3. Every new bullet names its file and function and carries the trigger sentence in the exact form given in Step 5.
-4. Every risk-sensitive bullet says so, and none of them is rated **high**.
-5. None of the new bullets duplicate an item from Step 1's dedupe set.
+3. Every new entry is a complete Change Item, with both scores and all three paragraphs, spaced as the guideline's “Common rules” section says.
+4. Every new entry names its file and function and ends its change plan with the trigger sentence in the exact form given in Step 5.
+5. Every risk-sensitive entry says so and scores `Risk` at 4 or above.
+6. None of the new entries duplicate an item from Step 1's dedupe set.
 
 If anything else changed on disk, revert it (`git checkout -- <file>`) before committing.
 
@@ -179,7 +181,7 @@ Give the user a short report in this exact shape:
 Complexity warnings:   <total count from Step 2>
 Blocked or skipped:    <count> (<file> <function>: <one-line reason>, …)
 New entries added:     <count> (to product/backlog/technical-debt.md, ## development)
-Entries:               <one line per new entry: file, function, complexity vs limit, severity, "risk-sensitive" if it is — or "none found">
+Entries:               <one line per new entry: file, function, complexity vs limit, risk, "risk-sensitive" if it is — or "none found">
 Commit:                <short-sha> pushed to master | push failed (see above)
 ```
 

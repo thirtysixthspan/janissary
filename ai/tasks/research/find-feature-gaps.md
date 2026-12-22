@@ -42,7 +42,7 @@ Read `ai/shared/agents.md` in full and follow the “The working tree must be cl
 
 ## Step 1 — Load the existing backlog
 
-Read `product/backlog/features.md`. It has three sections — `## ready`, `## development`, `## deferred` — each a bullet list with no IDs or scores.
+Read `product/backlog/features.md`. It has three sections — `## ready`, `## development`, `## deferred` — each a bullet list. Older entries may have a different shape from the Change Items this task writes, and all of them count.
 
 Collect every existing bullet from all three sections into one list. This is the dedupe set: nothing you add in Step 5 may restate an item already present anywhere in the file, even worded differently. If the same underlying gap is already listed (in any section), skip it.
 
@@ -86,29 +86,29 @@ If you find zero genuine candidates after a good-faith search, that is a valid o
 
 ## Step 5 — Write each entry
 
-Read `ai/guidelines/backlog.md` in full and follow the “Prose entries” section at this point.
+Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point. Write each gap as a Change Item, with exactly the fields that type names and nothing added.
 
-Match the existing style in `product/backlog/features.md`'s `## development` section: free-form prose bullets describing the idea and its rationale.
+- **Description.** Name the improvement and the feature area it deepens.
+- **Change plan.** Name the feature area's `product/specs/*.md` file and describe what closing the gap would look like here. Stay high-level; this is a backlog entry, not a design.
+- **Reason.** Name the concrete comparable product, what its implementation of the same kind of feature includes that Janissary's lacks or does more shallowly, and what a user gains.
+- **Change risks.** Say what the change could break in the existing feature and the ones next to it.
 
-Each new bullet must:
+Read `ai/shared/specs.md` in full and follow the “Complexity scale” section at this point.
 
-- Name the Janissary feature area (its `product/specs/*.md` file) and the concrete comparable product it's being measured against.
-- State specifically what the comparable product's implementation of that same kind of feature includes that Janissary's current implementation lacks or does more shallowly.
-- Describe, in a sentence or two, what closing the gap would look like here — stay high-level; this is a backlog entry, not a design.
-- Stay to one paragraph.
-- Estimate the complexity of closing the gap.
+Read `ai/shared/specs.md` in full and follow the “Risk scale” section at this point.
 
 ---
 
 ## Step 6 — Integrate into the `## development` section
 
-Open `product/backlog/features.md` and add your new bullets to the end of the `## development` section only. Leave `## ready` and `## deferred` exactly as they are — do not reorder, reword, or remove anything in any section, including `## development`'s existing entries.
+Open `product/backlog/features.md` and add your new entries to the end of the `## development` section only. Leave `## ready` and `## deferred` exactly as they are — do not reorder, reword, or remove anything in any section, including `## development`'s existing entries.
 
 Before moving on, verify:
 
 1. `git status` shows `product/backlog/features.md` as the **only** changed file.
 2. `git diff` shows the only changes are new lines appended inside `## development` — nothing removed, nothing changed elsewhere in the file.
-3. None of the new bullets duplicate an item from Step 1's dedupe set.
+3. Every new entry is a complete Change Item, with both scores and all three paragraphs, spaced as the guideline's “Common rules” section says.
+4. None of the new entries duplicate an item from Step 1's dedupe set.
 
 If anything else changed on disk, revert it (`git checkout -- <file>`) before committing.
 
@@ -134,7 +134,7 @@ Give the user a short report in this exact shape:
 Existing entries:    <count found in Step 1, across all sections>
 Feature areas compared: <count of distinct Janissary feature areas examined>
 New entries added:   <count> (to product/backlog/features.md, ## development)
-Entries:             <one line per new entry, or "none found">
+Entries:             <one line per new entry: its summary bullet, complexity, and risk — or "none found">
 Commit:              <short-sha> pushed to master | push failed (see above)
 ```
 
