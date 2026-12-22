@@ -64,7 +64,7 @@ A reason is `timed out after 300 s`, `invalid response`, or the first line of a 
 
 A provider that breaks is disabled for the rest of the server process. The TTS providers have their own disabled set, apart from the web providers. `auto` skips a disabled provider, and an explicit `--provider` naming it prints its stored `TTS failed (<name>): <reason>.` line without sending anything. When every configured provider serving the format is disabled, `auto` prints those stored lines without trying any. No command re-enables a provider; a restart does.
 
-When a local `tts` disables a provider, one notification, `TTS provider "<name>" disabled: <reason>.`, appears in the notifications tab, attributed to the tab the command ran in (see [[notifications]]), even when a later provider succeeds. A remote `tts` posts none, because the provider is disabled in the far-side process.
+When a local `tts` disables a provider, one `plugin-failure` notification, `TTS provider "<name>" disabled: <reason>.`, appears in the notifications tab, attributed to the tab the command ran in (see [[notifications]]), even when a later provider succeeds. A remote `tts` posts none, because the provider is disabled in the far-side process.
 
 ### Tokens
 

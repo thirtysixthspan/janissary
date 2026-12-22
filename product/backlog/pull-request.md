@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Bring the notifications spec up to date with the TTS provider-disabled notice that the new tts spec says appears in the notifications tab.
-
-Existing Issue: `product/specs/tts.md` says a local `tts` that disables a provider posts `TTS provider "<name>" disabled: <reason>.` to the notifications tab and links `[[notifications]]` for it, but `product/specs/notifications.md` describes only the `Web provider "<name>" disabled: <reason>.` line under its `plugin-failure` event, so the spec the link points at doesn't know the TTS line exists. Severity: 3/10
-
-Existing Risk: 3/10 - A reader of the notifications spec, or a later change to the `plugin-failure` event or its toggles, treats the web line as the only provider notice and either breaks or fails to test the TTS one, which `reportProviderDisabled` in `src/web/disabled-notice.ts` posts through the same event with the subject `TTS`.
-
-Proposal Risk: 1/10 - Only spec prose changes, so the leftover risk is the wording drifting from the subject string again, which a reviewer comparing the sentence with `reportProviderDisabled` would catch.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2674 "add the TTS provider-disabled notice to the notifications spec's plugin-failure event". In `product/specs/notifications.md`, extend the `plugin-failure` bullet's sentence about a local `web search` or `web fetch` that disables a provider so it also says a local `tts` that disables a provider reports through this event as `TTS provider "<name>" disabled: <reason>.`, attributed to the tab the command ran in (see `[[tts]]`), and that a remote `tts` posts none. Check the wording against `reportProviderDisabled` in `src/web/disabled-notice.ts` and the `ttsRoute` subject in `src/tts/tab-tts.ts`, and consider naming the `plugin-failure` event in the Disabled providers section of `product/specs/tts.md` so the two specs point at each other. No code or test changes; `src/web/disabled-notice.test.ts` already pins the subject parameter.
-
-
 * Correct the tts help page and specs where they promise generated clips are kept across launches, which a workspaced tab's clips are not.
 
 Existing Issue: `help/tts.md`, `product/specs/tts.md`, and the new `product/specs/state-directory.md` sentence say clips under `.janissary/tts/` are kept across launches and never swept, but the default output root is the tab's workspace from `localReadRoot` in `src/file-read/tab-read.ts`, which for a workspaced tab is its clone directory, and that clone is removed on the last tab close and the per-run workspace directory is deleted at every launch. Severity: 4/10

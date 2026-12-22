@@ -261,8 +261,10 @@ These event types can produce a notification line:
   line is `Tab plugin "<id>" disabled: <reason>.`, attributed to the tab that invoked it when one
   exists. A local `web search` or `web fetch` that disables a provider also reports through this event
   as `Web provider "<name>" disabled: <reason>.`, attributed to the tab the command ran in (see
-  [[web-search]]). It is queued and delivered through the ordinary feed, toast, and burst-escalation
-  rules.
+  [[web-search]]). A local `tts` that disables a provider reports through it the same way, as
+  `TTS provider "<name>" disabled: <reason>.`, attributed to the tab the command ran in (see
+  [[tts]]); a remote `tts` posts none. It is queued and delivered through the ordinary feed, toast,
+  and burst-escalation rules.
 - **`plugin-note`** — a tab plugin reports one line of its own, through the narrow capability the
   host grants for it (see [[tab-plugins]]). The line is the plugin's own text; the plugin chooses
   neither the event type, nor any tab to jump to, and it may attribute the line to no tab but one of
