@@ -194,7 +194,7 @@ References to other tasks in these dimensions supply detection criteria only. Do
 
 ### The entry format
 
-Read `ai/guidelines/backlog.md` in full and follow the “Structured entries” section at this point. No `Category:` line, no per-dimension sub-headings, and no scores beyond the three the template names:
+Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point. No `Category:` line, no per-dimension sub-headings, and no scores beyond the three the template names:
 
 ```
 * <one sentence, glanceable>

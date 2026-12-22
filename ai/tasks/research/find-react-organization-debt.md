@@ -146,7 +146,7 @@ Do not pad the list to hit the cap. Finding zero candidates is a valid outcome �
 
 ## Step 5 — Write each entry
 
-Read `ai/guidelines/backlog.md` in full and follow the “Structured entries” section at this point.
+Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point.
 
 ```
 * <one sentence, glanceable>
