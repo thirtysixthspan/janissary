@@ -1,4 +1,5 @@
 import type { TabView } from '@shared/protocol';
+import { busyWithDescendants } from '../shared/tab/hierarchy-busy';
 import { tabFullName } from '../shared/tab/tab-name';
 
 export type NestedStripEntry = {
@@ -27,7 +28,7 @@ export type NestedStripEntriesView = {
   children: NestedStripEntryView[];
 };
 
-function toEntry(tab: TabView, prefix: string): NestedStripEntry {
+function toEntry(tab: TabView, prefix: string, stripTabs: readonly TabView[]): NestedStripEntry {
   const displayName = tabFullName(tab);
   return {
     label: tab.label,
@@ -35,7 +36,7 @@ function toEntry(tab: TabView, prefix: string): NestedStripEntry {
     parentIdentity: tab.parentIdentity,
     displayName,
     fullName: `${prefix}${displayName}`,
-    busy: tab.busy,
+    busy: busyWithDescendants(tab, stripTabs),
     hasUnread: tab.hasUnread,
     groupColor: tab.groupColor,
     dotColor: tab.dotColor,
@@ -49,6 +50,7 @@ function isEligible(tab: TabView, displayedLabel: string): boolean {
 export function nestedStripEntries(tabs: TabView[], displayedLabel: string): NestedStripEntries {
   const displayed = tabs.find((tab) => tab.label === displayedLabel);
   if (!displayed) return { siblings: [], children: [] };
+  const stripTabs = tabs.filter((tab) => !tab.hidden && !tab.dock);
   const parent = displayed.parentIdentity === undefined
     ? undefined
     : tabs.find((tab) => isEligible(tab, displayedLabel) && tab.tabIdentity === displayed.parentIdentity);
@@ -56,11 +58,11 @@ export function nestedStripEntries(tabs: TabView[], displayedLabel: string): Nes
     ? []
     : tabs
       .filter((tab) => isEligible(tab, displayedLabel) && tab.parentIdentity === displayed.parentIdentity)
-      .map((tab) => toEntry(tab, 'sibling:'));
+      .map((tab) => toEntry(tab, 'sibling:', stripTabs));
   const children = displayed.tabIdentity === undefined
     ? []
     : tabs
       .filter((tab) => isEligible(tab, displayedLabel) && tab.parentIdentity === displayed.tabIdentity)
-      .map((tab) => toEntry(tab, 'child:'));
-  return { parent: parent ? toEntry(parent, 'parent:') : undefined, siblings, children };
+      .map((tab) => toEntry(tab, 'child:', stripTabs));
+  return { parent: parent ? toEntry(parent, 'parent:', stripTabs) : undefined, siblings, children };
 }

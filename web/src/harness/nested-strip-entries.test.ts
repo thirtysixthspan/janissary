@@ -131,6 +131,36 @@ describe('nestedStripEntries', () => {
     expect(nestedStripEntries(hiddenParent, 'child').parent).toBeUndefined();
   });
 
+  it('blinks an idle parent entry while the displayed tab or another of its descendants is busy', () => {
+    const tabs = [
+      makeTab({ label: 'root', tabIdentity: 'id-root' }),
+      makeTab({ label: 'shown', tabIdentity: 'id-shown', parentIdentity: 'id-root', busy: true }),
+    ];
+    expect(nestedStripEntries(tabs, 'shown').parent?.busy).toBe(true);
+    expect(nestedStripEntries(chain(), 'c').parent).toMatchObject({ label: 'b', busy: false });
+    expect(nestedStripEntries(chain(), 'b').parent).toMatchObject({ label: 'a', busy: true });
+  });
+
+  it('blinks an idle child entry while its own child is busy', () => {
+    const tabs = [
+      makeTab({ label: 'root', tabIdentity: 'id-root' }),
+      makeTab({ label: 'child', tabIdentity: 'id-child', parentIdentity: 'id-root' }),
+      makeTab({ label: 'grandchild', tabIdentity: 'id-grandchild', parentIdentity: 'id-child', busy: true }),
+    ];
+    expect(nestedStripEntries(tabs, 'root').children).toMatchObject([{ label: 'child', busy: true }]);
+  });
+
+  it('does not let a hidden or docked busy descendant light an entry', () => {
+    for (const placement of [{ hidden: true as const }, { dock: 'left' as const }]) {
+      const tabs = [
+        makeTab({ label: 'root', tabIdentity: 'id-root' }),
+        makeTab({ label: 'child', tabIdentity: 'id-child', parentIdentity: 'id-root' }),
+        makeTab({ label: 'grandchild', tabIdentity: 'id-grandchild', parentIdentity: 'id-child', busy: true, ...placement }),
+      ];
+      expect(nestedStripEntries(tabs, 'root').children).toMatchObject([{ label: 'child', busy: false }]);
+    }
+  });
+
   it('excludes the displayed tab itself from its own strip', () => {
     const tabs = [
       makeTab({ label: 'self', tabIdentity: 'id-self', parentIdentity: 'id-self' }),

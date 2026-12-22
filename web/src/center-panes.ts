@@ -1,5 +1,6 @@
 import type { TabView } from '@shared/protocol';
 import { centerPane } from '@shared/tab/placement';
+import { busyWithDescendants } from './shared/tab/hierarchy-busy';
 import type { TabEntry } from './tab-entries';
 
 // The rules that decide which tab shows in which pane of the split centre strip, as plain
@@ -50,14 +51,15 @@ export function slotDisplayedEntry(
   return rememberedDescendantEntry(root, entries, pane) ?? root;
 }
 
-function projectSlotTab(root: TabEntry, displayed: TabEntry): TabView {
-  if (displayed === root) return root.tab;
+function projectSlotTab(root: TabEntry, displayed: TabEntry, entries: TabEntry[]): TabView {
+  const busy = busyWithDescendants(displayed.tab, entries.map((entry) => entry.tab));
+  if (displayed === root) return busy === root.tab.busy ? root.tab : { ...root.tab, busy };
   return {
     ...root.tab,
     label: displayed.tab.label,
     title: displayed.tab.title,
     dotColor: displayed.tab.dotColor,
-    busy: displayed.tab.busy,
+    busy,
     groupColor: displayed.tab.groupColor,
   };
 }
@@ -66,7 +68,7 @@ export function slotTabsInPane(entries: TabEntry[], pane: 'left' | 'right', curr
   const root = rootEntryOf(current, entries);
   return rootEntriesInPane(entries, pane).map((entry) => {
     const displayed = entry === root ? current : rememberedDescendantEntry(entry, entries, pane);
-    return displayed ? projectSlotTab(entry, displayed) : entry.tab;
+    return projectSlotTab(entry, displayed ?? entry, entries);
   });
 }
 
