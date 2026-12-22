@@ -50,7 +50,7 @@ is governed entirely by that host: its sandbox policy (so isolation is active wh
 macOS and inactive otherwise, and the notice shown in the tab is the remote's) and its own
 repository's `origin` transport. The clone's depth is the exception to that, because the launch sends it: a remote shell's clone holds the newest commit of each branch and a remote harness's the newest ten, exactly as on this machine. The credentials are the other exception: this project's
 `.janissary/github-token`, `.janissary/claude-token`, `.janissary/opencode-token`, `.janissary/kilo-token`,
-`.janissary/gemini-token`, `.janissary/tavily-token`, and `.janissary/tinyfish-token` are all forwarded on the provisioning frame, each falling back to the
+`.janissary/gemini-token`, `.janissary/tavily-token`, `.janissary/tinyfish-token`, and `.janissary/elevenlabs-token` are all forwarded on the provisioning frame, each falling back to the
 remote project's own file when nothing is sent. A remote tab records
 no local workspace directory, so closing it deletes nothing locally; the remote server removes the
 clone when its ssh session ends. An autonomous agent run borrowing this workspace holds a separate,
@@ -69,8 +69,8 @@ transcript. `--offline` additionally denies network access for the tab.
 
 ### Where token files are read from
 
-Each of the seven credential files described below — `github-token`, `claude-token`, `opencode-token`,
-`kilo-token`, `gemini-token`, `tavily-token`, `tinyfish-token` — is looked for in two places, and the first one holding a value wins: the project's
+Each of the eight credential files described below — `github-token`, `claude-token`, `opencode-token`,
+`kilo-token`, `gemini-token`, `tavily-token`, `tinyfish-token`, `elevenlabs-token` — is looked for in two places, and the first one holding a value wins: the project's
 own `.janissary/` directory, then the user's `~/.janissary/`. A credential put in the home directory
 therefore serves every project on the machine, and a project that needs a different one says so by
 keeping its own file. `loadProjectTokens` in `src/project/tokens.ts` resolves both, once at startup,
@@ -83,14 +83,14 @@ giving that project a file with a different value in it.
 
 Nothing about the rest of a credential's journey depends on which of the two files supplied it. It
 is trimmed and forwarded to a remote identically. Whether it is also set in a spawned environment
-depends on the credential: the harness credentials are, and the two search keys are not. The remote
+depends on the credential: the harness credentials are, and the two search keys and the ElevenLabs key are not. The remote
 end resolves its own two locations the same way when nothing is forwarded to it, so the
 fallback described under [[remote-server]] is the remote machine's home directory as well as the
 remote project's file.
 
 The four harness credentials — `claude-token`, `opencode-token`, `kilo-token`, and `gemini-token` —
 also reach an ACP agent that runs outside any workspace, under the same variables; neither the
-GitHub token nor the two search keys does (see [[acp]]).
+GitHub token nor the two search keys nor the ElevenLabs key does (see [[acp]]).
 
 `tavily-token` and `tinyfish-token` hold the Tavily and TinyFish API keys the `web search` and `web fetch` commands
 use. Both `web search` and `web fetch` run in the Janissary process itself, which reads the keys through
@@ -100,6 +100,10 @@ project's `.janissary/` first and then `~/.janissary/`, so a project file takes 
 home copy, and a file added while Janissary is running takes effect at the next restart. A remote
 tab's search or fetch still uses the key: it is forwarded in the provisioning map and read by the remote
 Janissary process, not by the tab's processes (see [[remote-server]]).
+
+`elevenlabs-token` holds the ElevenLabs API key the `tts` command uses. The Janissary process reads
+it on the same terms as the two search keys: never set in a spawned environment, read project first
+and home second, and forwarded to a remote for the far-side Janissary process.
 
 Both locations are read by the janissary process itself, never from inside a workspace. `~/.janissary`
 is not carved into the sandbox's read allow-list, so a workspaced process cannot open the home copy

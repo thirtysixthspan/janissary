@@ -918,10 +918,11 @@ token's isolation-independence describes: a Keychain and the sandbox both need m
 remote the harness has no credential store to fall back on and its own credentials file is denied,
 which without a forwarded token leaves it reporting itself logged out.
 
-`.janissary/tavily-token` and `.janissary/tinyfish-token` travel in that map too, with the same
-fallback to the remote's own matching file. They are not injected into the tab's processes: the
-far-side Janissary process reads them for `web search` and `web fetch`, because no spawned process reads either key
-(see [[web-search]] and [[sandbox]]).
+`.janissary/tavily-token`, `.janissary/tinyfish-token`, and `.janissary/elevenlabs-token` travel in
+that map too, with the same fallback to the remote's own matching file. They are not injected into
+the tab's processes: the far-side Janissary process reads the two web keys for `web search` and
+`web fetch` and the ElevenLabs key for `tts`, because no spawned process reads any of them (see
+[[web-search]] and [[sandbox]]).
 
 The git name and email of the user who opened janissary ride on the same provisioning frame, and are
 injected as `GIT_AUTHOR_NAME`/`GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_NAME`/`GIT_COMMITTER_EMAIL` into

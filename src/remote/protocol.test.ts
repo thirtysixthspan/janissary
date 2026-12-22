@@ -623,6 +623,7 @@ describe('frame codec', () => {
           gemini: 'AIzaSyScoped',
           tavily: 'tvly_scoped',
           tinyfish: 'tinyfish_scoped',
+          elevenlabs: 'elevenlabs_scoped',
         },
         identity: { name: 'Ada Lovelace', email: 'ada@example.com' },
       },

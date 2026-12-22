@@ -245,13 +245,13 @@ describe('confinedHarnessSpawn', () => {
       ANTHROPIC_API_KEY: 'keep-me', OPENAI_API_KEY: 'keep-me', GOOGLE_API_KEY: 'keep-me',
       GEMINI_API_KEY: 'keep-me', GOOGLE_GENERATIVE_AI_API_KEY: 'keep-me', GOOGLE_VERTEX_PROJECT: 'keep-me',
       GOOGLE_APPLICATION_CREDENTIALS: 'keep-me', KILO_API_KEY: 'keep-me',
-      TAVILY_API_KEY: 'x', TINYFISH_API_KEY: 'x',
+      TAVILY_API_KEY: 'x', TINYFISH_API_KEY: 'x', ELEVENLABS_API_KEY: 'x',
     };
     const result = build({}, env);
     for (const dropped of [
       'AWS_SECRET_ACCESS_KEY', 'GITHUB_TOKEN', 'GH_TOKEN', 'NPM_TOKEN', 'DOCKER_HOST', 'KUBECONFIG',
       'SOME_SECRET', 'SOME_PASSWORD', 'SSH_AUTH_SOCK', 'GPG_AGENT_INFO', 'GIT_ASKPASS',
-      'GIT_CREDENTIAL_HELPER', 'KRB5CCNAME', 'TAVILY_API_KEY', 'TINYFISH_API_KEY',
+      'GIT_CREDENTIAL_HELPER', 'KRB5CCNAME', 'TAVILY_API_KEY', 'TINYFISH_API_KEY', 'ELEVENLABS_API_KEY',
     ]) {
       expect(result.env[dropped]).toBeUndefined();
     }
@@ -259,9 +259,9 @@ describe('confinedHarnessSpawn', () => {
     // non-OpenCode provider has into a workspace, so a future scrub pattern swallowing one would
     // break authentication silently. GOOGLE_APPLICATION_CREDENTIALS is asserted for the opposite
     // reason: it survives too, which is exactly why a vertex setup looks configured and still
-    // cannot authenticate — the file it names stays denied (see paths.ts). The two search keys are
-    // dropped with the credentials: their only reader is the janissary process, which runs the
-    // search itself.
+    // cannot authenticate — the file it names stays denied (see paths.ts). The two search keys and
+    // the ElevenLabs key are dropped with the credentials: their only reader is the janissary
+    // process, which runs the search or the synthesis itself.
     for (const kept of [
       'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GOOGLE_API_KEY',
       'GEMINI_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY', 'GOOGLE_VERTEX_PROJECT',

@@ -202,7 +202,7 @@ the spawned process's environment before wrapping it — vectors that would othe
 file-read denies above entirely (e.g. `SSH_AUTH_SOCK` lets a process use the user's SSH keys without
 ever reading `~/.ssh`): `AWS_*`, `GITHUB_TOKEN`, `GH_TOKEN`, `NPM_TOKEN`, `DOCKER_*`, `KUBECONFIG`,
 anything ending `_SECRET`/`_PASSWORD`, `SSH_AUTH_SOCK`, `GPG_AGENT_INFO`, `GNUPGHOME`,
-`GIT_ASKPASS`, `GIT_CREDENTIAL_HELPER`, `KRB5CCNAME`, and the two search provider keys, `TAVILY_API_KEY` and `TINYFISH_API_KEY`. LLM provider keys are deliberately **not**
+`GIT_ASKPASS`, `GIT_CREDENTIAL_HELPER`, `KRB5CCNAME`, and the three Janissary-process-only keys: the two search provider keys, `TAVILY_API_KEY` and `TINYFISH_API_KEY`, and the ElevenLabs key, `ELEVENLABS_API_KEY`. LLM provider keys are deliberately **not**
 matched — the harnesses and the ACP agent need their own credentials to function, and since
 `.local/share/opencode/auth.json` became a denied secret path this is the API-key route a non-OpenCode
 opencode provider has into a workspace. ChatGPT OAuth has the separate private authentication route described in [[workspaced-agent]]. The keys that matter are `ANTHROPIC_API_KEY`,
@@ -216,10 +216,9 @@ but the file it names is unreadable inside the sandbox whenever it sits under `$
 carve-in, and its default location under `~/.config/gcloud` is an explicit secret deny. Widening that
 deny to fix it would hand a workspaced tab a Google credential file, which is what the list exists
 to prevent, so a Vertex-configured harness has no working route into a workspace. The two search keys
-are matched for the opposite reason: no spawned process reads either one, because `web search` and
-`web fetch` run in the Janissary process itself (see [[web-search]] and [[web-fetch]]), so an ambient
-copy is a secret a workspace
-cannot use. If a scoped GitHub token is configured for the project
+and the ElevenLabs key are matched for the opposite reason: no spawned process reads any of them,
+because `web search` and `web fetch` (see [[web-search]] and [[web-fetch]]) and the `tts` command
+run in the Janissary process itself, so an ambient copy is a secret a workspace cannot use. If a scoped GitHub token is configured for the project
 (`.janissary/github-token`, loaded by `src/project-tokens.ts`), `GH_TOKEN` is re-added after the scrub
 with that value — the one deliberate exception to "a scrubbed var never comes back": it's not the
 ambient value just stripped, it's a fresh, narrowly-scoped one chosen for this workspaced spawn (see
@@ -234,7 +233,7 @@ are the only additions in this section that do not depend on isolation being act
 tab needs its scoped credential to push whether or not the machine can confine it (see
 [[workspaced-agent]]), so `GH_TOKEN` and `GH_CONFIG_DIR` are added on the pass-through path too —
 where no other variable is scrubbed and nothing else about the environment is changed, apart from
-the two search keys below. (Seatbelt's
+the Janissary-process-only keys below. (Seatbelt's
 `(with errno ...)` deny qualifier looks like a more surgical fix, but only takes effect when it's the
 *sole* matching deny for that operation+path — any other unqualified deny or allow on the same path,
 in either direction, wins over it regardless of rule ordering, and `hosts.yml` already falls under
@@ -272,6 +271,14 @@ value is removed on the confined path, and the pass-through path drops an ambien
 though it scrubs nothing else. A remote tab still searches and fetches with the key: it travels in the
 provisioning map and is read by the far-side Janissary process (see [[remote-server]] and
 [[workspaced-agent]]).
+
+An ElevenLabs API key configured at `.janissary/elevenlabs-token` belongs to the Janissary process
+alone on the same terms. It is read the same way, project first and home second, by the `tts`
+command, which runs in the Janissary process. It is never set in a workspaced spawn's environment on
+either path and never reaches an ACP agent. `ELEVENLABS_API_KEY` is matched by
+`ENV_SCRUB_PATTERNS`, and the pass-through path drops an ambient copy as it does the two web keys.
+A remote tab's `tts` uses the key the same way: it travels in the provisioning map and is read by
+the far-side Janissary process.
 
 Four more variables are added for every workspaced spawn, carrying the git name and email of the user
 who opened janissary: `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`, and
