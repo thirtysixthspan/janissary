@@ -229,6 +229,23 @@ describe('TabStrip', () => {
     expect(screen.getByDisplayValue('b')).toBeInTheDocument();
   });
 
+  it('double-clicking an active relabelled slot label opens its parent instead of renaming', async () => {
+    const onOpenParent = vi.fn();
+    render(<TabStrip tabs={[makeTab({ label: 'child' })]} activeTab={0} onOpenParent={onOpenParent} onSelect={vi.fn()} onClose={vi.fn()} onRename={vi.fn()} tabNameMaxLength={100} activeTabNameMaxLength={100} />);
+    await userEvent.dblClick(screen.getByText('child'));
+    expect(onOpenParent).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('does not open a parent from an inactive tab label', async () => {
+    const onOpenParent = vi.fn();
+    const tabs = [makeTab({ label: 'a' }), makeTab({ label: 'b' })];
+    render(<TabStrip tabs={tabs} activeTab={0} onOpenParent={onOpenParent} onSelect={vi.fn()} onClose={vi.fn()} onRename={vi.fn()} tabNameMaxLength={100} activeTabNameMaxLength={100} />);
+    await userEvent.dblClick(screen.getByText('b'));
+    expect(onOpenParent).not.toHaveBeenCalled();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
   it('commits the trimmed value once on Enter', async () => {
     const onRename = vi.fn();
     const tab = makeTab({ label: 'internal', title: 'Display Name' });

@@ -17,6 +17,7 @@ export type TabItemActions = {
   activeTabNameMaxLength: number;
   onFocusCommandBar?: () => void;
   onFocusEditor?: (label: string) => void;
+  onOpenParent?: () => void;
   // Labels of tabs holding unsaved work. A knowing exception to the "no markers in a tab label"
   // rule: with several image tabs open, unsaved work in one that is not on screen is otherwise
   // invisible. It means unsaved changes only — never the tab's type.
@@ -34,7 +35,7 @@ type Properties = TabItemActions & {
 
 export function TabItem({
   tab, index, active, onSelect, onClose, onRename, tabNameMaxLength,
-  activeTabNameMaxLength, onFocusCommandBar, onFocusEditor, windowFocused = true,
+  activeTabNameMaxLength, onFocusCommandBar, onFocusEditor, onOpenParent, windowFocused = true,
   dirtyTabs, dragTransform, onReorderMouseDown,
 }: Properties) {
   const [editing, setEditing] = useState(false);
@@ -92,6 +93,7 @@ export function TabItem({
         <span onDoubleClick={(e) => {
           if (!active || gestureStartedInactiveRef.current) return;
           e.stopPropagation();
+          if (onOpenParent) { onOpenParent(); return; }
           startEdit();
         }}
         >{displayName}</span>

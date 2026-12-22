@@ -163,19 +163,16 @@ describe('CenterActionArea', () => {
     ]);
   });
 
-  it('maps root slot select to the root, including re-clicking the highlighted root, and close and rename of the relabelled slot to the displayed child', () => {
-    const { container, send, closeTab, renameTab } = renderArea(nestedTabs(), 1, 4);
+  it('keeps the displayed child on a single press of its relabelled slot and opens the root on a label double-click', () => {
+    const { container, send, closeTab } = renderArea(nestedTabs(), 1, 4);
     fireEvent.mouseDown(screen.getByText('child-left'));
-    expect(send).toHaveBeenCalledWith({ method: 'setActiveTab', params: { index: 0 } });
+    expect(send).toHaveBeenLastCalledWith({ method: 'setActiveTab', params: { index: 1 } });
     fireEvent.mouseDown(screen.getByText('shell-left'));
-    expect(send).toHaveBeenCalledWith({ method: 'setActiveTab', params: { index: 2 } });
+    expect(send).toHaveBeenLastCalledWith({ method: 'setActiveTab', params: { index: 2 } });
 
     fireEvent.doubleClick(screen.getByText('child-left'));
-    const input = container.querySelector('.tab-rename-input') as HTMLInputElement;
-    expect(input).toBeTruthy();
-    fireEvent.change(input, { target: { value: 'renamed-child' } });
-    fireEvent.blur(input);
-    expect(renameTab).toHaveBeenCalledWith(1, 'renamed-child');
+    expect(send).toHaveBeenLastCalledWith({ method: 'setActiveTab', params: { index: 0 } });
+    expect(container.querySelector('.tab-rename-input')).toBeNull();
 
     const rootTab = screen.getByText('child-left').closest('.tab') as HTMLElement;
     fireEvent.click(rootTab.querySelector('.tab-close') as Element);
