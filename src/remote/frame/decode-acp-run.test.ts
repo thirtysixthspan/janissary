@@ -14,7 +14,7 @@ describe('decodeAcpRunSnapshot', () => {
     ['empty core grants and rows', { ...core, grants: [], rows: [] }],
     ['empty agent grants', { ...agent, grants: [] }],
     ['arbitrary row name', { ...core, rows: [{ ...row, name: '' }] }],
-  ])('accepts %s', (_label, snapshot) => {
+  ])('accepts a valid snapshot: %s', (_label, snapshot) => {
     expect(decodeAcpRunSnapshot(snapshot)).toEqual(snapshot);
   });
 
@@ -41,7 +41,7 @@ describe('decodeAcpRunSnapshot', () => {
     ['non-boolean withoutTools', { ...core, withoutTools: 0 }],
     ['missing askUser', { kind: 'agent', grants: [] }],
     ['non-boolean askUser', { ...agent, askUser: 0 }],
-  ])('rejects %s', (_label, snapshot) => {
+  ])('rejects a malformed snapshot: %s', (_label, snapshot) => {
     expect(decodeAcpRunSnapshot(snapshot)).toBeUndefined();
   });
 

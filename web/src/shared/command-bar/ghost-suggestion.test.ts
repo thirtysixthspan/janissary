@@ -19,7 +19,7 @@ describe('findGhostSuggestion', () => {
     expect(findGhostSuggestion(['ls'], 'ls')).toBeUndefined();
   });
 
-  it('is case-sensitive', () => {
+  it('matches past commands case-sensitively', () => {
     expect(findGhostSuggestion(['Git status'], 'git')).toBeUndefined();
   });
 

@@ -88,7 +88,7 @@ describe('pasteBatch — conflicts', () => {
     expect(readFileSync(path.join(directory, 'dest', 'a.txt'), 'utf8')).toBe('old');
   });
 
-  it('honors overwrite-all', () => {
+  it('replaces the conflicting file with overwrite-all', () => {
     const directory = root();
     mkdirSync(path.join(directory, 'dest'));
     writeFileSync(path.join(directory, 'a.txt'), 'new');
@@ -98,7 +98,7 @@ describe('pasteBatch — conflicts', () => {
     expect(readFileSync(path.join(directory, 'dest', 'a.txt'), 'utf8')).toBe('new');
   });
 
-  it('honors skip-conflicts', () => {
+  it('keeps the conflicting file and pastes the rest with skip-conflicts', () => {
     const directory = root();
     mkdirSync(path.join(directory, 'dest'));
     writeFileSync(path.join(directory, 'a.txt'), 'new a');

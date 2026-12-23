@@ -14,7 +14,7 @@ describe('positiveInteger', () => {
     expect(positiveInteger('007')).toBe(7);
   });
 
-  it.each(['0', '-3', '1.5', '1e3', ''])('rejects %j', (value) => {
+  it.each(['0', '-3', '1.5', '1e3', ''])('rejects %j as a positive integer', (value) => {
     expect(positiveInteger(value)).toBeUndefined();
   });
 

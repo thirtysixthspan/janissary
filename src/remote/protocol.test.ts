@@ -37,7 +37,7 @@ describe('acp-run codec', () => {
     ['empty id', { id: '', text: '', snapshot: agent }],
     ['non-string id', { id: 1, text: '', snapshot: agent }],
     ['non-string text', { id: 'run1', text: 1, snapshot: agent }],
-  ])('refuses %s', (_label, fields) => {
+  ])('refuses an acp-run frame with %s', (_label, fields) => {
     expect(decodeFrame(JSON.stringify({ type: 'acp-run', ...fields }))).toEqual({ error: 'Malformed remote frame "acp-run".' });
   });
 
@@ -106,7 +106,7 @@ describe('acp-tool-result codec', () => {
     ['negative request', { id: 'run1', request: -1, output: '' }],
     ['fractional request', { id: 'run1', request: 1.5, output: '' }],
     ['non-numeric request', { id: 'run1', request: '0', output: '' }],
-  ])('refuses %s', (_label, fields) => {
+  ])('refuses an acp-tool-result frame with %s', (_label, fields) => {
     expect(decodeFrame(JSON.stringify({ type: 'acp-tool-result', ...fields })))
       .toEqual({ error: 'Malformed remote frame "acp-tool-result".' });
   });
@@ -203,7 +203,7 @@ describe('mcp call and result codec', () => {
     ['a cancel without a correlation id', { type: 'mcp-cancel' }],
     ['a cancel with an empty correlation id', { type: 'mcp-cancel', call: '' }],
     ['a cancel with a malformed received flag', { type: 'mcp-cancel', call, received: false }],
-  ])('refuses %s', (_label, record) => {
+  ])('refuses %s as a malformed frame', (_label, record) => {
     expect(decodeFrame(JSON.stringify(record))).toEqual({
       error: expect.stringContaining(`Malformed remote frame "${String(record.type)}"`),
     });
@@ -242,7 +242,7 @@ describe('acp-turn codec', () => {
     ['end with a non-string display', { type: 'acp-turn', id: 'run1', phase: 'end', display: 1 }],
     ['missing id', { type: 'acp-turn', phase: 'start', first: true }],
     ['empty id', { type: 'acp-turn', id: '', phase: 'start', first: true }],
-  ])('refuses %s', (_label, record) => {
+  ])('refuses a malformed acp-turn frame: %s', (_label, record) => {
     expect(decodeFrame(JSON.stringify(record))).toEqual({ error: 'Malformed remote frame "acp-turn".' });
   });
 
@@ -259,7 +259,7 @@ describe('acp-turn codec', () => {
 });
 
 describe('acp-run-end codec', () => {
-  it.each(['answered', 'capped', 'cancelled'] as const)('round-trips %s', (reason) => {
+  it.each(['answered', 'capped', 'cancelled'] as const)('round-trips the end reason %s', (reason) => {
     const frame: RemoteFrame = { type: 'acp-run-end', id: 'run1', reason };
     expect(roundTrip(frame)).toEqual(frame);
   });
@@ -270,7 +270,7 @@ describe('acp-run-end codec', () => {
     ['non-string reason', { type: 'acp-run-end', id: 'run1', reason: 1 }],
     ['missing id', { type: 'acp-run-end', reason: 'answered' }],
     ['empty id', { type: 'acp-run-end', id: '', reason: 'answered' }],
-  ])('refuses %s', (_label, record) => {
+  ])('refuses an acp-run-end frame with %s', (_label, record) => {
     expect(decodeFrame(JSON.stringify(record))).toEqual({ error: 'Malformed remote frame "acp-run-end".' });
   });
 });
@@ -294,7 +294,7 @@ describe('acp-tool-request codec', () => {
     ['missing command', { id: 'racp1', request: 0 }],
     ['empty command', { id: 'racp1', request: 0, command: '' }],
     ['non-string command', { id: 'racp1', request: 0, command: 1 }],
-  ])('refuses %s', (_label, fields) => {
+  ])('refuses an acp-tool-request frame with %s', (_label, fields) => {
     expect(decodeFrame(JSON.stringify({ type: 'acp-tool-request', ...fields })))
       .toEqual({ error: 'Malformed remote frame "acp-tool-request".' });
   });
@@ -354,7 +354,7 @@ describe('acp-tool-step codec', () => {
     ['non-boolean workspace', { id: 'racp1', command: 'ls', result: '', workspace: 'yes' }],
     ['unknown refused flag', { id: 'racp1', command: 'ls', result: '', workspace: false, refused: 'blocked' }],
     ['refused alongside a workspace run', { id: 'racp1', command: 'ls', result: '', workspace: true, refused: 'disabled' }],
-  ])('refuses %s', (_label, fields) => {
+  ])('refuses an acp-tool-step frame with %s', (_label, fields) => {
     expect(decodeFrame(JSON.stringify({ type: 'acp-tool-step', ...fields })))
       .toEqual({ error: 'Malformed remote frame "acp-tool-step".' });
   });
@@ -497,7 +497,7 @@ describe('child projection codec', () => {
     ['child-state carrying a terminal status', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'completed' }],
     ['child-closed with an unknown status', { type: 'child-closed', id: 'r1', runId: 'run-1', status: 'running' }],
     ['child-closed without a process id', { type: 'child-closed', runId: 'run-1', status: 'completed' }],
-  ])('refuses %s', (_name, record) => {
+  ])('refuses %s as a malformed frame', (_name, record) => {
     expect(decodeFrame(JSON.stringify(record))).toEqual({ error: expect.stringContaining('Malformed remote frame') });
   });
 });
@@ -573,7 +573,7 @@ describe('frame codec', () => {
       ['a missing required switch', (() => { const copy: Record<string, unknown> = { ...args }; delete copy.word; return copy; })()],
       ['a nonstring path', { ...args, path: 3 }],
       ['an invalid numeric limit', { ...args, limit: 0 }],
-    ])('refuses %s', (_label, value) => {
+    ])('refuses grep-files arguments with %s', (_label, value) => {
       expect(decodeFrame(JSON.stringify({
         type: 'filesystem-request', session: 'files1', request: 'q1', operation: 'grep-files', args: value,
       }))).toEqual({ error: 'Malformed remote frame "filesystem-request".' });
@@ -588,7 +588,7 @@ describe('frame codec', () => {
     { type: 'attach-result', accepted: true },
     { type: 'attach-result', accepted: false },
     { type: 'workspace-ready', dir: '/remote/ws', home: '/home/remote' },
-  ] as const)('round-trips $type', (frame) => { expect(roundTrip(frame)).toEqual(frame); });
+  ] as const)('round-trips the $type frame', (frame) => { expect(roundTrip(frame)).toEqual(frame); });
 
   it.each([
     { type: 'attach', session: '../../elsewhere' }, { type: 'attach' },
@@ -1020,7 +1020,7 @@ describe('frame codec', () => {
     ['acp-open with malformed effort', { type: 'acp-open', id: 'racp1', command: 'opencode', args: [], effort: { level: '', model: 'x' } }],
     ['acp-activity with an unknown kind', { type: 'acp-activity', id: 'racp1', kind: 'unknown', text: 'aGk=' }],
     ['acp-closed without a release result', { type: 'acp-closed', id: 'racp1' }],
-  ])('rejects %s', (_case, frame) => {
+  ])('rejects %s as a malformed frame', (_case, frame) => {
     expect(decodeFrame(JSON.stringify(frame))).toEqual({
       error: expect.stringContaining(`Malformed remote frame "${String(frame.type)}"`),
     });
@@ -1567,7 +1567,7 @@ describe('root settling frames', () => {
     }],
     ['workspace-ready with a cloned record missing its path', { type: 'workspace-ready', dir: '/w', cloned: { url: 'u' } }],
     ['workspace-ready with a non-record cloned', { type: 'workspace-ready', dir: '/w', cloned: '/p' }],
-  ])('refuses %s', (_name, record) => {
+  ])('refuses %s as a malformed frame', (_name, record) => {
     expect(decodeFrame(JSON.stringify(record))).toEqual({ error: expect.stringContaining('Malformed remote frame') });
   });
 });
@@ -1597,7 +1597,7 @@ describe('file contents on the wire', () => {
 describe('protocol version', () => {
   // Pinned as a literal so a frame added without its bump is a failing test rather than two hosts
   // agreeing on a version number while disagreeing about what it covers.
-  it('is 56', () => {
+  it('is pinned at 56', () => {
     expect(REMOTE_PROTOCOL_VERSION).toBe(56);
   });
 

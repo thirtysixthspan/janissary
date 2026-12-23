@@ -16,7 +16,7 @@ describe('parseServeArgument', () => {
     ['WEB site', { path: 'site' }],
     ['web --port 80', { path: '.', port: '80' }],
     ['web --port 70000', { path: '.', port: '70000' }],
-  ])('reads %j', (argument, expected) => {
+  ])('parses %j into a target or a usage error', (argument, expected) => {
     expect(parseServeArgument(argument)).toEqual(expected ?? { error: SERVE_USAGE });
   });
 

@@ -148,7 +148,7 @@ describe('connectionCatalog', () => {
 describe('every catalog entry round-trips through connections close', () => {
   const entries = connectionCatalog(populated(), 'main');
 
-  it.each(entries.map((e) => [`${e.kind}:${e.id}`, e.kind]))('closes %s', async (target, kind) => {
+  it.each(entries.map((e) => [`${e.kind}:${e.id}`, e.kind]))('closes the connection %s', async (target, kind) => {
     const managers = populated();
     await new ConnectionManager(managers).closeTarget(kind, target.slice(`${kind}:`.length), 'main');
 

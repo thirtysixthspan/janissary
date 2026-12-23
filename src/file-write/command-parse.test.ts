@@ -66,7 +66,7 @@ describe('parseFileMutation usage errors', () => {
     ['no separator before the JSON', 'file write{"path":"a","content":"b"}'],
     ['an empty path', 'file write {"path":"","content":"b"}'],
     ['other first words', 'file read a.txt'],
-  ])('rejects %s', (_name, line) => {
+  ])('answers the write usage for %s', (_name, line) => {
     expect(parseFileMutation(line)).toEqual(writeUsage);
   });
 });
@@ -98,7 +98,7 @@ describe('parseFileMutation edit requests', () => {
     ['content on an edit', 'file edit {"path":"a","oldString":"x","newString":"y","content":"z"}'],
     ['an empty path', 'file edit {"path":"","oldString":"x","newString":"y"}'],
     ['an empty oldString', 'file edit {"path":"a","oldString":"","newString":"y"}'],
-  ])('rejects %s', (_name, line) => {
+  ])('answers the edit usage for %s', (_name, line) => {
     expect(parseFileMutation(line)).toEqual(editUsage);
   });
 });
@@ -108,7 +108,7 @@ describe('parseFileMutation strict write keys', () => {
     ['an unknown field', 'file write {"path":"a","content":"b","mode":"x"}'],
     ['replaceAll on a write', 'file write {"path":"a","content":"b","replaceAll":true}'],
     ['a __proto__ key', 'file write {"path":"a","content":"b","__proto__":{}}'],
-  ])('rejects %s', (_name, line) => {
+  ])('answers the write usage for %s', (_name, line) => {
     expect(parseFileMutation(line)).toEqual(writeUsage);
   });
 });

@@ -40,7 +40,7 @@ describe('stripShellSentinels', () => {
     expect(stripShellSentinels('/dir\n__PWD_3_')).toBe('/dir\n__PWD_3_');
   });
 
-  it('is idempotent', () => {
+  it('leaves already stripped text unchanged', () => {
     const once = stripShellSentinels('keep\n/remote/dir\n__PWD_3_1789964749468__\n');
     expect(once).toBe('keep\n');
     expect(stripShellSentinels(once)).toBe(once);

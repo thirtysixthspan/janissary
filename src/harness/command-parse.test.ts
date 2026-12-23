@@ -91,7 +91,7 @@ describe('parseHarnessCommand — launch form', () => {
     expect(parseHarnessCommand('harness codex --yes')).toMatchObject({ autoApprove: true });
   });
 
-  it('parses --offline', () => {
+  it('parses the --offline flag', () => {
     expect(parseHarnessCommand('harness claude -w --offline')).toMatchObject({ workspace: true, offline: true });
   });
 

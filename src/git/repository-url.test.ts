@@ -23,7 +23,7 @@ describe('isGitHubUrl', () => {
     'ssh://git@github.com/owner/repo.git',
     'https://github.com/owner/repo.git',
     'https://github.com/owner/repo',
-  ])('accepts %s', (url) => {
+  ])('accepts %s as a GitHub URL', (url) => {
     expect(isGitHubUrl(url)).toBe(true);
   });
 
@@ -32,7 +32,7 @@ describe('isGitHubUrl', () => {
     'https://github.example.com/owner/repo.git',
     '/srv/git/repo.git',
     'not a url',
-  ])('rejects %s', (url) => {
+  ])('rejects %s as a GitHub URL', (url) => {
     expect(isGitHubUrl(url)).toBe(false);
   });
 });
@@ -102,7 +102,7 @@ describe('cloneUrlError', () => {
     'file:///srv/git/repo.git',
     '/srv/git/repo.git',
     'codecommit::us-east-1://repo',
-  ])('accepts %s', (url) => {
+  ])('accepts %s as a clone URL', (url) => {
     expect(cloneUrlError(url)).toBeUndefined();
   });
 });

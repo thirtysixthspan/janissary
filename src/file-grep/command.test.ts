@@ -173,12 +173,12 @@ describe('parseFileGrep', () => {
 
 describe('isFileGrepCommandLine', () => {
   it.each(['file grep', 'file grep needle', 'FILE  GREP needle', 'file\tgrep needle',
-    'file grep --unknown', 'file grep --limit 9999', 'file grep --', 'file grep '])('accepts %j', (line) => {
+    'file grep --unknown', 'file grep --limit 9999', 'file grep --', 'file grep '])('accepts %j as a grep command line', (line) => {
     expect(isFileGrepCommandLine(line)).toBe(true);
   });
 
   it.each(['', 'file', 'file read needle', 'file greps', 'file grep-x', 'filegrep needle',
-    'files grep needle', ' file grep needle', '\tfile grep', '/file grep'])('rejects %j', (line) => {
+    'files grep needle', ' file grep needle', '\tfile grep', '/file grep'])('rejects %j as a grep command line', (line) => {
     expect(isFileGrepCommandLine(line)).toBe(false);
   });
 });

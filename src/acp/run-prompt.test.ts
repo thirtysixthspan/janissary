@@ -737,7 +737,7 @@ describe('runCorePrompt native result mapping', () => {
 
   beforeEach(() => { vi.clearAllMocks(); });
 
-  it.each(cases)('%s', async (_label, reply, expected) => {
+  it.each(cases)('maps a native result: %s', async (_label, reply, expected) => {
     const { start, dispatchNativeLine } = harness({ settings: settingsWith({}) });
     dispatchNativeLine.mockResolvedValueOnce(reply);
     const { deps } = start('ask', ['db sqlite query']);

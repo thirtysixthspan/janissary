@@ -187,7 +187,7 @@ describe('primaryBranch', () => {
       ['a feature branch against a detected default', 'feature', 'master', false],
       ['the literal HEAD for a detached checkout', 'HEAD', 'master', false],
       ['an absent current branch', undefined, 'master', false],
-    ])('is %s', (_label, current, detected, expected) => {
+    ])('decides whether the branch is primary for %s', (_label, current, detected, expected) => {
       expect(isPrimaryBranch(current, detected)).toBe(expected);
     });
 

@@ -268,7 +268,7 @@ describe('isPagePayload', () => {
     ['a missing domain', { url: 'https://slashdot.org/' }],
     ['a non-string url', { url: 1, domain: 'slashdot.org' }],
     ['a non-string path', { url: '/open/7', domain: 'coverage.html', path: 7 }],
-  ])('rejects %s', (_name, value) => {
+  ])('rejects a malformed page payload: %s', (_name, value) => {
     expect(isPagePayload(value)).toBe(false);
   });
 });

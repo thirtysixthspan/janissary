@@ -87,7 +87,7 @@ describe('isCommandsData', () => {
     ['a mistyped problem', { ...DATA, problem: 4 }],
     ['a mistyped overridden list', { ...DATA, overridden: 'clear' }],
     ['a mistyped overridden name', { ...DATA, overridden: [4] }],
-  ])('rejects %s', (_label, value) => {
+  ])('rejects malformed commands data: %s', (_label, value) => {
     expect(isCommandsData(value)).toBe(false);
   });
 });

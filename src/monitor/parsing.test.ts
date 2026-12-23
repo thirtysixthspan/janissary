@@ -41,7 +41,7 @@ describe('parseMonitorCommand', () => {
 });
 
 describe('parseUnmonitorCommand', () => {
-  it('parses --all', () => {
+  it('parses the --all flag', () => {
     expect(parseUnmonitorCommand('unmonitor --all')).toEqual({ all: true });
   });
 

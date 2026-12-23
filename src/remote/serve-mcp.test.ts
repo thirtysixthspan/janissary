@@ -1304,7 +1304,7 @@ describe('delegated child projection frames', () => {
     ['an unknown lifecycle edge', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'progress' }],
     ['a missing process id', { type: 'child-closed', runId: 'run-1', status: 'completed' }],
     ['an unknown terminal status', { type: 'child-closed', id: 'r1', runId: 'run-1', status: 'running' }],
-  ])('refuses %s', (_name, record) => {
+  ])('refuses a projection frame with %s', (_name, record) => {
     expect(decodeFrame(JSON.stringify(record))).toEqual({ error: expect.stringContaining('Malformed remote frame') });
   });
 

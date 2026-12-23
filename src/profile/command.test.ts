@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseProfileCommand, PROFILE_USAGE } from './command.js';
 
 describe('parseProfileCommand', () => {
-  it('parses list', () => {
+  it('parses the list action', () => {
     expect(parseProfileCommand('profile list')).toEqual({ action: 'list' });
   });
 

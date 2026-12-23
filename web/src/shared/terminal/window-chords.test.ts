@@ -6,15 +6,15 @@ function keyEvent(overrides: Partial<KeyboardEvent>): KeyboardEvent {
 }
 
 describe('isTabSwitchChord', () => {
-  it.each(['ArrowLeft', 'ArrowRight'])('accepts Shift+%s', (key) => {
+  it.each(['ArrowLeft', 'ArrowRight'])('accepts Shift+%s as a tab switch', (key) => {
     expect(isTabSwitchChord(keyEvent({ key, shiftKey: true }))).toBe(true);
   });
 
-  it.each(['[', '{', ']', '}'])('accepts Cmd+Shift+%s', (key) => {
+  it.each(['[', '{', ']', '}'])('accepts Cmd+Shift+%s as a tab switch', (key) => {
     expect(isTabSwitchChord(keyEvent({ key, metaKey: true, shiftKey: true }))).toBe(true);
   });
 
-  it('rejects Ctrl+Shift+ArrowLeft', () => {
+  it('rejects Ctrl+Shift+ArrowLeft as a tab switch', () => {
     expect(isTabSwitchChord(keyEvent({ key: 'ArrowLeft', ctrlKey: true, shiftKey: true }))).toBe(false);
   });
 
@@ -22,7 +22,7 @@ describe('isTabSwitchChord', () => {
     expect(isTabSwitchChord(keyEvent({ key: 'ArrowLeft' }))).toBe(false);
   });
 
-  it('rejects Ctrl+ArrowLeft', () => {
+  it('rejects Ctrl+ArrowLeft as a tab switch', () => {
     expect(isTabSwitchChord(keyEvent({ key: 'ArrowLeft', ctrlKey: true }))).toBe(false);
   });
 
@@ -30,13 +30,13 @@ describe('isTabSwitchChord', () => {
     expect(isTabSwitchChord(keyEvent({ key: '[', metaKey: true }))).toBe(false);
   });
 
-  it('rejects Shift+ArrowUp', () => {
+  it('rejects Shift+ArrowUp as a tab switch', () => {
     expect(isTabSwitchChord(keyEvent({ key: 'ArrowUp', shiftKey: true }))).toBe(false);
   });
 });
 
 describe('isPickerChord', () => {
-  it.each(['a', 'A', 'g', 'G'])('accepts Ctrl+%s', (key) => {
+  it.each(['a', 'A', 'g', 'G'])('accepts Ctrl+%s as a picker chord', (key) => {
     expect(isPickerChord(keyEvent({ key, ctrlKey: true }))).toBe(true);
   });
 
@@ -56,7 +56,7 @@ describe('isPickerChord', () => {
 describe('isClipboardChord', () => {
   // The clipboard popup is a plugin's, not a built-in overlay's, so its chord is matched by its own
   // declaration. What the terminal needs is only that the chord reaches the window at all.
-  it.each(['v', 'V'])('accepts Ctrl+Shift+%s', (key) => {
+  it.each(['v', 'V'])('accepts Ctrl+Shift+%s as a clipboard chord', (key) => {
     expect(isClipboardChord(keyEvent({ key, ctrlKey: true, shiftKey: true }))).toBe(true);
   });
 
@@ -65,7 +65,7 @@ describe('isClipboardChord', () => {
   });
 
   // The Cmd form is the plugin's alternate chord, and a harness tab has to let it reach the window too.
-  it.each(['v', 'V'])('accepts Cmd+Shift+%s', (key) => {
+  it.each(['v', 'V'])('accepts Cmd+Shift+%s as a clipboard chord', (key) => {
     expect(isClipboardChord(keyEvent({ key, metaKey: true, shiftKey: true }))).toBe(true);
   });
 

@@ -154,25 +154,25 @@ describe('handle', () => {
     expect(controller.focusTab).toHaveBeenCalledWith('build');
   });
 
-  it('routes closeTab', () => {
+  it('routes closeTab to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 2, { method: 'closeTab', params: { label: 'build' } });
     expect(controller.closeTab).toHaveBeenCalledWith('build', undefined);
   });
 
-  it('routes renameTab', () => {
+  it('routes renameTab to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 3, { method: 'renameTab', params: { index: 1, title: 'bob' } });
     expect(controller.renameTab).toHaveBeenCalledWith(1, 'bob');
   });
 
-  it('routes editQueuedCommand', () => {
+  it('routes editQueuedCommand to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 19, { method: 'editQueuedCommand', params: { index: 0, text: 'echo hi' } });
     expect(controller.editQueuedCommand).toHaveBeenCalledWith(0, 'echo hi', undefined);
   });
 
-  it('routes deleteQueuedCommand', () => {
+  it('routes deleteQueuedCommand to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 20, { method: 'deleteQueuedCommand', params: { index: 0 } });
     expect(controller.deleteQueuedCommand).toHaveBeenCalledWith(0, undefined);
@@ -186,7 +186,7 @@ describe('handle', () => {
     expect(controller.deleteQueuedCommand).toHaveBeenCalledWith(2, 'shell1');
   });
 
-  it('routes moveTab', () => {
+  it('routes moveTab to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 4, { method: 'moveTab', params: { dir: 1 } });
     expect(controller.moveTab).toHaveBeenCalledWith(1);
@@ -198,13 +198,13 @@ describe('handle', () => {
     expect(controller.moveTabToOtherPane).toHaveBeenCalledWith(2);
   });
 
-  it('routes reorderTab', () => {
+  it('routes reorderTab to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 5, { method: 'reorderTab', params: { dir: -1 } });
     expect(controller.reorderTab).toHaveBeenCalledWith(-1);
   });
 
-  it('routes reorderTabTo', () => {
+  it('routes reorderTabTo to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 33, { method: 'reorderTabTo', params: { from: 1, to: 3 } });
     expect(controller.reorderTabTo).toHaveBeenCalledWith(1, 3);
@@ -221,37 +221,37 @@ describe('handle', () => {
     expect(replies).toEqual([{ t: 'rpc-reply', id: 35, result: 'ok' }]);
   });
 
-  it('routes resize', () => {
+  it('routes resize to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 8, { method: 'resize', params: { cols: 80, rows: 24 } });
     expect(controller.resize).toHaveBeenCalledWith(80, 24);
   });
 
-  it('routes ptyInput', () => {
+  it('routes ptyInput to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 9, { method: 'ptyInput', params: { id: 'p1', data: 'ls\n' } });
     expect(controller.ptyInput).toHaveBeenCalledWith('p1', 'ls\n', undefined);
   });
 
-  it('routes ptyResize', () => {
+  it('routes ptyResize to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 10, { method: 'ptyResize', params: { id: 'p1', cols: 100, rows: 40 } });
     expect(controller.ptyResize).toHaveBeenCalledWith('p1', 100, 40, undefined);
   });
 
-  it('routes ptyKill', () => {
+  it('routes ptyKill to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 11, { method: 'ptyKill', params: { id: 'p1' } });
     expect(controller.ptyKill).toHaveBeenCalledWith('p1');
   });
 
-  it('routes runSuggestion', () => {
+  it('routes runSuggestion to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 12, { method: 'runSuggestion', params: { id: 's1' } });
     expect(controller.runSuggestion).toHaveBeenCalledWith('s1');
   });
 
-  it('routes rateSuggestion', () => {
+  it('routes rateSuggestion to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 13, { method: 'rateSuggestion', params: { id: 's1', up: true } });
     expect(controller.rateSuggestion).toHaveBeenCalledWith('s1', true);
@@ -322,7 +322,7 @@ describe('handle', () => {
     expect(replies).toEqual([{ t: 'rpc-reply', id: 19, error: 'Invalid pluginFailed params' }]);
   });
 
-  it('routes saveFile', () => {
+  it('routes saveFile to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 14, { method: 'saveFile', params: { url: 'file:///a.ts', content: 'x' } });
     expect(controller.saveFile).toHaveBeenCalledWith('file:///a.ts', 'x', undefined);
@@ -334,31 +334,31 @@ describe('handle', () => {
     expect(controller.saveFile).toHaveBeenCalledWith('file:///a.ts', 'x', '1-abc');
   });
 
-  it('routes renameEditorFile', () => {
+  it('routes renameEditorFile to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 15, { method: 'renameEditorFile', params: { url: '/open/1', name: 'plan.md' } });
     expect(controller.renameEditorFile).toHaveBeenCalledWith('/open/1', 'plan.md');
   });
 
-  it('routes commitEditorFile', () => {
+  it('routes commitEditorFile to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 16, { method: 'commitEditorFile', params: { url: '/open/1', message: 'sync: notes.txt' } });
     expect(controller.commitEditorFile).toHaveBeenCalledWith('/open/1', 'sync: notes.txt');
   });
 
-  it('routes fileNavigatorToggle', () => {
+  it('routes fileNavigatorToggle to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 15, { method: 'fileNavigatorToggle', params: { index: 0, path: '/a' } });
     expect(controller.fileNavigatorToggle).toHaveBeenCalledWith(0, '/a');
   });
 
-  it('routes fileNavigatorCollapseAll', () => {
+  it('routes fileNavigatorCollapseAll to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 16, { method: 'fileNavigatorCollapseAll', params: { index: 0 } });
     expect(controller.fileNavigatorCollapseAll).toHaveBeenCalledWith(0);
   });
 
-  it('routes fileNavigatorPull', () => {
+  it('routes fileNavigatorPull to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 16, { method: 'fileNavigatorPull', params: { label: 'files' } });
     expect(controller.fileNavigatorPull).toHaveBeenCalledWith('files');
@@ -372,19 +372,19 @@ describe('handle', () => {
     expect(controller.fileNavigatorCommit).toHaveBeenCalledWith('files', 'commit: a.md', ['a.md']);
   });
 
-  it('routes fileNavigatorNothingToCommit', () => {
+  it('routes fileNavigatorNothingToCommit to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 16, { method: 'fileNavigatorNothingToCommit', params: { label: 'files' } });
     expect(controller.fileNavigatorNothingToCommit).toHaveBeenCalledWith('files');
   });
 
-  it('routes fileNavigatorReroot', () => {
+  it('routes fileNavigatorReroot to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 17, { method: 'fileNavigatorReroot', params: { index: 0 } });
     expect(controller.fileNavigatorReroot).toHaveBeenCalledWith(0, undefined);
   });
 
-  it('routes moveFileNavigatorItem', () => {
+  it('routes moveFileNavigatorItem to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 19, { method: 'moveFileNavigatorItem', params: { label: 'files', fromRelPath: 'a', toRelPath: 'b' } });
     expect(controller.moveFileNavigatorItem).toHaveBeenCalledWith('files', 'a', 'b', undefined);
@@ -400,7 +400,7 @@ describe('handle', () => {
     expect(replies).toEqual([{ t: 'rpc-reply', id: 45, result: { conflictPaths: ['a'] } }]);
   });
 
-  it('routes deleteFileNavigatorItem', () => {
+  it('routes deleteFileNavigatorItem to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 20, { method: 'deleteFileNavigatorItem', params: { label: 'files', relPath: 'a' } });
     expect(controller.deleteFileNavigatorItem).toHaveBeenCalledWith('files', 'a');
@@ -448,31 +448,31 @@ describe('handle', () => {
     expect(controller.reportFileNavigatorSelection).toHaveBeenCalledWith(7, []);
   });
 
-  it('routes setDock', () => {
+  it('routes setDock to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 18, { method: 'setDock', params: { index: 0, dock: 'left' } });
     expect(controller.setDock).toHaveBeenCalledWith(0, 'left');
   });
 
-  it('routes resetMonitorContext', () => {
+  it('routes resetMonitorContext to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 22, { method: 'resetMonitorContext', params: { name: 'agent-1' } });
     expect(controller.resetMonitorContext).toHaveBeenCalledWith('agent-1');
   });
 
-  it('routes monitorContextSnapshot', () => {
+  it('routes monitorContextSnapshot to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 23, { method: 'monitorContextSnapshot', params: { name: 'agent-1' } });
     expect(controller.monitorContextSnapshot).toHaveBeenCalledWith('agent-1');
   });
 
-  it('routes editorSync', () => {
+  it('routes editorSync to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 24, { method: 'editorSync', params: { url: 'file:///a.ts', content: 'x' } });
     expect(controller.syncEditorBuffer).toHaveBeenCalledWith('file:///a.ts', 'x');
   });
 
-  it('routes resyncEditorTab', () => {
+  it('routes resyncEditorTab to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 26, { method: 'resyncEditorTab', params: { url: 'file:///a.ts' } });
     expect(controller.resyncEditorTab).toHaveBeenCalledWith('file:///a.ts');
@@ -494,13 +494,13 @@ describe('handle', () => {
     expect(replies).toEqual([{ t: 'rpc-reply', id: 26, result: {} }]);
   });
 
-  it('routes openFileNavigatorFor', () => {
+  it('routes openFileNavigatorFor to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 27, { method: 'openFileNavigatorFor', params: { label: 'janus' } });
     expect(controller.openFileNavigatorFor).toHaveBeenCalledWith('janus');
   });
 
-  it('routes revealInFileNavigator', () => {
+  it('routes revealInFileNavigator and acknowledges it', () => {
     const controller = makeController();
     const replies = dispatchCall(controller, 28, {
       method: 'revealInFileNavigator', params: { label: 'editor', requestOrder: 9 },
@@ -509,7 +509,7 @@ describe('handle', () => {
     expect(replies).toEqual([{ t: 'rpc-reply', id: 28, result: 'ok' }]);
   });
 
-  it('routes fileNavigatorRevealApplied', () => {
+  it('routes fileNavigatorRevealApplied and acknowledges it', () => {
     const controller = makeController();
     const replies = dispatchCall(controller, 32, {
       method: 'fileNavigatorRevealApplied', params: { label: 'files', revision: 4 },
@@ -633,13 +633,13 @@ describe('handle', () => {
     expect(controller.revealFileNavigatorItem).toHaveBeenCalledWith(0, 'src/a.ts');
   });
 
-  it('routes launchShellFor', () => {
+  it('routes launchShellFor to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 48, { method: 'launchShellFor', params: { label: 'janus' } });
     expect(controller.launchShellFor).toHaveBeenCalledWith('janus');
   });
 
-  it('routes openDiffFor', () => {
+  it('routes openDiffFor to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 49, { method: 'openDiffFor', params: { label: 'janus' } });
     expect(controller.openDiffFor).toHaveBeenCalledWith('janus');

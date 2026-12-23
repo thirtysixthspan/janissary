@@ -149,7 +149,7 @@ describe('checkProtectedPath', () => {
     '.JANISSARY/commands.json',
     '.Git/HEAD',
     'vendor/lib/.git/hooks/pre-commit',
-  ])('refuses %s', (relative) => {
+  ])('refuses %s as a protected file', (relative) => {
     expect(checkProtectedPath(relative)).toBe('Protected file');
   });
 
@@ -162,7 +162,7 @@ describe('checkProtectedPath', () => {
     expect(checkProtectedPath(relative)).toBe('Protected file');
   });
 
-  it.each(['src/a.ts', '.github/workflows/ci.yml', '.gitignore', 'docs/janissary.md', ''])('allows %j', (relative) => {
+  it.each(['src/a.ts', '.github/workflows/ci.yml', '.gitignore', 'docs/janissary.md', ''])('allows %j as an unprotected path', (relative) => {
     expect(checkProtectedPath(relative)).toBeUndefined();
   });
 

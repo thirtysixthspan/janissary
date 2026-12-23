@@ -56,7 +56,7 @@ describe('the keyboard it captures', () => {
     ['y', 'onConfirm'],
     ['n', 'onCancel'],
     ['Escape', 'onCancel'],
-  ] as const)('answers %s', (key, expected) => {
+  ] as const)('answers the dialog on %s', (key, expected) => {
     const { props } = dialog();
 
     fireEvent.keyDown(document, { key });

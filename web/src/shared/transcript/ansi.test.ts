@@ -38,7 +38,7 @@ describe('parseAnsi', () => {
     expect(parseAnsi(`${ESC}[1m${ESC}[31mbold red`)).toEqual([{ text: 'bold red', className: 'ansi-fg-1 ansi-bold' }]);
   });
 
-  it('applies underline', () => {
+  it('applies the underline style', () => {
     expect(parseAnsi(`${ESC}[4munderlined`)).toEqual([{ text: 'underlined', className: 'ansi-underline' }]);
   });
 

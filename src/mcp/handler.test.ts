@@ -458,7 +458,7 @@ describe('harness tool', () => {
     ['answer without an answer', { action: 'answer', runId: 'run-1', questionId: 'q' }],
     ['progress without a message', { action: 'progress', runId: 'run-1' }],
     ['complete without an answer', { action: 'complete', runId: 'run-1' }],
-  ])('refuses %s', (_label, args) => {
+  ])('refuses %s as invalid arguments', (_label, args) => {
     expect(definition.validate(args as Record<string, unknown>)).toHaveProperty('error');
   });
 

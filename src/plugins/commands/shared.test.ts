@@ -56,7 +56,7 @@ describe('isCommandsPayload', () => {
     ['an invalid parent', { ...PAYLOAD, commands: [{ ...NATIVE_ROW, parent: 4 }] }],
     ['an empty parent', { ...PAYLOAD, commands: [{ ...NATIVE_ROW, parent: '' }] }],
     ['an invalid native tool', { ...PAYLOAD, commands: [{ ...NATIVE_ROW, nativeTool: 'terminal' }] }],
-  ])('rejects %s', (_label, value) => {
+  ])('rejects a malformed commands payload: %s', (_label, value) => {
     expect(isCommandsPayload(value)).toBe(false);
   });
 });
@@ -75,7 +75,7 @@ describe('isSetIntent', () => {
     ['a missing value', { name: 'quit', setting: 'enabled' }],
     ['null', null],
     ['an array', []],
-  ])('rejects %s', (_label, value) => {
+  ])('rejects a malformed set intent: %s', (_label, value) => {
     expect(isSetIntent(value)).toBe(false);
   });
 });

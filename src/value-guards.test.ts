@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isEmptyIntent, isIdIntent, isRecord, isRefreshIntent } from './value-guards.js';
 
 describe('isRecord', () => {
-  it.each([null, [], 'text', 42, true])('rejects %j', (value) => {
+  it.each([null, [], 'text', 42, true])('rejects %j as a record', (value) => {
     expect(isRecord(value)).toBe(false);
   });
 
@@ -16,7 +16,7 @@ describe('isEmptyIntent', () => {
     expect(isEmptyIntent({})).toBe(true);
   });
 
-  it.each([[], null, 'text', 42, true, { extra: true }])('rejects %j', (value) => {
+  it.each([[], null, 'text', 42, true, { extra: true }])('rejects %j as an empty intent', (value) => {
     expect(isEmptyIntent(value)).toBe(false);
   });
 });
@@ -26,7 +26,7 @@ describe('isRefreshIntent', () => {
     expect(isRefreshIntent({})).toBe(true);
   });
 
-  it.each([[], null, 'text', 42, true, { extra: true }])('rejects %j', (value) => {
+  it.each([[], null, 'text', 42, true, { extra: true }])('rejects %j as a refresh intent', (value) => {
     expect(isRefreshIntent(value)).toBe(false);
   });
 });
@@ -38,7 +38,7 @@ describe('isIdIntent', () => {
 
   it.each([
     { id: 'first', extra: true }, { id: 42 }, {}, [], null, 'text',
-  ])('rejects %j', (value) => {
+  ])('rejects %j as an id intent', (value) => {
     expect(isIdIntent(value)).toBe(false);
   });
 });

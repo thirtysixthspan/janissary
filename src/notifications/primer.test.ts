@@ -23,7 +23,7 @@ describe('isNotifyCommandLine', () => {
     '  notify   spaced out',
     'NOTIFY Hello',
     'NoTiFy Mixed',
-  ])('accepts %j', (line) => {
+  ])('accepts %j as a notify command line', (line) => {
     expect(isNotifyCommandLine(line)).toBe(true);
   });
 
@@ -34,7 +34,7 @@ describe('isNotifyCommandLine', () => {
     'question ask x',
     'notifyBuild',
     '',
-  ])('rejects %j', (line) => {
+  ])('rejects %j as a notify command line', (line) => {
     expect(isNotifyCommandLine(line)).toBe(false);
   });
 });

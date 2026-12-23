@@ -239,14 +239,14 @@ describe('parseMemoryCommand values', () => {
 
 describe('isMemoryCommandLine', () => {
   it.each(['memory record x', 'memory search', `memory export ${ID} "build-memory"`, 'memory get', 'memory update', 'memory remove', 'MEMORY LIST'])(
-    'recognizes %s',
+    'recognizes %s as a memory command',
     (line) => {
       expect(isMemoryCommandLine(line)).toBe(true);
     },
   );
 
   it.each([`memory open ${ID}`, 'memory bogus', 'memory', 'say memory list'])(
-    'rejects %s',
+    'rejects %s as a memory command',
     (line) => {
       expect(isMemoryCommandLine(line)).toBe(false);
     },

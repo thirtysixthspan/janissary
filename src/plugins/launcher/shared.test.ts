@@ -93,7 +93,7 @@ describe('the payload guard', () => {
     ['a row that is not a record', { tabs: ['shell'] }],
     ['a summary that is not a string', { summaries: { shell: 7 } }],
     ['a source the rail does not know', { source: 'elsewhere' as LauncherPayload['source'] }],
-  ])('rejects %s', (_name, override) => {
+  ])('rejects a payload containing %s', (_name, override) => {
     expect(isLauncherPayload(payload(override))).toBe(false);
   });
 });

@@ -33,7 +33,7 @@ describe('syntaxForFile', () => {
     expect(syntaxForFile('a.css')).toEqual({ kind: 'block', open: '/*', close: '*/' });
   });
 
-  it('matches case-insensitively', () => {
+  it('matches the file extension case-insensitively', () => {
     expect(syntaxForFile('README.MD')).toEqual({ kind: 'block', open: '<!--', close: '-->' });
     expect(syntaxForFile('Main.TS')).toEqual({ kind: 'line', marker: '//' });
   });

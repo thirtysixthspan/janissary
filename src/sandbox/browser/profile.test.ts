@@ -158,7 +158,7 @@ describe('BROWSER_SANDBOX_PROFILE', () => {
     ['the server log holding the live session token', `${STATE}/logs/server.log`],
     ['another tab\'s workspace clone', `${STATE}/workspace/other-tab/src/secret.ts`],
     ['the state directory itself', `${STATE}/anything`],
-  ])('denies %s', (_name, target) => {
+  ])('denies read access to %s', (_name, target) => {
     expect(readable(target)).toBe(false);
   });
 
