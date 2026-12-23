@@ -69,6 +69,8 @@ The file is one flat list with no status headings. Every entry is ready to work,
 
 Each entry is a one-line description of the problem, a line with its `Severity` and `Risk` scores out of 10, a paragraph of evidence, and a paragraph on what happens if the problem is left. It doesn't propose a fix: the repair plans that. [Testing a pull request](/user-documentation/workflows/testing-a-pull-request#where-the-failures-go) writes failures to the same file in the same shape.
 
+Findings that one fix would resolve share an entry. A full review also puts its minor findings, those scored 2 or lower for both `Severity` and `Risk`, into one entry at the end, so one repair handles them all. The report's `Grouped:` line says how many there are. Commit and range reviews don't group findings.
+
 Existing entries are kept as they are, and a finding that matches one already in the file isn't recorded again. If every finding was already on file, the report says nothing new was found rather than calling the pull request clean.
 
 ## Fix a finding
