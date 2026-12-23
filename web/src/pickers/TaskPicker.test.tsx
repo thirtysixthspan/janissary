@@ -41,7 +41,7 @@ describe('TaskPicker', () => {
   });
 
   it('renders a task module row with its full directory name and no chevron', () => {
-    const rows: VisibleTaskRow[] = [{ path: 'notes.md/task.md', name: 'notes.md', depth: 0, dir: false, source: 'project' }];
+    const rows: VisibleTaskRow[] = [{ path: 'notes.md/task.md', name: 'notes.md', depth: 0, dir: false, source: 'project', module: true }];
     const { container } = render(React.createElement(TaskPicker, { rows, selected: 0, onPick: vi.fn(), onToggleDir: vi.fn() }));
     expect(container.querySelector('.picker-row')!.textContent).toBe('notes.md');
     expect(container.querySelector('.picker-chevron')).toBeNull();

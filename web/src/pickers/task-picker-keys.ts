@@ -12,12 +12,9 @@ export function taskRowKey(source: TaskRow['source'], path: string): string {
   return JSON.stringify([source, path]);
 }
 
-// A task file hides its `.md`; a folder or a task module shows its directory name whole. Only a
-// module's path is its own name followed by `/task.md`, because the server lists every directory
-// that holds a `task.md` as a module and never as a folder with a `task.md` row inside.
-export function taskRowLabel({ path, name, dir }: TaskRow): string {
-  const isModule = `/${path}`.endsWith(`/${name}/task.md`);
-  return dir || isModule ? name : name.replace(/\.md$/, '');
+// A task file hides its `.md`; a folder or a task module shows its directory name whole.
+export function taskRowLabel({ name, dir, module }: TaskRow): string {
+  return dir || module ? name : name.replace(/\.md$/, '');
 }
 
 function rowIdentity(row: TaskRow): TaskRowIdentity {

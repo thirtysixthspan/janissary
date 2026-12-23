@@ -31,11 +31,9 @@ function taskPaths(visible: VisibleTaskRow[]): string[] {
 }
 
 describe('taskRowLabel', () => {
-  it.each([
-    ['a module inside a folder', 'docs/notes.md/task.md', 'notes.md'],
-    ['a module whose directory is named task.md', 'task.md/task.md', 'task.md'],
-  ])('keeps the full directory name of %s', (_case, path, name) => {
-    expect(taskRowLabel({ path, name, depth: 0, dir: false, source: 'project' })).toBe(name);
+  it('keeps the full directory name of a row marked as a module, whatever its entry file is called', () => {
+    const row: TaskRow = { path: 'docs/notes.md/entry.md', name: 'notes.md', depth: 1, dir: false, source: 'project', module: true };
+    expect(taskRowLabel(row)).toBe('notes.md');
   });
 
   it.each([

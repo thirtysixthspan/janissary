@@ -226,7 +226,19 @@ describe('listTasks', () => {
     writeTask(root, 'feature/review/parts/task.md');
     expect(listTasks(root, janissary)).toEqual([
       { path: 'feature', name: 'feature', depth: 0, dir: true, source: 'project' },
-      { path: 'feature/review/task.md', name: 'review', depth: 1, dir: false, source: 'project' },
+      { path: 'feature/review/task.md', name: 'review', depth: 1, dir: false, source: 'project', module: true },
+    ]);
+  });
+
+  it('marks only the module row as a module', () => {
+    writeTask(root, 'notes.md/task.md');
+    writeTask(root, 'plain.md');
+    writeTask(root, 'hygiene/tidy.md');
+    expect(listTasks(root, janissary)).toStrictEqual([
+      { path: 'notes.md/task.md', name: 'notes.md', depth: 0, dir: false, source: 'project', module: true },
+      { path: 'plain.md', name: 'plain.md', depth: 0, dir: false, source: 'project' },
+      { path: 'hygiene', name: 'hygiene', depth: 0, dir: true, source: 'project' },
+      { path: 'hygiene/tidy.md', name: 'tidy.md', depth: 1, dir: false, source: 'project' },
     ]);
   });
 
@@ -238,7 +250,7 @@ describe('listTasks', () => {
     writeTask(root, 'aardvark/tidy.md');
     expect(listTasks(root, janissary)).toEqual([
       { path: 'alpha.md', name: 'alpha.md', depth: 0, dir: false, source: 'project' },
-      { path: 'review/task.md', name: 'review', depth: 0, dir: false, source: 'project' },
+      { path: 'review/task.md', name: 'review', depth: 0, dir: false, source: 'project', module: true },
       { path: 'scan.md', name: 'scan.md', depth: 0, dir: false, source: 'project' },
       { path: 'zebra.md', name: 'zebra.md', depth: 0, dir: false, source: 'project' },
       { path: 'aardvark', name: 'aardvark', depth: 0, dir: true, source: 'project' },
@@ -312,7 +324,7 @@ describe('listTasks', () => {
     writeTask(janissary, 'feature/review/parts/deep.md');
     expect(listTasks(root, janissary)).toEqual([
       { path: 'feature', name: 'feature', depth: 0, dir: true, source: 'project' },
-      { path: 'feature/review/task.md', name: 'review', depth: 1, dir: false, source: 'project' },
+      { path: 'feature/review/task.md', name: 'review', depth: 1, dir: false, source: 'project', module: true },
     ]);
   });
 
@@ -321,7 +333,7 @@ describe('listTasks', () => {
     writeTask(janissary, 'review/task.md');
     expect(listTasks(root, janissary)).toEqual([
       { path: 'review.md', name: 'review.md', depth: 0, dir: false, source: 'project' },
-      { path: 'review/task.md', name: 'review', depth: 0, dir: false, source: 'janissary' },
+      { path: 'review/task.md', name: 'review', depth: 0, dir: false, source: 'janissary', module: true },
     ]);
   });
 

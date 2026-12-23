@@ -19,9 +19,9 @@ function readListing(dir: string): Dirent[] {
 // Depth-first walk of one directory, whose entries the caller has read into `listing`: returns them
 // (files and subdirectories, recursed into) as a flat, pre-order `TaskRow[]` — a directory row
 // immediately followed by its children, so the array is already in display order. A task module is the
-// exception: it is one file row with the directory's name and the path of its `task.md`, and nothing
-// else inside it is returned. Within each directory the tasks come first, modules among them, and the
-// other subdirectories last, each group sorted alphabetically. `dir` itself is never treated as a
+// exception: it is one file row with the directory's name and the path of its `task.md`, marked with
+// `module`, and nothing else inside it is returned. Within each directory the tasks come first,
+// modules among them, and the other subdirectories last, each group sorted alphabetically. `dir` itself is never treated as a
 // module, so a `task.md` in the root is an ordinary task. Every row is stamped with `source` so the
 // client can group and route it. Each subdirectory is read once, and the listing that classifies it
 // also builds its rows, so the two can't disagree. A subdirectory that can't be read throws.
@@ -47,8 +47,10 @@ function walk(listing: Dirent[], dir: string, relativeDir: string, depth: number
         { path: relPath, name, depth, dir: true, source },
         ...walk(children, path.join(dir, name), relPath, depth + 1, source),
       );
+    } else if (isModule) {
+      rows.push({ path: `${relPath}/${MODULE_ENTRY}`, name, depth, dir: false, source, module: true });
     } else {
-      rows.push({ path: isModule ? `${relPath}/${MODULE_ENTRY}` : relPath, name, depth, dir: false, source });
+      rows.push({ path: relPath, name, depth, dir: false, source });
     }
   }
   return rows;
