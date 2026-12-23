@@ -2,15 +2,6 @@
 
 # pull-request
 
-* In aggregate scope, the test-quality task keeps only the rows a pull request adds or changes from a parameterized test, so a change to the test's shared body can go unjudged.
-
-Severity: 4/10, Risk: 4/10
-
-Step 5 of `ai/tasks/analysis/test-quality.md` settles the case list before judging and says to "replace each parameterized block with the rows the diff adds or changes". When a pull request edits only the callback that every row shares, no row is added or changed, so read as written the block is replaced with nothing. If it was the only block in scope, the next sentence, "When no case is left, do what Step 3 says for an empty list", ends the review with "no tests to judge". That breaks requirement 12 of `product/plans/complete/test-standards-and-quality-review.md`, "The task judges every test case the diff in scope adds or modifies", because a new callback modifies every row's case. Step 3's item 3 calls each row "a case of its own" and doesn't say what an edited callback does to the rows either, and the "Test-quality review" section of `product/specs/pull-request-review.md` is silent on it. The shape is common in this repository: in `src/file-write/target.test.ts`, the block titled "refuses %s with %s" has five rows and one shared assertion. No automated test covers the task, because `ai/guidelines/testing-practices.md` forbids tests of `ai/` files.
-
-A pull request can loosen the one assertion that a whole table of cases relies on, and the review either skips the block or reports that there was nothing to judge. The reader then trusts tests that nobody checked, in the place where one weak assertion does the most harm.
-
-
 * The test-quality task's title search can't find a parameterized test whose table spans several lines, so a pull request that adds only such tests can be reported as having no tests to judge.
 
 Severity: 4/10, Risk: 3/10

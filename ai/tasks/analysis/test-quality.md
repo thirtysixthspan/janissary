@@ -78,26 +78,19 @@ If neither `master` nor the installation has a copy of `test-standards.md`, or o
 ## Step 3 — List the test cases in scope
 
 1. Take the diff for the effective scope from the top of Step 3 of `ai/tasks/feature/review-pull-request.md`. In `commit` and `range` scopes, also follow that step's rules for reading files and searching at the scope's own end commit.
-2. Run that diff with `--name-status`. Pick out the files whose names match the project's test naming from Step 1. In the Janissary repository that is `.test.ts`, `.test.tsx`, and `.test.mjs`. Leave the implementation's diff closed for now.
-3. List every test case the diff adds or modifies, by file and title, and mark it as added or changed. A test case is one `it` or `test` block, or whatever the project's test framework uses for a single test, such as a `test_` function in pytest, and each row of a parameterized block is a case of its own. New cases in an existing test file count.
+2. Run that diff with `--name-status`. Pick out the files it adds, modifies, or renames whose names match the project's test naming from Step 1. In the Janissary repository that is `.test.ts`, `.test.tsx`, and `.test.mjs`. Leave the implementation's diff closed for now.
+3. **In `commit` and `range` scopes**, read the diff of each of those files alone and list its test cases by the rules below. **In `aggregate` scope**, don't open those files or their diffs. Step 5 lists the cases, so that you read the requirements before any test.
 
-**In `commit` and `range` scopes**, build the list by reading the diff of each of those files alone.
-
-**In `aggregate` scope**, build it from titles and line numbers. Don't open a test file or its diff before Step 5, so that you read no test body, parameter row, or assertion ahead of the requirements. Use these two commands instead:
-
-- `git grep -noE '<pattern>' HEAD -- '<path>'` prints each title with its line number. Write a pattern that starts where a test case opens and stops at the end of its title, because `-o` prints only what the pattern matches. Run it again with the commit that `git merge-base origin/master HEAD` prints in place of `HEAD`, for the titles before the change.
-- `git diff -U0 origin/master...HEAD -- '<path>' | grep -oE '^@@ [^@]+ @@'` prints the changed line ranges and none of the changed text. For a renamed file, give both the old and the new path, or every line counts as changed.
-
-A title found only at `HEAD` is an added case. A title found on both sides is a changed case when a changed range falls between its line and the next title's. List a parameterized block once, by its title. When titles and ranges can't show whether a case is in scope, list it, and Step 5 settles it. A moved test's body may be unchanged, for example, and a changed range outside every case may hold a parameterized block's rows.
+**List every test case the diff adds or modifies**, by file and title, and mark it as added or changed. A test case is one `it` or `test` block, or whatever the project's test framework uses for a single test, such as a `test_` function in pytest. New cases in an existing test file count. In a parameterized block, each row the diff adds or changes is a case, even when the table sits outside the block, and a change to the block's shared callback or title changes every row's case. Give a renamed file's diff both its old and new paths, or every line shows as added. Compare a moved test with its body in the old place.
 
 These are not in scope:
 
 - A case the diff leaves untouched, even in a file it changes, and even when the diff edits a setup block, fixture, or shared helper that case uses.
-- A renamed or moved test whose body is unchanged.
+- A renamed or moved test whose body is unchanged, other than a parameterized block with a new title.
 - A deleted test.
 - An edited setup block, fixture, or helper in its own right. Read it to understand the cases that use it.
 
-**If the list is empty, there is nothing to judge.** Record and commit nothing, go to Step 9, and report "no tests to judge". That is not a clean review, so never report it as one.
+**If no file matches, or the list is empty, there is nothing to judge.** Record and commit nothing, go to Step 9, and report "no tests to judge". That is not a clean review, so never report it as one.
 
 ---
 
@@ -107,16 +100,16 @@ These are not in scope:
 
 1. Find the pull request's own plan and its fix plans as Step 2, items 1 to 3, of `ai/tasks/feature/review-pull-request.md` describes, and read them in full.
 2. Read the description with `gh pr view <number> --json title,body`.
-3. Read the specs for the behavior the listed tests exercise, including any spec the pull request changes. Read them as they stand on the branch.
+3. Read every spec that may cover the behavior under test, including any spec the pull request changes. Pick them from the paths of Step 3's test files and of the code beside them, the plan, and the description. Read them as they stand on the branch.
 4. When there is no own plan, use the description, the specs, and the commit subjects from `git log --format=%s origin/master..HEAD`.
 
-For each behavior the listed tests exercise, note what the requirements promise: the results, the limits, the failures, and the empty cases. Don't open the test files or the implementation yet. A reader who has seen either one tends to accept whatever it says as the expected result.
+For each of those behaviors, note what the requirements promise: the results, the limits, the failures, and the empty cases. Don't open the test files, the implementation, or their diffs yet. A reader who has seen any of them tends to accept whatever it says as the expected result.
 
 ---
 
 ## Step 5 — Judge the tests
 
-**In `aggregate` scope, settle the list first.** Now read the diff of each test file from Step 3, with both paths for a renamed one, and compare each moved test with its body in the old place. Drop every case that Step 3 puts out of scope, such as a moved test whose body is unchanged. Add any case the list missed, correct any wrong mark, and replace each parameterized block with the rows the diff adds or changes. When no case is left, do what Step 3 says for an empty list.
+**In `aggregate` scope, list the cases first.** Read the diff of each test file from Step 3 and build the list by that step's rules, including what it says for an empty list.
 
 Take the listed cases one at a time. Open each test file at the scope's end commit, and read the whole case with the setup, fixtures, and helpers it uses. Judge the case against every standard in `test-standards.md`, and never assume that similar cases match. Write down each candidate finding with the standard it misses, by name, before you go on.
 
@@ -227,6 +220,6 @@ Status:       open (not merged)
 
 `Findings:` counts the entries recorded in this run, after deduplication. Count each entry once, under the group of the first standard its evidence cites. A test that asserts wrong behavior counts under fault detection.
 
-When Step 3's list was empty in `aggregate` scope, Step 4 never ran, so `Requirements:` reads `not read — no tests to judge`.
+When Step 3 found no test files in `aggregate` scope, Step 4 never ran, so `Requirements:` reads `not read — no tests to judge`.
 
 Keep it brief. Done.
