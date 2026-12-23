@@ -156,8 +156,23 @@ describe('test lint', () => {
       ['toThrowErrorMatchingInlineSnapshot', 'expect(run).toThrowErrorMatchingInlineSnapshot();'],
       ['a snapshot of a resolved value', 'await expect(promise).resolves.toMatchSnapshot();'],
       ['a snapshot of a rejection', 'await expect(promise).rejects.toThrowErrorMatchingSnapshot();'],
+      ['a soft toMatchSnapshot', 'expect.soft(value).toMatchSnapshot();'],
+      ['a soft toMatchInlineSnapshot', 'expect.soft(value).toMatchInlineSnapshot();'],
+      ['a soft toMatchFileSnapshot', "await expect.soft(value).toMatchFileSnapshot('value.txt');"],
+      ['a soft toThrowErrorMatchingSnapshot', 'expect.soft(run).toThrowErrorMatchingSnapshot();'],
+      ['a soft toThrowErrorMatchingInlineSnapshot', 'expect.soft(run).toThrowErrorMatchingInlineSnapshot();'],
+      ['a soft snapshot of a resolved value', 'await expect.soft(promise).resolves.toMatchSnapshot();'],
+      ['a soft snapshot of a rejection', 'await expect.soft(promise).rejects.toThrowErrorMatchingSnapshot();'],
+      ['a polled toMatchFileSnapshot', "await expect.poll(read).toMatchFileSnapshot('value.txt');"],
     ])('rejects %s as a snapshot', async (_name, body) => {
       expect(await reported(inTest(body), 'vitest/no-restricted-matchers')).toEqual([SNAPSHOT]);
+    });
+
+    it.each([
+      ['a soft assertion', 'expect.soft(value).toBe(1);'],
+      ['a polled assertion', 'await expect.poll(read).toBe(1);'],
+    ])('allows %s on a specific value', async (_name, body) => {
+      expect(await reported(inTest(body), 'vitest/no-restricted-matchers')).toEqual([]);
     });
 
     it('rejects a conditional in a test body', async () => {

@@ -43,10 +43,12 @@ const SNAPSHOT_MATCHERS = [
   'toThrowErrorMatchingInlineSnapshot',
 ];
 
-// The rule compares the whole matcher chain, so the promise modifiers need entries of their own.
+// The rule compares the whole chain after `expect`, so each form that can precede a snapshot matcher
+// needs entries of its own. Vitest throws on the forms left out: `.not` before a snapshot matcher,
+// and `expect.poll` with `resolves` or `rejects`.
 const restrictedMatchers = Object.fromEntries(
-  ['', 'resolves.', 'rejects.'].flatMap((modifier) =>
-    SNAPSHOT_MATCHERS.map((matcher) => [`${modifier}${matcher}`, SNAPSHOT_MESSAGE])),
+  ['', 'resolves.', 'rejects.', 'soft.', 'soft.resolves.', 'soft.rejects.', 'poll.'].flatMap((prefix) =>
+    SNAPSHOT_MATCHERS.map((matcher) => [`${prefix}${matcher}`, SNAPSHOT_MESSAGE])),
 );
 
 const AT_LEAST_THREE_WORDS = String.raw`^\s*\S+(?:\s+\S+){2,}`;
