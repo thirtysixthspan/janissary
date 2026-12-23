@@ -4,26 +4,6 @@
 
 ## ready
 
-* task modules
-allow a single task to be a directory of files used only for that task. for example:
-review-pull-request/
-  task.md
-  completeness.md
-  description-fidelity.md
-  functionality-gaps.md
-  plan-fidelity.md
-  security.md
-  shared.md
-  technical-debt.md
-  test-quality.md
-  user-interface.md
-Only review-pull-request is shown in the task picker. 
-The primary task is defined in the task file.
-The task is executed `execute review-pull-request/task.md`.
-The module must contain a task file.
-The module may contain other task files, scripts or assets.
-The modules may contain sub-directories for organization purposes.
-reorganize the review-pull-request.md task into a module.
 
 
 ## development
