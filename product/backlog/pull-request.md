@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The test-quality review never records a conditional in a test, but the testing spec leaves the conditionals the linter can't see to review, so nobody checks them.
-
-Severity: 4/10, Risk: 3/10
-
-The "Test lint" section of `product/specs/testing.md` says the linter reports only an `if` written directly in the test callback. It says one nested in a loop, a `try`, or another callback is not reported, "and neither is a ternary or a `switch`, so branching in those forms is left to review". `product/plans/complete/vitest-test-lint-layer.md` keeps that limit on purpose, and `src/eslint-test-lint.test.ts` pins the unreported forms. In `ai/tasks/analysis/test-quality.md`, item 8 under "Forbidden" lists "conditionals in a test", without a qualifier, among checks that "are never findings, whether or not the project has a lint rule for them", and Step 6 drops any candidate on that list. The general review in `ai/tasks/feature/review-pull-request.md` has no test-quality dimension, so this task is the only review that would look. The "Test-quality review" section of `product/specs/pull-request-review.md` says lint rules own "the checks that need no judgment", which doesn't describe a form the linter deliberately leaves to a reader. Requirement 6 of `product/plans/complete/test-standards-and-quality-review.md` excludes "conditionals in tests" as a check the lint plan "enforces", and the lint plan doesn't enforce these forms. The preset's own rule on conditional assertions narrows the gap for an assertion placed inside a branch, but not for a branch that picks the input or the expected value. `ai/guidelines/testing-practices.md` rules out automated tests of files under `ai/`, so only reading catches this.
-
-A test whose ternary or `switch` picks its expected value can follow the code's own branches and agree with a wrong result. The linter passes it, and the reviewer who notices the branch is told to drop it. Two specs then give opposite answers about who is responsible, and each reader can assume the other check covers it.
-
-
 * The pull request description says the test-quality task can't be run before the merge, but its own account of the installed copy describes a setup where it can.
 
 Severity: 3/10, Risk: 3/10
