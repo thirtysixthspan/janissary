@@ -42,7 +42,7 @@ The root lint holds test files (`*.test.ts`, `*.test.tsx`, and `*.test.mjs`) to 
 
 Every rule in the Vitest plugin's recommended preset applies, including the bans on focused, disabled, and commented-out tests. On top of the preset:
 
-- A test needs an assertion. `expect`, any function whose name starts with `expect`, `assert`, and any `assert.*` call count.
+- A test needs an assertion. `expect`, any function whose name starts with `expect`, `assert`, and any `assert.*` call count. A helper with another name counts only in the test file it is registered for in `eslint.test-lint.mjs`.
 - An `it` or `test` title has at least three words and doesn't start with "should". The title is judged as written in the source, so `rejects %s` counts as two words. A title built with an interpolation or by joining strings is not checked for either.
 - A call check names its expected arguments. A positive `toHaveBeenCalled()` or `toBeCalled()` is reported, and the negated forms are not. This check allows a bare `toHaveBeenCalledOnce()`. The preset still reports one that is paired with a separate `toHaveBeenCalledWith()`.
 - An `if` statement written directly in the test callback is reported. One nested in a loop, a `try`, or another callback is not, and neither is a ternary or a `switch`, so branching in those forms is left to review.

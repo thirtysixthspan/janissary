@@ -83,6 +83,17 @@ const vitestWithoutFixes = {
   },
 };
 
+const ASSERTIONS = ['expect', 'expect*', 'assert', 'assert.*'];
+
+// Local helpers that assert on a test's behalf, listed by the file that defines them. They are not
+// allowed everywhere, because the same name can mean something else in another file: `refused` in
+// `src/editor-suggest/handler.test.ts` only builds a value.
+const assertionHelpers = {
+  'src/file-grep/filter-worker.test.ts': ['runHostile'],
+  'src/harness/transcript/opencode.test.ts': ['verifyLateDatabaseAndChild'],
+  'src/memory/validate.test.ts': ['refused'],
+};
+
 export const testLint = [
   {
     files: ['**/*.test.{ts,tsx,mjs}'],
@@ -90,7 +101,7 @@ export const testLint = [
     rules: {
       ...vitest.configs.recommended.rules,
       'vitest/no-disabled-tests': 'error',
-      'vitest/expect-expect': ['error', { assertFunctionNames: ['expect', 'expect*', 'assert', 'assert.*'] }],
+      'vitest/expect-expect': ['error', { assertFunctionNames: ASSERTIONS }],
       'vitest/prefer-called-with': 'error',
       'vitest/no-restricted-matchers': ['error', restrictedMatchers],
       'vitest/valid-title': ['error', {
@@ -110,4 +121,8 @@ export const testLint = [
       'no-restricted-syntax': ['error', ...reexportSelectors, ...determinismSelectors],
     },
   },
+  ...Object.entries(assertionHelpers).map(([file, helpers]) => ({
+    files: [file],
+    rules: { 'vitest/expect-expect': ['error', { assertFunctionNames: [...ASSERTIONS, ...helpers] }] },
+  })),
 ];
