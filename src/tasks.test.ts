@@ -355,10 +355,6 @@ describe('taskDisplayName', () => {
     expect(taskDisplayName(taskPath)).toBe('demo');
   });
 
-  it('names a task.md nested deeper in a module after its own folder', () => {
-    expect(taskDisplayName('ai/tasks/demo/parts/task.md')).toBe('parts');
-  });
-
   it.each([
     ['/a/ai/tasks/b/ai/tasks/task.md', 'task.md'],
     ['ai/tasks/task.md', 'task.md'],

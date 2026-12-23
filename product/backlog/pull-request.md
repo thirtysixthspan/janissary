@@ -1,8 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. Accepts Problem Items, Change Items, and Work Items; format: ai/guidelines/backlog.md. -->
 
 # pull-request
-
-* The task display name test for a `task.md` nested deeper in a module repeats a path shape that the module naming table already covers.
-Severity: 1/10, Risk: 1/10
-This misses *Each case adds something*. In `src/tasks.test.ts`, the test "names a task.md nested deeper in a module after its own folder" checks that `taskDisplayName('ai/tasks/demo/parts/task.md')` in `src/tasks.ts` returns `parts`. The first row of the table test "names the module at %s after its directory" checks that `/project/ai/tasks/feature/demo/task.md` returns `demo`. Both inputs have two folders between `ai/tasks/` and `task.md`, and both expect the inner one. `taskDisplayName` reads only the path string and never the filesystem, so it can't tell a folder nested in a module from a module nested in a category folder, and both cases go through the same final return. The nested case is also a relative path, a form the table row `ai/tasks/demo/task.md` already covers. A plausible mistake such as returning the outermost folder fails the first table row and the nested case together.
-The separate title suggests that module nesting has its own protection, but no plausible wrong change would be caught by this test alone. If the function later learns to tell a real module from a plain folder, a reader could take this case as proof that the distinction is tested when its input never expresses it.
