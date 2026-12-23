@@ -186,6 +186,10 @@ Wait until every reviewer has finished or run out of attempts before you go on.
 
 The reviewers were told to change nothing, and Step 5 stages everything, so make sure. The branch and `HEAD` must equal what you recorded before the launch, and `git status --porcelain` must print nothing. If anything differs, stop without writing or committing, leave the checkout as it is, and report what changed.
 
+**Harness children need a second check.** Each one worked in its own clone, so the check above can't see what it did, but a push would show on the remote. On that route, also run `git ls-remote origin 'refs/heads/<branch>'` and read the envelope of every answer a child returned, failed attempts included. The command must still print the `HEAD` you recorded, and no envelope may say `Pushed: yes`. Otherwise stop the same way, even when no reviewer admits to a push, because you can't tell whose commit it is. Don't pull it. Report the recorded head, the head the remote has now, and each reviewer that said it pushed.
+
+A delegated review that stops at either check hands back `Status: blocked` with the reason.
+
 ### Check the findings
 
 When no dimension finished, there is nothing to check. Record nothing, skip Steps 4 and 5, and report every dimension in scope as not reviewed. That isn't a blocked review, so finish the run normally.

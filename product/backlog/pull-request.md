@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The review's check that its reviewers changed nothing can't detect a harness-child reviewer that pushed to the pull request's branch.
-
-Severity: 4/10, Risk: 4/10
-
-"Confirm the checkout" in Step 3 of `ai/tasks/feature/review-pull-request.md` is the guard behind the rule that reviewers change nothing. It compares the local branch, the local `HEAD`, and `git status --porcelain` with what the review recorded before the launch. That works for subagents, which share the checkout. On the "Harness children" route each reviewer works in its own clone of `origin`, as `ai/guidelines/harness-delegation.md` says, so nothing it does can alter the caller's checkout and the check always passes. The only trace such a reviewer can leave is a push to the remote branch, and no step looks for one. The route tells the child "to push nothing", but "Accept or relaunch each result" never reads the envelope's `Pushed:` or `Head SHA:` lines and never compares the remote head with the launch head. When Step 5's own push is then rejected, it follows "Retry a rejected push" in `ai/shared/git.md`, which runs `git pull --rebase` and pushes again, so the child's commit is accepted without a word. Step 6 then finds that `headRefOid` matches `HEAD`. When the review records nothing, Step 6 doesn't compare the heads at all. The completed plan `split-pull-request-review-into-analysis-tasks.md` rules out sandboxes for reviewers because "The rules and the checkout check are the safeguard", and on this route the second half of that safeguard is missing. No automated test covers files under `ai/`, by the rule in `ai/guidelines/testing-practices.md`.
-
-A reviewer reads untrusted text while holding a shell and push access. If one is misled or simply makes a mistake, its commit lands on the pull request, and the review reports a normal result. The build workflow then pulls that commit as though the review had published it, and code nobody asked for or reviewed can reach the merge.
-
-
 * The pull request description says instructions fall back to the Janissary installation whenever `master` has no copy, which is no longer true for guidelines that describe the project.
 
 Severity: 3/10, Risk: 2/10
