@@ -55,15 +55,23 @@ const LEADING_SHOULD = String.raw`^\s*[Ss]hould\b`;
 // ESLint applies fixes before the baseline, so `--fix` would also rewrite the recorded violations,
 // and several of the plugin's fixes change what a test checks: `toHaveBeenCalled()` becomes a claim
 // that there were no arguments. The rules therefore report without offering a fix.
-const withoutFix = (rule) => ({
+const withoutFix = (rule, isReported = () => true) => ({
   ...rule,
   create: (context) => rule.create(Object.create(context, {
-    report: { value: ({ fix: _fix, ...problem }) => context.report(problem) },
+    report: { value: ({ fix: _fix, ...problem }) => { if (isReported(problem)) context.report(problem); } },
   })),
 });
+
+// `prefer-called-with` has no option to allow a bare `toHaveBeenCalledOnce()`, which this
+// repository accepts. The rule names this matcher as the replacement for that form only.
+const isNotCalledOnce = (problem) => problem.data.matcherName !== 'toHaveBeenCalledExactlyOnceWith';
+
 const vitestWithoutFixes = {
   ...vitest,
-  rules: Object.fromEntries(Object.entries(vitest.rules).map(([name, rule]) => [name, withoutFix(rule)])),
+  rules: {
+    ...Object.fromEntries(Object.entries(vitest.rules).map(([name, rule]) => [name, withoutFix(rule)])),
+    'prefer-called-with': withoutFix(vitest.rules['prefer-called-with'], isNotCalledOnce),
+  },
 };
 
 export const testLint = [

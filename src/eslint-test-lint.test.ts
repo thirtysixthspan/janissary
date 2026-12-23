@@ -144,6 +144,10 @@ describe('test lint', () => {
       expect(await reported(inTest('expect(spy).not.toHaveBeenCalled();'), 'vitest/prefer-called-with')).toEqual([]);
     });
 
+    it('allows a bare toHaveBeenCalledOnce call check', async () => {
+      expect(await reported(inTest('expect(spy).toHaveBeenCalledOnce();'), 'vitest/prefer-called-with')).toEqual([]);
+    });
+
     it.each([
       ['toMatchSnapshot', 'expect(value).toMatchSnapshot();'],
       ['toMatchInlineSnapshot', 'expect(value).toMatchInlineSnapshot();'],
@@ -196,7 +200,6 @@ describe('test lint', () => {
     it.each([
       ['toHaveBeenCalled', 'vitest/prefer-called-with', inTest('expect(spy).toHaveBeenCalled();')],
       ['toBeCalled', 'vitest/prefer-called-with', inTest('expect(spy).toBeCalled();')],
-      ['toHaveBeenCalledOnce', 'vitest/prefer-called-with', inTest('expect(spy).toHaveBeenCalledOnce();')],
       ['a count and arguments checked apart', 'vitest/prefer-called-exactly-once-with', inTest('\nexpect(spy).toHaveBeenCalledOnce();\nact();\nexpect(spy).toHaveBeenCalledWith(1);\n')],
       ['an assertion awaited later', 'vitest/valid-expect', inTest("const outcome = expect(pending).rejects.toThrow('late'); advance(); await outcome;")],
       ['an async wrapper', 'vitest/no-unneeded-async-expect-function', inTest("await expect(async () => { await run(); }).rejects.toThrow('late');")],

@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The new call-check rule reports a bare "called once" assertion, which the plan put out of scope, and that form makes up most of the rule's recorded baseline.
-
-Severity: 4/10, Risk: 4/10
-
-`eslint.test-lint.mjs` enables `vitest/prefer-called-with`, which in the installed plugin release reports a positive `toHaveBeenCalledOnce()` as well as `toHaveBeenCalled()` and `toBeCalled()`. The plan, `product/plans/complete/vitest-test-lint-layer.md`, lists "Flagging `toBeDefined`, `toBeTruthy`, or bare `toHaveBeenCalledOnce()`" under "Out of scope" as a user answer, and its requirement 11 names only the other two matchers. The description admits the difference and says "the rule has no option to turn it off", but it does not say how large it is. Matching the test sources against `eslint-suppressions.json` shows that 971 of the 1,244 recorded violations of this rule are `toHaveBeenCalledOnce()`, and that 210 of the 302 files recorded for it contain no other violation of it. The missing option is also no longer the only route, because `withoutFix` in `eslint.test-lint.mjs` already wraps every plugin rule and sees each report before ESLint does. `product/specs/testing.md` documents the wider behavior as intended. In `src/eslint-test-lint.test.ts`, "rejects a positive bare call check and allows a negated one" covers the two planned matchers, and the only case for `toHaveBeenCalledOnce()` is the one under "with fixes on", which pins that it is reported.
-
-Contributors are stopped by a check the user chose not to have, on an assertion form the suite uses in hundreds of files. Adding one more such assertion to a recorded file fails lint and lists every old one with it, and the baseline stays several times larger than the plan intended, which makes it harder to shrink.
-
-
 * The testing spec says a test body has no conditional and every title has at least three words, but the enabled rules miss nested conditionals and interpolated titles.
 
 Severity: 3/10, Risk: 3/10
