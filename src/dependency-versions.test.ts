@@ -41,4 +41,8 @@ describe('installed production dependencies', () => {
   it('has cross-spawn at least 7.1.1 everywhere, so GHSA-w3gc-668g-rf8f stays fixed', () => {
     expectAtLeast('cross-spawn', '7.1.1');
   });
+
+  it('has hono at least 4.13.26 everywhere, so GHSA-fchq-xxfc-3c5m stays fixed', () => {
+    expectAtLeast('hono', '4.13.26');
+  });
 });
