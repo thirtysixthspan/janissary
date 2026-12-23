@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSubagentCommandLine, SUBAGENT_INLINE_TASK_PATH, subagentTaskPrompt, SUBAGENT_PRIMER } from './primer.js';
+import { isSubagentCommandLine, subagentTaskPrompt, SUBAGENT_PRIMER } from './primer.js';
 
 describe('isSubagentCommandLine', () => {
   it('accepts a bare or suffixed case-insensitive subagent token', () => {
@@ -124,11 +124,15 @@ describe('subagentTaskPrompt', () => {
   });
 
   it('places an inline assignment verbatim and only once, with no task path', () => {
-    expect(subagentTaskPrompt({ taskPath: SUBAGENT_INLINE_TASK_PATH, taskText: 'Investigate the parser' })).toBe(
+    expect(subagentTaskPrompt({ inlineTask: true, taskPath: 'any title', taskText: 'Investigate the parser' })).toBe(
       'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.\n\n'
       + 'Write only that final result between <final_result> and </final_result> tags. Keep reasoning, thoughts, and tool calls outside the tags, and write nothing after the closing tag. The tags and everything outside them are discarded; only the contents reach the caller.\n\n'
       + 'Investigate the parser',
     );
+  });
+
+  it('names a task file whose path reads like the inline title', () => {
+    expect(subagentTaskPrompt({ taskPath: 'inline', taskText: 'TASK BODY' })).toMatch(/\n\nTask \(inline\):\nTASK BODY$/);
   });
 
   it('does not repeat the command primer', () => {

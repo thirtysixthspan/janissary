@@ -1,8 +1,6 @@
 import { commandExample } from '../acp/command-example.js';
 import type { AgentSnapshot } from '../agent/types.js';
 
-export const SUBAGENT_INLINE_TASK_PATH = 'inline';
-
 export const SUBAGENT_PRIMER = [
   'You can hand a task to another agent with the subagent command.',
   String.raw`Write it as one line of JSON with a "role" (the role name), an optional "task" (an existing AI task file), and a "context" (the assignment or extra directions). Omit "task" when "context" carries the whole assignment. Encode newlines inside strings as \n so the whole command stays on one line.`,
@@ -28,8 +26,8 @@ export function taskSection(taskPath: string, taskText: string): string {
   return `Task (${taskPath}):\n${taskText}`;
 }
 
-export function subagentTaskPrompt(task: Pick<AgentSnapshot, 'taskPath' | 'workspaceTaskPath' | 'taskText'>, context?: string): string {
-  const inline = task.taskPath === SUBAGENT_INLINE_TASK_PATH;
+export function subagentTaskPrompt(task: Pick<AgentSnapshot, 'taskPath' | 'workspaceTaskPath' | 'inlineTask' | 'taskText'>, context?: string): string {
+  const inline = task.inlineTask === true;
   return [
     'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.',
     'Write only that final result between <final_result> and </final_result> tags. Keep reasoning, thoughts, and tool calls outside the tags, and write nothing after the closing tag. The tags and everything outside them are discarded; only the contents reach the caller.',
