@@ -35,7 +35,7 @@ Read any file in the repo. Fetch from `origin` and check out the pull request's 
 5. **Writing to GitHub.** No `gh pr edit`, `gh pr comment`, or `gh pr review`.
 6. **Running build, lint, or test tooling.** Every finding comes from reading, and the report says so.
 7. **Installing anything.** Run no `npm install`, no `npm rebuild`, and no step of `ai/tasks/workspace/prepare-workspace.md`, so nothing on the branch executes.
-8. **Recording a check the linter owns.** These are never findings, whether or not the project has a lint rule for them: real sleeps, `Math.random`, network calls to a non-loopback host, snapshot matchers, a test with no assertion, focused or disabled tests, the form of a title, conditionals in a test, and a bare `toHaveBeenCalled()`.
+8. **Recording a check the linter owns.** These are never findings, whether or not the project has a lint rule for them: real sleeps, `Math.random`, network calls to a non-loopback host, snapshot matchers, a test with no assertion, focused or disabled tests, the form of a title, conditionals in a test, a bare `toHaveBeenCalled()`, and anything else the recommended preset of `@vitest/eslint-plugin` reports, such as a promise assertion that is never awaited or a matcher that is never called. The preset's checks count whichever test runner the project uses. Nor is anything else checked by a rule that the project's own lint configuration turns on for test files, directly or through a preset, even where a baseline or a disable comment silences it.
 9. **Capping, sampling, or padding the findings.** Judge every test case in scope, record every finding that survives Step 6, and record nothing else.
 
 ---
@@ -58,6 +58,7 @@ Read these from `master` before you check anything out:
 - `ai/guidelines/backlog.md`, for the Problem Item format.
 - `ai/shared/git.md`, `ai/shared/specs.md`, and `ai/shared/pull-request-backlog-template.md`.
 - The steps of `ai/tasks/feature/review-pull-request.md` that this task cites.
+- The project's lint configuration, with any file of the project's own that it imports, for Forbidden 8. When `master` has none, go on without it, and don't read the installation's, which describes another project.
 
 If neither `master` nor the installation has a copy of `test-standards.md`, or of this task, report that and stop.
 
