@@ -1,6 +1,6 @@
 # Fix a Failing Build
 
-Your job: diagnose why a build is failing, repair the cause, prove the production build and local checks pass, and verify GitHub checks on the published repair. You change implementation and tests needed for the repair, and nothing else. The task works in one of two modes:
+Your job: diagnose why a build is failing, repair the cause, prove the production build and local checks pass, and verify GitHub checks on the published repair. You change implementation and tests needed for the repair, and nothing else. The one exception is `eslint-suppressions.json`, when the project has one: change it only as the “Test lint baseline” section of `product/specs/testing.md` says, to prune it with `npx eslint . --prune-suppressions` or rename a moved test's entry. The task works in one of two modes:
 
 - **Master mode** is the default, used when the invocation supplies no value. It repairs a failing build on `master`. The repair ships through a new pull request, which merges only after its GitHub checks pass.
 - **Pull request mode** is used when the invocation supplies a pull request number, `#number`, or PR URL. It repairs that open pull request's failing build, pushes to its own head branch, and leaves it open.

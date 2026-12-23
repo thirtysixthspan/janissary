@@ -153,7 +153,7 @@ npm test 2>&1
    - Restoring a changed default explicitly at the call site so behavior is unchanged: correct, and usually the right response to a silent change.
    - Changing a test's expected value because the new version produces something different: **forbidden** unless the spec is what changed, which it is not in this task. A failing assertion is the upgrade telling you it changed behavior — that is a finding for Step 6, not a number to update.
    - Loosening an assertion, skipping a test, adding a lint suppression, or widening a type to `any` to get past an error: **forbidden**, always.
-3. Edit only the files the errors point at, plus any file the Step 2 mapping predicted would need changing.
+3. Edit only the files the errors point at, plus any file the Step 2 mapping predicted would need changing. When the project has an `eslint-suppressions.json` and lint reports leftover suppressions, also prune it with `npx eslint . --prune-suppressions`, as the “Test lint baseline” section of `product/specs/testing.md` says; Step 10 keeps that change.
 4. Re-run the three commands. If still not green, make another attempt, same rules.
 5. If still not green after the third attempt, go to Step 9 (revert).
 
