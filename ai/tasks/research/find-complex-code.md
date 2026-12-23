@@ -132,13 +132,9 @@ An entry in the right shape reads roughly like this:
 
 ```
 * Reduce the cognitive complexity of `handleSessionEvent()`.
-
 Complexity: 3/10, Risk: 3/10
-
 `handleSessionEvent()` in `src/session-events.ts` validates each event's shape and handles reconnects inline. Both blocks are self-contained enough to lift into local helpers without touching the file's exports. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `handleSessionEvent()` in `src/session-events.ts`.
-
 Lint reports the function at 34 against the allowed 15, in a file scoring 62.4 FTA across 190 lines that changes most weeks. It dispatches every inbound session event through one nested chain of type checks, each arm doing its own state reconciliation inline, so each new event type adds another layer rather than another case.
-
 The reconnect branch reads state the earlier arms set, so an extraction that captures it too early would reconcile against stale values. `src/session-events.test.ts` covers the dispatch but not a reconnect in the middle of an event.
 ```
 

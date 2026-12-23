@@ -276,11 +276,8 @@ The grouped entry is a Problem Item like any other, and it goes last:
 
 ```
 * Two minor findings in the export command: its spec leaves out the heading line, and its description never mentions the empty-file message.
-
 Severity: 2/10, Risk: 2/10
-
 First, `src/export/print.ts` prints a heading before the rows, while `product/specs/export.md` says the command "prints one line per row", and no test covers the printed output. Second, `src/export/read.ts` prints "nothing to export" and exits 0 for an empty file. The pull request description covers only files with rows, and `src/export/read.test.ts` has no empty-file case.
-
 A script that counts the output lines gets one too many. A reviewer working from the description never checks the empty-file message, so it could change unnoticed.
 ```
 

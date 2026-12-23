@@ -184,13 +184,9 @@ A routed entry, because the fix is a single-file extraction:
 
 ```
 * Move the sorting and grouping rules out of the widget list component into a pure module beside it, so the ordering can be tested and shared instead of re-derived.
-
 Complexity: 2/10, Risk: 2/10
-
 `web/src/widget/WidgetList.tsx` builds its display order in the component body. Extract those rules into a new `web/src/widget/order.ts` as plain functions that take the widget array and return the ordered array, and have the component call them in place of the inline block. Scope the change to that one file: `web/src/widget/WidgetPanel.tsx` holds a near-duplicate of the same ordering, but switching it over is a second edit that would push this past what the playbook accepts, so leave it for a follow-up entry once the shared module exists. `WidgetList.tsx`'s props do not change, so the three files that import it are unaffected and no import path moves. `web/src/widget/WidgetList.test.tsx` renders the list and asserts on the rendered row order — it needs no edit and must keep passing. Resolve by running the `ai/tasks/hygiene/improve-modularity.md` task against `web/src/widget/WidgetList.tsx`.
-
 The widget list computes its display order inline across roughly forty lines of the component body, in violation of §5 (components render, they do not decide), and the widget panel has reimplemented a near-identical ordering because there was nothing to import. Neither ordering can be exercised without rendering the component that holds it, so a rule corrected in one surface keeps producing the old order in the other and no test can tell.
-
 The extraction is behavior-preserving by eye only: nothing pins the current comparator directly, so a transcription slip in a case the render test does not cover would land unnoticed until someone looked at the rendered order.
 ```
 
@@ -198,13 +194,9 @@ And a hand-planned one, because it is a multi-file move:
 
 ```
 * Break the widget feature's reach into the gadget feature by lifting the active-id lookup both need into a shared module the app shell owns.
-
 Complexity: 4/10, Risk: 3/10
-
 `web/src/widget/useWidgetSync.ts` imports the active gadget id from `web/src/gadget/gadget-state.ts`. The shared piece is the lookup itself: move it into a new `web/src/shared/active-gadget.ts` that neither feature owns and have both import it from there, or pass the id down as a prop from `web/src/App.tsx`, which already composes both features and may read it directly under §3. Two files import `useWidgetSync.ts` and one imports `gadget-state.ts`, so the change is contained to four files. `web/src/widget/useWidgetSync.test.ts` stubs the gadget state module by path and needs its stub retargeted at the new module — that test edit, and the second source file, are why this cannot be routed to `improve-modularity.md`.
-
 The widget sync hook imports the active gadget id straight out of the gadget feature's state module, violating §3 (no feature imports another feature), so neither feature can be tested, moved, or deleted without the other. A cycle appears the moment the gadget feature needs anything back from widget, and every file added near the seam inherits the coupling.
-
 The features stop importing each other, but the lookup becomes a third place holding active-id knowledge, and nothing stops a later contributor from putting feature-specific branching in it.
 ```
 

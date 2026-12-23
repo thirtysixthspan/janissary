@@ -8,14 +8,14 @@ Backlog files live under `product/backlog/` (see [Plan storage](product-manageme
 - **The lead bullet is the entry's identity.** A reader scans it, and other tasks quote it when they list, defer, dedupe, or resolve the item, so it must stand on its own without the paragraphs beneath it.
 - **Respect the file's sections.** Entries sit under the file's own status headings (`## ready`, `## development`, `## deferred`, `## declined`). Append to the section your task names and never move, reorder, or reword another section or entry.
 - **Append, don't reshuffle.** Add new entries at the end of the section your task names, and leave entries you are not working on byte for byte as they were. A task that re-verifies its own entries may update them in place, but it never reorders or rewords someone else's.
-- **One blank line inside, two between.** Separate an entry's own parts with one blank line, and separate one entry from the next with two, so the boundary between entries is wider than the gaps inside them.
+- **No blank lines inside, two between.** Put each of an entry's parts on the line right after the one before it, and separate one entry from the next with two blank lines. A blank line inside an entry looks like its end.
 - **No decoration.** No IDs, tables, per-entry headings, or timestamps unless the entry's own template names them. Labels are plain text, never bold.
 - **Paths, not line numbers.** Reference files by path, never by line number, unless the task's own template asks for one: files move, the facts do not.
 - **Never migrate an existing entry.** Entries written to an older shape stay exactly as written; a new format applies to what you add, not to what is already there.
 
 ## Item types
 
-Every entry is one of these four types. A backlog accepts only the types its header names. A human may write just the summary bullet; an agent must write every field its type names, including each score and each paragraph.
+Every entry is one of these four types. A backlog accepts only the types its header names. A human may write just the summary bullet; an agent must write every field its type names, including each score and each paragraph. Lay an entry out exactly as its template shows: one line for each field, with no blank line between them.
 
 ### Question Item
 

@@ -106,7 +106,7 @@ Drop a candidate finding only for one of these reasons:
 
 ## Writing a finding
 
-Read `ai/guidelines/backlog.md` in full and follow its “Item types” section. Write each finding as a Problem Item, with exactly the fields that type names and nothing added. Leave one blank line between a finding's parts and two between findings.
+Read `ai/guidelines/backlog.md` in full and follow its “Item types” section. Write each finding as a Problem Item, with exactly the fields that type names and nothing added. Leave no blank line between a finding's parts and two between findings.
 
 - **Description.** Name what is wrong and where, without paths. It is also the text a reader passes to `work-pull-request-issue.md` to select the entry, so it must identify the finding on its own.
 - **Evidence.** Write it for an agent that has not read the code, opening this entry cold and expected to verify the problem before fixing it. Name each module, file, function, and call site involved by path, quote the description or plan promise the code breaks, and say which existing tests cover the area and which case none of them covers.
@@ -128,11 +128,8 @@ Score `Risk` on the “Risk scale” in `ai/shared/specs.md`.
 
 ```
 * The pull request description claims the guard rejects binary frames, which the implementation deliberately exempts.
-
 Severity: 7/10, Risk: 6/10
-
 The description's "How it works" section says every frame is decoded as UTF-8 and parsed as JSON regardless of encoding. The frame-inspection path in `src/guard/inspect.ts` returns early for a binary frame, before the decode step, so binary frames are never inspected. The plan's design decisions name the exemption as intended, so the description is what is wrong and not the guard. `src/guard/inspect.test.ts` covers the inspected paths, and no test asserts the exemption.
-
 A reviewer approves the boundary on the strength of the description, and the exemption ships as an unreviewed hole that a client picking its own frame encoding walks straight through.
 ```
 
