@@ -2,15 +2,6 @@
 
 # pull-request
 
-* In a project with no testing practices of its own, the test-quality review takes Janissary's test naming for the project's, so it can miss every test and report that there were none to judge.
-
-Severity: 4/10, Risk: 4/10
-
-Step 1 of `ai/tasks/analysis/test-quality.md` reads `ai/guidelines/testing-practices.md` "for how the project names and places its tests". The preamble says that when `master` has no copy of a guideline, the run reads "the installation's at `$janissary/<path>`". The installation's copy describes Janissary: Vitest, with `.test.ts`, `.test.tsx`, and `.test.mjs` files. Step 3 then picks out "the files whose names match the project's test naming", gives those same three suffixes as its only examples, and defines a test case as "one `it` or `test` block". A pull request whose tests are in `rename.spec.ts` or `test_rename.py` matches none of that, so the list is empty and the run stops at "no tests to judge". The task is meant for other projects too: `package.json` ships `ai/`, the task picker offers it there as a Janissary task, and item 8 under "Forbidden" applies "whichever test runner the project uses". Step 1 already sees this problem for the lint configuration, where it says "don't read the installation's, which describes another project", but it has no such rule for the testing practices. Neither the task nor the "Test-quality review" section of `product/specs/pull-request-review.md` says how to find the test naming of a project that has no such guideline. No automated test covers this, because `ai/guidelines/testing-practices.md` forbids tests of `ai/` files.
-
-A pull request full of weak tests gets a report saying it has none, and the author has no reason to look again. The spec keeps that report apart from a clean review so that it can be trusted, and here it would be false.
-
-
 * In the Janissary repository, the task picker starts the test-quality review from the working tree's copy, which is the start the task tells people to avoid.
 
 Severity: 3/10, Risk: 3/10
