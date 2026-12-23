@@ -152,7 +152,7 @@ describe('subagent remote integration — established channel clone lifecycle', 
   });
 
   it.each([
-    ['the workspace-relative path, without a note,', { workspaceTaskPath: 'ai/tasks/review/task.md' }, 'ai/tasks/review/task.md', false],
+    ['the workspace-relative path, without saying that other task files may not open,', { workspaceTaskPath: 'ai/tasks/review/task.md' }, 'ai/tasks/review/task.md', false],
     ['the absolute path, with a note that other task files may not open,', {}, '/remote/clone/research/ai/tasks/review/task.md', true],
   ])('names %s that the remote host sent above the task text', async (_label, sent, named, noted) => {
     vi.mocked(channel.resolveAgentSnapshot).mockResolvedValue({

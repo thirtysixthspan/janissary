@@ -24,10 +24,10 @@ const ABSOLUTE_TASK_PATH_REASON = 'The task path below is absolute, and your fil
 const WHITESPACE_TASK_PATH_REASON = 'The task path below contains whitespace, and your commands for reading, listing, and searching files do not accept a path that contains whitespace, even quoted or escaped, so you may not be able to open the other files that belong with this task.';
 const REPORT_UNOPENED_FILES = 'If the task tells you to follow an instruction file you cannot open, name that file in your final result, and do not report the work as complete without saying so.';
 
-function unopenedFilesReason(task: Pick<AgentSnapshot, 'workspaceTaskPath' | 'inlineTask'>): string | undefined {
+function unopenedFilesNote(task: Pick<AgentSnapshot, 'workspaceTaskPath' | 'inlineTask'>): string | undefined {
   if (task.inlineTask === true) return undefined;
-  if (task.workspaceTaskPath === undefined) return ABSOLUTE_TASK_PATH_REASON;
-  return /\s/.test(task.workspaceTaskPath) ? WHITESPACE_TASK_PATH_REASON : undefined;
+  if (task.workspaceTaskPath === undefined) return `${ABSOLUTE_TASK_PATH_REASON} ${REPORT_UNOPENED_FILES}`;
+  return /\s/.test(task.workspaceTaskPath) ? `${WHITESPACE_TASK_PATH_REASON} ${REPORT_UNOPENED_FILES}` : REPORT_UNOPENED_FILES;
 }
 
 export function taskSection(taskPath: string, taskText: string): string {
@@ -35,11 +35,11 @@ export function taskSection(taskPath: string, taskText: string): string {
 }
 
 export function subagentTaskPrompt(task: Pick<AgentSnapshot, 'taskPath' | 'workspaceTaskPath' | 'inlineTask' | 'taskText'>, context?: string): string {
-  const reason = unopenedFilesReason(task);
+  const note = unopenedFilesNote(task);
   return [
     'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.',
     'Write only that final result between <final_result> and </final_result> tags. Keep reasoning, thoughts, and tool calls outside the tags, and write nothing after the closing tag. The tags and everything outside them are discarded; only the contents reach the caller.',
-    ...(reason === undefined ? [] : [`${reason} ${REPORT_UNOPENED_FILES}`]),
+    ...(note === undefined ? [] : [note]),
     task.inlineTask === true ? task.taskText : taskSection(task.workspaceTaskPath ?? task.taskPath, task.taskText),
     ...(context === undefined ? [] : [context]),
   ].join('\n\n');

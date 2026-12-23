@@ -91,11 +91,13 @@ describe('subagentTaskPrompt', () => {
   const TASK = { taskPath: '/clone/ai/tasks/review/task.md', taskText: 'TASK BODY' };
   const LEAD_IN = 'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.\n\n'
     + 'Write only that final result between <final_result> and </final_result> tags. Keep reasoning, thoughts, and tool calls outside the tags, and write nothing after the closing tag. The tags and everything outside them are discarded; only the contents reach the caller.\n\n';
+  const REPORT_REQUEST = 'If the task tells you to follow an instruction file you cannot open, name that file in your final result, and do not report the work as complete without saying so.\n\n';
 
-  it('orders the lead-in, task text and context verbatim', () => {
+  it('orders the lead-in, reporting request, task text and context verbatim', () => {
     const task = { ...TASK, workspaceTaskPath: 'ai/tasks/review/task.md', taskText: '\n    TASK\n\n\n  BODY  \n' };
     expect(subagentTaskPrompt(task, ' \n  EXTRA\n\n\n    CONTEXT  \n')).toBe(
       LEAD_IN
+      + REPORT_REQUEST
       + 'Task (ai/tasks/review/task.md):\n\n    TASK\n\n\n  BODY  \n'
       + '\n\n \n  EXTRA\n\n\n    CONTEXT  \n',
     );
@@ -118,9 +120,9 @@ describe('subagentTaskPrompt', () => {
     );
   });
 
-  it('names a task inside the workspace by its workspace-relative path', () => {
-    expect(subagentTaskPrompt({ ...TASK, workspaceTaskPath: 'ai/tasks/review/task.md' })).toMatch(
-      /only the contents reach the caller\.\n\nTask \(ai\/tasks\/review\/task\.md\):\nTASK BODY$/,
+  it('names a task inside the workspace by its workspace-relative path, after the reporting request alone', () => {
+    expect(subagentTaskPrompt({ ...TASK, workspaceTaskPath: 'ai/tasks/review/task.md' })).toBe(
+      `${LEAD_IN}${REPORT_REQUEST}Task (ai/tasks/review/task.md):\nTASK BODY`,
     );
   });
 
@@ -135,9 +137,9 @@ describe('subagentTaskPrompt', () => {
     );
   });
 
-  it('adds no note when only the location of the workspace contains whitespace', () => {
+  it('gives no reason files may not open when only the location of the workspace contains whitespace', () => {
     const task = { ...TASK, taskPath: '/my clones/one/ai/tasks/review/task.md', workspaceTaskPath: 'ai/tasks/review/task.md' };
-    expect(subagentTaskPrompt(task)).toBe(`${LEAD_IN}Task (ai/tasks/review/task.md):\nTASK BODY`);
+    expect(subagentTaskPrompt(task)).toBe(`${LEAD_IN}${REPORT_REQUEST}Task (ai/tasks/review/task.md):\nTASK BODY`);
   });
 
   it('gives a task outside the workspace only the absolute-path note when its path contains whitespace', () => {
