@@ -245,6 +245,30 @@ describe('subagent integration — local command to human reply', () => {
     });
   });
 
+  it('launches a module in a directory named with a space with a note that its other files may not open', async () => {
+    const actual = await vi.importActual<typeof TaskResolution>('../agent/task-resolution.js');
+    mocks.resolve.mockImplementation(actual.resolveAgentSnapshot);
+    vi.mocked(controller.managers.workspace.create).mockImplementation((name: string) => {
+      const module = path.join(workspacePath(name), 'ai', 'tasks', 'code review');
+      mkdirSync(module, { recursive: true });
+      writeFileSync(path.join(module, 'task.md'), 'Follow part.md beside this file.');
+      writeFileSync(path.join(module, 'part.md'), 'Second file of the module.');
+      return { dir: workspacePath(name), ready: provisioning.promise, cancel: () => provisioning.resolve() };
+    });
+    await withRealLoop(async () => {
+      launch('subagent --role research --task "code review"');
+      await drain();
+      expect(loopPrompt(0)).toContain('The task path below contains whitespace');
+      expect(loopPrompt(0).endsWith('\n\nTask (ai/tasks/code review/task.md):\nFollow part.md beside this file.')).toBe(true);
+
+      answer(0, block('file read ai/tasks/code review/part.md'));
+      await vi.waitFor(() => expect(sessionPrompts[0]).toHaveBeenCalledTimes(2));
+      const reply = sessionPrompts[0]!.mock.calls[1]![0];
+      expect(reply).toContain('Usage: file read <path>');
+      expect(reply).not.toContain('Second file of the module.');
+    });
+  });
+
   it('launches an installed module with a note that its other files may not open, and refuses its second file', async () => {
     const actual = await vi.importActual<typeof TaskResolution>('../agent/task-resolution.js');
     const installation = path.join(scratch, 'installation');

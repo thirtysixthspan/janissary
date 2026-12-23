@@ -124,6 +124,30 @@ describe('subagentTaskPrompt', () => {
     );
   });
 
+  it.each([
+    ['a space', 'ai/tasks/code review/task.md'],
+    ['a no-break space', 'ai/tasks/code\u{A0}review/task.md'],
+  ])('says the files beside a workspace task may not open when its relative path contains %s', (_whitespace, workspaceTaskPath) => {
+    expect(subagentTaskPrompt({ ...TASK, workspaceTaskPath })).toBe(
+      LEAD_IN
+      + 'The task path below contains whitespace, and your commands for reading, listing, and searching files do not accept a path that contains whitespace, even quoted or escaped, so you may not be able to open the other files that belong with this task. If the task tells you to follow an instruction file you cannot open, name that file in your final result, and do not report the work as complete without saying so.\n\n'
+      + `Task (${workspaceTaskPath}):\nTASK BODY`,
+    );
+  });
+
+  it('adds no note when only the location of the workspace contains whitespace', () => {
+    const task = { ...TASK, taskPath: '/my clones/one/ai/tasks/review/task.md', workspaceTaskPath: 'ai/tasks/review/task.md' };
+    expect(subagentTaskPrompt(task)).toBe(`${LEAD_IN}Task (ai/tasks/review/task.md):\nTASK BODY`);
+  });
+
+  it('gives a task outside the workspace only the absolute-path note when its path contains whitespace', () => {
+    expect(subagentTaskPrompt({ ...TASK, taskPath: '/opt/janissary/ai/tasks/code review/task.md' })).toBe(
+      LEAD_IN
+      + 'The task path below is absolute, and your file commands accept only paths relative to your workspace, so you may not be able to open the other files that belong with this task. A project file that only shares a name with one of them is not a substitute. If the task tells you to follow an instruction file you cannot open, name that file in your final result, and do not report the work as complete without saying so.\n\n'
+      + 'Task (/opt/janissary/ai/tasks/code review/task.md):\nTASK BODY',
+    );
+  });
+
   it('places an inline assignment verbatim and only once, with no task path', () => {
     expect(subagentTaskPrompt({ inlineTask: true, taskPath: 'any title', taskText: '\n    Investigate\n\n\n  the parser  \n' })).toBe(
       LEAD_IN + '\n    Investigate\n\n\n  the parser  \n',
