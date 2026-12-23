@@ -2,15 +2,6 @@
 
 # pull-request
 
-* A test file with recorded lint violations can no longer be moved by the namespacing playbook, because its old violations fail lint at the new path and nothing says how to carry them over.
-
-Severity: 4/10, Risk: 5/10
-
-`eslint-suppressions.json` keys its counts by path, so a moved test file starts with none and every recorded violation is reported as an error. `product/specs/testing.md`, under "Test lint baseline", says so and tells the reader to prune, but a prune only drops the old entry. It also says the baseline only shrinks, and it offers `--suppress-rule` only for a newly added rule, so it gives no way to move the counts with the file. `ai/tasks/hygiene/improve-namespacing.md` requires each colocated test to move with its source. It also requires lint to end with 0 errors, forbids `eslint-disable`, allows no change to a test beyond import paths, and limits its edits to the moved files and their importers, which leaves out `eslint-suppressions.json`. No run can meet all of those rules for a group that has a recorded test. The baseline names 316 test files. Groups of three or more sources that this blocks include `src/remote/serve-*`, `src/harness/delegation/run-*`, `src/browser/e2e-*`, and `src/file-navigator/remote/port-*`. The plan, `product/plans/complete/vitest-test-lint-layer.md`, accepted that a renamed file loses its entries, but it doesn't mention this playbook. No test covers the case, and playbooks are checked by reading.
-
-An unattended namespacing run does the whole move, fails at its last check, and undoes the work, or it breaks one of its own rules by editing assertions or the baseline by hand. A person who renames a recorded test has the same choice between fixing every old violation in the rename and an undocumented edit to the baseline. Either makes moves that change no behavior cost more, so files are likely to stay where they are.
-
-
 * The pull request description says the lint rejects a new `expect` call that carries a literal message, but the rule allows it.
 
 Severity: 3/10, Risk: 2/10
