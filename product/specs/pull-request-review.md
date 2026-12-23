@@ -14,7 +14,7 @@ The review checks every finding a reviewer returns against the code before recor
 
 ### Unreviewed dimensions
 
-A reviewer that fails, or returns a result that doesn't account for every file and promise it was given, is started again at most twice. If the third attempt fails too, that dimension is unreviewed. The review still records the findings of the dimensions that finished. Its report shows `not reviewed` in place of the unreviewed dimension's count, and its coverage counts only what the finished reviewers covered. When it recorded nothing, the report says the review is incomplete and never calls the pull request clean. When no dimension finishes, nothing is recorded and every dimension in scope is reported as not reviewed, but the review isn't reported as blocked.
+A reviewer that fails, or returns a result that doesn't account for every file and promise it was given, is started again at most twice. If the third attempt fails too, that dimension is unreviewed. A reviewer launched as a harness child has twelve minutes for each attempt, and one that runs out of time has failed. So when a reviewer hangs on every attempt, a review that a feature workflow delegated still has time inside its own one-hour limit to record what the others found. The review still records the findings of the dimensions that finished. Its report shows `not reviewed` in place of the unreviewed dimension's count, and its coverage counts only what the finished reviewers covered. When it recorded nothing, the report says the review is incomplete and never calls the pull request clean. When no dimension finishes, nothing is recorded and every dimension in scope is reported as not reviewed, but the review isn't reported as blocked.
 
 ### Analyzing the current branch
 

@@ -12,7 +12,7 @@ A playbook that doesn't adopt this guideline keeps the delegation its own text p
 
 ### Use this guideline as a fallback
 
-A playbook may link this guideline for a named fallback only, and it says so where it links it. `review-pull-request.md`, for example, runs its analysis tasks in native subagents and launches harness children only when its harness can't start any. That link doesn't adopt the guideline. While the fallback runs, the rules here for launch fields, setup, handing work back, waiting, and judging the result apply to its children. Two rules never apply to such a playbook: running a Janissary task as a harness child and never a native subagent, and [stopping when the tool is unavailable](#stop-when-the-tool-is-unavailable). An unset `JANISSARY_HARNESS` counts as the tool being unavailable, and the playbook says what it does then. It also sets its own limit on relaunches.
+A playbook may link this guideline for a named fallback only, and it says so where it links it. `review-pull-request.md`, for example, runs its analysis tasks in native subagents and launches harness children only when its harness can't start any. That link doesn't adopt the guideline. While the fallback runs, the rules here for launch fields, setup, handing work back, waiting, and judging the result apply to its children. Two rules never apply to such a playbook: running a Janissary task as a harness child and never a native subagent, and [stopping when the tool is unavailable](#stop-when-the-tool-is-unavailable). An unset `JANISSARY_HARNESS` counts as the tool being unavailable, and the playbook says what it does then. It also sets its own limit on relaunches, and it may set a shorter `timeoutMs` than the hour under [Launch fields](#launch-fields). It must set one when it can itself run as a delegated child. Its own hour started before its children's did, so every attempt it allows has to end inside that hour, with time left to finish its work.
 
 ## Stop when the tool is unavailable
 
@@ -37,7 +37,7 @@ Every delegated launch uses the `launch` action with these fields:
 - `command`: the task invocation, `execute ./ai/tasks/<path> <arguments>`.
 - `context`: a self-contained brief. It carries every handoff fact the playbook lists for the step, plus the branch name and its full remote head SHA, the workspace setup below, the instruction to commit and push work the answer doesn't carry, the completion envelope, and the instruction to ask questions with `audience: "caller"`.
 - `events: true`.
-- `timeoutMs: 3600000`, a one-hour deadline. A run that reaches it settles `timed_out`.
+- `timeoutMs: 3600000`, a one-hour deadline, unless a playbook that uses this guideline [as a fallback](#use-this-guideline-as-a-fallback) sets a shorter one. A run that reaches its deadline settles `timed_out`.
 - `memoryId`: the shared memory store ID, when you have one. Put the same ID in `context` too, as the trusted handoff the playbook describes.
 
 ## Tell the child how to set up

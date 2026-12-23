@@ -2,15 +2,6 @@
 
 # pull-request
 
-* A reviewer that hangs on the harness-child route outlives the delegated review that launched it, so the finished reviewers' findings are lost.
-
-Severity: 4/10, Risk: 4/10
-
-The plan's requirement 13 says that when a dimension still has no complete result after its relaunches, "the review records and pushes the findings of the finished dimensions", and requirement 14 says a review with no finished dimension isn't reported as blocked. On the "Harness children" route in Step 3 of `ai/tasks/feature/review-pull-request.md`, the launch fields come from `ai/guidelines/harness-delegation.md`, which sets `timeoutMs: 3600000`, one hour, on every launch. The route changes only `memoryId`. `build-a-feature.md` and `build-a-complex-feature.md` launch the review itself with the same one-hour deadline. `launch` in `src/harness/delegation/run-service.ts` computes each deadline once, from the moment that launch is received, so a reviewer started partway through the review always expires after the review does. The guideline also forbids polling, and "Accept or relaunch each result" says to wait until every reviewer has finished or run out of attempts. A reviewer that hangs therefore settles as `timed_out` only after its caller has already timed out, and the review never reaches its first relaunch, let alone the third failure that marks a dimension unfinished. Step 3 names no shorter deadline for the reviewers and no point at which the review stops waiting.
-
-One stuck reviewer turns a review that should have recorded four dimensions into a failed delegation with nothing pushed. The build workflow relaunches the whole review, and after repeated timeouts it stops as blocked, which is the outcome the `not reviewed` report was added to prevent.
-
-
 * The verification setup offers a scratch clone with a local bare `origin`, where the pull request review steps can't run.
 
 Severity: 3/10, Risk: 3/10
