@@ -15,6 +15,8 @@ Read `ai/shared/agents.md` in full and follow the “No AI attribution” sectio
 
 **Stay within the project directory.** Do not read or write files outside the current project root. In pull request mode, do not merge or close the PR, open a replacement, or push repairs to another branch. In master mode, never push to `master` directly; the repair reaches it only through its own pull request.
 
+Read `ai/shared/git.md` in full and follow the “Single-quote every value from the pull request” section for the whole run.
+
 ## What you may and may not do
 
 ### Allowed — do it automatically
@@ -46,7 +48,7 @@ State the mode and the target in one sentence.
 
 1. Inspect `git status --short --branch` before switching branches. If there are uncommitted or untracked changes unrelated to this repair, stop and report them; do not stash, discard, or carry them into the target branch.
 2. **Master mode.** Execute `ai/tasks/workspace/prepare-workspace.md` in full. Its Step 1 checks out and pulls `master`, and its Steps 2 and 3 audit the lockfile with the project's package gate when available, install with `npm install --ignore-scripts`, and rebuild required native dependencies. Confirm `git branch --show-current` is `master` and `git status --short --branch` reports it up to date with `origin/master`.
-3. **Pull request mode.** Run `gh pr checkout <number>`, then `git pull --rebase` through the configured upstream. Confirm `git branch --show-current` matches the recorded PR head branch. If checkout or pull fails, report the error and stop. Then run `git fetch origin <base-branch>`, and read `ai/tasks/workspace/prepare-workspace.md` from the recorded PR base branch with `git show origin/<base-branch>:ai/tasks/workspace/prepare-workspace.md`. If the base branch has no copy, use the installation's trusted `$janissary/ai/tasks/workspace/prepare-workspace.md`. Follow only Steps 2 and 3. This includes auditing the target project's lockfile with its package gate before installation when available, installing with `npm install --ignore-scripts`, and rebuilding required native dependencies. Do not use a preparation task from the PR head or run Step 1, which switches to `master`.
+3. **Pull request mode.** Run `gh pr checkout <number>`, then `git pull --rebase` through the configured upstream. Confirm `git branch --show-current` matches the recorded PR head branch. If checkout or pull fails, report the error and stop. Then run `git fetch origin '<base-branch>'`, and read `ai/tasks/workspace/prepare-workspace.md` from the recorded PR base branch with `git show 'origin/<base-branch>:ai/tasks/workspace/prepare-workspace.md'`. If the base branch has no copy, use the installation's trusted `$janissary/ai/tasks/workspace/prepare-workspace.md`. Follow only Steps 2 and 3. This includes auditing the target project's lockfile with its package gate before installation when available, installing with `npm install --ignore-scripts`, and rebuilding required native dependencies. Do not use a preparation task from the PR head or run Step 1, which switches to `master`.
 
 If branch preparation or dependency setup fails, report the exact failure and stop without changing the target.
 
@@ -110,8 +112,8 @@ Inspect `git diff` and `git status` to confirm only permitted implementation and
 **Pull request mode.** Create one Conventional Commit with a body explaining the diagnosed cause and repairs. Do not include co-author trailers. Use the repository's `pr-commit` and `pr-push-branch` tools:
 
 ```bash
-$janissary/scripts/run.mjs pr-commit "fix(area): repair the diagnosed build failure" "Explain the root cause and why these code and test changes correct it."
-$janissary/scripts/run.mjs pr-push-branch origin <head-branch>
+$janissary/scripts/run.mjs pr-commit 'fix(area): repair the diagnosed build failure' 'Explain the root cause and why these code and test changes correct it.'
+$janissary/scripts/run.mjs pr-push-branch origin '<head-branch>'
 ```
 
 If a push is rejected because the remote branch advanced, follow the reference task's bounded three-attempt `git pull --rebase` and retry procedure, preserving both contributors' intent. Diagnose any newly exposed failure and repeat local proof before pushing a changed commit. Stop on conflicts that require edits outside the allowed scope. Never use a bare force-push, merge or close the PR, or open a replacement.
@@ -121,7 +123,7 @@ If a push is rejected because the remote branch advanced, follow the reference t
 The pull request under proof is the target PR in pull request mode and the repair pull request in master mode.
 
 1. Record the published SHA with `git rev-parse HEAD`. Confirm `gh pr view <number> --json state,headRefName,headRefOid,url` reports the PR is still `OPEN` and `headRefOid` matches that SHA. If the PR closed or its head changed externally, report that state; validate the new head before claiming success.
-2. Resolve the GitHub remote with `$janissary/scripts/run.mjs pr-resolve-remote` and record its owner/repo, branch, and URL. Use `$janissary/scripts/run.mjs pr-wait-checks <branch> <owner/repo>` to wait, then inspect the checks and their details. The helper treats “no checks reported” as success, so its exit code alone never proves a pass.
+2. Resolve the GitHub remote with `$janissary/scripts/run.mjs pr-resolve-remote` and record its owner/repo, branch, and URL. Use `$janissary/scripts/run.mjs pr-wait-checks '<branch>' <owner/repo>` to wait, then inspect the checks and their details. The helper treats “no checks reported” as success, so its exit code alone never proves a pass.
 3. Confirm every applicable build or validation job ran and succeeded for the published SHA, or for the current PR merge commit whose head parent is that SHA. Link the workflow runs and record both published and tested commits when they differ. Identify conditional jobs that do not apply separately.
 4. Absent, queued, pending, cancelled, skipped, inaccessible, or stale results do not establish a GitHub pass. If checks fail after local proof, read the new logs and return to Step 3. In master mode, further repairs go to the repair branch with `pr-commit` and `pr-push-branch`, never to `master`. A rerun alone does not establish that a flaky test was repaired. Stop and report a blocker when CI cannot run or the diagnosed cause is outside scope.
 5. **Master mode.** Once the proof above holds, execute Step 7 of `ai/tasks/workspace/merge-change-to-master.md` to merge the repair pull request. Confirm with `gh pr view <number> --json state,mergeCommit` that its state is `MERGED`, and record the merge commit. If the proof does not hold or the merge fails, leave the repair pull request open and report the blocker.

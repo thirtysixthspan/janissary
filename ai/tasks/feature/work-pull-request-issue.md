@@ -16,6 +16,8 @@ Read `ai/shared/agents.md` in full and follow the “Override AGENTS.md capturin
 
 Read `ai/shared/agents.md` in full and follow the “Stay within the project directory” section at this point.
 
+Read `ai/shared/git.md` in full and follow the “Single-quote every value from the pull request” section for the whole run.
+
 **Explicit target required.** Accept only a positive integer, a `#`-prefixed positive integer, or a GitHub pull request URL. Everything after the pull request reference is an optional work item. It is matched first against the branch backlog's entries by title, paraphrase, or position; text that matches no entry is itself the work item. Never accept a head branch name, infer a target from context, or let the work item stand in for the pull request reference. Missing or malformed targets stop before checkout or installation with `Status: blocked` and `Reason: explicit pull request number, #number, or PR URL required`. Failed lookups and non-open PRs stop with their specific reason and no substituted target.
 
 ## What you may and may not do
@@ -43,8 +45,8 @@ Read files relevant to the fix. Check out and prepare the specified PR's recorde
 
 Validate the explicit invocation target first as described above, then:
 
-1. Run `gh pr view <reference> --json number,state,headRefName,url` with the accepted invocation reference. Confirm its state is `OPEN`, then record its canonical number, head branch, and URL. Use that recorded URL as `<reference>` in every later GitHub command, so a URL target cannot be replaced by a same-number PR in another repository. If the lookup fails or the state is not `OPEN`, stop as required above.
-2. Run `gh pr checkout <reference>` to check out the PR's head branch. Do not create a new branch.
+1. Run `gh pr view '<reference>' --json number,state,headRefName,url` with the accepted invocation reference. Confirm its state is `OPEN`, then record its canonical number, head branch, and URL. Use that recorded URL as `<reference>` in every later GitHub command, so a URL target cannot be replaced by a same-number PR in another repository. If the lookup fails or the state is not `OPEN`, stop as required above.
+2. Run `gh pr checkout '<reference>'` to check out the PR's head branch. Do not create a new branch.
 3. Run `git pull --rebase` to bring the checked-out branch up to date through the upstream configured by `gh pr checkout`. If the checkout or pull cannot complete, report the error and stop rather than working on another branch.
 4. Confirm `git branch --show-current` is the head branch recorded in step 1.
 5. Execute only Steps 2 and 3 of `ai/tasks/workspace/prepare-workspace.md` so dependencies match the PR branch. Do not execute its Step 1, which would switch back to master. Unlike `review-pull-request.md`, this task builds, tests, and lints, so it does need `node_modules`.
@@ -135,18 +137,18 @@ The empty skeleton is the exact content of `ai/shared/pull-request-backlog-templ
 
 ## Step 8 — Publish the resolved change
 
-1. Run `gh pr view <reference> --json state,headRefName,url` again and `git branch --show-current`. Stop if the PR is no longer `OPEN` or the current branch is not its recorded head branch.
+1. Run `gh pr view '<reference>' --json state,headRefName,url` again and `git branch --show-current`. Stop if the PR is no longer `OPEN` or the current branch is not its recorded head branch.
 2. Run `$janissary/scripts/run.mjs pr-check-changes`. If it reports no changes to ship, stop. A work item whose only remedy is a description correction still reaches this point with changes to ship — it wrote a plan file to `./product/plans/complete/`, and a recorded entry was also removed from `./product/backlog/pull-request.md` — so this guard never fires merely because the fix was not a code change.
-3. Compose a Conventional Commits subject and body describing the completed fix, then commit with `$janissary/scripts/run.mjs pr-commit "<subject>" "<body>"`. Do not amend, squash, or otherwise rewrite commits that were already on the PR branch.
+3. Compose a Conventional Commits subject and body describing the completed fix, then commit with `$janissary/scripts/run.mjs pr-commit '<subject>' '<body>'`. Do not amend, squash, or otherwise rewrite commits that were already on the PR branch.
 4. Run `git push`, which pushes through the upstream configured by `gh pr checkout`. If the push is rejected because the remote branch advanced, run `git pull --rebase`, resolve any conflicts while preserving both sides, rerun `npm --silent run check:diff -- --quiet`, and retry `git push`. Repeat at most three times. Never force-push. If the third attempt fails, leave the local commit intact and report the failure.
-5. **When the resolved entry or named work item called for a description correction**, apply it now — after the push, never before. A description is a live artifact on GitHub while a file edit is not until it is pushed, so editing it earlier would leave the pull request describing work that is not on its branch if a later step failed. Read the current body with `gh pr view <reference> --json body`, correct what the entry or the named work item shows to be wrong, and leave every other paragraph exactly as the author wrote it — `gh pr edit` replaces the body wholesale, so preserving the rest is your job, not the tool's. Leave change-set statistics out of the corrected paragraphs. This is a guideline, not a hard rule: don't state how many commits, files, or lines the pull request changes, and don't cite commit SHAs, because GitHub already shows them and a copy goes stale with the next push. When the correction concerns such a figure, remove the claim rather than updating the number. Write the full revised body to `./temp/pr-body.md` and apply it:
+5. **When the resolved entry or named work item called for a description correction**, apply it now — after the push, never before. A description is a live artifact on GitHub while a file edit is not until it is pushed, so editing it earlier would leave the pull request describing work that is not on its branch if a later step failed. Read the current body with `gh pr view '<reference>' --json body`, correct what the entry or the named work item shows to be wrong, and leave every other paragraph exactly as the author wrote it — `gh pr edit` replaces the body wholesale, so preserving the rest is your job, not the tool's. Leave change-set statistics out of the corrected paragraphs. This is a guideline, not a hard rule: don't state how many commits, files, or lines the pull request changes, and don't cite commit SHAs, because GitHub already shows them and a copy goes stale with the next push. When the correction concerns such a figure, remove the claim rather than updating the number. Write the full revised body to `./temp/pr-body.md` and apply it:
 
    ```bash
-   gh pr edit <reference> --body-file ./temp/pr-body.md
+   gh pr edit '<reference>' --body-file ./temp/pr-body.md
    ```
 
    Use the body file rather than an inline `--body` string: multi-line markdown breaks on shell quoting, which is why `scripts/pr-create-pr.sh` takes a body file too. `temp/` is gitignored, so the scratch file cannot reach a commit. Do not touch the title. When the work item called for no description change, skip this sub-step entirely.
-6. Confirm the PR is still `OPEN` and its `headRefOid` matches `git rev-parse HEAD` using `gh pr view <reference> --json state,headRefName,headRefOid,url`. Do not merge it.
+6. Confirm the PR is still `OPEN` and its `headRefOid` matches `git rev-parse HEAD` using `gh pr view '<reference>' --json state,headRefName,headRefOid,url`. Do not merge it.
 
 If push or a required description correction fails, preserve local work, report the failure and outstanding obligation, and do not claim successful resolution.
 

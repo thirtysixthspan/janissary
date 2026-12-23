@@ -18,6 +18,8 @@ Read `ai/shared/agents.md` in full and follow the “Run autonomously” section
 
 **Command hygiene for the whole run:** run each command plainly and read its output from the result. No piping into `grep`/`tail`/`head`, no `>` redirects, no `$(...)` capture. Commands shown with placeholders need the literal values read from earlier output.
 
+Read `ai/shared/git.md` in full and follow the “Single-quote every value from the pull request” section for the whole run.
+
 ## What you may and may not do
 
 ### Allowed: do it automatically, never ask
@@ -85,7 +87,7 @@ Open every image with the Read tool and confirm it shows the feature. A blank pa
 ## Step 4 — Place the images
 
 1. Copy each accepted shot from the scratch root to `./product/screenshots/<number>/<name>.png` (`mkdir -p` the directory first), replacing the existing file of the same name.
-2. Remove each image Step 3 found stale with `git rm product/screenshots/<number>/<name>.png`.
+2. Remove each image Step 3 found stale with `git rm -- 'product/screenshots/<number>/<name>.png'`.
 3. Write one caption per kept image: one line saying what it shows and what to look at. For a before/after change, caption both. Name the code path and line the image depicts, so the caller can anchor the claim.
 
 ---
@@ -94,7 +96,7 @@ Open every image with the Read tool and confirm it shows the feature. A blank pa
 
 Execute the stop task with the same scratch root: the project's own `ai/tasks/workspace/stop-application.md` when it has one, otherwise `$janissary/ai/tasks/workspace/stop-application.md`. `no running janus instance` is the normal outcome after a driver finishes. Then remove `./temp/pr-screenshots-drivers/`.
 
-Run `git status --porcelain`. Every line must name a PNG under `product/screenshots/<number>/`. Revert anything else: `git checkout -- <file>` for a tracked file, such as a `package-lock.json` the build rewrote, and deleting the file for an untracked stray.
+Run `git status --porcelain`. Every line must name a PNG under `product/screenshots/<number>/`. Revert anything else: `git checkout -- '<file>'` for a tracked file, such as a `package-lock.json` the build rewrote, and deleting the file for an untracked stray.
 
 ---
 
@@ -104,7 +106,7 @@ Skip this step when another task called you. Skip it too when Step 5 left nothin
 
 ```bash
 $janissary/scripts/run.mjs pr-commit "docs: refresh screenshots for #<number>"
-$janissary/scripts/run.mjs pr-push-branch origin <branch>
+$janissary/scripts/run.mjs pr-push-branch origin '<branch>'
 ```
 
 Never force-push. If the push is rejected because the branch moved, run `git pull --rebase` and retry, at most **3** times.
