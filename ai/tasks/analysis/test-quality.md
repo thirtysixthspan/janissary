@@ -171,7 +171,7 @@ Score `Risk` on the “Risk scale” in `ai/shared/specs.md`.
 ```
 * The test for renaming a file to a name already in use passes whatever error the rename throws.
 
-Severity: 5/10, Risk: 4/10
+Severity: 5/10, Risk: 8/10
 
 This misses *Checks which error*. In `src/files/rename.test.ts`, the test "rejects a rename onto an existing file" only checks that the call to `renameFile` in `src/files/rename.ts` rejects. The spec promises the message "A file with that name already exists". The test's fixture never creates the source file, so the call rejects with a missing-file error before it reaches the name check.
 
