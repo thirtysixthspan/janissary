@@ -138,11 +138,14 @@ afterEach(async () => {
 });
 
 describe('subagent session slot', () => {
-  it.each(['ended', 'aborted'])('leaves an already-%s run with no driver, resource or session', async (mode) => {
+  type Run = ReturnType<typeof setup>['run'];
+  it.each([
+    ['ended', async (run: Run) => { await run.finish('completed'); }],
+    ['aborted', (run: Run) => { run.abortController.abort(); }],
+  ] as const)('leaves an already-%s run with no driver, resource or session', async (_mode, end) => {
     const { run, options } = setup();
     script(result());
-    if (mode === 'ended') await run.finish('completed');
-    else run.abortController.abort();
+    await end(run);
     expect(await executeSubagentRun(options)).toMatchObject({
       status: 'terminated', response: 'Subagent terminated.', sessionId: null, cleanupWarnings: [],
     });

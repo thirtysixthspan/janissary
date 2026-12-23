@@ -404,10 +404,8 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
       else if (mode === 'wall-clock jump') vi.setSystemTime(Date.now() + 60_000);
       await vi.advanceTimersByTimeAsync(300);
       expect(exit).toHaveBeenCalledTimes(mode === 'idle' ? 1 : 0);
-      if (mode !== 'idle') {
-        await vi.advanceTimersByTimeAsync(1000);
-        expect(exit).toHaveBeenCalledOnce();
-      }
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(exit).toHaveBeenCalledOnce();
       server = null;
     } finally { vi.useRealTimers(); exit.mockRestore(); }
   });

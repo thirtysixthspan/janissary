@@ -86,9 +86,14 @@ describe('run host outstanding delegation', () => {
     return { machine, schedule };
   }
 
-  it.each(NON_TERMINAL_RUN_STATUSES)('counts a direct caller run in %s', (status) => {
+  it('counts a direct caller run in provisioning', () => {
+    expect(launch().status).toBe('provisioning');
+    expect(service.isOutstanding(caller.incarnation)).toBe(true);
+  });
+
+  it.each(NON_TERMINAL_RUN_STATUSES.filter((status) => status !== 'provisioning'))('counts a direct caller run in %s', (status) => {
     const record = launch();
-    if (status !== 'provisioning') transitionRun(record, { status, now: NOW });
+    transitionRun(record, { status, now: NOW });
     expect(service.isOutstanding(caller.incarnation)).toBe(true);
   });
 
@@ -325,17 +330,17 @@ describe('run host outstanding delegation', () => {
   });
 
   it.each([
-    { failure: 'synchronous paste', rejectedInput: 'event', waiting: false },
-    { failure: 'waiting paste', rejectedInput: 'event', waiting: true },
-    { failure: 'delayed Enter', rejectedInput: '\r', waiting: false },
-  ])('reports a failed $failure after clearing the write slot', ({ rejectedInput, waiting }) => {
+    { failure: 'synchronous paste', rejectedInput: 'event', holds: [] },
+    { failure: 'waiting paste', rejectedInput: 'event', holds: [ENTER_DELAY_MS] },
+    { failure: 'delayed Enter', rejectedInput: '\r', holds: [] },
+  ])('reports a failed $failure after clearing the write slot', ({ rejectedInput, holds }) => {
     const input = vi.fn((_id: string, data: string) => {
       if (data === rejectedInput) throw new Error('write failed');
     });
     const boundary = new WriteBoundary(input);
     const queue = service.callerWrites.for(caller, { pty: { input, boundary }, terminal: () => ready });
     const samples = observe();
-    if (waiting) boundary.acquire(ready.ptyId, (lease) => { setTimeout(lease.release, ENTER_DELAY_MS); });
+    for (const hold of holds) boundary.acquire(ready.ptyId, (lease) => { setTimeout(lease.release, hold); });
 
     queue.enqueue('event');
     vi.advanceTimersByTime(ENTER_DELAY_MS);

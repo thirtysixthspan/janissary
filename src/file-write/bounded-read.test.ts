@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type * as NodeFsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -76,8 +76,8 @@ describe('readBoundedEditorFile', () => {
     const missing = path.join(tempRoot(), 'missing.txt');
     expect(existsSync(missing)).toBe(false);
     const result = readBoundedEditorFile(missing, 1024, tooLarge);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toContain('no longer exists');
+    assert(!result.ok, 'expected the read to fail');
+    expect(result.reason).toContain('no longer exists');
   });
 
   it('applies the parameterized ceiling and the mapped reason before reading the body', () => {
@@ -119,8 +119,8 @@ describe('readBoundedEditorFileAsync', () => {
     const missing = path.join(tempRoot(), 'missing.txt');
     expect(existsSync(missing)).toBe(false);
     const result = await readBoundedEditorFileAsync(missing, 1024, tooLarge);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toContain('no longer exists');
+    assert(!result.ok, 'expected the read to fail');
+    expect(result.reason).toContain('no longer exists');
   });
 });
 

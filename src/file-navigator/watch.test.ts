@@ -116,7 +116,10 @@ describe('watchDir', () => {
     expect(late.stop).toHaveBeenCalledOnce();
   });
 
-  it.each(['old-first', 'new-first'])('keeps the new-root watcher when old and new requests settle %s', async (order) => {
+  it.each([
+    ['old-first', 0, 1, true],
+    ['new-first', 1, 0, false],
+  ])('keeps the new-root watcher when old and new requests settle %s', async (_order, first, second, stillPending) => {
     const oldHandle = handle();
     const newHandle = handle();
     const oldRequest = Promise.withResolvers<WatchHandle>();
@@ -132,16 +135,14 @@ describe('watchDir', () => {
     state.root = '/new-root';
     watchDir(managers, 'files-1', '/new-root', '', vi.fn());
 
-    if (order === 'old-first') {
-      oldRequest.resolve(oldHandle);
-      await flush();
-      expect(state.pendingWatchers.has('')).toBe(true);
-      newRequest.resolve(newHandle);
-    } else {
-      newRequest.resolve(newHandle);
-      await flush();
-      oldRequest.resolve(oldHandle);
-    }
+    const settle = [
+      () => { oldRequest.resolve(oldHandle); },
+      () => { newRequest.resolve(newHandle); },
+    ];
+    settle[first]();
+    await flush();
+    expect(state.pendingWatchers.has('')).toBe(stillPending);
+    settle[second]();
     await flush();
 
     expect(state.watchers.get('')).toBe(newHandle);

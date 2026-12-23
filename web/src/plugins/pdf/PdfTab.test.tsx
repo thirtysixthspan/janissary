@@ -901,7 +901,10 @@ describe('PdfTab failure', () => {
     expect(client.intent).not.toHaveBeenCalled();
   });
 
-  it.each(['close', 'zoom'])('ignores a late rejection after %s', async (change) => {
+  it.each<[string, (view: Awaited<ReturnType<typeof mount>>) => void | Promise<void>]>([
+    ['close', (view) => { view.unmount(); }],
+    ['zoom', async () => { await userEvent.click(screen.getByLabelText('Zoom in')); }],
+  ])('ignores a late rejection after %s', async (_change, change) => {
     const document_ = makeDocument();
     let reject!: (reason: Error) => void;
     // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web target excludes ES2024.
@@ -915,8 +918,7 @@ describe('PdfTab failure', () => {
       onScreen({ 0: 1 });
       expect(document_.renderPage).toHaveBeenCalledWith(0, expect.any(HTMLCanvasElement), 1, expect.any(HTMLDivElement));
     });
-    if (change === 'close') view.unmount();
-    else await userEvent.click(screen.getByLabelText('Zoom in'));
+    await change(view);
     await act(async () => { reject(new Error('late')); });
     expect(client.intent).not.toHaveBeenCalled();
   });

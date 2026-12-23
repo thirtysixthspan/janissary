@@ -18,12 +18,7 @@ describe('server resolver and client matcher parity', () => {
   it.each(INPUTS)('agree on the row that owns "%s"', (input) => {
     const server = resolveApplicationCommand(input);
     const client = disabledApplicationCommand(input, disabledRows());
-    if (!server) {
-      expect(client).toBeUndefined();
-      return;
-    }
-    expect(client).toBeDefined();
-    expect(client?.name).toBe(server.name);
-    expect(client?.aliases).toEqual(server.aliases);
+    expect(client && { name: client.name, aliases: client.aliases })
+      .toEqual(server && { name: server.name, aliases: server.aliases });
   });
 });

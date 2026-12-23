@@ -142,15 +142,13 @@ describe('native ACP commands', () => {
     const tools = createAcpToolTable(NATIVE_ACP_COMMANDS);
     const fallThrough = tools.find((tool) => tool.match('anything at all'))!;
     expect(tools.filter((tool) => tool.match('anything at all'))).toEqual([fallThrough]);
-    for (const name of NATIVE_ACP_COMMANDS) {
-      expect(nativeCommandName(name)).toBe(name);
-      const matched = tools.filter((tool) => tool.match(name));
-      const owned = matched.filter((tool) => tool !== fallThrough);
-      if (nativeCommandTool(name) === 'database') {
-        expect(matched).toEqual([fallThrough]);
-      } else {
-        expect(owned).toHaveLength(1);
-      }
+    expect(NATIVE_ACP_COMMANDS.map((name) => nativeCommandName(name))).toEqual([...NATIVE_ACP_COMMANDS]);
+    const matches = (name: string) => tools.filter((tool) => tool.match(name));
+    const databaseCommands = NATIVE_ACP_COMMANDS.filter((name) => nativeCommandTool(name) === 'database');
+    expect(databaseCommands.map((name) => matches(name))).toEqual(databaseCommands.map(() => [fallThrough]));
+    const toolCommands = NATIVE_ACP_COMMANDS.filter((name) => nativeCommandTool(name) !== 'database');
+    for (const name of toolCommands) {
+      expect(matches(name).filter((tool) => tool !== fallThrough)).toHaveLength(1);
     }
   });
 

@@ -250,8 +250,8 @@ describe('SystemShellManager', () => {
       ptyId = managers.pty.terminalIdFor('system');
       pty = vi.mocked(spawnPty).mock.results[0]?.value;
       expect(openedTab?.plugin?.id).toBe('shell');
-      expect(ptyId).toBeDefined();
-      if (ptyId !== undefined) expect(managers.pty.isRunningFor(ptyId, ['system'])).toBe(true);
+      assert(ptyId !== undefined, 'expected the shell to have a terminal');
+      expect(managers.pty.isRunningFor(ptyId, ['system'])).toBe(true);
       return outcome;
     });
 

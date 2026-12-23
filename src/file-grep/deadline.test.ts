@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { assert, afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { DeadlineResult } from './deadline.js';
 import { withDeadline } from './deadline.js';
 import type { GrepEnding } from './format.js';
@@ -33,8 +33,8 @@ describe('withDeadline', () => {
     }
     const object = { id: 1 };
     const result = await withDeadline(2000, async () => object);
-    expect(result.kind).toBe('completed');
-    if (result.kind === 'completed') expect(result.value).toBe(object);
+    assert(result.kind === 'completed', `expected completed, got ${result.kind}`);
+    expect(result.value).toBe(object);
   });
 
   it('rejects with an operation rejection unchanged', async () => {

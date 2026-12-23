@@ -94,8 +94,7 @@ describe('DatabaseBrowser', () => {
     const requestId = nextId();
     browser.schema('shop', requestId);
     const answer = browser.view().results.find((result) => result.requestId === requestId);
-    expect(answer?.kind).toBe('schema');
-    if (answer?.kind !== 'schema') return;
+    assert(answer?.kind === 'schema', `expected a schema answer, got ${answer?.kind}`);
     expect(answer.objects.map((object) => `${object.kind}:${object.name}`)).toEqual(['table:logs', 'table:orders']);
     expect(answer.objects[1]?.writable).toBe(true);
     expect(answer.objects[0]?.writable).toBe(false);

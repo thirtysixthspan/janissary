@@ -217,7 +217,10 @@ describe('createManagers durable ACP records', () => {
     rmSync(projectDir, { recursive: true, force: true });
   });
 
-  it.each([false, true])('persists producer outcomes before recorder disposal even on cleanup rejection: %s', async (rejectCleanup) => {
+  it.each([
+    [false, [], 'fulfilled'],
+    [true, [() => { throw new Error('cleanup failed'); }], 'rejected'],
+  ])('persists producer outcomes before recorder disposal even on cleanup rejection: %s', async (_rejects, cleanups, shutdown) => {
     const first = make();
     const caller = seedRootTab(first.managers.tab);
     acpMock.connect.mockImplementation((options: AcpOptions) => {
@@ -234,7 +237,7 @@ describe('createManagers durable ACP records', () => {
       runId: run.id, invocationId: 'shutdown', caller: run.caller, signal: run.abortController.signal,
     }, run.view().model, undefined, '', first.managers);
     run.reportActivity('thought', 'partial thought');
-    if (rejectCleanup) run.addResource('broken', () => { throw new Error('cleanup failed'); });
+    for (const cleanup of cleanups) run.addResource('broken', cleanup);
     const originalDispose = first.managers.acpRecords.dispose.bind(first.managers.acpRecords);
     const dispose = vi.spyOn(first.managers.acpRecords, 'dispose');
     dispose.mockImplementation(() => {
@@ -242,8 +245,8 @@ describe('createManagers durable ACP records', () => {
       expect(first.managers.acpRecords.window(coreId)?.status).toBe('Closed');
       originalDispose();
     });
-    if (rejectCleanup) await expect(first.shutdown()).rejects.toThrow();
-    else await first.shutdown();
+    const [ended] = await Promise.allSettled([first.shutdown()]);
+    expect(ended.status).toBe(shutdown);
     controllers = controllers.filter((controller) => controller !== first);
     await expect(coreAnswer).resolves.toBe('ACP session closed.');
     await expect(execution).resolves.toMatchObject({ status: 'terminated' });

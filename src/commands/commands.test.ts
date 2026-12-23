@@ -21,8 +21,7 @@ const FORMERLY_SILENT = [
 describe('getOutput', () => {
   it('returns the command list without key bindings from bare help', () => {
     const result = getOutput('help');
-    expect(result.kind).toBe('output');
-    if (result.kind !== 'output') return;
+    assert(result.kind === 'output', `expected output, got ${result.kind}`);
     expect(result.text).toContain('Commands');
     expect(result.text).toContain('connections');
     expect(result.text).not.toContain('Key Bindings');
@@ -42,11 +41,9 @@ describe('getOutput', () => {
 
   it('is case insensitive', () => {
     const result = getOutput('HELP');
-    expect(result.kind).toBe('output');
-    if (result.kind === 'output') {
-      expect(result.text).toContain('Commands');
-      expect(result.text).not.toContain('Key Bindings');
-    }
+    assert(result.kind === 'output', `expected output, got ${result.kind}`);
+    expect(result.text).toContain('Commands');
+    expect(result.text).not.toContain('Key Bindings');
   });
 
   it.each([[''], [' '.repeat(3)]])('reports silent for empty input %#', (input) => {
@@ -55,8 +52,7 @@ describe('getOutput', () => {
 
   it('reports unknown as a kind rather than in the message text', () => {
     const result = getOutput('foobar');
-    expect(result.kind).toBe('unknown');
-    if (result.kind !== 'unknown') return;
+    assert(result.kind === 'unknown', `expected unknown, got ${result.kind}`);
     expect(result.text).toContain('Unknown command');
     expect(result.text).toContain('foobar');
     expect(result.text).toContain('"help"');

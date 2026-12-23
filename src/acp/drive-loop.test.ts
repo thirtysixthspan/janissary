@@ -538,17 +538,13 @@ describe('driveToolLoop agent runs', () => {
     expect(events.at(-1)).toEqual(['finished', 'answered', maxToolSteps()]);
   });
 
-  it.each([false, true])('extracts a bare question only with askUser enabled (%s)', (askUser) => {
-    const command = 'question ask "x"';
-    const replies = askUser ? [block(command), 'Done.'] : [command, 'Done.'];
+  it.each([
+    { askUser: false, replies: ['question ask "x"', 'Done.'], asked: [], turns: 1 },
+    { askUser: true, replies: [block('question ask "x"'), 'Done.'], asked: [['question ask "x"']], turns: 2 },
+  ])('extracts a bare question only with askUser enabled ($askUser)', ({ askUser, replies, asked, turns }) => {
     const { sent, host } = drive({ kind: 'agent', grants: ['question'], askUser }, replies);
-    if (askUser) {
-      expect(host.runCaller).toHaveBeenCalledExactlyOnceWith(command);
-      expect(sent).toHaveLength(2);
-    } else {
-      expect(host.runCaller).not.toHaveBeenCalled();
-      expect(sent).toHaveLength(1);
-    }
+    expect(host.runCaller.mock.calls).toEqual(asked);
+    expect(sent).toHaveLength(turns);
     expect(host.runWorkspace).not.toHaveBeenCalled();
   });
 

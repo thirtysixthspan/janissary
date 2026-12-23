@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Controller } from '../controller.js';
 import { createControllerTestProject } from '../controller/test-project.js';
 import { seedRootTab, seedTestTab } from '../tab/root-tab-test-fixture.js';
@@ -98,8 +98,7 @@ describe('closing a caller tab with an open delegated child', () => {
     tabRuntime(parent).incarnation = 'parent-incarnation';
     seedTestTab(tabs, 'provisioning-child');
     const child = tabs.byLabel('provisioning-child');
-    expect(child).toBeDefined();
-    if (!child) return;
+    assert(child, 'expected the provisioning child tab');
     child.parentIncarnation = 'parent-incarnation';
     tabRuntime(child).incarnation = 'child-incarnation';
     child.workspaceDir = '/tmp/provisioning-child-clone';

@@ -101,7 +101,8 @@ describe('buildTabView', () => {
     const root = makeTab('root', '#fff');
     const descendant = makeTab('child', '#fff');
     const descendantIdentity = buildTabView(descendant, defaultContext).tabIdentity;
-    if (root.runtime) root.runtime.displayedDescendantIdentity = descendantIdentity;
+    assert(root.runtime, 'expected the root tab to have runtime state');
+    root.runtime.displayedDescendantIdentity = descendantIdentity;
 
     expect(buildTabView(root, defaultContext).displayedDescendantIdentity).toBe(descendantIdentity);
     expect('displayedDescendantIdentity' in buildTabView(makeTab('plain', '#fff'), defaultContext)).toBe(false);

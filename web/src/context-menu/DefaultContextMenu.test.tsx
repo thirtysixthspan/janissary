@@ -130,7 +130,10 @@ describe('DefaultContextMenu', () => {
     expect(client.send).not.toHaveBeenCalled();
   });
 
-  it.each(['Copy', 'Paste'])('retains keyboard-selected %s when the contribution arrives', async (label) => {
+  it.each([
+    ['Copy', []],
+    ['Paste', ['ArrowDown']],
+  ])('retains keyboard-selected %s when the contribution arrives', async (label, keys) => {
     stubSelection('selected text');
     const writeText = vi.fn().mockResolvedValue(undefined);
     const readText = vi.fn().mockResolvedValue('clipboard text');
@@ -139,7 +142,7 @@ describe('DefaultContextMenu', () => {
     const client = { request: vi.fn(() => reply.promise), send: vi.fn() };
     render(<DefaultContextMenu client={client as never} />);
     rightClick(field());
-    if (label === 'Paste') fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' });
+    for (const key of keys) fireEvent.keyDown(screen.getByRole('menu'), { key });
     await act(async () => { reply.resolve({ ok: true, value: [chat] }); await reply.promise; });
     expect(labels()).toEqual(['Copy', 'Paste', 'Paste from clipboard…', 'Chat about this']);
     expect(screen.getByText(label)).toHaveClass('selected');

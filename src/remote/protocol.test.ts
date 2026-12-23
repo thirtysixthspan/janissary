@@ -1658,9 +1658,11 @@ describe('admitted frame types', () => {
     // none comes back as *unknown*, which is what an admitted-but-undecoded type would produce.
     // `shutdown` and `session-state` carry no fields at all — one workspace per peer leaves nothing
     // to address — so they are the two types that decode cleanly on their own.
-    const payloadFree = new Set(['shutdown', 'session-state']);
-    for (const type of admitted) {
-      if (payloadFree.has(type)) { expect(decodeFrame(JSON.stringify({ type }))).toEqual({ type }); continue; }
+    const payloadFree = ['shutdown', 'session-state'];
+    expect(admitted).toEqual(expect.arrayContaining(payloadFree));
+    expect(payloadFree.map((type) => decodeFrame(JSON.stringify({ type })))).toEqual(payloadFree.map((type) => ({ type })));
+    const withPayload = admitted.filter((type) => !payloadFree.includes(type));
+    for (const type of withPayload) {
       expect(decodeFrame(JSON.stringify({ type }))).toEqual({
         error: expect.stringContaining(`Malformed remote frame "${type}"`),
       });

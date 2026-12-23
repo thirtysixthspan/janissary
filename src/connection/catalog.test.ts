@@ -148,13 +148,13 @@ describe('connectionCatalog', () => {
 describe('every catalog entry round-trips through connections close', () => {
   const entries = connectionCatalog(populated(), 'main');
 
-  it.each(entries.map((e) => [`${e.kind}:${e.id}`, e.kind]))('closes the connection %s', async (target, kind) => {
+  it.each(entries.map((e) => [
+    `${e.kind}:${e.id}`, e.kind, e.kind === 'browser' ? [['main', `browser window close ${e.id}`]] : [],
+  ] as const))('closes the connection %s', async (target, kind, browserCommands) => {
     const managers = populated();
     await new ConnectionManager(managers).closeTarget(kind, target.slice(`${kind}:`.length), 'main');
 
-    if (kind === 'browser') {
-      expect(managers.browser.run).toHaveBeenCalledWith('main', `browser window close ${target.slice('browser:'.length)}`);
-    }
+    expect(vi.mocked(managers.browser.run).mock.calls).toEqual(browserCommands);
     expect(notifications.notify).toHaveBeenLastCalledWith(managers, 'connection-closed', 'main', `Closed connection ${target}.`);
   });
 

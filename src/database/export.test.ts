@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { initDbDir } from '../connections.js';
 import { DatabaseBrowser } from './browser.js';
 import { csvField, exportDir, exportRows, safeFileName, EXPORT_ROW_LIMIT } from './export.js';
@@ -78,8 +78,7 @@ describe('exportDir', () => {
 describe('exportRows', () => {
   it('writes every row of the query, not one page of it', () => {
     const outcome = run('csv');
-    expect(outcome.ok).toBe(true);
-    if (!outcome.ok) return;
+    assert(outcome.ok, JSON.stringify(outcome));
     const lines = readFileSync(outcome.path, 'utf8').trimEnd().split('\r\n');
     expect(lines).toHaveLength(5);
     expect(lines[0]).toBe('id,customer,note');
@@ -88,8 +87,7 @@ describe('exportRows', () => {
 
   it('round-trips through JSON as objects keyed by column name', () => {
     const outcome = run('json');
-    expect(outcome.ok).toBe(true);
-    if (!outcome.ok) return;
+    assert(outcome.ok, JSON.stringify(outcome));
     const parsed = JSON.parse(readFileSync(outcome.path, 'utf8')) as { customer: string }[];
     expect(parsed).toHaveLength(4);
     expect(parsed[1]).toEqual({ id: 2, customer: 'bo, the second', note: 'has a comma' });
@@ -97,8 +95,7 @@ describe('exportRows', () => {
 
   it('runs the filters and order the grid is showing', () => {
     const outcome = run('csv', { order: [{ column: 'id', desc: true }] });
-    expect(outcome.ok).toBe(true);
-    if (!outcome.ok) return;
+    assert(outcome.ok, JSON.stringify(outcome));
     expect(readFileSync(outcome.path, 'utf8')).toMatch(/^id,customer,note\r\n4,di,/);
   });
 
@@ -113,8 +110,7 @@ describe('exportRows', () => {
 
   it('reports a size that reflects what it wrote', () => {
     const outcome = run('csv');
-    expect(outcome.ok).toBe(true);
-    if (!outcome.ok) return;
+    assert(outcome.ok, JSON.stringify(outcome));
     expect(outcome.size).toMatch(/B$/);
   });
 
@@ -125,8 +121,7 @@ describe('exportRows', () => {
 
   it('refuses an export over the stated ceiling, naming the row count', () => {
     const outcome = exportRows(database, 'shop', query(), objectColumns(database, 'orders'), 'csv', EXPORT_ROW_LIMIT + 1);
-    expect(outcome.ok).toBe(false);
-    if (outcome.ok) return;
+    assert(!outcome.ok, 'expected the export to be refused');
     expect(outcome.error).toBe(`Export too large: ${(EXPORT_ROW_LIMIT + 1).toLocaleString('en-US')} rows (limit ${EXPORT_ROW_LIMIT.toLocaleString('en-US')}). Add a filter and try again.`);
   });
 });
@@ -138,8 +133,7 @@ describe('an object whose name is not a filename', () => {
 
   it('writes the export inside the export directory rather than following the name out of it', () => {
     const outcome = exportRows(database, 'shop', query({ object: '../../escape' }), objectColumns(database, '../../escape'), 'csv', 1);
-    expect(outcome.ok).toBe(true);
-    if (!outcome.ok) return;
+    assert(outcome.ok, JSON.stringify(outcome));
     expect(path.dirname(outcome.path)).toBe(exportDir());
     expect(outcome.name).toBe('shop-..-..-escape-1.csv');
     expect(existsSync(outcome.path)).toBe(true);
@@ -148,8 +142,8 @@ describe('an object whose name is not a filename', () => {
   it('numbers two exports of it distinctly rather than overwriting the first', () => {
     const first = exportRows(database, 'shop', query({ object: '../../escape' }), objectColumns(database, '../../escape'), 'csv', 1);
     const second = exportRows(database, 'shop', query({ object: '../../escape' }), objectColumns(database, '../../escape'), 'csv', 1);
-    expect(first.ok && second.ok && first.name !== second.name).toBe(true);
-    if (!first.ok || !second.ok) return;
+    assert(first.ok && second.ok, JSON.stringify([first, second]));
+    expect(first.name).not.toBe(second.name);
     expect(existsSync(first.path) && existsSync(second.path)).toBe(true);
   });
 
@@ -196,8 +190,7 @@ describe('a database named by an absolute path', () => {
     browser.run(file, 'read-1', 'SELECT customer FROM orders', true);
 
     const answer = browser.view().results.find((result) => result.requestId === 'read-1');
-    expect(answer?.kind).toBe('query');
-    if (answer?.kind !== 'query') return;
+    assert(answer?.kind === 'query', `expected a query answer, got ${answer?.kind}`);
     expect(path.dirname(answer.report?.file ?? '')).toBe(exportDir());
     expect(path.basename(answer.report?.file ?? '')).toMatch(/^warehouse\.sqlite-result-.*\.txt$/u);
     expect(existsSync(answer.report?.file ?? '')).toBe(true);

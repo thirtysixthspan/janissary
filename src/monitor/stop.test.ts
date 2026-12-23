@@ -166,8 +166,7 @@ describe('closeIfUnfed', () => {
   ])('checks external runtime-name ownership: $name, inline=$inline', ({ inline, name, closes }) => {
     const { reg, monitors, managers, acpClose } = setup({ inline, name });
     closeIfUnfed(monitors, managers, 'watch');
-    expect(closeMonitorTab).toHaveBeenCalledTimes(closes ? 1 : 0);
-    if (closes) expect(closeMonitorTab).toHaveBeenCalledWith(managers, 'watch');
+    expect(vi.mocked(closeMonitorTab).mock.calls).toEqual(closes ? [[managers, 'watch']] : []);
     expect([...monitors.values()]).toEqual([reg]);
     expectRunning(reg, acpClose);
     expect(vi.getTimerCount()).toBe(1);

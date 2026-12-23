@@ -2,26 +2,10 @@
   "scripts/check-diff.test.mjs": {
     "no-restricted-syntax": {
       "count": 1
-    },
-    "vitest/no-conditional-expect": {
-      "count": 2
     }
   },
   "scripts/janus-launcher-per-run.test.mjs": {
     "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/acp/ask-role.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/acp/drive-loop.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 4
-    },
-    "vitest/no-conditional-in-test": {
       "count": 1
     }
   },
@@ -33,52 +17,12 @@
       "count": 1
     }
   },
-  "src/acp/native-commands.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 2
-    }
-  },
   "src/acp/plugin-session.test.ts": {
     "no-restricted-syntax": {
       "count": 1
-    },
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
-  "src/acp/prompt-control.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 2
-    }
-  },
-  "src/acp/record-feed.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 2
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 2
-    }
-  },
-  "src/acp/response.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/agent/command-tools.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 5
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 2
     }
   },
   "src/agent/execute.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 9
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 3
-    },
     "vitest/valid-expect": {
       "count": 1
     }
@@ -111,14 +55,6 @@
       "count": 2
     }
   },
-  "src/browser/playwright-paths.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
   "src/cdp-pipe.test.ts": {
     "vitest/valid-expect": {
       "count": 1
@@ -139,69 +75,9 @@
       "count": 2
     }
   },
-  "src/commands/commands.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 2
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 3
-    }
-  },
-  "src/commands/resolve.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 5
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 5
-    }
-  },
-  "src/connection/catalog.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/controller.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/controller/create-managers.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 2
-    }
-  },
-  "src/controller/events.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
   "src/conversations/manager.test.ts": {
     "vitest/no-standalone-expect": {
       "count": 1
-    }
-  },
-  "src/conversations/responder.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/database/browser.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/database/export.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 8
     }
   },
   "src/editor/save-synced-stale.test.ts": {
@@ -219,14 +95,6 @@
       "count": 2
     }
   },
-  "src/file-grep/deadline.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
   "src/file-grep/grep.test.ts": {
     "no-restricted-syntax": {
       "count": 1
@@ -235,27 +103,6 @@
   "src/file-grep/path-target.test.ts": {
     "vitest/no-standalone-expect": {
       "count": 4
-    }
-  },
-  "src/file-navigator/filesystem-cache.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 3
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 2
-    }
-  },
-  "src/file-navigator/filesystem.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 2
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 2
-    }
-  },
-  "src/file-navigator/open.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
     }
   },
   "src/file-navigator/remote/port-requests.test.ts": {
@@ -268,18 +115,7 @@
       "count": 9
     }
   },
-  "src/file-navigator/watch.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
   "src/file-patch/apply.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 3
-    },
     "vitest/no-disabled-tests": {
       "count": 3
     }
@@ -290,48 +126,13 @@
     }
   },
   "src/file-patch/view.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 6
-    },
     "vitest/no-disabled-tests": {
       "count": 6
-    }
-  },
-  "src/file-write/bounded-read.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 2
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 2
     }
   },
   "src/file-write/target.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    },
     "vitest/no-disabled-tests": {
       "count": 1
-    }
-  },
-  "src/harness/busy-status.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 7
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 8
-    }
-  },
-  "src/harness/delegation/delivery.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 9
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/harness/delegation/run-outstanding.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 2
     }
   },
   "src/harness/delegation/run.test.ts": {
@@ -347,47 +148,10 @@
   "src/index.test.ts": {
     "no-restricted-syntax": {
       "count": 4
-    },
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
-  "src/mcp/manager-close.integration.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/monitor/stop.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/open/file-manager.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 4
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 1
     }
   },
   "src/open/route.test.ts": {
     "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/plugins/acp-records.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/plugins/conversations/activate.test.ts": {
-    "vitest/no-conditional-in-test": {
       "count": 1
     }
   },
@@ -409,26 +173,6 @@
       "count": 2
     }
   },
-  "src/plugins/hosts/hosts-file.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/plugins/hosts/ssh-config/parse.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
-  "src/plugins/hosts/ssh-config/section.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
-  "src/plugins/launcher/activate.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
   "src/plugins/notifications.test.ts": {
     "no-restricted-syntax": {
       "count": 2
@@ -444,22 +188,9 @@
       "count": 1
     }
   },
-  "src/project/init.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
   "src/remote/acp-session.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 3
-    },
     "vitest/valid-expect": {
       "count": 1
-    }
-  },
-  "src/remote/attach.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 4
     }
   },
   "src/remote/channel/agent-requests.test.ts": {
@@ -468,12 +199,6 @@
     }
   },
   "src/remote/channel/index.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 3
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 6
-    },
     "vitest/valid-expect": {
       "count": 6
     }
@@ -481,24 +206,6 @@
   "src/remote/channel/pending-requests.test.ts": {
     "vitest/valid-expect": {
       "count": 2
-    }
-  },
-  "src/remote/protocol.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
-  "src/remote/pty-session.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
-  "src/remote/serve-processes.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 6
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 4
     }
   },
   "src/remote/serve-root-lock.test.ts": {
@@ -509,9 +216,6 @@
   "src/remote/serve.test.ts": {
     "no-restricted-syntax": {
       "count": 4
-    },
-    "vitest/no-conditional-expect": {
-      "count": 3
     }
   },
   "src/request-boundary.test.ts": {
@@ -519,42 +223,8 @@
       "count": 1
     }
   },
-  "src/sandbox/browser/port.sandbox.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/sandbox/harness-spawn.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/sandbox/live.sandbox.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 11
-    }
-  },
-  "src/sandbox/opencode-data-security.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 2
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 2
-    }
-  },
   "src/sandbox/serve-web.sandbox.test.ts": {
     "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/schedule/system/manager.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 6
-    },
-    "vitest/no-conditional-in-test": {
       "count": 1
     }
   },
@@ -578,42 +248,6 @@
       "count": 1
     }
   },
-  "src/subagent/command-policy.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 13
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 4
-    }
-  },
-  "src/subagent/execute-session.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/system-shell.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
-  "src/tab/view.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "src/workspace/manager.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 6
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 9
-    }
-  },
-  "web/src/context-menu/DefaultContextMenu.test.tsx": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
   "web/src/editor/useEditorFile.test.ts": {
     "no-restricted-syntax": {
       "count": 1
@@ -624,44 +258,8 @@
       "count": 1
     }
   },
-  "web/src/plugins/pdf/PdfTab.test.tsx": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "web/src/plugins/shell/useShellReplyWriters.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "web/src/plugins/shell/useShellTerminal.test.ts": {
-    "vitest/no-conditional-in-test": {
-      "count": 3
-    }
-  },
-  "web/src/shared/ContextMenu.test.tsx": {
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "web/src/shared/command-availability.parity.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    },
-    "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
   "web/src/shared/fuzzy-match.test.ts": {
     "vitest/no-disabled-tests": {
-      "count": 1
-    }
-  },
-  "web/src/unsaved-work/SaveChangesDialog.test.tsx": {
-    "vitest/no-conditional-expect": {
-      "count": 3
-    },
-    "vitest/no-conditional-in-test": {
       "count": 1
     }
   }

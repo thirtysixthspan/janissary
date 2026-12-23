@@ -449,11 +449,6 @@ describe('useShellTerminal', () => {
 
   it('refreshes xterm colors when the application theme changes', async () => {
     const root = document.documentElement;
-    const previous = {
-      foreground: root.style.getPropertyValue('--fg'),
-      background: root.style.getPropertyValue('--bg'),
-      theme: root.dataset.theme,
-    };
     root.style.setProperty('--fg', '#111111');
     root.style.setProperty('--bg', '#222222');
     const { unmount } = harness();
@@ -473,12 +468,9 @@ describe('useShellTerminal', () => {
     await Promise.resolve();
     expect(terminals[0]?.options.theme).toBe(updatedTheme);
 
-    if (previous.foreground) root.style.setProperty('--fg', previous.foreground);
-    else root.style.removeProperty('--fg');
-    if (previous.background) root.style.setProperty('--bg', previous.background);
-    else root.style.removeProperty('--bg');
-    if (previous.theme === undefined) delete root.dataset.theme;
-    else root.dataset.theme = previous.theme;
+    root.style.removeProperty('--fg');
+    root.style.removeProperty('--bg');
+    delete root.dataset.theme;
   });
 
   it('survives a tab switch, which hands it a fresh capability object', () => {

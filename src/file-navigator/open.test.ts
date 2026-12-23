@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -392,7 +392,8 @@ describe('openOrRetarget', () => {
     openOrRetarget(port, 'shell');
     const label = port.managers.tab.cur().label;
     const closedTab = port.managers.tab.byLabel(label);
-    if (closedTab?.runtime) closedTab.runtime.filesState = undefined;
+    assert(closedTab?.runtime, 'expected the navigator tab to have runtime state');
+    closedTab.runtime.filesState = undefined;
 
     resolve('/remote/ws/clone');
     await promise;

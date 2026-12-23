@@ -59,15 +59,14 @@ describe.skipIf(!sandboxAvailable())('sandboxSpawn browser port boundary (darwin
   // case a parameterized deny bound from one launch's own port could never cover. Everything outside
   // the band — the guard's port, and any other loopback service the harness uses — stays reachable.
   it('denies every port in the browser band, from a spawn that owns none of them', async ({ skip }) => {
-    const [firstPort, secondPort, outsidePort] = await Promise.all([
+    const ports = await Promise.all([
       listen(first, BROWSER_PORT_BAND_FIRST),
       listen(second, BROWSER_PORT_BAND_LAST),
       listen(outside, BROWSER_PORT_BAND_FIRST - 1),
     ]);
-    if (firstPort === undefined || secondPort === undefined || outsidePort === undefined) {
-      skip('A required fixed host port is already occupied');
-    }
-    const connect = (port: number) => {
+    skip(ports.includes(undefined), 'A required fixed host port is already occupied');
+    const [firstPort, secondPort, outsidePort] = ports;
+    const connect = (port: number | undefined) => {
       const result = sandboxSpawn(
         { workspaceDir }, '/usr/bin/nc', ['-z', '-w', '1', '127.0.0.1', String(port)],
       );

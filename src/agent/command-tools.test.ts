@@ -124,9 +124,9 @@ describe('agent command tools', () => {
   });
 
   it.each([
-    ['granted', ['file']],
-    ['ungranted', []],
-  ])('leaves file greps and file grep-x to the ordinary grant check when %s', async (_label, grants) => {
+    ['granted', ['file'], [['janus', 'file greps x'], ['janus', 'file grep-x x']]],
+    ['ungranted', [], []],
+  ])('leaves file greps and file grep-x to the ordinary grant check when %s', async (_label, grants, dispatched) => {
     const dispatch = vi.fn(async (_label: string, input: string) => ({ dispatched: true, output: `ran ${input}` }));
     const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
 
@@ -134,18 +134,15 @@ describe('agent command tools', () => {
       const result = await runGrantedAgentCommand(command, { ...snapshot, grants }, managers, invocation('neighbor'));
       expect(result).toBe(grants.length > 0 ? `ran ${command}` : `Agent: command not permitted: ${command}.`);
     }
-    if (grants.length > 0) {
-      expect(dispatch.mock.calls.map((call) => call.slice(0, 2)))
-        .toEqual([['janus', 'file greps x'], ['janus', 'file grep-x x']]);
-    } else {
-      expect(dispatch).not.toHaveBeenCalled();
-    }
+    expect(dispatch.mock.calls.map((call) => call.slice(0, 2))).toEqual(dispatched);
   });
 
   it.each([
-    ['granted', ['file'], 'read'],
-    ['ungranted', [], 'Agent: command not permitted: /FILE READ a.md.'],
-  ])('keeps a caller file read to dispatch and its grant check when %s', async (_label, grants, expected) => {
+    ['granted', ['file'], 'read', [
+      ['janus', 'FILE READ a.md', expect.objectContaining({ runId: 'read', awaitResult: true })],
+    ]],
+    ['ungranted', [], 'Agent: command not permitted: /FILE READ a.md.', []],
+  ])('keeps a caller file read to dispatch and its grant check when %s', async (_label, grants, expected, dispatched) => {
     const dispatch = vi.fn(async (_label: string, _input: string, _context: CommandInvocationContext) => ({
       dispatched: true,
       output: 'read',
@@ -154,13 +151,7 @@ describe('agent command tools', () => {
 
     await expect(runGrantedAgentCommand('/FILE READ a.md', { ...snapshot, grants }, managers, invocation('read')))
       .resolves.toBe(expected);
-    if (grants.length > 0) {
-      expect(dispatch).toHaveBeenCalledExactlyOnceWith(
-        'janus', 'FILE READ a.md', expect.objectContaining({ runId: 'read', awaitResult: true }),
-      );
-    } else {
-      expect(dispatch).not.toHaveBeenCalled();
-    }
+    expect(dispatch.mock.calls).toEqual(dispatched);
   });
 
   it('does not treat file globs as a glob line, leaving it to the grant check', async () => {

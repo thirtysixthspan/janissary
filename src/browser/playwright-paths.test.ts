@@ -128,10 +128,11 @@ describe('chromiumBundleDir', () => {
   it('resolves to a platform carve-in or the placeholder, never to an inner bundle directory', () => {
     const dir = chromiumBundleDir();
     expect(dir === PLAYWRIGHT_PATH_PLACEHOLDER || path.isAbsolute(dir)).toBe(true);
-    if (process.platform === 'darwin' && dir !== PLAYWRIGHT_PATH_PLACEHOLDER) {
-      expect(path.extname(dir)).toBe('.app');
-    }
     expect(['Contents', 'MacOS']).not.toContain(path.basename(dir));
+  });
+
+  it.skipIf(process.platform !== 'darwin' || chromiumBundleDir() === PLAYWRIGHT_PATH_PLACEHOLDER)('resolves to the outer .app bundle on macOS', () => {
+    expect(path.extname(chromiumBundleDir())).toBe('.app');
   });
 
   // Stability rather than a caching assertion: the cache holds a string, so equal values would not

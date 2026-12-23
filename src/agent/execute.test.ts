@@ -40,7 +40,8 @@ describe('agent execution record capture', () => {
   });
   afterEach(() => { records.dispose(); rmSync(root, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
-  it.each([false, true])('captures exact task/skills/parameters, native and host activity (remote: %s)', async (remote) => {
+  // Starts a run with its provider, tool loop and remote channel held open, for a test to drive.
+  function startRun(host?: string) {
     const model = OPENCODE_MODELS[0];
     const caller = { label: 'janus', incarnation: 'one', cwd: root, context: [] };
     const run = new AgentRun(caller, {
@@ -71,58 +72,75 @@ describe('agent execution record capture', () => {
       handlers = h;
       session.prompt(prompt, { onChunk: vi.fn(), onEnd: vi.fn(), onError: vi.fn() });
     });
-    const execution = executeAgentRun(run, invocation, model, undefined, 'Parameters\nverbatim ', modelManagers() as never, remote ? { channel, host: 'build-box' } : undefined);
+    const execution = executeAgentRun(run, invocation, model, undefined, 'Parameters\nverbatim ', modelManagers() as never, host === undefined ? undefined : { channel, host });
+    vi.spyOn(commandTools, 'runGrantedAgentCommand').mockResolvedValue('host result');
+    return { run, model, execution, sent, options: options!, listener: listener!, dependencies: dependencies!, handlers: handlers! };
+  }
+
+  function expectPromptRecorded(run: AgentRun) {
     expect(records.window(run.recordId!)?.blocks[0].prompt).toBe(`${commandTools.agentPrimer(run.snapshot)}\nParameters\nverbatim `);
     expect(records.window(run.recordId!)?.blocks[0].preamble).toBe(MARKDOWN_INSTRUCTION);
-    if (remote) {
-      expect(runAcpToolLoop).not.toHaveBeenCalled();
-      listener!.onReady(true);
-      await vi.waitFor(() => expect(sent.some((frame) => frame.type === 'acp-run')).toBe(true));
-      expect(sent.find((frame) => frame.type === 'acp-run')).toMatchObject({
-        snapshot: { kind: 'agent', grants: ['help'], askUser: false },
-      });
-      listener!.onActivity('thought', ' ');
-      listener!.onActivity('tool', 'native tool');
-    } else {
-      expect(options!.env).toEqual({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ model }) });
-      expect(options!.effort).toEqual({ level: 'medium', model });
-      options!.onActivity?.({ sessionUpdate: 'agent_thought_chunk', content: ' ' });
-      options!.onActivity?.({ sessionUpdate: 'tool_call', content: 'native tool' });
-    }
-    vi.spyOn(commandTools, 'runGrantedAgentCommand').mockResolvedValue('host result');
-    if (remote) {
-      listener!.onToolRequest({ type: 'acp-tool-request', id: 'agent', request: 1, command: 'help' });
-      await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({
-        type: 'acp-tool-result', request: 1, output: 'host result',
-      }));
-      listener!.onTurn({ type: 'acp-turn', id: 'agent', phase: 'start', first: true });
-      listener!.onTurn({ type: 'acp-turn', id: 'agent', phase: 'end', display: 'Final answer' });
-      listener!.onRunEnd('answered');
-    } else {
-      await expect(dependencies!.runCommand('help')).resolves.toBe('host result');
-      handlers!.ranCommand('help', 'host result');
-      handlers!.endTurn('Final answer');
-      handlers!.finished('answered', Infinity);
-    }
+  }
+
+  async function finishRun(run: AgentRun, execution: ReturnType<typeof executeAgentRun>) {
     const result = await execution;
     run.setStatus('Cleaning up', result.response);
     await run.finish(result.status);
-    if (remote) {
-      listener!.onActivity('message', 'late');
-      const results = sent.filter((frame) => frame.type === 'acp-tool-result').length;
-      listener!.onToolRequest({ type: 'acp-tool-request', id: 'agent', request: 2, command: 'help' });
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(sent.filter((frame) => frame.type === 'acp-tool-result')).toHaveLength(results);
-    } else {
-      options!.onActivity?.({ sessionUpdate: 'agent_message_chunk', content: 'late' });
-      await expect(dependencies!.runCommand('help')).rejects.toThrow('Agent terminated.');
-    }
+  }
+
+  function expectActivityRecorded(run: AgentRun) {
     expect(records.window(run.recordId!)).toMatchObject({ status: 'Completed', blocks: [{ answer: 'Final answer', entries: [
       { kind: 'thought', text: ' ' }, { kind: 'tool', text: 'native tool' },
       { kind: 'tool', text: 'help' }, { kind: 'tool', text: 'host result' },
     ] }] });
     expect(run.view().activity).toEqual([{ id: 1, kind: 'tool', text: 'native tool' }]);
+  }
+
+  it('captures exact task/skills/parameters, native and host activity (remote: false)', async () => {
+    const { run, model, execution, options, dependencies, handlers } = startRun();
+    expectPromptRecorded(run);
+    expect(options.env).toEqual({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ model }) });
+    expect(options.effort).toEqual({ level: 'medium', model });
+    options.onActivity?.({ sessionUpdate: 'agent_thought_chunk', content: ' ' });
+    options.onActivity?.({ sessionUpdate: 'tool_call', content: 'native tool' });
+    await expect(dependencies.runCommand('help')).resolves.toBe('host result');
+    handlers.ranCommand('help', 'host result');
+    handlers.endTurn('Final answer');
+    handlers.finished('answered', Infinity);
+    await finishRun(run, execution);
+
+    options.onActivity?.({ sessionUpdate: 'agent_message_chunk', content: 'late' });
+    await expect(dependencies.runCommand('help')).rejects.toThrow('Agent terminated.');
+    expectActivityRecorded(run);
+  });
+
+  it('captures exact task/skills/parameters, native and host activity (remote: true)', async () => {
+    const { run, execution, sent, listener } = startRun('build-box');
+    expectPromptRecorded(run);
+    expect(runAcpToolLoop).not.toHaveBeenCalled();
+    listener.onReady(true);
+    await vi.waitFor(() => expect(sent.some((frame) => frame.type === 'acp-run')).toBe(true));
+    expect(sent.find((frame) => frame.type === 'acp-run')).toMatchObject({
+      snapshot: { kind: 'agent', grants: ['help'], askUser: false },
+    });
+    listener.onActivity('thought', ' ');
+    listener.onActivity('tool', 'native tool');
+    listener.onToolRequest({ type: 'acp-tool-request', id: 'agent', request: 1, command: 'help' });
+    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({
+      type: 'acp-tool-result', request: 1, output: 'host result',
+    }));
+    listener.onTurn({ type: 'acp-turn', id: 'agent', phase: 'start', first: true });
+    listener.onTurn({ type: 'acp-turn', id: 'agent', phase: 'end', display: 'Final answer' });
+    listener.onRunEnd('answered');
+    await finishRun(run, execution);
+
+    listener.onActivity('message', 'late');
+    const results = sent.filter((frame) => frame.type === 'acp-tool-result').length;
+    listener.onToolRequest({ type: 'acp-tool-request', id: 'agent', request: 2, command: 'help' });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(sent.filter((frame) => frame.type === 'acp-tool-result')).toHaveLength(results);
+    expectActivityRecorded(run);
   });
 
   it('records each non-empty turn reply in one block', async () => {

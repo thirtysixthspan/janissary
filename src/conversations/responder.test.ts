@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AcpSession, PromptHandlers } from '../acp/types.js';
 import { ConversationResponder } from './responder.js';
 import type { ConversationSessions } from './sessions.js';
@@ -140,9 +140,10 @@ describe('ConversationResponder', () => {
     const { responder, changed, handlers } = setup();
     responder.send(conversation(), 'hello');
     const [promptHandlers] = handlers;
-    promptHandlers?.onChunk('partial');
+    assert(promptHandlers, 'expected the prompt to start');
+    promptHandlers.onChunk('partial');
 
-    if (promptHandlers) finish(promptHandlers);
+    finish(promptHandlers);
     const afterFinish = changed.mock.calls.length;
     vi.advanceTimersByTime(500);
 

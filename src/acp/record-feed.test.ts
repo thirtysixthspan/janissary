@@ -320,27 +320,32 @@ describe('core record feeds', () => {
     expect(f.records.window(oldId)?.status).toBe('Closed');
     expect(f.records.window(newId)?.status).toBe('Idle');
   });
-  it.each([false, true])('captures the remote host on the record only for a remote tab (remote: %s)', async (remote) => {
+  it.each([
+    [false, undefined],
+    [true, 'host'],
+  ])('captures the remote host on the record only for a remote tab (remote: %s)', async (remote, host) => {
     const f = setup(remote);
     const pending = f.managers.acp.prompt('owner', 'where');
     f.handshake();
     const [row] = f.records.rows();
-    if (remote) expect(row).toMatchObject({ host: 'host' });
-    else expect(row).not.toHaveProperty('host');
+    expect('host' in row).toBe(remote);
+    expect(row.host).toBe(host);
     f.chunk('here');
     f.end();
     await pending;
   });
-  it.each([false, true])('settles and closes on fatal loss while cancellation drains (remote: %s)', async (remote) => {
+  it.each([
+    [false, 'ACP: fatal loss', (f: ReturnType<typeof setup>) => { f.sessions[0].options.onError('fatal loss'); }],
+    [true, 'ACP: Remote connection lost.', (f: ReturnType<typeof setup>) => { f.listener().onTransportLost?.(); }],
+  ] as const)('settles and closes on fatal loss while cancellation drains (remote: %s)', async (remote, reply, lose) => {
     const f = setup(remote);
     const pending = f.managers.acp.prompt('owner', 'held');
     f.handshake();
     const id = f.records.rows()[0].id;
     const cancellation = f.managers.acp.cancel('owner');
-    if (remote) f.listener().onTransportLost?.();
-    else f.sessions[0].options.onError('fatal loss');
+    lose(f);
     await expect(cancellation).resolves.toBe(true);
-    await expect(pending).resolves.toBe(remote ? 'ACP: Remote connection lost.' : 'ACP: fatal loss');
+    await expect(pending).resolves.toBe(reply);
     expect(f.records.window(id)).toMatchObject({ status: 'Closed', totalBlocks: 1 });
   });
 

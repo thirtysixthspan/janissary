@@ -25,19 +25,18 @@ describe.skipIf(!sandboxAvailable())('sandboxSpawn — live sandbox-exec integra
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  const runSandboxed = (script: string): { status: number } => {
+  const runSandboxed = (script: string): { status: number; stderr: string } => {
     const scriptPath = path.join(workspaceDir, 'run.sh');
     writeFileSync(scriptPath, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
     const { command, args, env } = sandboxSpawn({ workspaceDir }, scriptPath, []);
     try {
       execFileSync(command, args, { cwd: workspaceDir, env: env as NodeJS.ProcessEnv, stdio: 'pipe' });
-      return { status: 0 };
+      return { status: 0, stderr: '' };
     } catch (error) {
-      const status = (error as { status?: number }).status ?? 1;
-      return { status };
+      const { status, stderr } = error as { status?: number; stderr?: Buffer };
+      return { status: status ?? 1, stderr: stderr?.toString() ?? '' };
     }
   };
-
   it('allows writing inside the workspace and its TMPDIR', () => {
     const result = runSandboxed(`echo hi > "${workspaceDir}/ok.txt" && echo hi > "${tmpDir}/ok.txt"`);
     expect(result.status).toBe(0);
@@ -92,7 +91,7 @@ describe.skipIf(!sandboxAvailable())('sandboxSpawn — live sandbox-exec integra
   // or a development checkout — would otherwise hand the agent a file it cannot open. The negative
   // half is asserted only when the installation actually sits under $HOME; anywhere else the broad
   // read allow covers it and there is no deny to observe.
-  it('reads a task file under the install\'s ai/ directory, but nothing else in the install', () => {
+  const withScratchInstall = (check: (install: { taskFile: string; elsewhere: string }) => void) => {
     const scratch = path.join(process.cwd(), 'temp');
     mkdirSync(scratch, { recursive: true });
     const root = mkdtempSync(path.join(scratch, 'sandbox-install-'));
@@ -104,17 +103,27 @@ describe.skipIf(!sandboxAvailable())('sandboxSpawn — live sandbox-exec integra
       mkdirSync(path.dirname(taskFile), { recursive: true });
       writeFileSync(taskFile, '# Example task');
       writeFileSync(elsewhere, 'Private installation file');
-
-      expect(runSandboxed(`cat "${taskFile}"`).status).toBe(0);
-      if (realpathSync(root).startsWith(`${realpathSync(homedir())}/`)) {
-        expect(runSandboxed(`cat "${elsewhere}"`).status).not.toBe(0);
-      }
+      check({ taskFile, elsewhere });
     } finally {
       aiPath.mockRestore();
       rmSync(root, { recursive: true, force: true });
     }
+  };
+
+  it('reads a task file under the install\'s ai/ directory', () => {
+    withScratchInstall(({ taskFile }) => {
+      expect(runSandboxed(`cat "${taskFile}"`).status).toBe(0);
+    });
   });
 
+  const underHome = realpathSync(process.cwd()).startsWith(`${realpathSync(homedir())}/`);
+  it.skipIf(!underHome)('denies reading anything in the install outside its ai/ directory', () => {
+    withScratchInstall(({ taskFile, elsewhere }) => {
+      // Readable first, so the denial below cannot come from a profile that failed to apply.
+      expect(runSandboxed(`cat "${taskFile}"`).status).toBe(0);
+      expect(runSandboxed(`cat "${elsewhere}"`).status).not.toBe(0);
+    });
+  });
   // The other half of the same carve-in: the task file the agent just opened tells it to run
   // `$janissary/scripts/run.mjs`, which the same $HOME content deny would otherwise refuse.
   it('reads the script runner under the install\'s scripts/ directory', () => {
@@ -165,18 +174,11 @@ describe.skipIf(!sandboxAvailable())('sandboxSpawn — live sandbox-exec integra
     // workspace — see git history — before being reverted). EPERM carries no such false signal.
     const outside = mkdtempSync(path.join(homedir(), '.janissary-sandbox-test-'));
     writeFileSync(path.join(outside, 'ordinary.txt'), 'deny me, but say so honestly');
-    const scriptPath = path.join(workspaceDir, 'run.sh');
-    writeFileSync(scriptPath, `#!/bin/sh\ncat "${path.join(outside, 'ordinary.txt')}"\n`, { mode: 0o755 });
-    const { command, args, env } = sandboxSpawn({ workspaceDir }, scriptPath, []);
-    try {
-      execFileSync(command, args, { cwd: workspaceDir, env: env as NodeJS.ProcessEnv, stdio: 'pipe' });
-      expect.unreachable('expected the read to be denied');
-    } catch (error) {
-      const stderr = (error as { stderr?: Buffer }).stderr?.toString() ?? '';
-      expect(stderr).toContain('Operation not permitted');
-      expect(stderr).not.toContain('No such file or directory');
-    }
+    const { status, stderr } = runSandboxed(`cat "${path.join(outside, 'ordinary.txt')}"`);
     rmSync(outside, { recursive: true, force: true });
+    expect(status).not.toBe(0);
+    expect(stderr).toContain('Operation not permitted');
+    expect(stderr).not.toContain('No such file or directory');
   });
 
   it('a denied secret path reports ENOENT, not EPERM', () => {
@@ -189,14 +191,9 @@ describe.skipIf(!sandboxAvailable())('sandboxSpawn — live sandbox-exec integra
     expect(existsSync(secretDir)).toBe(false);
     mkdirSync(secretDir);
     writeFileSync(path.join(secretDir, 'credentials.tfrc.json'), '{"token":"deny me"}');
-    const scriptPath = path.join(workspaceDir, 'run.sh');
-    writeFileSync(scriptPath, `#!/bin/sh\ncat "${path.join(secretDir, 'credentials.tfrc.json')}"\n`, { mode: 0o755 });
-    const { command, args, env } = sandboxSpawn({ workspaceDir }, scriptPath, []);
     try {
-      execFileSync(command, args, { cwd: workspaceDir, env: env as NodeJS.ProcessEnv, stdio: 'pipe' });
-      expect.unreachable('expected the read to be denied');
-    } catch (error) {
-      const stderr = (error as { stderr?: Buffer }).stderr?.toString() ?? '';
+      const { status, stderr } = runSandboxed(`cat "${path.join(secretDir, 'credentials.tfrc.json')}"`);
+      expect(status).not.toBe(0);
       expect(stderr).toContain('No such file or directory');
       expect(stderr).not.toContain('Operation not permitted');
     } finally {
@@ -212,18 +209,11 @@ describe.skipIf(!sandboxAvailable())('sandboxSpawn — live sandbox-exec integra
     const claudeDir = path.join(homedir(), '.claude');
     const uncarvedFile = path.join(claudeDir, `sandbox-test-uncarved-${Date.now()}.txt`);
     writeFileSync(uncarvedFile, 'not carved in, should stay denied');
-    const scriptPath = path.join(workspaceDir, 'run.sh');
-    writeFileSync(
-      scriptPath,
-      `#!/bin/sh\nls "${claudeDir}" >/dev/null && cat "${path.join(claudeDir, 'settings.json')}" >/dev/null && cat "${uncarvedFile}"\n`,
-      { mode: 0o755 },
-    );
-    const { command, args, env } = sandboxSpawn({ workspaceDir }, scriptPath, []);
     try {
-      execFileSync(command, args, { cwd: workspaceDir, env: env as NodeJS.ProcessEnv, stdio: 'pipe' });
-      expect.unreachable('expected the uncarved file read to be denied');
-    } catch (error) {
-      const stderr = (error as { stderr?: Buffer }).stderr?.toString() ?? '';
+      const { status, stderr } = runSandboxed(
+        `ls "${claudeDir}" >/dev/null && cat "${path.join(claudeDir, 'settings.json')}" >/dev/null && cat "${uncarvedFile}"`,
+      );
+      expect(status).not.toBe(0);
       expect(stderr).toContain('Operation not permitted');
     } finally {
       rmSync(uncarvedFile, { force: true });
@@ -238,34 +228,22 @@ describe.skipIf(!sandboxAvailable())('sandboxSpawn — live sandbox-exec integra
   const opencodeAuth = path.join(homedir(), '.local/share/opencode/auth.json');
 
   it.skipIf(!existsSync(opencodeAuth))('reports opencode\'s credential file as absent, not denied', () => {
-    const scriptPath = path.join(workspaceDir, 'run.sh');
-    writeFileSync(scriptPath, `#!/bin/sh\ncat "${opencodeAuth}"\n`, { mode: 0o755 });
-    const { command, args, env } = sandboxSpawn({ workspaceDir }, scriptPath, []);
-    try {
-      execFileSync(command, args, { cwd: workspaceDir, env: env as NodeJS.ProcessEnv, stdio: 'pipe' });
-      expect.unreachable('expected the credential read to be denied');
-    } catch (error) {
-      const stderr = (error as { stderr?: Buffer }).stderr?.toString() ?? '';
-      expect(stderr).toContain('No such file or directory');
-      expect(stderr).not.toContain('Operation not permitted');
-    }
+    const { status, stderr } = runSandboxed(`cat "${opencodeAuth}"`);
+    expect(status).not.toBe(0);
+    expect(stderr).toContain('No such file or directory');
+    expect(stderr).not.toContain('Operation not permitted');
   });
 
   it.skipIf(!existsSync(opencodeAuth))('denies writing opencode\'s credential file while its directory stays writable', () => {
     const sibling = path.join(homedir(), '.local/share/opencode', `sandbox-test-${Date.now()}.tmp`);
-    const scriptPath = path.join(workspaceDir, 'run.sh');
-    writeFileSync(scriptPath, `#!/bin/sh\ntouch "${sibling}" || exit 3\ntouch "${opencodeAuth}"\n`, { mode: 0o755 });
-    const { command, args, env } = sandboxSpawn({ workspaceDir }, scriptPath, []);
     try {
-      execFileSync(command, args, { cwd: workspaceDir, env: env as NodeJS.ProcessEnv, stdio: 'pipe' });
-      expect.unreachable('expected the credential write to be denied');
-    } catch (error) {
-      const stderr = (error as { stderr?: Buffer }).stderr?.toString() ?? '';
+      const { status, stderr } = runSandboxed(`touch "${sibling}" || exit 3\ntouch "${opencodeAuth}"`);
+      expect(status).not.toBe(0);
       // Two ways this could pass without proving anything, both explicitly excluded: the profile
       // failing to apply at all (nesting sandbox-exec inside an already-sandboxed process), and the
       // sibling write failing, which would mean the carve-out broke rather than the deny working.
       expect(stderr).not.toContain('sandbox_apply');
-      expect((error as { status?: number }).status).not.toBe(3);
+      expect(status).not.toBe(3);
       expect(stderr).toContain('Operation not permitted');
     } finally {
       rmSync(sibling, { force: true });

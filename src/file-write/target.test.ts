@@ -255,7 +255,7 @@ describe('resolveMutationTarget protected directories', () => {
   });
 
   it('resolves an existing ancestor to its on-disk spelling on a case-insensitive volume', (context) => {
-    if (!caseInsensitiveVolume()) context.skip();
+    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
     mkdirSync(path.join(root, 'Docs'));
     expect(resolved('docs/a.txt')).toMatchObject({ realPath: path.join(root, 'Docs', 'a.txt'), exists: false });
   });

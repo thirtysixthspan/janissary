@@ -221,8 +221,7 @@ describe('the launcher command', () => {
     activate().command?.('', entry.capabilities);
 
     const payload = entry.opened[0].value.payload;
-    expect(isLauncherPayload(payload)).toBe(true);
-    if (!isLauncherPayload(payload)) return;
+    assert(isLauncherPayload(payload), 'expected a launcher payload');
     expect(payload.tabs.map((row) => row.label)).toEqual(['shell', 'agent']);
   });
 
