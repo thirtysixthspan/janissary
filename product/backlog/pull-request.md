@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The test-quality task reads the tests before the requirements, although its plan, its spec, and the pull request description all say the requirements come first.
-
-Severity: 3/10, Risk: 3/10
-
-Requirement 14 of `product/plans/complete/test-standards-and-quality-review.md` says that in aggregate scope the task "reads the requirements first (plan, specs, and description), then the tests". The "Test-quality review" section of `product/specs/pull-request-review.md` says an aggregate review "reads the plan, the specs, and the description first, then the tests", and the pull request description says "the task reads the requirements, then the tests". In `ai/tasks/analysis/test-quality.md`, item 2 of Step 3 says to "read the diff of each of those files alone", meaning every changed test file. The plan, specs, and description are read afterwards, in Step 4. By then the agent has seen the expected values in every new test, and all the assertions of a new test file. The plan's implementation steps do put listing the test cases before reading the requirements, and Step 4 needs that list to choose the specs. But listing needs only each case's file, title, and added or changed mark, and nothing in Step 3 limits the reading to that or warns against weighing the assertions yet. Step 4 gives the reason for the order only for the implementation: "A reader who has seen the code tends to accept whatever it does as the expected result." No automated test covers this, because `ai/guidelines/testing-practices.md` forbids tests of `ai/` files.
-
-An agent that has already read a wrong expected value can read the requirement as agreeing with it. That is the mistake the order is there to prevent, and *Expected value from the requirement* is the standard most likely to suffer. The spec also describes an order that a run doesn't follow.
-
-
 * The worked example in the test-quality task gives a risk of 4 to a weakness that would let a rename overwrite the user's file, which the shared risk scale rates 8 or higher.
 
 Severity: 2/10, Risk: 3/10
