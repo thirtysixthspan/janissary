@@ -1,5 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import vitestPlugin from '@vitest/eslint-plugin';
 import { ESLint } from 'eslint';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 // The test-lint blocks in `eslint.test-lint.mjs` are mostly selectors and patterns, which stop
@@ -249,6 +252,14 @@ describe('test lint', () => {
       const { output } = await fixed(inTest('let total = 2; expect(total).toBe(2); expect(spy).toHaveBeenCalled();'));
       expect(output).toBe(inTest('const total = 2; expect(total).toBe(2); expect(spy).toHaveBeenCalled();'));
     });
+  });
+
+  // ESLint's cache key names a plugin only by its `meta`, so a wrapper edit must show there.
+  it('puts the test-lint source in the cache key', async () => {
+    const config = await eslint.calculateConfigForFile(path.join(process.cwd(), SERVER_TEST));
+    const source = readFileSync(path.join(process.cwd(), 'eslint.test-lint.mjs'));
+    const hash = createHash('sha256').update(source).digest('hex').slice(0, 12);
+    expect(config.toJSON().plugins).toContain(`vitest:vitest@${vitestPlugin.meta.version}+${hash}`);
   });
 
   it('keeps the re-export ban in server tests beside the determinism rules', async () => {

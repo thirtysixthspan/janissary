@@ -2,15 +2,6 @@
 
 # pull-request
 
-* Changing the test-lint wrapper around the Vitest plugin does not invalidate ESLint's cache, so local lint can replay reports made under the old wrapper.
-
-Severity: 2/10, Risk: 3/10
-
-`eslint.test-lint.mjs` registers `vitestWithoutFixes`, a copy of the plugin whose rules pass through `withoutFix`, and the `isNotCalledOnce` predicate there decides which `vitest/prefer-called-with` reports are kept. The copy spreads the plugin, so it keeps the plugin's own `meta` name and version. ESLint 10.7.0 builds its cache key from the serialized config, and `toJSON` in its `lib/config/config.js` writes each plugin only as its namespace, name, and version. A change to the wrapper or the predicate therefore leaves the key of every test file unchanged. The `lint` script in `package.json` and `scripts/lint-files.mjs`, which the diff-scoped check runs, both pass `--cache`, so an unchanged test file gets its stored result back. The other rule settings in the module are plain options, which are part of the key. This was read from the ESLint source and not reproduced. CI starts without a cache and is not affected. Neither the module's comments nor `product/specs/testing.md` mentions it, and the cases in `src/eslint-test-lint.test.ts` lint text without a cache, so none covers it.
-
-Someone who edits the wrapper gets a local lint result that does not reflect the edit. Lint can pass locally and fail in CI, or report violations and leftover baseline counts that no longer exist. The documented prune command runs without the cache, so it disagrees with the lint run that asked for it.
-
-
 * The pull request description cites the wrong line of the test-lint module as the source of the title pattern.
 
 Severity: 1/10, Risk: 2/10

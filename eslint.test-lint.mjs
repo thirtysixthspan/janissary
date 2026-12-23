@@ -5,6 +5,8 @@
 // baseline of the violations that predate this layer. `src/eslint-test-lint.test.ts` covers the
 // rules and options set here and the removal of fixes, but only some of the preset's rules.
 import vitest from '@vitest/eslint-plugin';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 const REEXPORT_MESSAGE = 'Import the symbol from its defining module instead of re-exporting it (ai/guidelines/imports-and-barrel-files.md).';
 const SLEEP_MESSAGE = 'Avoid real sleeps in tests: use fake timers (vi.useFakeTimers with vi.advanceTimersByTimeAsync), vi.waitFor, or await the event itself.';
@@ -68,8 +70,13 @@ const withoutFix = (rule, isReported = () => true) => ({
 // repository accepts. The rule names this matcher as the replacement for that form only.
 const isNotCalledOnce = (problem) => problem.data.matcherName !== 'toHaveBeenCalledExactlyOnceWith';
 
+// ESLint's cache key names a plugin only by its `meta`, so the version carries a hash of this file.
+// Without it, `--cache` would replay reports made before an edit to the functions above.
+const sourceHash = createHash('sha256').update(readFileSync(import.meta.filename)).digest('hex').slice(0, 12);
+
 const vitestWithoutFixes = {
   ...vitest,
+  meta: { ...vitest.meta, version: `${vitest.meta.version}+${sourceHash}` },
   rules: {
     ...Object.fromEntries(Object.entries(vitest.rules).map(([name, rule]) => [name, withoutFix(rule)])),
     'prefer-called-with': withoutFix(vitest.rules['prefer-called-with'], isNotCalledOnce),

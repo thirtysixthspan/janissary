@@ -38,7 +38,7 @@ The root lint covers the `serve-web` launcher in `bin/`, which has no file exten
 
 ### Test lint
 
-The root lint holds test files (`*.test.ts`, `*.test.tsx`, and `*.test.mjs`) to extra rules, every one reported as an error. They run through the existing `lint` and `lint:files` commands, so CI's `lint` job and the diff-scoped check apply them with no command of their own.
+The root lint holds test files (`*.test.ts`, `*.test.tsx`, and `*.test.mjs`) to extra rules, every one reported as an error. They run through the existing `lint` and `lint:files` commands, so CI's `lint` job and the diff-scoped check apply them with no command of their own. Those commands reuse cached results for unchanged files, and an edit to the test lint itself makes the next run check every test file again.
 
 Every rule in the Vitest plugin's recommended preset applies, including the bans on focused, disabled, and commented-out tests. On top of the preset:
 
