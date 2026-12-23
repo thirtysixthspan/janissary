@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The pull request description says the test-quality task can't be run before the merge, but its own account of the installed copy describes a setup where it can.
-
-Severity: 3/10, Risk: 3/10
-
-The last paragraph of "How to verify" in the description says the task "has not been run end to end" because "It reads its guideline from `master` or the installed Janissary, and neither has the file until this merges." The "Three decisions shape it" paragraph says that when Janissary runs from a source checkout with the pull request's branch checked out, "the installed copy is the branch's own". In that setup the installed Janissary does have `ai/guidelines/test-standards.md` and `ai/tasks/analysis/test-quality.md`. `master` has neither, so the preamble of `ai/tasks/analysis/test-quality.md` sends the run to the installation's copies and the run can go ahead. The "Test-quality review" section of `product/specs/pull-request-review.md` describes the same case: "the installed copies are the pull request's own, including any used because the primary branch has none". `janissaryRoot` in `src/janissary-root.ts` returns the directory above the running code, which confirms it. Verification step 4 of `product/plans/complete/test-standards-and-quality-review.md` asks for exactly this run, on an open pull request that changes tests, and the plan doesn't defer it. No automated test can stand in for it, because `ai/guidelines/testing-practices.md` rules out tests of files under `ai/`.
-
-A reader accepts the missing run as unavoidable and merges a task that has push access to pull request branches without anyone having seen it finish. A step that doesn't work in practice would then first show up on someone else's pull request.
-
-
 * The pull request description lists nine checks the test-quality review leaves to the linter, and leaves out the wider exclusion the task now applies.
 
 Severity: 2/10, Risk: 2/10
