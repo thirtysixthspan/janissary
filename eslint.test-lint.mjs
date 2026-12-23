@@ -2,8 +2,8 @@
 // the repository's own determinism rules (no real sleeps, no unseeded randomness, no real network).
 //
 // Every rule is an `error`, because only errors can be held in `eslint-suppressions.json`, the
-// baseline of the violations that predate this layer. `src/eslint-test-lint.test.ts` exercises each
-// rule with a rejected and an allowed case.
+// baseline of the violations that predate this layer. `src/eslint-test-lint.test.ts` covers the
+// rules and options set here and the removal of fixes, but only some of the preset's rules.
 import vitest from '@vitest/eslint-plugin';
 
 const REEXPORT_MESSAGE = 'Import the symbol from its defining module instead of re-exporting it (ai/guidelines/imports-and-barrel-files.md).';
