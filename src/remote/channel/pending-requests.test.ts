@@ -31,9 +31,10 @@ describe('PendingRequests', () => {
     const slow = pending.open('slow', undefined, { deadlineMs: 1000, onTimeout });
     const quick = pending.open('quick', undefined, { deadlineMs: 1000, onTimeout });
     pending.settle('quick', 'done');
-    const outcome = expect(slow).rejects.toThrow('timed out');
-    await vi.advanceTimersByTimeAsync(1000);
-    await outcome;
+    await Promise.all([
+      expect(slow).rejects.toThrow('timed out'),
+      vi.advanceTimersByTimeAsync(1000),
+    ]);
     await expect(quick).resolves.toBe('done');
     expect(onTimeout).toHaveBeenCalledTimes(1);
     expect(onTimeout).toHaveBeenCalledWith('slow', undefined);
@@ -91,9 +92,10 @@ describe('PendingRequests', () => {
     expect(pending.rearm('never-opened')).toBe(false);
     await vi.advanceTimersByTimeAsync(999);
     expect(onTimeout).not.toHaveBeenCalled();
-    const outcome = expect(request).rejects.toThrow('timed out');
-    await vi.advanceTimersByTimeAsync(1);
-    await outcome;
+    await Promise.all([
+      expect(request).rejects.toThrow('timed out'),
+      vi.advanceTimersByTimeAsync(1),
+    ]);
     expect(onTimeout).toHaveBeenCalledOnce();
     expect(pending.rearm('a')).toBe(false);
     const noDeadline = pending.open('b', undefined);

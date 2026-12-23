@@ -69,12 +69,15 @@ beforeEach(() => {
   });
 });
 
+function expectNoUnexpectedWarnings(): void {
+  expect(stderrWrites.filter((message) => message !== missingConversationWarning)).toEqual([]);
+}
+
 afterEach(() => {
-  const unexpectedWrites = stderrWrites.filter((message) => message !== missingConversationWarning);
   vi.restoreAllMocks();
   vi.useRealTimers();
   rmSync(home, { recursive: true, force: true });
-  expect(unexpectedWrites).toEqual([]);
+  expectNoUnexpectedWarnings();
 });
 
 // The manager's own bookkeeping: what it answers for a conversation it does not hold, what deleting

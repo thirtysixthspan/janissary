@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { temporaryVolumeIgnoresCase } from '../file-patch/volume-case-test-fixture.js';
 import { FILE_POLICY_MAX_BYTES } from '../file-read/policy.js';
 import { createTargetParents, resolveMutationTarget, type WriteTarget } from './target.js';
 
@@ -31,12 +32,7 @@ function writeAt(base: string, relative: string, content = 'text\n'): string {
 
 const LONG_S = '\u{17F}';
 
-function caseInsensitiveVolume(): boolean {
-  writeFileSync(path.join(root, 'case-probe'), '');
-  const insensitive = existsSync(path.join(root, 'CASE-PROBE'));
-  rmSync(path.join(root, 'case-probe'));
-  return insensitive;
-}
+const caseInsensitiveVolume = temporaryVolumeIgnoresCase();
 
 function resolved(requested: string): WriteTarget {
   const result = resolveMutationTarget(root, requested);
@@ -254,8 +250,7 @@ describe('resolveMutationTarget protected directories', () => {
     expect(existsSync(path.join(root, '.git', 'hooks'))).toBe(false);
   });
 
-  it('resolves an existing ancestor to its on-disk spelling on a case-insensitive volume', (context) => {
-    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
+  it.skipIf(!caseInsensitiveVolume)('resolves an existing ancestor to its on-disk spelling on a case-insensitive volume', () => {
     mkdirSync(path.join(root, 'Docs'));
     expect(resolved('docs/a.txt')).toMatchObject({ realPath: path.join(root, 'Docs', 'a.txt'), exists: false });
   });

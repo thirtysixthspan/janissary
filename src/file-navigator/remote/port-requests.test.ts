@@ -26,19 +26,21 @@ describe('RemotePortRequests deadlines', () => {
     await vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS - 1);
     expect(settled).toBe(false);
 
-    const outcome = expect(pending).rejects.toThrow(TIMED_OUT_REASON);
-    await vi.advanceTimersByTimeAsync(1);
-    await outcome;
+    await Promise.all([
+      expect(pending).rejects.toThrow(TIMED_OUT_REASON),
+      vi.advanceTimersByTimeAsync(1),
+    ]);
     expect(settled).toBe(true);
   });
 
   it('answers an unanswered mutating request with its failure value once its deadline passes', async () => {
     const requests = new RemotePortRequests();
     const pending = track(requests, 'r1', 'rename', { path: 'a.txt', name: 'b.txt' });
-    const outcome = expect(pending).resolves.toMatchObject({ ok: false, reason: TIMED_OUT_REASON });
 
-    await vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS);
-    await outcome;
+    await Promise.all([
+      expect(pending).resolves.toMatchObject({ ok: false, reason: TIMED_OUT_REASON }),
+      vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS),
+    ]);
   });
 
   it('gives work the far side really does, like a pull, the long deadline', async () => {
@@ -58,13 +60,14 @@ describe('RemotePortRequests deadlines', () => {
     const pending = track(requests, 'r1', 'git-pull');
     let settled = false;
     void pending.then(() => { settled = true; }, () => { settled = true; });
-    const outcome = expect(pending).rejects.toThrow(TIMED_OUT_REASON);
 
     await vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS);
     expect(settled).toBe(false);
 
-    await vi.advanceTimersByTimeAsync(LONG_REQUEST_DEADLINE_MS - REQUEST_DEADLINE_MS);
-    await outcome;
+    await Promise.all([
+      expect(pending).rejects.toThrow(TIMED_OUT_REASON),
+      vi.advanceTimersByTimeAsync(LONG_REQUEST_DEADLINE_MS - REQUEST_DEADLINE_MS),
+    ]);
     expect(settled).toBe(true);
   });
 
@@ -82,10 +85,11 @@ describe('RemotePortRequests deadlines', () => {
   it('drops a reply that arrives after its request timed out', async () => {
     const requests = new RemotePortRequests();
     const pending = track(requests, 'r1', 'read-directory', { path: 'src' });
-    const outcome = expect(pending).rejects.toThrow(TIMED_OUT_REASON);
 
-    await vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS);
-    await outcome;
+    await Promise.all([
+      expect(pending).rejects.toThrow(TIMED_OUT_REASON),
+      vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS),
+    ]);
 
     requests.answer('r1', ['late'], undefined);
     await expect(pending).rejects.toThrow(TIMED_OUT_REASON);
@@ -94,11 +98,12 @@ describe('RemotePortRequests deadlines', () => {
   it('does not time out a request a close already settled', async () => {
     const requests = new RemotePortRequests();
     const pending = track(requests, 'r1', 'read-directory', { path: 'src' });
-    const outcome = expect(pending).rejects.toThrow(ENDED_REASON);
 
     requests.failAll(ENDED_REASON);
-    await vi.advanceTimersByTimeAsync(LONG_REQUEST_DEADLINE_MS);
-    await outcome;
+    await Promise.all([
+      expect(pending).rejects.toThrow(ENDED_REASON),
+      vi.advanceTimersByTimeAsync(LONG_REQUEST_DEADLINE_MS),
+    ]);
 
     await expect(pending).rejects.toThrow(ENDED_REASON);
   });

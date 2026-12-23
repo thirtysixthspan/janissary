@@ -46,6 +46,7 @@ Every rule in the Vitest plugin's recommended preset applies, including the bans
 - An `it` or `test` title has at least three words and doesn't start with "should". The title is judged as written in the source, so `rejects %s` counts as two words. A title built with an interpolation or by joining strings is not checked for either.
 - A call check names its expected arguments. A positive `toHaveBeenCalled()` or `toBeCalled()` is reported, and the negated forms are not. This check allows a bare `toHaveBeenCalledOnce()`. The preset still reports one that is paired with a separate `toHaveBeenCalledWith()`.
 - An `if` statement written directly in the test callback is reported. One nested in a loop, a `try`, or another callback is not, and neither is a ternary or a `switch`, so branching in those forms is left to review.
+- A skipped test is reported, whether through `it.skip` or a `skip` call inside the test. A test that depends on the host uses `it.skipIf(condition)`, with the condition worked out before the tests are collected.
 - Snapshot matchers are reported with "Snapshot assertions are not used in this repository; assert the specific values instead."
 - A `new Promise` that calls `setTimeout` with a delay other than the literal `0`, and any import from `timers/promises`, are reported with "Avoid real sleeps in tests: use fake timers (vi.useFakeTimers with vi.advanceTimersByTimeAsync), vi.waitFor, or await the event itself." A zero-delay tick and a `setTimeout` outside a `new Promise` are allowed.
 - `Math.random` is reported with "Use fixed or seeded values in tests; Math.random makes a failure unrepeatable." Random functions from `node:crypto` and `Date.now()` are allowed.
@@ -55,7 +56,9 @@ An inline `eslint-disable` comment works for these rules as it does for any othe
 
 ### Test lint baseline
 
-Violations that predate the test lint are recorded in `eslint-suppressions.json` at the repository root, as a count per file and rule. Lint passes while a file stays at its recorded counts. One new violation puts the file over its count, and lint then reports every violation of that rule in the file, old ones included. Counts belong to a path, so a renamed file starts with none, and lint reports its old violations under the new name until its entry is renamed too.
+The baseline is empty: every violation that predates the test lint has been fixed, so lint reports any new one directly. `eslint-suppressions.json` stays at the repository root for the case where a newly added rule has existing violations to record. The rest of this section describes how recorded violations behave.
+
+The file holds a count per file and rule. Lint passes while a file stays at its recorded counts. One new violation puts the file over its count, and lint then reports every violation of that rule in the file, old ones included. Counts belong to a path, so a renamed file starts with none, and lint reports its old violations under the new name until its entry is renamed too.
 
 When you rename or move a recorded test file, carry its entry over in the same change. In `eslint-suppressions.json`, change the old path to the new one and leave the rules and counts as they are. Lint then passes at the new path, and a violation added during the move still puts the file over its count. Do this before any prune, because a prune drops an entry whose file is gone, along with its counts. Don't use `--suppress-rule` for a move. It records whatever violations the file has at that moment, so it would hide any the move added.
 

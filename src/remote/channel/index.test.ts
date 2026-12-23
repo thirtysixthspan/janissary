@@ -712,10 +712,9 @@ describe('RemoteChannel — run clones', () => {
     });
     h.channel.receive(`${encodeHandshake()}\n`);
     const pending = h.channel.runClone('create', 'run1');
-    const expectation = expect(pending).rejects.toThrow('Remote session ended.');
 
     expect(() => h.channel.finish()).toThrow('shutdown write refused');
-    await expectation;
+    await expect(pending).rejects.toThrow('Remote session ended.');
   });
 
   it.each([
@@ -726,24 +725,21 @@ describe('RemoteChannel — run clones', () => {
     h.channel.receive(`${encodeHandshake(sessionId)}\n`);
     const create = h.channel.runClone('create', 'run-a');
     const release = h.channel.runClone('release', 'run-b');
-    const expectation = Promise.all([
-      expect(create).rejects.toThrow('Remote connection lost.'),
-      expect(release).rejects.toThrow('Remote connection lost.'),
-    ]);
 
     h.channel.closed();
 
-    await expectation;
+    await Promise.all([
+      expect(create).rejects.toThrow('Remote connection lost.'),
+      expect(release).rejects.toThrow('Remote connection lost.'),
+    ]);
   });
 
   it('settles pending requests immediately on a direct close', async () => {
     const h = attached();
     const pending = h.channel.runClone('create', 'run1');
-    const expectation = expect(pending).rejects.toThrow('Remote connection lost.');
 
     h.channel.close();
-
-    await expectation;
+    await expect(pending).rejects.toThrow('Remote connection lost.');
     expect(h.kill).toHaveBeenCalledOnce();
   });
 
@@ -751,11 +747,9 @@ describe('RemoteChannel — run clones', () => {
     const h = attached();
     const pending = h.channel.runClone('create', 'run1');
     const id = request(h.written).id;
-    const expectation = expect(pending).rejects.toThrow('Malformed remote frame "run-clone-result".');
 
     h.channel.receive(`${JSON.stringify({ type: 'run-clone-result', id, dir: '', error: 'both' })}\n`);
-
-    await expectation;
+    await expect(pending).rejects.toThrow('Malformed remote frame "run-clone-result".');
     expect(h.errors).toEqual(['Malformed remote frame "run-clone-result".']);
     expect(h.kill).toHaveBeenCalledOnce();
     expect(h.closes).not.toHaveBeenCalled();
@@ -773,9 +767,8 @@ describe('RemoteChannel — run clones', () => {
   it('does not resend an old request after a reconnect and lets a fresh call succeed', async () => {
     const h = attached();
     const old = h.channel.runClone('create', 'run-old');
-    const oldExpectation = expect(old).rejects.toThrow('Remote connection lost.');
     h.channel.closed();
-    await oldExpectation;
+    await expect(old).rejects.toThrow('Remote connection lost.');
     expect(h.written).toHaveLength(1);
 
     const transport = { id: 'new', write: (data: string) => { h.written.push(data); }, kill: vi.fn() };
@@ -811,11 +804,9 @@ describe('RemoteChannel — run clones', () => {
   it('fails the channel on a client-only run-clone and settles its pending request', async () => {
     const h = attached();
     const pending = h.channel.runClone('create', 'run1');
-    const expectation = expect(pending).rejects.toThrow('Unexpected remote frame "run-clone".');
 
     h.channel.receive(`${encodeFrame({ type: 'run-clone', id: 'far', action: 'create', label: 'run1' })}\n`);
-
-    await expectation;
+    await expect(pending).rejects.toThrow('Unexpected remote frame "run-clone".');
     expect(h.errors).toEqual(['Unexpected remote frame "run-clone".']);
     expect(h.kill).toHaveBeenCalledOnce();
   });

@@ -89,9 +89,10 @@ describe('RemoteAgentRequests — agent resolution', () => {
     await expect(pending).rejects.toThrow('Remote connection lost.');
 
     const timed = tracker.request('fix.md', [], vi.fn());
-    const expectation = expect(timed).rejects.toThrow('Remote agent resolution timed out.');
-    await vi.advanceTimersByTimeAsync(15_000);
-    await expectation;
+    await Promise.all([
+      expect(timed).rejects.toThrow('Remote agent resolution timed out.'),
+      vi.advanceTimersByTimeAsync(15_000),
+    ]);
   });
 });
 
@@ -249,11 +250,12 @@ describe('RemoteAgentRequests — deadlines and termination', () => {
     const pending = tracker.runClone('release', 'run1', vi.fn());
     expect(vi.getTimerCount()).toBe(1);
 
-    const expectation = expect(pending).rejects.toThrow('Remote run clone release timed out.');
     await vi.advanceTimersByTimeAsync(14_999);
     expect(vi.getTimerCount()).toBe(1);
-    await vi.advanceTimersByTimeAsync(1);
-    await expectation;
+    await Promise.all([
+      expect(pending).rejects.toThrow('Remote run clone release timed out.'),
+      vi.advanceTimersByTimeAsync(1),
+    ]);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -339,14 +341,14 @@ describe('RemoteAgentRequests — send failures', () => {
       if (frame.type === 'run-clone') send(frame);
       throw failure;
     });
-    const expectation = expect(pending).rejects.toBe(failure);
     const id = cloneRequest(send).id;
 
     tracker.resolve({ type: 'run-clone-result', id });
     tracker.failAll('later drain');
-    await vi.advanceTimersByTimeAsync(20_000);
-
-    await expectation;
+    await Promise.all([
+      expect(pending).rejects.toBe(failure),
+      vi.advanceTimersByTimeAsync(20_000),
+    ]);
     expect(vi.getTimerCount()).toBe(0);
   });
 });

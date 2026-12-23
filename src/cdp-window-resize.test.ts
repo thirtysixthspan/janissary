@@ -77,9 +77,10 @@ describe('resizeAppWindow', () => {
       const readPipe = new PassThrough();
 
       const promise = resizeAppWindow(new CdpPipe(writePipe, readPipe), 1440, 900);
-      const assertion = expect(promise).rejects.toThrow('CDP command Target.getTargets timed out after 20000ms');
-      await vi.advanceTimersByTimeAsync(20_000);
-      await assertion;
+      await Promise.all([
+        expect(promise).rejects.toThrow('CDP command Target.getTargets timed out after 20000ms'),
+        vi.advanceTimersByTimeAsync(20_000),
+      ]);
     } finally {
       vi.useRealTimers();
     }

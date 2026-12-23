@@ -59,10 +59,11 @@ describe('CdpPipe', () => {
       const readPipe = new PassThrough();
       const cdp = new CdpPipe(writePipe, readPipe, 100);
       const expired = cdp.send('Expired.command', {});
-      const assertion = expect(expired).rejects.toThrow('timed out after 100ms');
 
-      await vi.advanceTimersByTimeAsync(100);
-      await assertion;
+      await Promise.all([
+        expect(expired).rejects.toThrow('timed out after 100ms'),
+        vi.advanceTimersByTimeAsync(100),
+      ]);
       const next = cdp.send('Next.command', {});
       readPipe.write(`${JSON.stringify({ id: 2, result: 'ok' })}\0`);
       await expect(next).resolves.toBe('ok');

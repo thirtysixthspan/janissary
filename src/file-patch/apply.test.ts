@@ -4,6 +4,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FILE_POLICY_MAX_BYTES } from '../file-read/policy.js';
 import { applyPatchText } from './apply.js';
+import { temporaryVolumeIgnoresCase } from './volume-case-test-fixture.js';
+
+const caseInsensitiveVolume = temporaryVolumeIgnoresCase();
 
 describe('applyPatchText', () => {
   let root: string;
@@ -16,10 +19,6 @@ describe('applyPatchText', () => {
   }
   function read(name: string): string { return readFileSync(path.join(root, name), 'utf8'); }
   function apply(text: string): string { return applyPatchText(root, text); }
-  function caseInsensitiveVolume(): boolean {
-    write('CaseProbe', '');
-    return existsSync(path.join(root, 'caseprobe'));
-  }
 
   it('applies the mixed example and reports its rows in order', () => {
     write('src/a.ts', 'const a = 1;\nconst b = 2;\n'); write('src/x.ts', 'export const x = 1;\n'); write('old.txt', 'old\n');
@@ -110,8 +109,7 @@ describe('applyPatchText', () => {
     expect(read('a')).toBe('old\n');
   });
 
-  it('shares case-only spellings of a path the patch creates on a case-insensitive volume', (context) => {
-    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
+  it.skipIf(!caseInsensitiveVolume)('shares case-only spellings of a path the patch creates on a case-insensitive volume', () => {
     expect(apply('*** Begin Patch\n*** Add File: notes/Todo.md\n+first\n*** Update File: notes/todo.md\n@@\n-first\n+second\n*** End Patch'))
       .toBe('Patched 1 file:\nA notes/Todo.md');
     expect(read('notes/Todo.md')).toBe('second\n');
@@ -123,16 +121,14 @@ describe('applyPatchText', () => {
     expect(existsSync(path.join(root, 'A.txt'))).toBe(false);
   });
 
-  it('shares planned folders between case-only spellings on a case-insensitive volume', (context) => {
-    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
+  it.skipIf(!caseInsensitiveVolume)('shares planned folders between case-only spellings on a case-insensitive volume', () => {
     expect(apply('*** Begin Patch\n*** Add File: A/b/first\n+first\n*** Add File: a/c/second\n+second\n*** End Patch'))
       .toBe('Patched 2 files:\nA A/b/first\nA a/c/second');
     expect(read('A/b/first')).toBe('first\n');
     expect(read('a/c/second')).toBe('second\n');
   });
 
-  it('shares a planned folder with an intermediate move hop under the other case on a case-insensitive volume', (context) => {
-    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
+  it.skipIf(!caseInsensitiveVolume)('shares a planned folder with an intermediate move hop under the other case on a case-insensitive volume', () => {
     write('source', 'old\n');
     expect(apply('*** Add File: A/b/first\n+first\n*** Update File: source\n*** Move to: a/c/mid\n*** Update File: a/c/mid\n*** Move to: done'))
       .toBe('Patched 2 files:\nA A/b/first\nR source -> done');

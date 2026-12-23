@@ -272,14 +272,16 @@ describe('startLazyE2EBrowserServer when a browser will not stay up', () => {
       mocks.probeTimesOut = true;
       startLazy();
       for (let attempt = 0; attempt < RESTART_LIMIT; attempt += 1) {
-        const timedOut = expect(connect()).rejects.toThrow('did not start listening in time');
-        await vi.advanceTimersByTimeAsync(30_000);
-        await timedOut;
+        await Promise.all([
+          expect(connect()).rejects.toThrow('did not start listening in time'),
+          vi.advanceTimersByTimeAsync(30_000),
+        ]);
       }
       // Advanced once more so a further launch, had one been started, ends as a mismatch, not a hang.
-      const refused = expect(connect()).rejects.toThrow(REFUSED);
-      await vi.advanceTimersByTimeAsync(30_000);
-      await refused;
+      await Promise.all([
+        expect(connect()).rejects.toThrow(REFUSED),
+        vi.advanceTimersByTimeAsync(30_000),
+      ]);
       expect(mocks.spawn).toHaveBeenCalledTimes(RESTART_LIMIT);
     } finally {
       vi.useRealTimers();

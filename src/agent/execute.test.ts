@@ -656,9 +656,10 @@ describe('executeAgentRun failure paths', () => {
     try {
       const { run, invocation } = newRun();
       const execution = executeAgentRun(run, invocation, openCodeModel(), undefined, '', modelManagers() as never, { channel: silentChannel(), host: 'build-box' });
-      const outcome = expect(execution).rejects.toThrow('Agent: remote agent readiness timed out.');
-      await vi.advanceTimersByTimeAsync(15_000);
-      await outcome;
+      await Promise.all([
+        expect(execution).rejects.toThrow('Agent: remote agent readiness timed out.'),
+        vi.advanceTimersByTimeAsync(15_000),
+      ]);
       expect(runAcpToolLoop).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
