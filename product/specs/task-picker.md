@@ -185,7 +185,8 @@ other task file, script, asset, or subdirectory. Picking a module inserts the co
 `task.md`, such as `execute ./ai/tasks/feature/review/task.md`. A `task.md` directly in `ai/tasks/` is
 an ordinary task and doesn't make the whole tree a module. A `Task.md` or a symlink named `task.md`
 doesn't make a module either. When a directory gains or loses its `task.md`, the next refresh turns
-it into a task row or back into a folder.
+it into a task row or back into a folder. Each refresh shows a directory as it was at one moment, so
+a `task.md` that appears during a refresh never shows up as a task inside a folder.
 
 Guidance that several tasks share isn't a task, so the picker leaves it out. A file named `shared.md`
 and a directory named `shared`, with everything beneath it, are never listed, at any depth and in

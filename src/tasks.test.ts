@@ -1,8 +1,24 @@
-import { describe, expect, it, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
+import type * as Fs from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { listTasks, listTasksFromRoot } from './tasks.js';
+
+// Runs after each real `readdirSync`, so a test can change a folder between two reads of it.
+const afterRead = vi.hoisted(() => ({ run: undefined as ((dir: string) => void) | undefined }));
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof Fs>();
+  return {
+    ...actual,
+    readdirSync: (dir: string, options: { withFileTypes: true }): Fs.Dirent[] => {
+      const listing = actual.readdirSync(dir, options);
+      afterRead.run?.(dir);
+      return listing;
+    },
+  };
+});
 
 let root: string;
 let janissary: string;
@@ -20,6 +36,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  afterRead.run = undefined;
   rmSync(root, { recursive: true, force: true });
   rmSync(janissary, { recursive: true, force: true });
 });
@@ -255,6 +272,35 @@ describe('listTasks', () => {
       { path: 'linked', name: 'linked', depth: 0, dir: true, source: 'project' },
       { path: 'linked/real.md', name: 'real.md', depth: 1, dir: false, source: 'project' },
     ]);
+  });
+
+  it('lists a folder as it was first read when a task.md appears in it during the walk', () => {
+    writeTask(root, 'feature/build.md');
+    const feature = path.join(root, 'ai', 'tasks', 'feature');
+    afterRead.run = (dir) => {
+      if (dir === feature) writeTask(root, 'feature/task.md');
+    };
+    expect(listTasks(root, janissary)).toEqual([
+      { path: 'feature', name: 'feature', depth: 0, dir: true, source: 'project' },
+      { path: 'feature/build.md', name: 'build.md', depth: 1, dir: false, source: 'project' },
+    ]);
+    expect(existsSync(path.join(feature, 'task.md'))).toBe(true);
+  });
+
+  it.skipIf(typeof process.getuid === 'function' && process.getuid() === 0)('reports an unreadable folder in strict discovery and drops only its source from the picker', () => {
+    writeTask(root, 'top.md');
+    writeTask(root, 'locked/hidden.md');
+    writeTask(janissary, 'built-in.md');
+    const locked = path.join(root, 'ai', 'tasks', 'locked');
+    chmodSync(locked, 0o000);
+    try {
+      expect(() => listTasksFromRoot(root, 'project', true)).toThrow(expect.objectContaining({ code: 'EACCES' }));
+      expect(listTasks(root, janissary)).toEqual([
+        { path: 'built-in.md', name: 'built-in.md', depth: 0, dir: false, source: 'janissary' },
+      ]);
+    } finally {
+      chmodSync(locked, 0o755);
+    }
   });
 
   it('hides a whole built-in module behind the project module at the same path', () => {

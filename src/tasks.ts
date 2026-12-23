@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 import { janissaryRoot } from './janissary-root.js';
 import type { TaskRow } from './tab/types.js';
@@ -7,25 +7,31 @@ const MODULE_ENTRY = 'task.md';
 
 // A task module is a directory that directly holds a regular file named exactly `task.md`. The name
 // is matched against the directory's own listing because a case-insensitive filesystem would also
-// accept `Task.md` for the path. A directory that can't be read throws, as it does in `walk`.
-function isTaskModule(dir: string): boolean {
-  return readdirSync(dir, { withFileTypes: true })
-    .some((dirent) => dirent.isFile() && dirent.name === MODULE_ENTRY);
+// accept `Task.md` for the path.
+function isTaskModule(listing: Dirent[]): boolean {
+  return listing.some((dirent) => dirent.isFile() && dirent.name === MODULE_ENTRY);
 }
 
-// Depth-first walk of one directory: returns its entries (files and subdirectories, recursed
-// into) as a flat, pre-order `TaskRow[]` — a directory row immediately followed by its children,
-// so the array is already in display order. A task module is the exception: it is one file row with
-// the directory's name and the path of its `task.md`, and nothing else inside it is returned. Within
-// each directory the tasks come first, modules among them, and the other subdirectories last, each
-// group sorted alphabetically. `dir` itself is never treated as a module, so a `task.md` in the root
-// is an ordinary task. Every row is stamped with `source` so the client can group and route it.
-function walk(dir: string, relativeDir: string, depth: number, source: TaskRow['source']): TaskRow[] {
-  const entries = readdirSync(dir, { withFileTypes: true })
+function readListing(dir: string): Dirent[] {
+  return readdirSync(dir, { withFileTypes: true });
+}
+
+// Depth-first walk of one directory, whose entries the caller has read into `listing`: returns them
+// (files and subdirectories, recursed into) as a flat, pre-order `TaskRow[]` — a directory row
+// immediately followed by its children, so the array is already in display order. A task module is the
+// exception: it is one file row with the directory's name and the path of its `task.md`, and nothing
+// else inside it is returned. Within each directory the tasks come first, modules among them, and the
+// other subdirectories last, each group sorted alphabetically. `dir` itself is never treated as a
+// module, so a `task.md` in the root is an ordinary task. Every row is stamped with `source` so the
+// client can group and route it. Each subdirectory is read once, and the listing that classifies it
+// also builds its rows, so the two can't disagree. A subdirectory that can't be read throws.
+function walk(listing: Dirent[], dir: string, relativeDir: string, depth: number, source: TaskRow['source']): TaskRow[] {
+  const entries = listing
     .filter((dirent) => dirent.isDirectory() || (dirent.isFile() && dirent.name.endsWith('.md')))
     .map((dirent) => {
-      const isModule = dirent.isDirectory() && isTaskModule(path.join(dir, dirent.name));
-      return { name: dirent.name, isModule, isFolder: dirent.isDirectory() && !isModule };
+      const children = dirent.isDirectory() ? readListing(path.join(dir, dirent.name)) : [];
+      const isModule = isTaskModule(children);
+      return { name: dirent.name, isModule, isFolder: dirent.isDirectory() && !isModule, children };
     })
     .toSorted((a, b) => (
       a.isFolder === b.isFolder
@@ -34,12 +40,12 @@ function walk(dir: string, relativeDir: string, depth: number, source: TaskRow['
     ));
 
   const rows: TaskRow[] = [];
-  for (const { name, isModule, isFolder } of entries) {
+  for (const { name, isModule, isFolder, children } of entries) {
     const relPath = relativeDir ? `${relativeDir}/${name}` : name;
     if (isFolder) {
       rows.push(
         { path: relPath, name, depth, dir: true, source },
-        ...walk(path.join(dir, name), relPath, depth + 1, source),
+        ...walk(children, path.join(dir, name), relPath, depth + 1, source),
       );
     } else {
       rows.push({ path: isModule ? `${relPath}/${MODULE_ENTRY}` : relPath, name, depth, dir: false, source });
@@ -58,11 +64,11 @@ function listOne(root: string, source: TaskRow['source'], strict: boolean): Task
       if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return [];
       throw error;
     }
-    return walk(tasksDir, '', 0, source);
+    return walk(readListing(tasksDir), tasksDir, '', 0, source);
   }
   if (!existsSync(tasksDir)) return [];
   try {
-    return walk(tasksDir, '', 0, source);
+    return walk(readListing(tasksDir), tasksDir, '', 0, source);
   } catch {
     return [];
   }
