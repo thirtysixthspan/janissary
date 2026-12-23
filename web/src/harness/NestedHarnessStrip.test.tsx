@@ -834,7 +834,7 @@ describe('NestedHarnessStrip', () => {
     expect(onOpen).toHaveBeenCalledWith('s1');
   });
 
-  it('sends nothing when a same-length sibling list changes a non-source identity mid-drag', () => {
+  it('sends nothing when a same-length displayed-tab sibling list changes a non-source identity mid-drag', () => {
     const onOpen = vi.fn();
     const onReorderSibling = vi.fn();
     const onClose = vi.fn();

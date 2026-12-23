@@ -1,19 +1,29 @@
-import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { projectFromEvidence, seedRunscript } from './system-schedules-fixtures.mjs';
 
-test('system schedule fixtures stay in their owned project and reject unsafe roots or names', () => {
-  const root = mkdtempSync(path.resolve('temp/system-schedules-project.fixture-XXXXXX-test'));
-  const evidence = path.join(root, 'evidence');
-  try {
-    assert.equal(projectFromEvidence(evidence), root);
-    const script = seedRunscript(evidence, 'probe-run', 'printf fixture-output\n');
-    assert.equal(readFileSync(script, 'utf8'), 'printf fixture-output\n');
-    assert.throws(() => projectFromEvidence(path.join(root, 'other')), /require temp/);
-    assert.throws(() => seedRunscript(evidence, '../outside', 'unsafe'));
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+let root = '';
+let evidence = '';
+
+beforeEach(() => {
+  mkdirSync('temp', { recursive: true });
+  root = mkdtempSync(path.resolve('temp/system-schedules-project.fixture-'));
+  evidence = path.join(root, 'evidence');
+});
+afterEach(() => { rmSync(root, { recursive: true, force: true }); });
+
+it('resolves the owned project and seeds a runscript in it', () => {
+  expect(projectFromEvidence(evidence)).toBe(root);
+  const script = seedRunscript(evidence, 'probe-run', 'printf fixture-output\n');
+  expect(script).toBe(path.join(root, '.janissary', 'scripts', 'probe-run.rs'));
+  expect(readFileSync(script, 'utf8')).toBe('printf fixture-output\n');
+});
+
+it('rejects an evidence directory outside an owned project', () => {
+  expect(() => projectFromEvidence(path.join(root, 'other'))).toThrow(/require temp/);
+});
+
+it('rejects a runscript name that escapes the scripts directory', () => {
+  expect(() => seedRunscript(evidence, '../outside', 'unsafe')).toThrow(/invalid runscript name/);
 });

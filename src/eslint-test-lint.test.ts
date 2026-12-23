@@ -137,6 +137,12 @@ describe('test lint', () => {
       expect(await reported(inTest(body), 'vitest/expect-expect')).toEqual([]);
     });
 
+    it('counts a registered helper only in the file it is registered for', async () => {
+      const source = inTest("refused(result, 'reason');");
+      expect(await reported(source, 'vitest/expect-expect', 'src/memory/validate.test.ts')).toEqual([]);
+      expect(await reported(source, 'vitest/expect-expect', 'src/editor-suggest/handler.test.ts')).toHaveLength(1);
+    });
+
     it('rejects a test with no assertion', async () => {
       expect(await reported(inTest('run();'), 'vitest/expect-expect')).toHaveLength(1);
     });

@@ -50,15 +50,6 @@ describe('ViewTabBody', () => {
     expect(container.querySelector<HTMLElement>('.tab-body')?.style.borderLeft).toBe('4px solid var(--muted)');
   });
 
-  it('returns null when view is plugin (plugin tabs are rendered by MountedViewLayers)', () => {
-    const tab = baseTab({
-      view: 'plugin',
-      plugin: { id: 'video', schemaVersion: 1, payload: {} },
-    });
-    const { container } = render(React.createElement(ViewTabBody, { tab, client: {} as never, index: 0 }));
-    expect(container.innerHTML).toBe('');
-  });
-
   it('renders FileNavigatorTab when view is files with payload', () => {
     const tab = baseTab({ view: 'files', files: { root: '/', absoluteRoot: '/', rows: [] } });
     const { container } = render(React.createElement(ViewTabBody, { tab, client: {} as never, index: 0 }));

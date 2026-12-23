@@ -12,11 +12,6 @@
       "count": 4
     }
   },
-  "scripts/e2e/system-schedules-fixtures.test.mjs": {
-    "vitest/no-import-node-test": {
-      "count": 1
-    }
-  },
   "scripts/janus-launcher-per-run.test.mjs": {
     "no-restricted-syntax": {
       "count": 1
@@ -433,11 +428,6 @@
       "count": 1
     }
   },
-  "src/file-grep/filter-worker.test.ts": {
-    "vitest/expect-expect": {
-      "count": 3
-    }
-  },
   "src/file-grep/grep.test.ts": {
     "no-restricted-syntax": {
       "count": 1
@@ -689,11 +679,6 @@
       "count": 1
     }
   },
-  "src/harness/transcript/opencode.test.ts": {
-    "vitest/expect-expect": {
-      "count": 3
-    }
-  },
   "src/index.test.ts": {
     "no-restricted-syntax": {
       "count": 4
@@ -754,9 +739,6 @@
     }
   },
   "src/memory/validate.test.ts": {
-    "vitest/expect-expect": {
-      "count": 10
-    },
     "vitest/valid-title": {
       "count": 2
     }
@@ -1431,11 +1413,6 @@
       "count": 1
     }
   },
-  "web/src/ViewTabBody.test.tsx": {
-    "vitest/no-identical-title": {
-      "count": 1
-    }
-  },
   "web/src/context-menu/DefaultContextMenu.test.tsx": {
     "vitest/no-conditional-in-test": {
       "count": 1
@@ -1570,11 +1547,6 @@
   "web/src/harness/HarnessTabMeta.test.tsx": {
     "vitest/prefer-called-with": {
       "count": 2
-    }
-  },
-  "web/src/harness/NestedHarnessStrip.test.tsx": {
-    "vitest/no-identical-title": {
-      "count": 1
     }
   },
   "web/src/pickers/QuickOpen.test.tsx": {
