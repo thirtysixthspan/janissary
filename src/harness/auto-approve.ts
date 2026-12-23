@@ -3,11 +3,11 @@ import { HARNESS_NAMES } from './index.js';
 import { detectClaudePermissionGate } from './claude-permission-gate.js';
 import { detectCodexPermissionGate, CODEX_APPROVAL_KEYSTROKE } from './codex-permission-gate.js';
 import { detectOpencodePermissionGate, OPENCODE_APPROVAL_KEYSTROKE } from './opencode-permission-gate.js';
+import { permissionPromptIdentity } from './permission-prompt-identity.js';
 
 type GateEntry = {
   detect: (text: string) => boolean;
   keystroke: string;
-  isGateLine: (line: string) => boolean;
 };
 
 // Per-harness gate detectors + approval keystrokes, one per bundled harness. Every keystroke is
@@ -18,25 +18,14 @@ const GATE_TABLE: Record<string, GateEntry> = {
   claude: {
     detect: detectClaudePermissionGate,
     keystroke: '\r',
-    isGateLine: (line) => {
-      const trimmed = line.trim();
-      return isNumberedOptionLine(trimmed) || trimmed.endsWith('?') || trimmed.includes('Esc to cancel');
-    },
   },
   codex: {
     detect: detectCodexPermissionGate,
     keystroke: CODEX_APPROVAL_KEYSTROKE,
-    isGateLine: (line) => {
-      const trimmed = line.trim();
-      return trimmed.endsWith('?') || trimmed.endsWith(' needs your approval.')
-        || isNumberedOptionLine(trimmed)
-        || (trimmed.includes('to confirm') && trimmed.includes('to cancel'));
-    },
   },
   opencode: {
     detect: detectOpencodePermissionGate,
     keystroke: OPENCODE_APPROVAL_KEYSTROKE,
-    isGateLine: (line) => line.includes('┃'),
   },
 };
 
@@ -65,22 +54,6 @@ export function detectPermissionGate(text: string, harnessName: string): boolean
   return entry ? entry.detect(text) : false;
 }
 
-// A numbered option row (`1. Yes`, `2. No`, `2.Yes`, or the highlighted `❯ 1. Yes` / `› 1.`), as
-// used by the claude and codex menus. The marker is kept out of the comparison, so a highlighted
-// option and an unhighlighted one still compare as the same row.
-function isNumberedOptionLine(trimmed: string): boolean {
-  const withoutMarker = trimmed.startsWith('❯') || trimmed.startsWith('›')
-    ? trimmed.slice(1).trimStart()
-    : trimmed;
-  return /^\d+\./u.test(withoutMarker);
-}
-
-// The stable repeat key for a detected gate: only its own lines, in order. Unrelated redraws around
-// the gate leave it unchanged, while a different gate still produces a different key.
-function gateRepeatKey(text: string, entry: GateEntry): string {
-  return text.split('\n').filter((line) => entry.isGateLine(line)).join('\n');
-}
-
 // A one-line security warning reported when a harness tab launches auto-approving (`-y`) but
 // without a workspace: with no disposable clone (and, on macOS, no sandbox) confining it, an
 // auto-approved prompt acts on the user's real working directory unattended. Undefined when
@@ -98,10 +71,11 @@ export function autoApproveWithoutWorkspaceWarning(autoApprove: boolean): string
 export const AUTO_APPROVED_MESSAGE = 'Auto-approved a permission prompt';
 export const AUTO_APPROVE_STUCK_MESSAGE = 'Auto-approve could not clear the permission prompt; standing down';
 
-// How many times in a row the approver answers the same gate screen. Captures are throttled, so a
-// gate that clears and is immediately re-asked identically (a subagent re-running the same command)
-// looks exactly like a gate the keystroke failed to clear; only an identical gate that outlasts this
-// many approvals is treated as stuck.
+// How many times in a row the approver answers the same gate. Captures are throttled, so a gate that
+// clears and is immediately re-asked identically (a subagent re-running the same command) looks
+// exactly like a gate the keystroke failed to clear; only an identical gate that outlasts this many
+// approvals is treated as stuck. Gates are compared by the request they show as well as their question
+// and options, so prompts queued up by several subagents each get their own count.
 const MAX_IDENTICAL_APPROVALS = 3;
 
 // Watches a harness's screen captures and injects the approval keystroke when a permission gate is
@@ -134,7 +108,7 @@ export class HarnessAutoApprover {
       this.stuckNotified = false;
       return false;
     }
-    const gateKey = gateRepeatKey(capture.text, this.gate);
+    const gateKey = permissionPromptIdentity(capture.text, this.opts.harnessName);
     const repeat = gateKey === this.lastApprovedGateKey;
     if (repeat && this.identicalApprovals >= MAX_IDENTICAL_APPROVALS) {
       if (!this.stuckNotified) {

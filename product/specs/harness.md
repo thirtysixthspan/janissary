@@ -725,7 +725,10 @@ An approved prompt that comes straight back is approved again, because an identi
 at once (a subagent re-running the same command, or retrying one) looks the same as a prompt that never
 cleared. Each repeat is reported as its own approval. The guard compares the gate itself, not the whole
 screen: a spinner frame, clock, or task panel redrawing around a gate the keystroke cannot clear does
-not count as a different gate and does not restart the count. Only when the same gate is still there
+not count as a different gate and does not restart the count. What a gate asks to do is part of the
+gate, so two gates with the same question and options but different commands are different gates. When
+several subagents ask for permission at once and their prompts appear one behind another, each different
+request is approved with its own count, however many are waiting. Only when the same gate is still there
 after three approvals in a row, with no other gate in between, does the app stop re-sending the
 keystroke. It records `<label>: Auto-approve could not clear the permission prompt;
 standing down` once and leaves that gate alone until a different gate appears. Any different prompt,
