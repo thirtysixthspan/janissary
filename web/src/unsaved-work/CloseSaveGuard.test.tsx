@@ -197,7 +197,7 @@ describe('CloseSaveGuard', () => {
     await act(async () => {
       fireEvent.click(getByText('Save (y)'));
     });
-    expect(save).toHaveBeenCalled();
+    expect(save).toHaveBeenCalledOnce();
     expect(client.send).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'tab1' } });
     expect(queryByText('Do you want to save changes to this file?')).toBeNull();
   });
@@ -225,9 +225,9 @@ describe('CloseSaveGuard', () => {
     await act(async () => {
       fireEvent.click(getByText('Save (y)'));
     });
-    expect(save).toHaveBeenCalled();
+    expect(save).toHaveBeenCalledOnce();
     expect(client.send).not.toHaveBeenCalled();
-    expect(focus).toHaveBeenCalled();
+    expect(focus).toHaveBeenCalledOnce();
     // Dismissed rather than held open: it is modal, and the error or overwrite prompt the surface
     // raised in its place is only reachable once it is gone.
     expect(queryByText('Do you want to save changes to this file?')).toBeNull();
@@ -275,7 +275,7 @@ describe('CloseSaveGuard', () => {
     fireEvent.click(getByText('Cancel (Esc)'));
     expect(client.send).not.toHaveBeenCalled();
     expect(queryByText('Do you want to save changes to this file?')).toBeNull();
-    expect(handle.focus).toHaveBeenCalled();
+    expect(handle.focus).toHaveBeenCalledOnce();
   });
 });
 
@@ -315,7 +315,7 @@ describe('CloseSaveGuard over a plugin tab', () => {
 
     await act(async () => { fireEvent.click(getByText('Save (y)')); });
 
-    expect(save).toHaveBeenCalled();
+    expect(save).toHaveBeenCalledOnce();
     expect(client.send).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'image-1' } });
   });
 
@@ -328,9 +328,9 @@ describe('CloseSaveGuard over a plugin tab', () => {
 
     await act(async () => { fireEvent.click(getByText('Save (y)')); });
 
-    expect(save).toHaveBeenCalled();
+    expect(save).toHaveBeenCalledOnce();
     expect(client.send).not.toHaveBeenCalled();
-    expect(focus).toHaveBeenCalled();
+    expect(focus).toHaveBeenCalledOnce();
   });
 
   it("Don't Save closes without saving and Cancel closes nothing", () => {
@@ -347,7 +347,7 @@ describe('CloseSaveGuard over a plugin tab', () => {
     act(() => { cancel.guardRef.current!(0); });
     fireEvent.click(cancel.getByText('Cancel (Esc)'));
     expect(cancel.client.send).not.toHaveBeenCalled();
-    expect(focus).toHaveBeenCalled();
+    expect(focus).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -396,7 +396,7 @@ describe('CloseSaveGuard while the tab list changes underneath it', () => {
     setTabs(['gamma', 'alpha', 'beta']);
     await act(async () => { fireEvent.click(getByText('Save (y)')); });
 
-    expect(handle.save).toHaveBeenCalled();
+    expect(handle.save).toHaveBeenCalledOnce();
     expect(client.send).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'beta' } });
   });
 
@@ -454,7 +454,7 @@ describe('CloseSaveGuard while the tab list changes underneath it', () => {
     setTabs(['beta', 'alpha']);
     fireEvent.click(getByText('Cancel (Esc)'));
 
-    expect(betaFocus).toHaveBeenCalled();
+    expect(betaFocus).toHaveBeenCalledOnce();
     expect(alphaFocus).not.toHaveBeenCalled();
     expect(client.send).not.toHaveBeenCalled();
   });

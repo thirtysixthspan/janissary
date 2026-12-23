@@ -338,7 +338,7 @@ describe('launchRemotePluginTab', () => {
     expect(docs?.plugin?.busy).toBe(true);
 
     h.channels[0]?.handlers.onReady('/remote/docs', 'sandbox notice');
-    await vi.waitFor(() => expect(ready).toHaveBeenCalled());
+    await vi.waitFor(() => expect(ready).toHaveBeenCalledOnce());
     expect(ready).toHaveBeenCalledWith(expect.objectContaining({
       workspaceDir: '/remote/docs', displayDir: '$workspace/docs', host: 'devbox', sandboxNotice: 'sandbox notice',
     }), expect.anything());
@@ -479,7 +479,7 @@ describe('launchRemotePluginTab', () => {
     expect(() => launchRemotePluginTab(h.input, 'shell-1', { remote: { address: 'devbox' } }, () => {
       throw new Error('factory failed');
     }, ready)).toThrow('factory failed');
-    expect(h.managers.remote.closeTab).toHaveBeenCalled();
+    expect(h.managers.remote.closeTab).toHaveBeenCalledWith(h.channels[0]?.label);
   });
 
   it('posts remote launch failures and closes the placeholder after the message is visible', async () => {

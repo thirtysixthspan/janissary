@@ -442,7 +442,7 @@ describe('agent command', () => {
     const gate = Promise.withResolvers<AgentResult>();
     execute.mockReturnValue(gate.promise);
     const pending = run('agent in a tab execute task.md');
-    await vi.waitFor(() => expect(execute).toHaveBeenCalled());
+    await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce());
     const monitor = managers.tab.tabs.find((tab) => tab.plugin?.id === 'agent-monitor');
     expect(monitor).toBeDefined();
     expect(monitor?.title).toBe('Agent: task.md');

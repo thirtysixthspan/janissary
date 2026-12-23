@@ -35,7 +35,7 @@ describe('spliceIntoTextarea — fallback path', () => {
     const onInput = vi.fn();
     document.body.addEventListener('input', onInput);
     spliceIntoTextarea(element, '', 'ls');
-    expect(onInput).toHaveBeenCalled();
+    expect(onInput).toHaveBeenCalledOnce();
     document.body.removeEventListener('input', onInput);
   });
 

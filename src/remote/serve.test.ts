@@ -222,7 +222,7 @@ describe('RemoteServer', { timeout: 30_000 }, () => {
     expect(kill).not.toHaveBeenCalled(); expect(exit).not.toHaveBeenCalled();
     expect(existsSync(ready.dir)).toBe(true);
     handlers.get(signal)!();
-    expect(kill).toHaveBeenCalled(); expect(exit).toHaveBeenCalledWith(0);
+    expect(kill).toHaveBeenCalledOnce(); expect(exit).toHaveBeenCalledWith(0);
     expect(existsSync(ready.dir)).toBe(false);
   });
 
@@ -234,7 +234,7 @@ describe('RemoteServer', { timeout: 30_000 }, () => {
     server.receive(`${encodeFrame(SPAWN_FRAME)}\n`);
     const kill = vi.mocked(spawnPty).mock.results.at(-1)!.value.kill;
     server.receive(`${encodeFrame({ type: 'shutdown' })}\n`);
-    expect(kill).toHaveBeenCalled(); expect(exit).toHaveBeenCalledWith(0);
+    expect(kill).toHaveBeenCalledOnce(); expect(exit).toHaveBeenCalledWith(0);
     expect(existsSync(ready.dir)).toBe(false);
   });
 
@@ -1530,7 +1530,7 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
       expect(frames.at(-1).id).toBe('shell');
       socket.write(`${encodeFrame({ type: 'input', id: 'r1', data: 'new input' })}\n`);
       await vi.waitFor(() => expect(received).toHaveBeenCalledWith(expect.stringContaining('input')));
-      socket.destroy(); await vi.waitFor(() => expect(ended).toHaveBeenCalled());
+      socket.destroy(); await vi.waitFor(() => expect(ended).toHaveBeenCalledWith(false));
       output.length = 0;
       const again = relayPeer(repoDir, peer.session, (data) => { output.push(data); }, vi.fn())!;
       try {

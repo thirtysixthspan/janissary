@@ -233,7 +233,7 @@ describe('EditorWatchManager', () => {
     const manager = run();
     manager.watch('notes', file);
     manager.closeTab('notes');
-    expect(closeFns[0]).toHaveBeenCalled();
+    expect(closeFns[0]).toHaveBeenCalledOnce();
   });
 
   it('closeTab cancels a pending check and watcher errors remove the failed state', () => {
@@ -282,14 +282,14 @@ describe('EditorWatchManager', () => {
     manager.watch('notes', file);
     manager.watch('notes', file);
     expect(watchMock).toHaveBeenCalledTimes(2);
-    expect(closeFns[0]).toHaveBeenCalled();
+    expect(closeFns[0]).toHaveBeenCalledOnce();
   });
 
   it('dispose closes every watcher', () => {
     const manager = run();
     manager.watch('notes', file);
     manager.dispose();
-    expect(closeFns[0]).toHaveBeenCalled();
+    expect(closeFns[0]).toHaveBeenCalledOnce();
   });
 
   it('does nothing for an unknown label', () => {
@@ -313,7 +313,7 @@ describe('EditorWatchManager', () => {
     manager.watch('notes', file);
     manager.refresh('notes');
     expect(watchMock).toHaveBeenCalledTimes(2);
-    expect(closeFns[0]).toHaveBeenCalled();
+    expect(closeFns[0]).toHaveBeenCalledOnce();
   });
 
   it('refresh does nothing for an unknown label', () => {

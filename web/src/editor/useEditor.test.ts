@@ -111,7 +111,7 @@ describe('useEditor', () => {
       result.current.apply({ kind: 'move', dir: 'up', extend: false }, 20, resolveVertical);
     });
     expect(resolveVertical).toHaveBeenCalledWith('up');
-    expect(mockMoveCursor).toHaveBeenCalled();
+    expect(mockMoveCursor).toHaveBeenCalledWith(expect.anything(), 'up', false);
     expect(mockMoveToVisualTarget).not.toHaveBeenCalled();
   });
 
@@ -130,7 +130,7 @@ describe('useEditor', () => {
     const { result } = renderHook(() => useEditor(onSave));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'save' }, 20); });
-    expect(onSave).toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledOnce();
   });
 
   it('apply with deleteBackward calls edit', () => {
@@ -205,7 +205,7 @@ describe('useEditor', () => {
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'copy' }, 20); });
-    expect(writeText).toHaveBeenCalled();
+    expect(writeText).toHaveBeenCalledWith('selected');
     vi.unstubAllGlobals();
   });
 

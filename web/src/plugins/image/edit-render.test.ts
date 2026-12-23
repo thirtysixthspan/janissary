@@ -43,14 +43,14 @@ describe('renderOperations', () => {
   });
 
   it.each([
-    ['right', Math.PI / 2],
-    ['left', -Math.PI / 2],
-  ] as const)('rotates %s onto an axis-swapped surface', (direction, radians) => {
+    ['right', Math.PI / 2, [300, 0]],
+    ['left', -Math.PI / 2, [0, 400]],
+  ] as const)('rotates %s onto an axis-swapped surface', (direction, radians, origin) => {
     const canvas = render({ kind: 'rotate', direction });
     expect(canvas.width).toBe(300);
     expect(canvas.height).toBe(400);
     expect(context.rotate).toHaveBeenCalledWith(radians);
-    expect(context.translate).toHaveBeenCalled();
+    expect(context.translate).toHaveBeenCalledWith(...origin);
   });
 
   it.each([

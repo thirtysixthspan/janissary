@@ -300,7 +300,7 @@ describe('ImageEditor unsaved work', () => {
   it('registers a dirty handle with the host and reports the edits through it', async () => {
     const registerDirtyHandle = vi.fn();
     renderEditor(makeCapabilities({ registerDirtyHandle }));
-    await waitFor(() => { expect(registerDirtyHandle).toHaveBeenCalled(); });
+    await waitFor(() => { expect(registerDirtyHandle).toHaveBeenCalledOnce(); });
     const clean = registerDirtyHandle.mock.calls.at(-1)![0];
     expect(clean.isDirty()).toBe(false);
 
@@ -330,7 +330,7 @@ describe('ImageEditor unsaved work', () => {
   it('keeps the host registration when the view unmounts', async () => {
     const registerDirtyHandle = vi.fn();
     const { unmount } = renderEditor(makeCapabilities({ registerDirtyHandle }));
-    await waitFor(() => { expect(registerDirtyHandle).toHaveBeenCalled(); });
+    await waitFor(() => { expect(registerDirtyHandle).toHaveBeenCalledOnce(); });
 
     unmount();
 

@@ -377,7 +377,7 @@ describe('remote file cache', () => {
     openNotificationsTab(managers);
 
     const pending = saveFile(managers, url, 'unsaved draft');
-    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ operation: 'write-file' })));
     listener?.onClose?.();
 
     await expect(pending).rejects.toThrow(ENDED_REASON);

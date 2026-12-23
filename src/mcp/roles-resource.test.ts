@@ -353,7 +353,7 @@ describe('per-role roles resource template', () => {
     expect(lastKnown).not.toHaveBeenCalled();
 
     expect(await rpc(handler, 'resources/list')).toEqual({ resources: TWO_ROLE_RESOURCES });
-    expect(lastKnown).toHaveBeenCalled();
+    expect(lastKnown).toHaveBeenCalledOnce();
   });
 
   it('lists no per-role entries when the reader rejects and nothing is known', async () => {

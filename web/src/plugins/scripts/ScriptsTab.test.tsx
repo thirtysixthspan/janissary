@@ -91,7 +91,7 @@ describe('ScriptsTab new script button', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Split' }));
 
-    expect(onSplit).toHaveBeenCalled();
+    expect(onSplit).toHaveBeenCalledOnce();
     expect(container.querySelector('.plugin-actions')).toContainElement(
       screen.getByRole('button', { name: 'New script' }),
     );

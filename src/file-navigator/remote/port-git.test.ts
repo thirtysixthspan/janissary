@@ -22,7 +22,7 @@ describe('remoteGitMetadata', () => {
     const onResult = vi.fn();
 
     remoteGitMetadata(request, paths, '/ws/src', onResult);
-    await vi.waitFor(() => { expect(onResult).toHaveBeenCalled(); });
+    await vi.waitFor(() => { expect(onResult).toHaveBeenCalledOnce(); });
 
     expect(request).toHaveBeenCalledWith('git', {});
     expect(onResult).toHaveBeenCalledExactlyOnceWith({
@@ -38,7 +38,7 @@ describe('remoteGitMetadata', () => {
     const onResult = vi.fn();
 
     remoteGitMetadata(request, paths, '/ws', onResult);
-    await vi.waitFor(() => { expect(onResult).toHaveBeenCalled(); });
+    await vi.waitFor(() => { expect(onResult).toHaveBeenCalledOnce(); });
 
     expect(onResult).toHaveBeenCalledExactlyOnceWith({ statuses: statuses([['src/a.ts', 'changed']]) });
   });
@@ -51,7 +51,7 @@ describe('remoteGitMetadata', () => {
     const onResult = vi.fn();
 
     remoteGitMetadata(request, paths, '/ws', onResult);
-    await vi.waitFor(() => { expect(onResult).toHaveBeenCalled(); });
+    await vi.waitFor(() => { expect(onResult).toHaveBeenCalledOnce(); });
 
     expect(onResult).toHaveBeenCalledExactlyOnceWith({ statuses: [] });
   });

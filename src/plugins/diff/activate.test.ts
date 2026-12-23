@@ -720,7 +720,7 @@ describe('diff plugin activation', () => {
     const answered = activation.intent(intent(settledTab, 'refresh', {}), capabilities);
     expect(answered).toBeNull();
     await rest();
-    expect(refusing).toHaveBeenCalled();
+    expect(refusing).toHaveBeenCalledWith('diff', expect.any(Function));
     expect(disabled).toBe(true);
   });
 

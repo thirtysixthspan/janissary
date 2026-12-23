@@ -273,7 +273,7 @@ describe('agent command tools — subagent whole-command refusal', () => {
 
     await expect(runGrantedAgentCommand(command, granting, managers, invocation('look')))
       .resolves.toBe(`Agent: command not permitted: ${command}.`);
-    expect(find).toHaveBeenCalled();
+    expect(find).toHaveBeenCalledOnce();
     expect(dispatch).not.toHaveBeenCalled();
   });
 });

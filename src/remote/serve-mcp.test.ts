@@ -2070,7 +2070,7 @@ describe('delegation on the far host', () => {
 
     const status = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
     expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'cancelled' });
-    expect(child?.kill).toHaveBeenCalled();
+    expect(child?.kill).toHaveBeenCalledOnce();
 
     const onExit = vi.mocked(spawnPty).mock.calls[1]?.[3] as { onExit: (id: string, code: number) => void };
     onExit.onExit('run-1', 0);
@@ -2148,8 +2148,8 @@ describe('delegation on the far host', () => {
     callerExit.onExit('r1', 0);
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(ptyAt(CHILD_PTY).kill).toHaveBeenCalled();
-    expect(ptyAt(GRANDCHILD_PTY).kill).toHaveBeenCalled();
+    expect(ptyAt(CHILD_PTY).kill).toHaveBeenCalledOnce();
+    expect(ptyAt(GRANDCHILD_PTY).kill).toHaveBeenCalledOnce();
     const grandchild = await farSideExecutor()('harness', { action: 'status', runId: 'run-2' }, signal(), CHILD);
     expect(JSON.parse(grandchild.text)).toMatchObject({ runId: 'run-2', status: 'cancelled' });
     f.processes.killAll();
@@ -2810,7 +2810,7 @@ describe('delegation on the far host', () => {
     await launchedRole(f);
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(childKill).toHaveBeenCalled();
+    expect(childKill).toHaveBeenCalledOnce();
     expect(childWrite).not.toHaveBeenCalled();
     exitChildAt(CHILD_PTY);
     await vi.advanceTimersByTimeAsync(0);
@@ -3287,7 +3287,7 @@ describe('delegation on the far host', () => {
     expect(JSON.parse(status.text)).toMatchObject({
       runId: 'run-1', status: 'failed', reason: `OpenCode did not apply the requested model "${OPEN_CODE_MODEL}".`,
     });
-    expect(childKill).toHaveBeenCalled();
+    expect(childKill).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(1000);
     expect(childWrite).not.toHaveBeenCalled();
     f.processes.killAll();

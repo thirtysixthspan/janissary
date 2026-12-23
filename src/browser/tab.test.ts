@@ -249,7 +249,7 @@ describe('BrowserManager', () => {
 
     manager.runInteractive('goto https://example.com', 'main', onDone);
     await vi.waitFor(() => {
-      expect(managers.tab.finishRunning).toHaveBeenCalled();
+      expect(managers.tab.finishRunning).toHaveBeenCalledOnce();
     });
 
     expect(managers.tab.startRunning).toHaveBeenCalledWith('main', 'goto https://example.com');
@@ -268,7 +268,7 @@ describe('BrowserManager', () => {
     // which parseBrowserCommand can do for malformed input outside its own try/catch.
     manager.runInteractive('open', 'main', onDone);
     await vi.waitFor(() => {
-      expect(managers.tab.finishRunning).toHaveBeenCalled();
+      expect(managers.tab.finishRunning).toHaveBeenCalledOnce();
     });
 
     expect(managers.tab.finishRunning).toHaveBeenCalledWith('main', 'Browser error: nope', { command: 'open' });

@@ -192,7 +192,7 @@ describe('RemoteSqlRequests', () => {
 
     expect(tracker.acceptChunk(chunk(1, 2, 'second'))).toBe(false);
     await expect(pending).resolves.toEqual({ error: 'Remote SQL artifact transfer failed.' });
-    expect(discard).toHaveBeenCalled();
+    expect(discard).toHaveBeenCalledWith();
     expect(tracker.acceptChunk(chunk(0, 2, 'first,'))).toBe(false);
 
     const next = new RemoteSqlRequests();

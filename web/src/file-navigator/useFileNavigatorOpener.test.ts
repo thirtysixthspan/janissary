@@ -206,7 +206,7 @@ describe('useFileNavigatorOpener onKeyDown', () => {
 
     act(() => { h.result.current.onKeyDown(up); });
     expect(h.result.current.pending?.selected).toBe(0);
-    expect(up.preventDefault).toHaveBeenCalled();
+    expect(up.preventDefault).toHaveBeenCalledOnce();
 
     act(() => { h.result.current.onKeyDown(key('ArrowDown')); });
     act(() => { h.result.current.onKeyDown(key('ArrowDown')); });

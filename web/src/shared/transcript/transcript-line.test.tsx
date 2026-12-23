@@ -55,7 +55,7 @@ describe('renderLine — prompt click', () => {
     const line = makePromptLine({ text: 'agent step', acp: true });
     render(<>{renderLine(line, 0, intentsStub, onToggleCollapse, onPromptClick)}</>);
     await userEvent.click(screen.getByText(/agent step/));
-    expect(onToggleCollapse).toHaveBeenCalled();
+    expect(onToggleCollapse).toHaveBeenCalledOnce();
     expect(onPromptClick).not.toHaveBeenCalled();
   });
 

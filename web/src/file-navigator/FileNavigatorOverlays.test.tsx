@@ -411,7 +411,7 @@ describe('FileNavigatorOverlays', () => {
     fireEvent.keyDown(screen.getByLabelText('Commit message'), { key: 'Escape' });
 
     expect(cancel).toHaveBeenCalledOnce();
-    expect(focusTree).toHaveBeenCalled();
+    expect(focusTree).toHaveBeenCalledOnce();
   });
 
   it('cancels rather than committing nothing when the message is emptied', () => {
@@ -427,7 +427,7 @@ describe('FileNavigatorOverlays', () => {
 
     expect(cancel).toHaveBeenCalledOnce();
     expect(confirm).not.toHaveBeenCalled();
-    expect(focusTree).toHaveBeenCalled();
+    expect(focusTree).toHaveBeenCalledOnce();
   });
 
   it('confirms the composed message and refocuses the tree', () => {
@@ -441,6 +441,6 @@ describe('FileNavigatorOverlays', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     expect(confirm).toHaveBeenCalledWith('wip: half a thought');
-    expect(focusTree).toHaveBeenCalled();
+    expect(focusTree).toHaveBeenCalledOnce();
   });
 });

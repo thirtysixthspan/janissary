@@ -131,7 +131,7 @@ describe('ProfileManager.run', () => {
 
       new ProfileManager(managers).run('profile launch coding', 'janus');
 
-      await vi.waitFor(() => expect(managers.tab.enqueueSystemBatch).toHaveBeenCalled());
+      await vi.waitFor(() => expect(managers.tab.enqueueSystemBatch).toHaveBeenCalledOnce());
       expect(managers.tab.enqueueSystemBatch).toHaveBeenCalledWith('system', ['harness claude', 'files left']);
       expect(managers.openFile.edit).not.toHaveBeenCalled();
       expect(managers.tab.insertTabInGroup).not.toHaveBeenCalled();

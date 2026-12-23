@@ -1831,7 +1831,7 @@ describe('ShellTab', () => {
   it('asks with a payload that survives the wire', async () => {
     const { capabilities } = renderTab();
 
-    await waitFor(() => { expect(capabilities.intent).toHaveBeenCalled(); });
+    await waitFor(() => { expect(capabilities.intent).toHaveBeenCalledWith('terminal-status', { ptyId: PAYLOAD.ptyId }); });
     const call = (capabilities.intent as unknown as { mock: { calls: unknown[][] } }).mock.calls
       .find((entry) => entry[0] === 'terminal-status');
     expect(call).toBeDefined();
@@ -1849,7 +1849,7 @@ describe('ShellTab', () => {
 
     mountShell(PAYLOAD, capabilities);
 
-    await waitFor(() => { expect(capabilities.reportFailure).toHaveBeenCalled(); });
+    await waitFor(() => { expect(capabilities.reportFailure).toHaveBeenCalledWith('shell terminal-status intent failed'); });
   });
 
   it('closes a tab whose shell exited while no browser was attached', async () => {
@@ -1862,7 +1862,7 @@ describe('ShellTab', () => {
   it('ignores a status response for a replaced terminal generation', async () => {
     const { capabilities, closed } = renderTab({ status: { ptyId: 'replacement-pty', running: false } });
 
-    await waitFor(() => { expect(capabilities.intent).toHaveBeenCalled(); });
+    await waitFor(() => { expect(capabilities.intent).toHaveBeenCalledWith('terminal-status', { ptyId: PAYLOAD.ptyId }); });
     expect(closed).toEqual([]);
   });
 

@@ -155,7 +155,7 @@ describe('useAsciicastSource', () => {
     expect(result.current.live).toBe(true);
 
     await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
-    await waitFor(() => expect(askLive).toHaveBeenCalled());
+    await waitFor(() => expect(askLive).toHaveBeenCalledOnce());
     // Silence is not an ending: an agent waiting on the next prompt produces nothing for as long as
     // the user takes to type it, and the recording is still being written throughout.
     expect(result.current.live).toBe(true);
@@ -220,7 +220,7 @@ describe('useAsciicastSource', () => {
     await waitFor(() => expect(result.current.header).toBeDefined());
 
     await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
-    await waitFor(() => expect(askLive).toHaveBeenCalled());
+    await waitFor(() => expect(askLive).toHaveBeenCalledOnce());
     // A question that could not be delivered is not an answer, and a session in progress must not be
     // reported finished because of a transport failure.
     expect(result.current.live).toBe(true);

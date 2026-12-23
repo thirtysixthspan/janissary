@@ -198,8 +198,8 @@ describe('useWindowKeys', () => {
     const event = new KeyboardEvent('keydown', { key: 'p', metaKey: true, bubbles: true, cancelable: true });
     const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
     globalThis.dispatchEvent(event);
-    expect(openQuickOpen).toHaveBeenCalled();
-    expect(preventDefaultSpy).toHaveBeenCalled();
+    expect(openQuickOpen).toHaveBeenCalledOnce();
+    expect(preventDefaultSpy).toHaveBeenCalledOnce();
   });
 
   // Cmd+T is a table entry now. It was dispatched by a trailing branch in `handleChordKeys` while the
@@ -212,7 +212,7 @@ describe('useWindowKeys', () => {
     const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
     globalThis.dispatchEvent(event);
     expect(runCommand).toHaveBeenCalledWith('shell');
-    expect(preventDefaultSpy).toHaveBeenCalled();
+    expect(preventDefaultSpy).toHaveBeenCalledOnce();
   });
 
   it('Ctrl+P does not open quick open', () => {
@@ -233,14 +233,14 @@ describe('useWindowKeys', () => {
     const openPicker = vi.fn();
     render(React.createElement(TestComponent, { callbacks: { openPicker } }));
     dispatchKey('r', { ctrlKey: true });
-    expect(openPicker).toHaveBeenCalled();
+    expect(openPicker).toHaveBeenCalledOnce();
   });
 
   it('Ctrl+G opens the tab navigator', () => {
     const openTabNav = vi.fn();
     render(React.createElement(TestComponent, { callbacks: { openTabNav } }));
     dispatchKey('g', { ctrlKey: true });
-    expect(openTabNav).toHaveBeenCalled();
+    expect(openTabNav).toHaveBeenCalledOnce();
   });
 
   // A plugin's chord is resolved through the shared seam and consulted after every core chord. It has
@@ -318,7 +318,7 @@ describe('useWindowKeys', () => {
 
     // A contributed overlay ranks below the eight, but it is the only one on screen, so it takes the
     // key — including a chord that would otherwise open a picker underneath it.
-    expect(onKey).toHaveBeenCalled();
+    expect(onKey).toHaveBeenCalledOnce();
     expect(openPicker).not.toHaveBeenCalled();
   });
 
@@ -326,21 +326,21 @@ describe('useWindowKeys', () => {
     const openQueue = vi.fn();
     render(React.createElement(TestComponent, { callbacks: { openQueue } }));
     dispatchKey('e', { ctrlKey: true });
-    expect(openQueue).toHaveBeenCalled();
+    expect(openQueue).toHaveBeenCalledOnce();
   });
 
   it('Ctrl+A opens the task picker', () => {
     const openTaskPicker = vi.fn();
     render(React.createElement(TestComponent, { callbacks: { openTaskPicker } }));
     dispatchKey('a', { ctrlKey: true });
-    expect(openTaskPicker).toHaveBeenCalled();
+    expect(openTaskPicker).toHaveBeenCalledOnce();
   });
 
   it('routes Arrow keys to the task picker when open', () => {
     const setTaskPickerIndex = vi.fn();
     render(React.createElement(TestComponent, { taskPickerOpen: true, callbacks: { setTaskPickerIndex } }));
     dispatchKey('ArrowDown');
-    expect(setTaskPickerIndex).toHaveBeenCalled();
+    expect(setTaskPickerIndex).toHaveBeenCalledOnce();
   });
 
   it('prevents ordinary keys from reaching the command line while the task picker is open', () => {
@@ -405,7 +405,7 @@ describe('useWindowKeys', () => {
     const setQueueIndex = vi.fn();
     render(React.createElement(TestComponent, { queueOpen: true, callbacks: { setQueueIndex } }));
     dispatchKey('ArrowDown');
-    expect(setQueueIndex).toHaveBeenCalled();
+    expect(setQueueIndex).toHaveBeenCalledOnce();
   });
 
   it('routes keys to the tab navigator when open, instead of falling through to tab shortcuts', () => {
@@ -429,7 +429,7 @@ describe('useWindowKeys', () => {
     }
     render(React.createElement(C));
     dispatchKey('ArrowDown');
-    expect(setNavIndex).toHaveBeenCalled();
+    expect(setNavIndex).toHaveBeenCalledOnce();
     expect(sendMock).not.toHaveBeenCalled();
   });
 

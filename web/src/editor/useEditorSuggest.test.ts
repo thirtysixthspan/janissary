@@ -356,7 +356,7 @@ describe('useEditorSuggest', () => {
 
     act(() => { result.current.openQueryLine(0); });
     act(() => { result.current.applyQueryAction({ kind: 'save' }, 20); });
-    expect(onSave).toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledOnce();
 
     act(() => { result.current.applyQueryAction({ kind: 'insert', text: 'x' }, 20); });
     expect(result.current.queryLine?.state.lines).toEqual(['>x']);

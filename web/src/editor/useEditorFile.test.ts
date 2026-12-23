@@ -156,7 +156,7 @@ describe('useEditorFile — save', () => {
     const client = makeClient();
     const api = makeApi();
     const { result } = renderHook(() => useEditorFile(client, makeView(), api));
-    await waitFor(() => expect(api.load).toHaveBeenCalled());
+    await waitFor(() => expect(api.load).toHaveBeenCalledOnce());
 
     api.stateRef.current = fromText('line one\nedited');
     await act(async () => { await result.current.save(); });
@@ -170,7 +170,7 @@ describe('useEditorFile — save', () => {
     const client = makeClient();
     const api = makeApi();
     const { result } = renderHook(() => useEditorFile(client, makeView(), api));
-    await waitFor(() => expect(api.load).toHaveBeenCalled());
+    await waitFor(() => expect(api.load).toHaveBeenCalledOnce());
     vi.useFakeTimers();
     try {
       api.stateRef.current = fromText('first');
@@ -191,7 +191,7 @@ describe('useEditorFile — save', () => {
     const client = makeClient();
     const api = makeApi();
     const { result } = renderHook(() => useEditorFile(client, makeView(), api));
-    await waitFor(() => expect(api.load).toHaveBeenCalled());
+    await waitFor(() => expect(api.load).toHaveBeenCalledOnce());
 
     api.stateRef.current = fromText('first save');
     await act(async () => { await result.current.save(); });
@@ -209,7 +209,7 @@ describe('useEditorFile — save', () => {
     const client = makeClient({ saveFile });
     const api = makeApi();
     const { result } = renderHook(() => useEditorFile(client, makeView(), api));
-    await waitFor(() => expect(api.load).toHaveBeenCalled());
+    await waitFor(() => expect(api.load).toHaveBeenCalledOnce());
     act(() => { api.setState(fromText('line one\nedited')); });
 
     await act(async () => { await expect(result.current.save()).rejects.toThrow(); });
@@ -233,7 +233,7 @@ describe('useEditorFile — save', () => {
     const client = makeClient({ saveFile: vi.fn().mockResolvedValue('permission denied') });
     const api = makeApi();
     const { result } = renderHook(() => useEditorFile(client, makeView(), api));
-    await waitFor(() => expect(api.load).toHaveBeenCalled());
+    await waitFor(() => expect(api.load).toHaveBeenCalledOnce());
 
     await act(async () => {
       await expect(result.current.save()).rejects.toThrow('permission denied');
@@ -262,7 +262,7 @@ describe('useEditorFile — save', () => {
       ({ mtimeMs }: { mtimeMs: number }) => useEditorFile(client, makeView({ mtimeMs }), api),
       { initialProps: { mtimeMs: 1000 } },
     );
-    await waitFor(() => expect(api.load).toHaveBeenCalled());
+    await waitFor(() => expect(api.load).toHaveBeenCalledOnce());
 
     act(() => { api.setState(fromText('line one\nedited')); });
     rerender({ mtimeMs: 2000 });
@@ -300,7 +300,7 @@ describe('useEditorFile overlapping saves', () => {
       ({ mtimeMs }: { mtimeMs: number }) => useEditorFile(client, makeView({ mtimeMs }), api),
       { initialProps: { mtimeMs: 1000 } },
     );
-    await waitFor(() => expect(api.load).toHaveBeenCalled());
+    await waitFor(() => expect(api.load).toHaveBeenCalledOnce());
     return { ...hook, client, api, pending, saveFile };
   }
 
@@ -366,7 +366,7 @@ describe('useEditorFile overlapping saves', () => {
     }));
     const client = makeClient({ saveFile });
     const { result } = renderHook(() => useEditorFile(client, makeView(), api));
-    await waitFor(() => expect(api.load).toHaveBeenCalled());
+    await waitFor(() => expect(api.load).toHaveBeenCalledOnce());
     vi.useFakeTimers();
 
     api.stateRef.current = fromText('first');

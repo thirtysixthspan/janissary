@@ -122,7 +122,7 @@ describe('useColumnFit', () => {
     expect(frame.style.getPropertyValue(CELL_CAP)).toBe('');
 
     unmount();
-    expect(watchers[0]?.disconnect).toHaveBeenCalled();
+    expect(watchers[0]?.disconnect).toHaveBeenCalledOnce();
   });
 
   // A new page can hold longer values than the last, so the fit is not the one it arrived with.

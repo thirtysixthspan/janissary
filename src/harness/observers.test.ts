@@ -118,7 +118,7 @@ describe('harnessRuntime', () => {
       channel: {} as unknown as RemoteChannel,
     });
     expect(() => runtime.dispose()).not.toThrow();
-    expect(recorderMock.instances[0]?.dispose).toHaveBeenCalled();
+    expect(recorderMock.instances[0]?.dispose).toHaveBeenCalledOnce();
   });
 
   it('passes logEnabled false to the transcript tailer', () => {

@@ -26,24 +26,24 @@ describe('useAnswerButtons', () => {
 
     const e1 = makeEvent('Tab', buttons[0]);
     result.current.onKeyDown(e1);
-    expect(e1.preventDefault).toHaveBeenCalled();
-    expect(buttons[1].focus).toHaveBeenCalled();
+    expect(e1.preventDefault).toHaveBeenCalledOnce();
+    expect(buttons[1].focus).toHaveBeenCalledOnce();
 
     result.current.onKeyDown(makeEvent('ArrowRight', buttons[1]));
-    expect(buttons[2].focus).toHaveBeenCalled();
+    expect(buttons[2].focus).toHaveBeenCalledOnce();
 
     result.current.onKeyDown(makeEvent('ArrowRight', buttons[2]));
-    expect(buttons[0].focus).toHaveBeenCalled();
+    expect(buttons[0].focus).toHaveBeenCalledOnce();
   });
 
   it('Shift+Tab and ArrowLeft move focus to the button before the focused one, wrapping from the first to the last', () => {
     const { result, buttons } = makeRow(3);
 
     result.current.onKeyDown(makeEvent('ArrowLeft', buttons[0]));
-    expect(buttons[2].focus).toHaveBeenCalled();
+    expect(buttons[2].focus).toHaveBeenCalledOnce();
 
     result.current.onKeyDown(makeEvent('Tab', buttons[2], true));
-    expect(buttons[1].focus).toHaveBeenCalled();
+    expect(buttons[1].focus).toHaveBeenCalledOnce();
   });
 
   it('steps from whichever button the key landed on, however focus got there', () => {
@@ -62,10 +62,10 @@ describe('useAnswerButtons', () => {
     const outside = document.createElement('div');
 
     result.current.onKeyDown(makeEvent('Tab', outside));
-    expect(buttons[0].focus).toHaveBeenCalled();
+    expect(buttons[0].focus).toHaveBeenCalledOnce();
 
     result.current.onKeyDown(makeEvent('ArrowLeft', outside));
-    expect(buttons[2].focus).toHaveBeenCalled();
+    expect(buttons[2].focus).toHaveBeenCalledOnce();
   });
 
   it('Shift+Tab from a preceding field moves focus to the last button', () => {
@@ -73,11 +73,11 @@ describe('useAnswerButtons', () => {
 
     const e = makeEvent('Tab', null, true);
     result.current.onFieldKeyDown(e);
-    expect(e.preventDefault).toHaveBeenCalled();
-    expect(buttons[1].focus).toHaveBeenCalled();
+    expect(e.preventDefault).toHaveBeenCalledOnce();
+    expect(buttons[1].focus).toHaveBeenCalledOnce();
 
     result.current.onKeyDown(makeEvent('Tab', buttons[1], true));
-    expect(buttons[0].focus).toHaveBeenCalled();
+    expect(buttons[0].focus).toHaveBeenCalledOnce();
   });
 
   it('leaves every other key in a preceding field alone', () => {

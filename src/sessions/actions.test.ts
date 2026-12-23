@@ -47,7 +47,7 @@ describe('runSessionAction terminate', () => {
     const apply = vi.fn();
     runSessionAction(managers(), { recordFor: () => record() }, { kind: 'terminate', session: SESSION }, apply);
 
-    await vi.waitFor(() => expect(apply).toHaveBeenCalled());
+    await vi.waitFor(() => expect(apply).toHaveBeenCalledOnce());
 
     expect(apply).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       ran: true, drop: SESSION, clearFailure: SESSION, terminatingDone: SESSION,
@@ -60,7 +60,7 @@ describe('runSessionAction terminate', () => {
     const apply = vi.fn();
     runSessionAction(managers(), { recordFor: () => record() }, { kind: 'terminate', session: SESSION }, apply);
 
-    await vi.waitFor(() => expect(apply).toHaveBeenCalled());
+    await vi.waitFor(() => expect(apply).toHaveBeenCalledOnce());
 
     expect(apply).toHaveBeenCalledExactlyOnceWith({
       ran: true, terminatingDone: SESSION, failure: { session: SESSION, reason: 'devbox: timed out' },
@@ -75,7 +75,7 @@ describe('runSessionAction terminate', () => {
     const apply = vi.fn();
     runSessionAction(managers(), { recordFor: () => record() }, { kind: 'terminate', session: SESSION }, apply);
 
-    await vi.waitFor(() => expect(apply).toHaveBeenCalled());
+    await vi.waitFor(() => expect(apply).toHaveBeenCalledOnce());
 
     expect(apply).toHaveBeenCalledExactlyOnceWith({
       ran: true, terminatingDone: SESSION, failure: { session: SESSION, reason: 'spawn ENOENT' },

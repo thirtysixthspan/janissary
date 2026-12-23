@@ -44,7 +44,7 @@ describe('harness-recording-file', () => {
     mockFs.mkdirSync.mockImplementation(() => {});
     initHarnessRecordingDirectory('/test/project');
     ensureRecordingDirectory();
-    expect(mockFs.mkdirSync).toHaveBeenCalled();
+    expect(mockFs.mkdirSync).toHaveBeenCalledOnce();
     const call = mockFs.mkdirSync.mock.calls[0];
     expect(call[0]).toContain('.janissary');
     expect(call[0]).toContain('recordings');

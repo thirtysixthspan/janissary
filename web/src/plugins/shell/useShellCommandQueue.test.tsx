@@ -37,7 +37,7 @@ describe('useShellCommandQueue', () => {
     const { result, unmount } = renderHook(() => useShellCommandQueue(value, run, true, vi.fn(), ['pending'], true));
 
     await act(async () => { result.current.queue.setBusy(false); });
-    await waitFor(() => { expect(run).toHaveBeenCalled(); });
+    await waitFor(() => { expect(run).toHaveBeenCalledWith('pending', false, 'opaque-2'); });
     unmount();
 
     await waitFor(() => {
@@ -54,7 +54,7 @@ describe('useShellCommandQueue', () => {
     );
 
     await act(async () => { result.current.queue.setBusy(false); });
-    await waitFor(() => { expect(run).toHaveBeenCalled(); });
+    await waitFor(() => { expect(run).toHaveBeenCalledWith('old-generation', false, 'old-receipt'); });
     rerender({ generation: 'pty-new' });
 
     await waitFor(() => {

@@ -174,7 +174,7 @@ describe('TabOpeningState.openPluginTab', () => {
 
     tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', () => ({ title: 'shell', payload: {} }), true);
 
-    expect(view).toHaveBeenCalled();
+    expect(view).toHaveBeenCalledOnce();
     expect(tm.tabs[tm.activeTab].label).toBe(free);
   });
 });

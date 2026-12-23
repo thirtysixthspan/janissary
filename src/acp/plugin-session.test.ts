@@ -475,7 +475,7 @@ describe('core ACP for plugin tabs', () => {
       replyId: 'delivered-1', echo,
     });
     const tab = managers.tab.byLabel('consumer')!;
-    await vi.waitFor(() => { expect(session.prompt).toHaveBeenCalled(); });
+    await vi.waitFor(() => { expect(session.prompt).toHaveBeenCalledOnce(); });
 
     expect(tab.runtime?.acpRoles?.ask?.prompt?.echo).toBe(echo);
     await vi.waitFor(() => {
@@ -929,7 +929,7 @@ describe('core ACP for plugin tabs', () => {
     handlers().onChunk(block('subagent {"role":"research","task":"task.md"}'));
     handlers().onEnd('end_turn');
 
-    await vi.waitFor(() => { expect(dispatch).toHaveBeenCalled(); });
+    await vi.waitFor(() => { expect(dispatch).toHaveBeenCalledOnce(); });
     const [label, command, invocation] = dispatch.mock.calls[0]!;
     expect(label).toBe('consumer');
     expect(command).toBe('subagent {"role":"research","task":"task.md"}');
@@ -983,7 +983,7 @@ describe('core ACP role session serves monitors', () => {
       type: 'entry:appended', tabLabel: 'consumer', tab,
       entry: { input: 'cat .env', output: 'SECRET=1' },
     });
-    await vi.waitFor(() => { expect(session.prompt).toHaveBeenCalled(); });
+    await vi.waitFor(() => { expect(session.prompt).toHaveBeenCalledOnce(); });
     const prompt = session.prompt.mock.calls[0][0] as string;
     expect(prompt).toContain('You are a security monitor.');
     expect(prompt).toContain('[SUGGESTION]: <one short sentence>');
@@ -1003,7 +1003,7 @@ describe('core ACP role session serves monitors', () => {
     expect(managers.monitor.start('consumer', 'security', [])).toBeNull();
     expect(managers.monitor.ask('consumer', 'security', 'what did you see?')).toBeNull();
 
-    await vi.waitFor(() => { expect(session.prompt).toHaveBeenCalled(); });
+    await vi.waitFor(() => { expect(session.prompt).toHaveBeenCalledOnce(); });
     const prompt = session.prompt.mock.calls[0][0] as string;
     expect(prompt).toContain('You are a security monitor.');
     expect(prompt).toContain('what did you see?');

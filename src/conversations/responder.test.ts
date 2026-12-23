@@ -165,6 +165,6 @@ describe('ConversationResponder', () => {
     vi.advanceTimersByTime(500);
     expect(changed).not.toHaveBeenCalled();
     expect([...responder.ids()]).toEqual([]);
-    expect(sessions.dispose).toHaveBeenCalled();
+    expect(sessions.dispose).toHaveBeenCalledOnce();
   });
 });

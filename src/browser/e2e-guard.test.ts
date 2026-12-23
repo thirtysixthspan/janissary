@@ -37,7 +37,7 @@ function session(options: Partial<E2EGuardOptions> = {}) {
 // answers — so a case that wants the browser has to wait for that before it can push a frame back.
 function browser(upstream: FakeSocket, dial: ReturnType<typeof vi.fn>) {
   return async () => {
-    await vi.waitFor(() => expect(dial).toHaveBeenCalled());
+    await vi.waitFor(() => expect(dial).toHaveBeenCalledWith(UPSTREAM_URL));
     return upstream;
   };
 }

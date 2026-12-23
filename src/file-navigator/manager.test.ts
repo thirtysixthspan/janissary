@@ -436,7 +436,7 @@ describe('FileNavigatorManager', () => {
     manager.toggle(label, 'src');
     const tabAfterCollapse = tabs.find((t) => t.label === label)!;
     expect(tabAfterCollapse.files!.rows.some((r) => r.path === 'src/index.ts')).toBe(false);
-    expect(closeFns[1]).toHaveBeenCalled();
+    expect(closeFns[1]).toHaveBeenCalledOnce();
   });
 
   it('ignores toggle paths that escape the navigator root', () => {
@@ -457,8 +457,8 @@ describe('FileNavigatorManager', () => {
     manager.toggle(label, 'b');
     expect(watchMock).toHaveBeenCalledTimes(3);
     manager.collapseAll(label);
-    expect(closeFns[1]).toHaveBeenCalled();
-    expect(closeFns[2]).toHaveBeenCalled();
+    expect(closeFns[1]).toHaveBeenCalledOnce();
+    expect(closeFns[2]).toHaveBeenCalledOnce();
     expect(closeFns[0]).not.toHaveBeenCalled();
     const tab = tabs.find((t) => t.label === label)!;
     expect(tab.files!.rows.map((r) => r.path)).toEqual(['..', 'a', 'b']);
@@ -539,7 +539,7 @@ describe('FileNavigatorManager', () => {
       const onEvent = watchMock.mock.calls[0][1] as () => void;
       onEvent();
       vi.advanceTimersByTime(150);
-      expect(closeFns[1]).toHaveBeenCalled();
+      expect(closeFns[1]).toHaveBeenCalledOnce();
       const tab = tabs.find((t) => t.label === label)!;
       expect(tab.files!.rows.some((r) => r.path === 'gone')).toBe(false);
     } finally {
@@ -562,7 +562,7 @@ describe('FileNavigatorManager', () => {
     expect(tab.files!.root).toBe(root);
     expect(tab.files!.rows.some((r) => r.path === 'sub')).toBe(true);
     expect(watchMock).toHaveBeenCalledTimes(2);
-    expect(closeFns[0]).toHaveBeenCalled();
+    expect(closeFns[0]).toHaveBeenCalledOnce();
     expect(setCwdCalls).toContainEqual([label, root]);
   });
 
@@ -595,8 +595,8 @@ describe('FileNavigatorManager', () => {
 
     manager.reroot(label);
 
-    expect(closeFns[0]).toHaveBeenCalled();
-    expect(closeFns[1]).toHaveBeenCalled();
+    expect(closeFns[0]).toHaveBeenCalledOnce();
+    expect(closeFns[1]).toHaveBeenCalledOnce();
     expect(watchMock).toHaveBeenCalledTimes(3);
   });
 
@@ -631,7 +631,7 @@ describe('FileNavigatorManager', () => {
     const tab = tabs.find((t) => t.label === label)!;
     expect(tab.files!.root).toBe(path.join(root, 'sub', 'inner'));
     expect(watchMock).toHaveBeenCalledTimes(2);
-    expect(closeFns[0]).toHaveBeenCalled();
+    expect(closeFns[0]).toHaveBeenCalledOnce();
   });
 
   it('ignores reroot paths that escape the navigator root', () => {
@@ -1294,8 +1294,8 @@ describe('FileNavigatorManager', () => {
     const label = tabs.find((t) => t.label.startsWith('navigator'))!.label;
     manager.toggle(label, 'src');
     manager.closeTab(label);
-    expect(closeFns[0]).toHaveBeenCalled();
-    expect(closeFns[1]).toHaveBeenCalled();
+    expect(closeFns[0]).toHaveBeenCalledOnce();
+    expect(closeFns[1]).toHaveBeenCalledOnce();
   });
 
   it('a tree reopened under a closed tree\'s label starts with no watchers or undo entries of its own', () => {
@@ -1309,8 +1309,8 @@ describe('FileNavigatorManager', () => {
     expect(tabs.find((t) => t.label === label)!.runtime!.filesState!.undoStack).toHaveLength(1);
 
     manager.closeTab(label);
-    expect(closeFns[0]).toHaveBeenCalled();
-    expect(closeFns[1]).toHaveBeenCalled();
+    expect(closeFns[0]).toHaveBeenCalledOnce();
+    expect(closeFns[1]).toHaveBeenCalledOnce();
     expect(tabs.find((t) => t.label === label)!.runtime?.filesState).toBeUndefined();
 
     // The tab record goes away with the close, as the tab manager removes it, and the next tree
@@ -1390,8 +1390,8 @@ describe('FileNavigatorManager', () => {
     expect(after.expanded.size).toBe(0);
     expect(after.undoStack).toHaveLength(0);
     expect(after.redoStack).toHaveLength(0);
-    expect(closeFns[0]).toHaveBeenCalled();
-    expect(closeFns[1]).toHaveBeenCalled();
+    expect(closeFns[0]).toHaveBeenCalledOnce();
+    expect(closeFns[1]).toHaveBeenCalledOnce();
   });
 
   it('openOrRetarget opening a fresh tree also refreshes its branch and github url', async () => {

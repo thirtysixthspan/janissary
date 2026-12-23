@@ -504,7 +504,7 @@ describe('createRemoteAcpSession — running', () => {
     s.session.run('go', snapshot, runCaller, events);
 
     s.listener().onToolRequest({ type: 'acp-tool-request', id: 'racp1', request: 4, command: 'npm test' });
-    await vi.waitFor(() => expect(events.ranCommand).toHaveBeenCalled());
+    await vi.waitFor(() => expect(events.ranCommand).toHaveBeenCalledOnce());
 
     expect(events.startCommand).toHaveBeenCalledWith('npm test', false);
     expect(runCaller).toHaveBeenCalledWith('npm test');

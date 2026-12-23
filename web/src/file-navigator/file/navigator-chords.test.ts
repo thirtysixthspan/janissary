@@ -25,9 +25,9 @@ describe('handleTreeChord', () => {
   it('dispatches undo, and redo when Shift is held', () => {
     const handlers = makeHandlers();
     expect(handleTreeChord('z', false, rows, null, handlers)).toBe(true);
-    expect(handlers.sendUndo).toHaveBeenCalled();
+    expect(handlers.sendUndo).toHaveBeenCalledOnce();
     handleTreeChord('Z', true, rows, null, handlers);
-    expect(handlers.sendRedo).toHaveBeenCalled();
+    expect(handlers.sendRedo).toHaveBeenCalledOnce();
   });
 
   it('dispatches new file, copy, cut, and paste', () => {
@@ -35,10 +35,10 @@ describe('handleTreeChord', () => {
     for (const key of ['n', 'c', 'x', 'v']) {
       expect(handleTreeChord(key, false, rows, null, handlers)).toBe(true);
     }
-    expect(handlers.createNewFile).toHaveBeenCalled();
-    expect(handlers.copySelection).toHaveBeenCalled();
-    expect(handlers.cutSelection).toHaveBeenCalled();
-    expect(handlers.paste).toHaveBeenCalled();
+    expect(handlers.createNewFile).toHaveBeenCalledOnce();
+    expect(handlers.copySelection).toHaveBeenCalledOnce();
+    expect(handlers.cutSelection).toHaveBeenCalledOnce();
+    expect(handlers.paste).toHaveBeenCalledOnce();
   });
 
   it('renames the selected row, but never the ".." row', () => {
@@ -54,7 +54,7 @@ describe('handleTreeChord', () => {
   it('claims Cmd/Ctrl+A for the sibling selection', () => {
     const handlers = makeHandlers();
     expect(handleTreeChord('a', false, rows, 'src/index.ts', handlers)).toBe(true);
-    expect(handlers.selectSiblings).toHaveBeenCalled();
+    expect(handlers.selectSiblings).toHaveBeenCalledOnce();
   });
 
   it('leaves every other chord to the window', () => {

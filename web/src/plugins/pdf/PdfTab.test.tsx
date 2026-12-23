@@ -884,7 +884,7 @@ describe('PdfTab failure', () => {
     const client = capabilities();
     await mount(document_, client);
     await act(async () => { onScreen({ 0: 1 }); });
-    expect(document_.renderPage).toHaveBeenCalled();
+    expect(document_.renderPage).toHaveBeenCalledOnce();
     expect(screen.queryByText('Failed to load paper.pdf')).not.toBeInTheDocument();
     expect(client.intent).not.toHaveBeenCalled();
   });
@@ -896,7 +896,7 @@ describe('PdfTab failure', () => {
     await mount(document_, client);
     await userEvent.click(screen.getByLabelText('Show pages'));
     await act(async () => { onScreen({ 0: 1 }, '.pdf-thumbnails'); });
-    expect(document_.renderPage).toHaveBeenCalled();
+    expect(document_.renderPage).toHaveBeenCalledWith(0, expect.any(HTMLCanvasElement), expect.any(Number), null);
     expect(screen.queryByText('Failed to load paper.pdf')).not.toBeInTheDocument();
     expect(client.intent).not.toHaveBeenCalled();
   });
@@ -913,7 +913,7 @@ describe('PdfTab failure', () => {
     // notification can land before there is anything listening for it.
     await waitFor(() => {
       onScreen({ 0: 1 });
-      expect(document_.renderPage).toHaveBeenCalled();
+      expect(document_.renderPage).toHaveBeenCalledWith(0, expect.any(HTMLCanvasElement), 1, expect.any(HTMLDivElement));
     });
     if (change === 'close') view.unmount();
     else await userEvent.click(screen.getByLabelText('Zoom in'));
