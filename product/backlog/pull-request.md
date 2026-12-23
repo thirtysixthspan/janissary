@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The test-quality task puts file and branch names from the pull request into shell commands without saying to quote them, so a crafted name can run a command during a review that promises to run nothing from the branch.
-
-Severity: 3/10, Risk: 5/10
-
-In aggregate scope, Step 3 of `ai/tasks/analysis/test-quality.md` gives two commands that end in a bare `<path>`: `git grep -noE '<pattern>' HEAD -- <path>` and `git diff -U0 origin/master...HEAD -- <path> | grep -oE '^@@ [^@]+ @@'`. The agent fills in the path from the `--name-status` output of the pull request's own diff. Step 8 does the same with `pr-push-branch origin <branch>`, "with the literal branch name". Git allows shell syntax in both kinds of name and doesn't escape it: a scratch repository with a file named `a$(echo HIT).test.ts` prints that name as it is under `--name-status`, and `git check-ref-format --branch` accepts `x$(echo${IFS}HIT)`. Pasted unquoted, or in double quotes, such a name is expanded by the shell before `git` sees it. The task treats the pull request as untrusted, and Forbidden 7 bars installs "so nothing on the branch executes". `ai/tasks/feature/review-pull-request.md`, which this task follows for its shared steps, tells the agent to single-quote every SHA it places in a command, but neither task says anything about paths or branch names. The bare `<path>` in that older task predates this pull request, whose plan forbids editing it. No automated test covers files under `ai/`, so only reading would catch this.
-
-Someone who opens a pull request with a crafted test file name could run a command in the reviewing agent's shell, which has push access to the branch and the agent's GitHub login. It depends on the agent copying the name without quoting it, but the task's own examples show it that way.
-
-
 * The description's "Screenshots" section says which command the task picker inserts, but names no code or test that proves it.
 
 Severity: 1/10, Risk: 1/10
