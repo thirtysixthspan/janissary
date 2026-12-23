@@ -23,20 +23,20 @@ function transcriptFiles(): string[] {
   return readdirSync(transcriptsDir).filter((f) => f.endsWith('.txt'));
 }
 
-async function waitForSentinel(sentinel = 'END'): Promise<string[]> {
-  for (let i = 0; i < 400; i++) {
-    const files = transcriptFiles();
-    if (files.length === 1) {
-      const content = readFileSync(path.join(transcriptsDir, files[0]), 'utf8');
-      if (content.endsWith(`${sentinel}\n`)) return content.slice(0, -1).split('\n');
-    }
-    await new Promise((r) => setTimeout(r, 5));
-  }
-  throw new Error('transcript did not receive its sentinel');
+function onlyTranscript(): string {
+  const files = transcriptFiles();
+  expect(files).toHaveLength(1);
+  return readFileSync(path.join(transcriptsDir, files[0]), 'utf8');
 }
 
-async function waitFor(condition: () => boolean): Promise<void> {
-  for (let i = 0; i < 400 && !condition(); i++) await new Promise((r) => setTimeout(r, 5));
+const POLL = { timeout: 2000, interval: 5 };
+
+function waitForSentinel(sentinel = 'END'): Promise<string[]> {
+  return vi.waitFor(() => {
+    const content = onlyTranscript();
+    if (!content.endsWith(`${sentinel}\n`)) throw new Error('transcript did not receive its sentinel');
+    return content.slice(0, -1).split('\n');
+  }, POLL);
 }
 
 function start(cols = 80, rows = 24, onFailure = vi.fn(), onOpened = vi.fn()): ShellTranscriptWriter {
@@ -135,8 +135,7 @@ describe('ShellTranscriptWriter', () => {
     const onOpened = vi.fn();
     start(80, 24, vi.fn(), onOpened);
     emit({ type: 'resize', id: 'pty-1', cols: 100, rows: 40 });
-    writer?.dispose();
-    await new Promise((r) => setTimeout(r, 25));
+    await writer?.dispose();
     expect(transcriptFiles()).toEqual([]);
     expect(onOpened).not.toHaveBeenCalled();
   });
@@ -150,7 +149,7 @@ describe('ShellTranscriptWriter', () => {
     expect(path.dirname(opened)).toBe(transcriptsDir);
     expect(opened.endsWith('.txt')).toBe(true);
     // The append stream opens its file descriptor asynchronously.
-    await waitFor(() => existsSync(opened));
+    await vi.waitFor(() => expect(existsSync(opened)).toBe(true), POLL);
     expect(existsSync(opened)).toBe(true);
   });
 
@@ -179,7 +178,7 @@ describe('ShellTranscriptWriter', () => {
       data('second\r\n');
       emit({ type: 'exit', id: 'pty-1', exitCode: 0 });
     }).not.toThrow();
-    await new Promise((r) => setTimeout(r, 25));
+    await writer?.dispose();
 
     expect(onFailure).toHaveBeenCalledTimes(1);
     expect(onOpened).not.toHaveBeenCalled();
@@ -190,10 +189,8 @@ describe('ShellTranscriptWriter', () => {
     start();
     data('a\r\nEND');
     emit({ type: 'exit', id: 'pty-1', exitCode: 0 });
-    writer?.dispose();
-    expect(await waitForSentinel()).toEqual(['a', 'END']);
-    await new Promise((r) => setTimeout(r, 25));
-    expect(await waitForSentinel()).toEqual(['a', 'END']);
+    await writer?.dispose();
+    expect(onlyTranscript()).toBe('a\nEND\n');
   });
 
   it('stops at the unparsed-output cap with one failure and only the rows accepted before it', async () => {
@@ -209,10 +206,8 @@ describe('ShellTranscriptWriter', () => {
     }).not.toThrow();
     expect(onFailure).toHaveBeenCalledTimes(1);
     expect(() => writer?.dispose()).not.toThrow();
-    await waitFor(() => transcriptFiles().length === 1
-      && readFileSync(path.join(transcriptsDir, transcriptFiles()[0]), 'utf8') === 'a\nb\nc\n');
-    await new Promise((r) => setTimeout(r, 25));
-    expect(readFileSync(path.join(transcriptsDir, transcriptFiles()[0]), 'utf8')).toBe('a\nb\nc\n');
+    await writer.dispose();
+    expect(onlyTranscript()).toBe('a\nb\nc\n');
     expect(onFailure).toHaveBeenCalledTimes(1);
   });
 
@@ -220,8 +215,7 @@ describe('ShellTranscriptWriter', () => {
     const onFailure = vi.fn();
     writer = new ShellTranscriptWriter('pty-1', 'shell', 80, 24, onFailure, vi.fn(), 20);
     data('0123456789\r\n');
-    await waitFor(() => transcriptFiles().length === 1
-      && readFileSync(path.join(transcriptsDir, transcriptFiles()[0]), 'utf8') === '0123456789\n');
+    await vi.waitFor(() => expect(onlyTranscript()).toBe('0123456789\n'), POLL);
     data('abcdefghij\r\n');
     data('END');
     emit({ type: 'exit', id: 'pty-1', exitCode: 0 });
@@ -233,8 +227,7 @@ describe('ShellTranscriptWriter', () => {
     const onFailure = vi.fn();
     start(80, 24, onFailure);
     data('a\r\n');
-    await waitFor(() => transcriptFiles().length === 1
-      && readFileSync(path.join(transcriptsDir, transcriptFiles()[0]), 'utf8') === 'a\n');
+    await vi.waitFor(() => expect(onlyTranscript()).toBe('a\n'), POLL);
     const refuse = vi.spyOn(xterm.Terminal.prototype, 'write').mockImplementation(() => {
       throw new Error('write data discarded, use flow control to avoid losing data');
     });
@@ -301,9 +294,7 @@ describe('ShellTranscriptWriter', () => {
     start();
     data('a\r\nEND');
     writer?.dispose();
-    writer?.dispose();
-    expect(await waitForSentinel()).toEqual(['a', 'END']);
-    await new Promise((r) => setTimeout(r, 25));
-    expect(await waitForSentinel()).toEqual(['a', 'END']);
+    await writer?.dispose();
+    expect(onlyTranscript()).toBe('a\nEND\n');
   });
 });

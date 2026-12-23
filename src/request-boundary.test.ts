@@ -48,12 +48,13 @@ describe('guardRequest', () => {
   // the handler already started is the only one the client can be given. So the socket is torn down
   // rather than a second header written over the first.
   it('destroys the response instead of writing a second status once headers are sent', async () => {
+    const work = Promise.withResolvers<void>();
     const fake = run(async (_request, res) => {
       res.writeHead(200);
       res.write('partial');
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      throw new Error('late failure');
+      await work.promise;
     });
+    work.reject(new Error('late failure'));
     await vi.waitFor(() => { expect(fake.recorded.destroyed).toBe(true); });
     // The 200 stands: it is the only status the client can be given, and the body is cut off rather
     // than completed. Never ended, because the handler never finished writing it.

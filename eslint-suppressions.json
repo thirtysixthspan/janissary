@@ -1,24 +1,6 @@
 {
-  "scripts/check-diff.test.mjs": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "scripts/janus-launcher-per-run.test.mjs": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/acp/index.test.ts": {
-    "no-restricted-syntax": {
-      "count": 6
-    },
     "vitest/valid-expect": {
-      "count": 1
-    }
-  },
-  "src/acp/plugin-session.test.ts": {
-    "no-restricted-syntax": {
       "count": 1
     }
   },
@@ -32,25 +14,7 @@
       "count": 1
     }
   },
-  "src/background.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/bounded-append-file.test.ts": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
-  "src/browser/e2e-ready.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/browser/e2e-server-lazy.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    },
     "vitest/valid-expect": {
       "count": 2
     }
@@ -65,11 +29,6 @@
       "count": 1
     }
   },
-  "src/command/manager.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/commands/agent.test.ts": {
     "vitest/no-standalone-expect": {
       "count": 2
@@ -80,24 +39,9 @@
       "count": 1
     }
   },
-  "src/editor/save-synced-stale.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/editor/save.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/file-grep/candidates.test.ts": {
     "vitest/no-standalone-expect": {
       "count": 2
-    }
-  },
-  "src/file-grep/grep.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
     }
   },
   "src/file-grep/path-target.test.ts": {
@@ -140,52 +84,9 @@
       "count": 1
     }
   },
-  "src/harness/recorder.test.ts": {
-    "no-restricted-syntax": {
-      "count": 5
-    }
-  },
-  "src/index.test.ts": {
-    "no-restricted-syntax": {
-      "count": 4
-    }
-  },
-  "src/open/route.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/plugins/diff/activate.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/plugins/dispatch-deadline.test.ts": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
   "src/plugins/guard.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    },
     "vitest/valid-expect": {
       "count": 2
-    }
-  },
-  "src/plugins/notifications.test.ts": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
-  "src/plugins/search/activate.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/plugins/search/scan.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
     }
   },
   "src/remote/acp-session.test.ts": {
@@ -206,56 +107,6 @@
   "src/remote/channel/pending-requests.test.ts": {
     "vitest/valid-expect": {
       "count": 2
-    }
-  },
-  "src/remote/serve-root-lock.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/remote/serve.test.ts": {
-    "no-restricted-syntax": {
-      "count": 4
-    }
-  },
-  "src/request-boundary.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/sandbox/serve-web.sandbox.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/shell/transcript/manager.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/shell/transcript/writer.test.ts": {
-    "no-restricted-syntax": {
-      "count": 7
-    }
-  },
-  "src/shell/unsandboxed.test.ts": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
-  "src/shell/zsh-startup/zsh-startup.zsh.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "web/src/editor/useEditorFile.test.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "web/src/plugins/asciicast/AsciicastTab.test.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
     }
   },
   "web/src/shared/fuzzy-match.test.ts": {

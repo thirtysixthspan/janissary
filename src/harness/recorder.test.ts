@@ -17,28 +17,18 @@ let recorder: HarnessRecorder | undefined;
 
 const emit = (event: Parameters<typeof messageBus.emit<'pty'>>[1]) => messageBus.emit('pty', event);
 
-async function waitForCastLines(minLines: number, label?: string): Promise<string[]> {
-  for (let i = 0; i < 200; i++) {
-    if (existsSync(recordingsDir)) {
-      const files = readdirSync(recordingsDir).filter((f) => f.endsWith('.cast'));
-      const file = label === undefined ? files[0] : files.find((f) => f.startsWith(`${label}-`));
-      if (file !== undefined) {
-        const content = readFileSync(path.join(recordingsDir, file), 'utf8').trim();
-        if (content && content.split('\n').length >= minLines) return content.split('\n');
-      }
-    }
-    await new Promise((r) => setTimeout(r, 5));
-  }
-  throw new Error('cast file did not reach the expected line count');
+function waitForCastLines(minLines: number, label = ''): Promise<string[]> {
+  return vi.waitFor(() => {
+    const file = readdirSync(recordingsDir).find((f) => f.endsWith('.cast') && f.startsWith(label && `${label}-`));
+    const lines = readFileSync(path.join(recordingsDir, file ?? ''), 'utf8').trim().split('\n');
+    if (lines.length < minLines) throw new Error('cast file did not reach the expected line count');
+    return lines;
+  }, { interval: 5 });
 }
 
 // Directories a test made unwritable, restored before the temp tree is removed so cleanup can
 // descend into them.
 const locked: string[] = [];
-
-async function waitFor(condition: () => boolean): Promise<void> {
-  for (let i = 0; i < 200 && !condition(); i++) await new Promise((r) => setTimeout(r, 5));
-}
 
 beforeEach(() => {
   projectDir = mkdtempSync(path.join(tmpdir(), 'harness-rec-'));
@@ -171,11 +161,11 @@ describe('HarnessRecorder', () => {
     expect(clock.interval(2000 / 60)).toBeCloseTo(0, 3);
   });
 
-  it('creates no file when only a resize (or nothing) arrives before dispose', async () => {
+  // Opening a recording makes its directory synchronously, so the absence can be checked at once.
+  it('creates no file when only a resize (or nothing) arrives before dispose', () => {
     recorder = new HarnessRecorder('pty-1', 'claude', 'claude', 80, 24, vi.fn());
     emit({ type: 'resize', id: 'pty-1', cols: 100, rows: 40 });
     recorder.dispose();
-    await new Promise((r) => setTimeout(r, 25));
     expect(existsSync(recordingsDir)).toBe(false);
   });
 
@@ -212,11 +202,10 @@ describe('HarnessRecorder', () => {
     expect(resizeLine[2]).toBe('120x50');
   });
 
-  it('ignores events for a different PTY id', async () => {
+  it('ignores events for a different PTY id', () => {
     recorder = new HarnessRecorder('pty-1', 'claude', 'claude', 80, 24, vi.fn());
     emit({ type: 'data', id: 'pty-other', data: 'noise' });
     recorder.dispose();
-    await new Promise((r) => setTimeout(r, 25));
     expect(existsSync(recordingsDir)).toBe(false);
   });
 
@@ -298,7 +287,7 @@ describe('HarnessRecorder failure handling', () => {
 
     recorder = new HarnessRecorder('pty-1', 'devbox', 'ssh devbox', 80, 24, onFailure);
     emit({ type: 'data', id: 'pty-1', data: 'first' });
-    await waitFor(() => onFailure.mock.calls.length > 0);
+    await vi.waitFor(() => expect(onFailure).toHaveBeenCalledOnce());
     emit({ type: 'data', id: 'pty-1', data: 'second' });
     emit({ type: 'resize', id: 'pty-1', cols: 100, rows: 40 });
 
@@ -306,7 +295,7 @@ describe('HarnessRecorder failure handling', () => {
     expect(readdirSync(recordingsDir)).toEqual([]);
   });
 
-  it('reports an open failure once and does not retry the open on later output', async () => {
+  it('reports an open failure once and does not retry the open on later output', () => {
     // An unwritable parent makes `ensureRecordingDirectory` throw synchronously — the path that used
     // to be swallowed by the bus, leaving the recorder retrying the open on every chunk.
     const lockedParent = path.join(projectDir, 'locked');
@@ -323,7 +312,6 @@ describe('HarnessRecorder failure handling', () => {
     // Reopening the door proves the recorder gave up rather than retrying: still no file.
     chmodSync(lockedParent, 0o700);
     emit({ type: 'data', id: 'pty-1', data: 'second' });
-    await new Promise((r) => setTimeout(r, 25));
 
     expect(onFailure).toHaveBeenCalledTimes(1);
     expect(existsSync(path.join(lockedParent, 'project'))).toBe(false);
@@ -337,7 +325,7 @@ describe('HarnessRecorder failure handling', () => {
 
     recorder = new HarnessRecorder('pty-1', 'claude', 'claude', 80, 24, onFailure);
     expect(() => { emit({ type: 'data', id: 'pty-1', data: 'x' }); }).not.toThrow();
-    await waitFor(() => onFailure.mock.calls.length > 0);
+    await vi.waitFor(() => expect(onFailure).toHaveBeenCalledOnce());
 
     expect(onFailure).toHaveBeenCalledTimes(1);
     expect(readdirSync(recordingsDir)).toEqual([]);

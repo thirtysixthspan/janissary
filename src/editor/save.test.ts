@@ -34,6 +34,11 @@ function setup(content = 'original') {
   return { managers, dir, file, url };
 }
 
+// The check a file event leads to, run at once instead of waiting to see whether an event arrives.
+function checkForExternalChange(managers: Managers, label: string): void {
+  (managers.editorWatch as unknown as { check: (label: string) => void }).check(label);
+}
+
 describe('saveFile', () => {
   it.skipIf(process.platform !== 'darwin')('continues observing external replacements, edits, and recreation', async () => {
     const { managers, dir, file, url } = setup();
@@ -44,16 +49,19 @@ describe('saveFile', () => {
       for (const attempt of [1, 2]) {
         const previousMtime = tab.editor?.mtimeMs;
         saveFile(managers, url, `save ${attempt}`);
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        checkForExternalChange(managers, tab.label);
         expect(tab.editor?.mtimeMs).toBe(previousMtime);
 
+        // The save has just started a new watcher, which on macOS reports nothing for its first moments,
+        // so the file is replaced again until a replacement is seen. The interval outlasts the debounce.
         const replacement = `${file}.external`;
-        writeFileSync(replacement, `external replacement ${attempt}`);
         const later = new Date(Date.now() + attempt * 2000);
-        utimesSync(replacement, later, later);
-        renameSync(replacement, file);
-        const externalMtime = statSync(file).mtimeMs;
-        await vi.waitFor(() => expect(tab.editor?.mtimeMs).toBe(externalMtime), { timeout: 3000 });
+        await vi.waitFor(() => {
+          writeFileSync(replacement, `external replacement ${attempt}`);
+          utimesSync(replacement, later, later);
+          renameSync(replacement, file);
+          expect(tab.editor?.mtimeMs).toBe(statSync(file).mtimeMs);
+        }, { timeout: 3000, interval: 250 });
       }
 
       writeFileSync(file, 'edit after replacements');

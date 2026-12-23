@@ -309,20 +309,6 @@ function flush(): Promise<void> {
   });
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
-async function waitFor(predicate: () => boolean, timeout = 3000): Promise<void> {
-  const started = Date.now();
-  while (!predicate()) {
-    if (Date.now() - started > timeout) throw new Error('Timed out waiting for condition');
-    await sleep(10);
-  }
-}
-
 type Listener = (value: unknown) => void;
 
 class FakeWorker {
@@ -932,9 +918,11 @@ describe('discovery lifecycle', () => {
     expect(matcherSignal).not.toBe(discoverySignals[0]);
     expect(matcherSignal?.aborted).toBe(false);
     expect(terminate).toHaveBeenCalledOnce();
-    await waitFor(() => worker.listenerCount('message') === 0);
-    await waitFor(() => worker.listenerCount('error') === 0);
-    await waitFor(() => worker.listenerCount('exit') === 0);
+    await vi.waitFor(() => {
+      expect(worker.listenerCount('message')).toBe(0);
+      expect(worker.listenerCount('error')).toBe(0);
+      expect(worker.listenerCount('exit')).toBe(0);
+    }, { timeout: 3000, interval: 10 });
   });
 
   it('aborts discovery once and preserves an unexpected listing failure', async () => {
@@ -1080,9 +1068,11 @@ async function expectHostileRefusal(include: string, exclude: string, expected: 
   expect(terminate).toHaveBeenCalledOnce();
   await exited;
   expect(worker.threadId).toBe(-1);
-  await waitFor(() => worker.listenerCount('message') === 0);
-  await waitFor(() => worker.listenerCount('error') === 0);
-  await waitFor(() => worker.listenerCount('exit') === 0);
+  await vi.waitFor(() => {
+    expect(worker.listenerCount('message')).toBe(0);
+    expect(worker.listenerCount('error')).toBe(0);
+    expect(worker.listenerCount('exit')).toBe(0);
+  }, { timeout: 3000, interval: 10 });
 }
 
 describe('hostile include and exclude budgets', () => {
@@ -1110,10 +1100,12 @@ describe('hostile include and exclude budgets', () => {
     expect(result).toBe('match.txt:1: needle');
     const { worker, terminate } = await captured;
     expect(terminate).toHaveBeenCalledOnce();
-    await waitFor(() => worker.threadId === -1);
-    await waitFor(() => worker.listenerCount('message') === 0);
-    await waitFor(() => worker.listenerCount('error') === 0);
-    await waitFor(() => worker.listenerCount('exit') === 0);
+    await vi.waitFor(() => expect(worker.threadId).toBe(-1), { timeout: 3000, interval: 10 });
+    await vi.waitFor(() => {
+      expect(worker.listenerCount('message')).toBe(0);
+      expect(worker.listenerCount('error')).toBe(0);
+      expect(worker.listenerCount('exit')).toBe(0);
+    }, { timeout: 3000, interval: 10 });
   }, 30_000);
 });
 

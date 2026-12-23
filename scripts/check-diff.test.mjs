@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { quietStatusLine } from './check-diff.mjs';
 import { commitFiles, createRepo, git, gitEnv, writeFile } from './git-fixture.mjs';
 import { scriptPath } from './script-path.mjs';
@@ -27,12 +27,12 @@ function start(cwd, args, env = gitEnv) {
 }
 
 async function waitFor(predicate, child) {
-  for (let attempt = 0; attempt < 250; attempt += 1) {
-    if (predicate()) return;
-    if (child.exitCode !== null) throw new Error('check-diff exited before the condition was met');
-    await new Promise((resolve) => { setTimeout(resolve, 20); });
-  }
-  throw new Error('condition not met');
+  const outcome = await vi.waitFor(() => {
+    if (predicate()) return 'met';
+    if (child.exitCode !== null) return 'exited';
+    throw new Error('condition not met');
+  }, { timeout: 5000, interval: 20 });
+  if (outcome === 'exited') throw new Error('check-diff exited before the condition was met');
 }
 
 function shim(file, body) {

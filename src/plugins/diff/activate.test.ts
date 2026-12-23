@@ -58,10 +58,6 @@ function lastPayload(updateTab: ReturnType<typeof vi.fn>): DiffPayload {
 const intent = (tab: DiffPayload, name: string, payload: unknown) =>
   ({ tab: 'diff', intent: name, payload, tabPayload: tab });
 
-// A long enough rest for a recompute already in flight to finish, so a test that asserts nothing
-// further is published is measuring a settled outcome rather than a slow one.
-const rest = () => new Promise((resolve) => setTimeout(resolve, 250));
-
 // A recompute runs real git processes, so a fixed wait races the suite's load. Wait for the publish
 // that is newer than the one the test starts from, which is the recompute's result itself — a
 // recompute publishes nothing while it runs, so the body never blinks between polls.
@@ -716,10 +712,10 @@ describe('diff plugin activation', () => {
     });
     const activation = activate();
     activation.command?.('', capabilities);
-    await rest();
+    await settled(refusing);
     const answered = activation.intent(intent(settledTab, 'refresh', {}), capabilities);
     expect(answered).toBeNull();
-    await rest();
+    await settled(refusing);
     expect(refusing).toHaveBeenCalledWith('diff', expect.any(Function));
     expect(disabled).toBe(true);
   });
@@ -843,7 +839,12 @@ describe('diff plugin activation', () => {
     activation.command?.('', capabilities);
     const published = updateTab.mock.calls.length;
     activation.dispose?.();
-    await rest();
+    // A second diff of the same repository, started after the disposed one and run to its result.
+    const later = makeCapabilities({
+      originTab: vi.fn(() => ({ label: 'shell', cwd: repo, root: repo, workspace: undefined })),
+    });
+    activate().command?.('', later.capabilities);
+    await settled(later.updateTab);
     expect(updateTab.mock.calls.length).toBe(published);
   });
 });

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   browserIsListening, child, e2eServerMocks, guardCall, guardClose, holdBrowserPort, internalPort,
   resetE2EServerFixture, startLazy,
@@ -13,6 +13,10 @@ import { E2EClientRefusal } from './e2e-refusal.js';
 
 const mocks = e2eServerMocks();
 beforeEach(resetE2EServerFixture);
+afterEach(() => { vi.useRealTimers(); });
+
+// Time enough for a browser to have had several goes at binding.
+const SEVERAL_PROBES_MS = 60;
 
 // What the guard does on a client upgrade, and what the client does with the answer. The handshake
 // itself is tested in `e2e-guard.test.ts`; this is the far half of it.
@@ -20,13 +24,12 @@ function connect() {
   return guardCall().ensureUpstream();
 }
 
-// Whether `promise` has settled by the time a browser would have had several goes at binding. The
-// only thing asserted through it is that a connect is still waiting, so an over-long wait is as good
-// an answer as a prompt one.
+// Whether `promise` has settled by the time a browser would have had several goes at binding. Needs
+// the fake clock.
 async function settled(promise: Promise<unknown>): Promise<boolean> {
   const answer = { done: false };
   void promise.then(() => { answer.done = true; }, () => { answer.done = true; });
-  await new Promise((resolve) => setTimeout(resolve, 60));
+  await vi.advanceTimersByTimeAsync(SEVERAL_PROBES_MS);
   return answer.done;
 }
 
@@ -95,12 +98,14 @@ describe('startLazyE2EBrowserServer on the first connect', () => {
   // the guard dials the moment the supplier resolves, so a supplier that answered on the spawn would
   // be handing back a port Chromium has not bound yet.
   it('holds the connect until the browser is actually listening', async () => {
+    vi.useFakeTimers();
     holdBrowserPort();
     startLazy();
     const pending = connect();
     expect(await settled(pending)).toBe(false);
     expect(mocks.spawn).toHaveBeenCalledTimes(1);
     browserIsListening();
+    await vi.advanceTimersByTimeAsync(SEVERAL_PROBES_MS);
     const upstreamUrl = await pending;
     expect(upstreamUrl).toBe(`ws://127.0.0.1:${internalPort()}${new URL(upstreamUrl).pathname}`);
   });
@@ -115,12 +120,14 @@ describe('startLazyE2EBrowserServer reporting a browser that has started', () =>
   });
 
   it('reports the start once the browser is listening, not when it is spawned', async () => {
+    vi.useFakeTimers();
     holdBrowserPort();
     const { onStarted } = startLazy();
     const pending = connect();
     expect(await settled(pending)).toBe(false);
     expect(onStarted).not.toHaveBeenCalled();
     browserIsListening();
+    await vi.advanceTimersByTimeAsync(SEVERAL_PROBES_MS);
     await pending;
     expect(onStarted).toHaveBeenCalledTimes(1);
   });

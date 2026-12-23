@@ -65,7 +65,7 @@ Lint doesn't ask for a prune when a recorded test file is deleted. It compares c
 
 ESLint's `--fix` never edits a test on behalf of a Vitest rule, whether it runs through `lint:fix`, `lint-files --fix`, or an editor. ESLint applies fixes to recorded violations too, and some of the plugin's fixes change what a test checks, such as turning `toHaveBeenCalled()` into an assertion that the mock was called with no arguments. These violations are reported and left for a person to fix. Fixes from other rules still apply to test files.
 
-Shared counts leave another gap. The sleep check, the network check, and the re-export ban share one rule name, `no-restricted-syntax`, so they share one count. A server test file with recorded sleeps can lose a sleep and gain a re-export or a remote request without lint noticing.
+The sleep check, the network check, and the re-export ban share one rule name, `no-restricted-syntax`, so they would share one count. No file has a recorded count for it, and none should be added: a file with one could lose a sleep and gain a re-export or a remote request without lint noticing.
 
 ### Runtime assertion check
 

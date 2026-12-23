@@ -1,19 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, type WriteStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { once } from 'node:events';
 import { BoundedAppendFile } from './bounded-append-file.js';
 
 let dir: string;
 let file: BoundedAppendFile | undefined;
 
-async function waitFor(condition: () => boolean): Promise<void> {
-  for (let i = 0; i < 200 && !condition(); i++) await new Promise((r) => setTimeout(r, 5));
-}
-
-async function readWhenFlushed(target: string, expected: string): Promise<string> {
-  await waitFor(() => existsSync(target) && readFileSync(target, 'utf8') === expected);
-  return readFileSync(target, 'utf8');
+// The stream a write opened. An abandoned file lets go of its stream, so a test that needs to know
+// when that stream has closed takes hold of it first.
+function streamOf(appendFile: BoundedAppendFile): WriteStream {
+  return (appendFile as unknown as { stream: WriteStream }).stream;
 }
 
 beforeEach(() => {
@@ -48,8 +46,8 @@ describe('BoundedAppendFile', () => {
     file.write('two\n');
     file.write('three\n');
     expect(resolvePath).toHaveBeenCalledOnce();
-    file.dispose();
-    expect(await readWhenFlushed(target, 'one\ntwo\nthree\n')).toBe('one\ntwo\nthree\n');
+    await file.dispose();
+    expect(readFileSync(target, 'utf8')).toBe('one\ntwo\nthree\n');
     expect(failure).not.toHaveBeenCalled();
   });
 
@@ -58,6 +56,7 @@ describe('BoundedAppendFile', () => {
     const failure = vi.fn();
     file = new BoundedAppendFile(() => target, 20, failure);
     file.write('0123456789\n');
+    const closed = once(streamOf(file), 'close');
     file.write('0123456789\n');
     expect(failure).toHaveBeenCalledOnce();
     expect(file.isOpen()).toBe(false);
@@ -65,7 +64,8 @@ describe('BoundedAppendFile', () => {
     file.write('later\n');
     expect(failure).toHaveBeenCalledOnce();
     expect(() => file?.dispose()).not.toThrow();
-    await new Promise((r) => setTimeout(r, 20));
+    await closed;
+    await file.dispose();
     expect(existsSync(target) ? readFileSync(target, 'utf8') : '').not.toContain('later');
   });
 
@@ -106,8 +106,7 @@ describe('BoundedAppendFile', () => {
     const failure = vi.fn();
     file = new BoundedAppendFile(() => dir, 1024, failure);
     file.write('one\n');
-    await waitFor(() => failure.mock.calls.length > 0);
-    expect(failure).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(failure).toHaveBeenCalledOnce());
     expect(file.isOpen()).toBe(false);
   });
 

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../config.js';
 import { spawnPty, type PtySession } from '../pty.js';
 import { sandboxAvailable } from './index.js';
@@ -22,13 +22,12 @@ function startServer(workspaceDir: string, directory: string): Run {
   return { session, output: () => output, exited };
 }
 
-async function startupPort(run: Run): Promise<number> {
-  for (let attempt = 0; attempt < 300; attempt += 1) {
+function startupPort(run: Run): Promise<number> {
+  return vi.waitFor(() => {
     const match = /Serving HTTP on 0\.0\.0\.0 port (\d+) /.exec(run.output());
-    if (match) return Number(match[1]);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  throw new Error(`no startup line: ${run.output()}`);
+    if (!match) throw new Error(`no startup line: ${run.output()}`);
+    return Number(match[1]);
+  }, { timeout: 30_000, interval: 100 });
 }
 
 describe.skipIf(!sandboxAvailable())('serve-web under the sandbox', () => {

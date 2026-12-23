@@ -89,7 +89,8 @@ describe('saving a git-synced editor tab', () => {
     expect(() => saveFile(managers, url, buffer + 'local edit\n', contentHash(buffer))).toThrow(SAVE_CONFLICT_ERROR);
 
     expect(readFileSync(file, 'utf8')).toBe(UPSTREAM);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    // Sync cycles run one at a time, so this one finishes only after any the refused save had started.
+    await managers.gitSync.openSync();
     expect(originContent()).toBe(UPSTREAM);
   });
 

@@ -49,7 +49,9 @@ function lastPayload(updateTab: ReturnType<typeof vi.fn>): SearchPayload {
   return factory().payload;
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+// These scans read from memory, so each one runs entirely in microtasks and has finished by the next
+// turn of the event loop.
+const settle = () => new Promise<void>((resolve) => { setImmediate(resolve); });
 
 // The plugin under test, reading from a map of paths as though they were on disk at `/repo`. A path
 // the map does not hold is an unreadable file, which is what the scan treats a deleted one as.

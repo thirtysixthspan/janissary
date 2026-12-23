@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,6 +12,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   rmSync(home, { recursive: true, force: true });
 });
 
@@ -35,12 +36,14 @@ describe('acquireRootLock', () => {
   });
 
   it('waits while a live holder has it, and takes it once released', async () => {
+    vi.useFakeTimers();
     const first = await acquireRootLock(target, { home });
     let second: (() => void) | undefined;
     const waiting = (async () => { second = await acquireRootLock(target, { home, pollMs: 10 }); })();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.advanceTimersByTimeAsync(50);
     expect(second).toBeUndefined();
     first();
+    await vi.advanceTimersByTimeAsync(10);
     await waiting;
     expect(second).toBeDefined();
     second?.();

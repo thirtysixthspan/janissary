@@ -2,7 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { serverLogFilename } from '../bin/server-log.mjs';
 
 const repoBin = path.join(import.meta.dirname, '..', 'bin');
@@ -119,14 +119,11 @@ describe('janus launcher per-run server log', () => {
     });
   }
 
+  // The read throws until the fake server has written the file, which is what keeps this waiting.
   async function waitForPid() {
-    for (let attempt = 0; attempt < 200; attempt++) {
-      try {
-        if (readFileSync(pidFile, 'utf8').trim()) return;
-      } catch { /* not written yet */ }
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-    throw new Error('fake server never wrote its pid file');
+    await vi.waitFor(() => {
+      if (!readFileSync(pidFile, 'utf8').trim()) throw new Error('fake server never wrote its pid file');
+    }, { timeout: 10_000, interval: 50 });
   }
 
   it('uses its own readiness marker after a filename collision and prints it under --no-open', () => {

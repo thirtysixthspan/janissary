@@ -390,15 +390,18 @@ describe('tab plugin notifications', () => {
     const managers = makeManagers();
     const host = new TabPluginHost(managers, [manifest('slow', ['schedules'])], {
       slow: async () => ({
-        activate: () => activationFor(async () => {
-          await new Promise((resolve) => { setTimeout(resolve, 60); });
-        }),
+        activate: () => activationFor(() => new Promise<void>(() => {})),
       }),
     }, { notifyTimeoutMs: 5 });
     await openTab(host, managers, 'slow');
 
-    messageBus.emit('schedules', { type: 'changed' });
-    await new Promise((resolve) => { setTimeout(resolve, 30); });
+    vi.useFakeTimers();
+    try {
+      messageBus.emit('schedules', { type: 'changed' });
+      await vi.advanceTimersByTimeAsync(5);
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(host.statusFor('slow')?.state).toBe('disabled');
     expect(host.statusFor('slow')?.reason).toContain('timed out');
