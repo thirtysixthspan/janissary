@@ -279,8 +279,10 @@ export type FileNavigatorView = {
 };
 
 // A single row in the task picker's listing (executable `ai/*.md` prompts). Unlike `FileNavigatorRow`,
-// this always contains the *full* recursive tree — the task list needs no live filesystem
-// watching, so expand/collapse is purely a client-side concern and carries no `expanded` field.
+// this always contains the *full* recursive tree of folders and tasks — the task list needs no live
+// filesystem watching, so expand/collapse is purely a client-side concern and carries no `expanded`
+// field. A task module, a directory that holds a `task.md`, is one row with `dir: false`: `name` is
+// the directory's name, `path` is its `task.md`, and the rest of the directory is left out.
 export type TaskRow = { path: string; name: string; depth: number; dir: boolean; source: 'project' | 'janissary' };
 
 // A monitor target: a single tab by label, or a whole tab group by number (group targets

@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { listTasks, listTasksFromRoot } from './tasks.js';
@@ -199,6 +199,81 @@ describe('listTasks', () => {
     expect(listTasksFromRoot(root, 'project', true).filter((row) => !row.dir).map((row) => row.path)).toEqual([
       'analysis/shared.md',
       'shared/rules.md',
+    ]);
+  });
+
+  it('lists a directory holding task.md as one task named after the directory', () => {
+    writeTask(root, 'feature/review/task.md');
+    writeTask(root, 'feature/review/security.md');
+    writeTask(root, 'feature/review/collect.sh');
+    writeTask(root, 'feature/review/parts/task.md');
+    expect(listTasks(root, janissary)).toEqual([
+      { path: 'feature', name: 'feature', depth: 0, dir: true, source: 'project' },
+      { path: 'feature/review/task.md', name: 'review', depth: 1, dir: false, source: 'project' },
+    ]);
+  });
+
+  it('sorts a module by its directory name among the task files, above the folders', () => {
+    writeTask(root, 'alpha.md');
+    writeTask(root, 'zebra.md');
+    writeTask(root, 'review/task.md');
+    writeTask(root, 'aardvark/tidy.md');
+    expect(listTasks(root, janissary)).toEqual([
+      { path: 'alpha.md', name: 'alpha.md', depth: 0, dir: false, source: 'project' },
+      { path: 'review/task.md', name: 'review', depth: 0, dir: false, source: 'project' },
+      { path: 'zebra.md', name: 'zebra.md', depth: 0, dir: false, source: 'project' },
+      { path: 'aardvark', name: 'aardvark', depth: 0, dir: true, source: 'project' },
+      { path: 'aardvark/tidy.md', name: 'tidy.md', depth: 1, dir: false, source: 'project' },
+    ]);
+  });
+
+  it('keeps a task.md in the root as an ordinary task beside the others', () => {
+    writeTask(root, 'task.md');
+    writeTask(root, 'alpha.md');
+    writeTask(root, 'hygiene/tidy.md');
+    expect(listTasks(root, janissary)).toEqual([
+      { path: 'alpha.md', name: 'alpha.md', depth: 0, dir: false, source: 'project' },
+      { path: 'task.md', name: 'task.md', depth: 0, dir: false, source: 'project' },
+      { path: 'hygiene', name: 'hygiene', depth: 0, dir: true, source: 'project' },
+      { path: 'hygiene/tidy.md', name: 'tidy.md', depth: 1, dir: false, source: 'project' },
+    ]);
+  });
+
+  it('keeps a directory as a folder when it holds only Task.md', () => {
+    writeTask(root, 'cased/Task.md');
+    expect(listTasks(root, janissary)).toEqual([
+      { path: 'cased', name: 'cased', depth: 0, dir: true, source: 'project' },
+      { path: 'cased/Task.md', name: 'Task.md', depth: 1, dir: false, source: 'project' },
+    ]);
+  });
+
+  it('keeps a directory as a folder when its task.md is a symlink', () => {
+    writeTask(root, 'linked/real.md');
+    const linked = path.join(root, 'ai', 'tasks', 'linked');
+    symlinkSync(path.join(linked, 'real.md'), path.join(linked, 'task.md'));
+    expect(listTasks(root, janissary)).toEqual([
+      { path: 'linked', name: 'linked', depth: 0, dir: true, source: 'project' },
+      { path: 'linked/real.md', name: 'real.md', depth: 1, dir: false, source: 'project' },
+    ]);
+  });
+
+  it('hides a whole built-in module behind the project module at the same path', () => {
+    writeTask(root, 'feature/review/task.md');
+    writeTask(janissary, 'feature/review/task.md');
+    writeTask(janissary, 'feature/review/security.md');
+    writeTask(janissary, 'feature/review/parts/deep.md');
+    expect(listTasks(root, janissary)).toEqual([
+      { path: 'feature', name: 'feature', depth: 0, dir: true, source: 'project' },
+      { path: 'feature/review/task.md', name: 'review', depth: 1, dir: false, source: 'project' },
+    ]);
+  });
+
+  it('lists a project task file and a built-in module of the same name in their own sections', () => {
+    writeTask(root, 'review.md');
+    writeTask(janissary, 'review/task.md');
+    expect(listTasks(root, janissary)).toEqual([
+      { path: 'review.md', name: 'review.md', depth: 0, dir: false, source: 'project' },
+      { path: 'review/task.md', name: 'review', depth: 0, dir: false, source: 'janissary' },
     ]);
   });
 

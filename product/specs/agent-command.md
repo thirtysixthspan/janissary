@@ -22,7 +22,7 @@ Selector existence checks for groups, workspaces, models, and effort values belo
 
 ### Task resolution
 
-A bare task filename is matched recursively by basename under the execution workspace's `ai/tasks/` first. If it has no match there, the execution host's installed `ai/tasks/` is searched. Only the source needed at each stage is walked, so an installed task-tree error cannot prevent a project match from resolving. Multiple matches in the selected source stop resolution with `Agent: ambiguous task "<value>": <matching paths>.`; ambiguity does not fall through to the installed source. No match reports `Agent: unknown task "<value>".`
+A bare task name is matched recursively under the execution workspace's `ai/tasks/` first. An ordinary task matches by its filename. A task module ([[task-picker]]) matches by its directory name, so `agent execute review` runs `review/task.md`, and no file inside a module matches, `task.md` included. If the name has no match there, the execution host's installed `ai/tasks/` is searched. Only the source needed at each stage is walked, so an installed task-tree error cannot prevent a project match from resolving. Multiple matches in the selected source stop resolution with `Agent: ambiguous task "<value>": <matching paths>.`; ambiguity does not fall through to the installed source. No match reports `Agent: unknown task "<value>".`
 
 Before a source is searched, its `ai/tasks/` root must resolve inside that source's allowed root: the execution workspace for project tasks or the installed `ai/tasks/` root for installed tasks. An escaping root fails resolution before its entries are inspected, with `Agent: task root outside allowed roots "<source>".`, where `<source>` is `project` or `janissary`.
 
