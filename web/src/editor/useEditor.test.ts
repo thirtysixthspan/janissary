@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act } from 'react';
 import { renderHook } from '@testing-library/react';
 import { useEditor } from './useEditor';
@@ -16,7 +16,7 @@ vi.mock('./model', () => ({
   allSelections: vi.fn(() => [{ anchor: null, cursor: { line: 0, col: 0 } }]),
 }));
 
-import { killToLineEnd as _killToLineEnd } from './model';
+import { collapseSelection, deleteBackward, deleteForward, killToLineEnd as _killToLineEnd, selectAll } from './model';
 const mockKill = _killToLineEnd as ReturnType<typeof vi.fn>;
 
 vi.mock('./motion', () => ({
@@ -27,21 +27,34 @@ vi.mock('./motion', () => ({
   moveToVisualTarget: vi.fn((s) => s),
 }));
 
-import { moveCursor as _moveCursor, moveToVisualTarget as _moveToVisualTarget } from './motion';
+import {
+  moveCursor as _moveCursor, moveDocumentEdge, moveLineEdge, movePage, moveToVisualTarget as _moveToVisualTarget,
+} from './motion';
 const mockMoveCursor = _moveCursor as ReturnType<typeof vi.fn>;
 const mockMoveToVisualTarget = _moveToVisualTarget as ReturnType<typeof vi.fn>;
 
+const undoBuffer = vi.hoisted(() => ({
+  seal: vi.fn(),
+  record: vi.fn(),
+  undo: vi.fn(() => null),
+  redo: vi.fn(() => null),
+}));
+
 vi.mock('./undo', () => {
   class UndoBuffer {
-    seal = vi.fn();
-    record = vi.fn();
-    undo = vi.fn(() => null);
-    redo = vi.fn(() => null);
+    seal = undoBuffer.seal;
+    record = undoBuffer.record;
+    undo = undoBuffer.undo;
+    redo = undoBuffer.redo;
   }
   return { UndoBuffer };
 });
 
+const loaded = { text: 'test', line: 0 };
+
 describe('useEditor', () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+
   it('returns state, stateRef, load, setState, insert, apply, sealUndo', () => {
     const { result } = renderHook(() => useEditor(() => {}));
     const api = result.current;
@@ -71,6 +84,7 @@ describe('useEditor', () => {
     act(() => {
       result.current.apply({ kind: 'move', dir: 'up', extend: false }, 20);
     });
+    expect(mockMoveCursor).toHaveBeenCalledExactlyOnceWith(loaded, 'up', false);
   });
 
   it('apply with vertical move and a resolving resolveVertical calls moveToVisualTarget, not moveCursor', () => {
@@ -123,54 +137,66 @@ describe('useEditor', () => {
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'deleteBackward' }, 20); });
+    expect(deleteBackward).toHaveBeenCalledExactlyOnceWith(loaded);
+    expect(undoBuffer.record).toHaveBeenCalledExactlyOnceWith(loaded, 'delete');
   });
 
   it('apply with deleteForward calls edit', () => {
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'deleteForward' }, 20); });
+    expect(deleteForward).toHaveBeenCalledExactlyOnceWith(loaded);
+    expect(undoBuffer.record).toHaveBeenCalledExactlyOnceWith(loaded, 'delete');
   });
 
   it('apply with escape collapses selection', () => {
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'escape' }, 20); });
+    expect(collapseSelection).toHaveBeenCalledExactlyOnceWith(loaded);
   });
 
   it('apply with selectAll selects all text', () => {
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'selectAll' }, 20); });
+    expect(selectAll).toHaveBeenCalledExactlyOnceWith(loaded);
   });
 
   it('apply with page calls movePage', () => {
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'page', dir: 1, extend: false }, 20); });
+    expect(movePage).toHaveBeenCalledExactlyOnceWith(loaded, 1, 20, false);
   });
 
   it('apply with lineEdge calls moveLineEdge', () => {
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'lineEdge', edge: 'home', extend: false }, 20); });
+    expect(moveLineEdge).toHaveBeenCalledExactlyOnceWith(loaded, 'home', false);
   });
 
   it('apply with docEdge calls moveDocumentEdge', () => {
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'docEdge', edge: 'end', extend: false }, 20); });
+    expect(moveDocumentEdge).toHaveBeenCalledExactlyOnceWith(loaded, 'end', false);
   });
 
   it('apply with undefined kind falls through to edit path', () => {
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'unknown' as never }, 20); });
+    expect(result.current.state).toEqual(loaded);
+    expect(undoBuffer.record).not.toHaveBeenCalled();
   });
 
   it('apply with redo calls undo.redo', () => {
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'redo' }, 20); });
+    expect(undoBuffer.redo).toHaveBeenCalledExactlyOnceWith(loaded);
   });
 
   it('apply with copy calls navigator.clipboard.writeText', () => {
@@ -197,6 +223,8 @@ describe('useEditor', () => {
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'insert', text: 'x' }, 20); });
+    expect(result.current.state).toEqual({ text: 'testx', line: 0 });
+    expect(undoBuffer.record).toHaveBeenCalledExactlyOnceWith(loaded, 'typing');
   });
 
   it('apply with kill records edit when killed text is returned', () => {
@@ -204,6 +232,8 @@ describe('useEditor', () => {
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('abc'); });
     act(() => { result.current.apply({ kind: 'kill' }, 20); });
+    expect(result.current.state).toEqual({ text: 'ab' });
+    expect(undoBuffer.record).toHaveBeenCalledExactlyOnceWith({ text: 'abc', line: 0 }, 'other');
   });
 
   it('apply with yank inserts kill buffer text', () => {
@@ -212,5 +242,6 @@ describe('useEditor', () => {
     act(() => { result.current.load('abc'); });
     act(() => { result.current.apply({ kind: 'kill' }, 20); });
     act(() => { result.current.apply({ kind: 'yank' }, 20); });
+    expect(result.current.state).toEqual({ text: 'abc' });
   });
 });

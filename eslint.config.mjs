@@ -10,6 +10,7 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import security from 'eslint-plugin-security';
 import { pluginBoundaries } from './eslint.plugin-boundaries.mjs';
 import { clientFeatureZones, clientFeatureRootZones } from './eslint.client-feature-zones.mjs';
+import { reexportSelectors, testLint } from './eslint.test-lint.mjs';
 
 export default ts.config(
   js.configs.recommended,
@@ -147,19 +148,10 @@ export default ts.config(
     files: ['src/**/*.ts', 'src/**/*.tsx'],
     ignores: ['src/protocol.ts', 'src/plugins/api.ts', 'src/plugins/fixture-v1/activate.ts'],
     rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'ExportNamedDeclaration[source]',
-          message: 'Import the symbol from its defining module instead of re-exporting it (ai/guidelines/imports-and-barrel-files.md).',
-        },
-        {
-          selector: 'ExportAllDeclaration',
-          message: 'Import the symbol from its defining module instead of re-exporting it (ai/guidelines/imports-and-barrel-files.md).',
-        },
-      ],
+      'no-restricted-syntax': ['error', ...reexportSelectors],
     },
   },
+  ...testLint,
   {
     files: ['web/src/**/*.ts', 'web/src/**/*.tsx'],
     plugins: { 'import-x': importX },

@@ -116,7 +116,7 @@ npm test 2>&1
 **Not all green →** this is attempt 1 of at most 2:
 
 1. Read the compiler's error output first — it names the file, line, and the missing/changed symbol. That is almost always enough to know what to fix. Only look inside `node_modules/<package>` for the current type definitions if the compiler message alone isn't enough to tell you the new shape.
-2. Edit only the files the errors point at. Do not touch anything else.
+2. Edit only the files the errors point at. Do not touch anything else. The one exception is `eslint-suppressions.json`, when the project has one and lint reports leftover suppressions: prune it with `npx eslint . --prune-suppressions`, as the “Test lint baseline” section of `product/specs/testing.md` says, and restore it with `git checkout -- eslint-suppressions.json` if you reach Step 6.
 3. Re-run the three commands above.
 4. If still not green, make **one more** attempt (attempt 2 of 2), same process.
 5. If still not green after attempt 2, go to Step 6 (revert).

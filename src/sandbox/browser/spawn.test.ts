@@ -84,8 +84,7 @@ describe('sandbox browser spawning', () => {
       .toBeGreaterThan(SANDBOX_PROFILE_OFFLINE.indexOf('(deny network*)'));
   });
 
-  it('gives a spawn with no browser the same band-denying profile as any other', () => {
-    if (!sandboxAvailable()) return;
+  it.skipIf(!sandboxAvailable())('gives a spawn with no browser the same band-denying profile as any other', () => {
     const workspaceDir = temporaryRoot('sandbox-ws-');
     const plain = sandboxSpawn({ workspaceDir }, 'bash', []);
     const offline = sandboxSpawn({ workspaceDir, offline: true }, 'bash', []);
@@ -99,8 +98,7 @@ describe('sandbox browser spawning', () => {
     }
   });
 
-  it('binds the Playwright params to real directories for every sandboxed spawn', () => {
-    if (!sandboxAvailable()) return;
+  it.skipIf(!sandboxAvailable())('binds the Playwright params to real directories for every sandboxed spawn', () => {
     const workspaceDir = temporaryRoot('sandbox-ws-');
     const result = sandboxSpawn({ workspaceDir }, 'bash', []);
     const dValues = new Map(result.args
@@ -116,8 +114,7 @@ describe('sandbox browser spawning', () => {
     expect(SANDBOX_PROFILE).toContain('(subpath (param "PLAYWRIGHT_CORE_DIR"))');
   });
 
-  it('selects the browser profile and its own short param list', () => {
-    if (!sandboxAvailable()) return;
+  it.skipIf(!sandboxAvailable())('selects the browser profile and its own short param list', () => {
     const workspaceDir = temporaryRoot('sandbox-ws-');
     const result = sandboxSpawn({ workspaceDir, browser: BROWSER_PATHS }, 'node', ['main.js']);
     expect(result.args[0]).toBe('-p');
@@ -130,16 +127,14 @@ describe('sandbox browser spawning', () => {
     expect(dNames).not.toContain('PLAYWRIGHT_DIR');
   });
 
-  it('wraps a browser spawn when no harness workspace is in play', () => {
-    if (!sandboxAvailable()) return;
+  it.skipIf(!sandboxAvailable())('wraps a browser spawn when no harness workspace is in play', () => {
     const scratchDir = temporaryRoot('sandbox-browser-scratch-');
     const result = sandboxSpawn({ workspaceDir: scratchDir, browser: BROWSER_PATHS }, 'node', ['main.js']);
     expect(result.command).toBe('sandbox-exec');
     expect(result.args[1]).toBe(BROWSER_SANDBOX_PROFILE);
   });
 
-  it('injects no credentials into a browser spawn', () => {
-    if (!sandboxAvailable()) return;
+  it.skipIf(!sandboxAvailable())('injects no credentials into a browser spawn', () => {
     const workspaceDir = temporaryRoot('sandbox-ws-');
     const result = sandboxSpawn(
       { workspaceDir, browser: BROWSER_PATHS, tokens: { github: 'scoped-token' } },
@@ -186,8 +181,7 @@ describe('sandbox browser spawning', () => {
     expect(result.env.NODE_OPTIONS).toBeUndefined();
   });
 
-  it('hands a confined browser no provider keys either', () => {
-    if (!sandboxAvailable()) return;
+  it.skipIf(!sandboxAvailable())('hands a confined browser no provider keys either', () => {
     const workspaceDir = temporaryRoot('sandbox-ws-');
     setGitIdentity({ name: 'Ada', email: 'ada@example.com' });
     const result = sandboxSpawn(

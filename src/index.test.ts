@@ -576,6 +576,7 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
 
     second.send(JSON.stringify({ t: 'rpc', id: 1, method: 'init', params: {} }));
     await waitFor(() => events.some((event) => event.t === 'state'));
+    expect(events.map((event) => event.t)).toContain('state');
     second.close();
   });
 

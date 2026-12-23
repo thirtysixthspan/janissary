@@ -718,8 +718,11 @@ describe('FileNavigatorTab', () => {
     const { rerender } = render(<FileNavigatorTab files={makeFiles()} client={client} index={0} label="files" />);
     const files1 = makeFiles();
     rerender(<FileNavigatorTab files={files1} client={client} index={0} label="files" />);
+    fireEvent.mouseDown(screen.getByText('src'), { button: 0 });
+    expect(screen.getByText('src').closest('[role="treeitem"]')).toHaveAttribute('data-cursor', 'true');
     const files2 = makeFiles({ rows: files1.rows.slice(1) });
     rerender(<FileNavigatorTab files={files2} client={client} index={0} label="files" />);
+    expect(screen.getByText('index.ts').closest('[role="treeitem"]')).toHaveAttribute('data-cursor', 'true');
   });
 
   it('location button in a center tab sends setDock to right', () => {

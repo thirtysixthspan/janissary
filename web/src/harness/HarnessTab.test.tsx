@@ -125,7 +125,8 @@ describe('HarnessTab', () => {
   });
 
   it('renders without crashing', () => {
-    render(<HarnessTab harness={makeHarness()} client={mockClient} label="claude" />);
+    const { container } = render(<HarnessTab harness={makeHarness()} client={mockClient} label="claude" />);
+    expect(container.querySelector('.harness-tab')).toBeInTheDocument();
   });
 
   it('renders the nested strip immediately above the metadata bar', () => {

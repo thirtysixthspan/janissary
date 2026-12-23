@@ -1,6 +1,6 @@
 # Resolve Conflicts on an Open Pull Request
 
-Your job: take a pull request that is **already open**, bring its head branch back into a mergeable state against `master`, confirm the implementation on that branch still delivers what the pull request's plan promised, get the build green, and push the result — **leaving the pull request open**. You never merge it. You change source code, tests, CSS, spec files, and the plan file carried by the pull request — nothing else.
+Your job: take a pull request that is **already open**, bring its head branch back into a mergeable state against `master`, confirm the implementation on that branch still delivers what the pull request's plan promised, get the build green, and push the result — **leaving the pull request open**. You never merge it. You change source code, tests, CSS, spec files, and the plan file carried by the pull request — nothing else. The one exception is `eslint-suppressions.json`, when the project has one: beyond resolving conflict markers in it, change it only as the “Test lint baseline” section of `product/specs/testing.md` says, to prune it with `npx eslint . --prune-suppressions` or rename a moved test's entry.
 
 **Project `./product/` directory.** Every `./product/...` path in this task refers to the product directory in the current working directory — the project being worked on — never to the Janissary codebase's own `product/` directory, even when this task file was launched from an absolute path inside the Janissary installation.
 

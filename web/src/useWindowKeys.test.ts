@@ -147,13 +147,21 @@ function TestComponent({
 describe('useWindowKeys', () => {
 
   it('routes keys to theme picker when open', () => {
-    render(React.createElement(TestComponent, { themePickerOpen: true }));
+    const setThemePickerIndex = vi.fn();
+    const setPickerIndex = vi.fn();
+    render(React.createElement(TestComponent, { themePickerOpen: true, callbacks: { setThemePickerIndex, setPickerIndex } }));
     dispatchKey('ArrowDown');
+    expect(setThemePickerIndex).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+    expect(setPickerIndex).not.toHaveBeenCalled();
   });
 
   it('routes keys to history picker when open', () => {
-    render(React.createElement(TestComponent, { pickerOpen: true }));
+    const setPickerIndex = vi.fn();
+    const setThemePickerIndex = vi.fn();
+    render(React.createElement(TestComponent, { pickerOpen: true, callbacks: { setPickerIndex, setThemePickerIndex } }));
     dispatchKey('ArrowDown');
+    expect(setPickerIndex).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+    expect(setThemePickerIndex).not.toHaveBeenCalled();
   });
 
   it('Cmd+Shift+F runs the project search command', () => {

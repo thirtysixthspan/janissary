@@ -10,7 +10,7 @@ Throughout this task, **`<base>` is the selected parent directory**, such as `sr
 
 Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
-This is a **pure move-and-rewire refactor**: relocate whole files and fix the import paths that point at or out of them. Never change what any file *does* — no logic edits, no signature changes, no reformatting of code that only moved. The **only** edits you make inside any file are to the **strings in its import/export statements**. If you find yourself changing anything else, stop.
+This is a **pure move-and-rewire refactor**: relocate whole files and fix the import paths that point at or out of them. Never change what any file *does* — no logic edits, no signature changes, no reformatting of code that only moved. The **only** edits you make inside any file are to the **strings in its import/export statements**, plus the path keys of moved tests in `eslint-suppressions.json` (Step 5a). If you find yourself changing anything else, stop.
 
 Moving files rewires real code, so the rule is simple: **the tests must pass before you start and still pass after. If you cannot keep them passing, put the files back the way they were** (the exact undo command is in Step 5).
 
@@ -34,7 +34,7 @@ A named or handed-over group replaces **only** the selection in Step 3. Everythi
 
 When your plan is **only** safe work, you **must carry it out yourself, start to finish, without stopping.** Do **not** ask "Do you want me to proceed?". Do **not** pause to show the plan for approval. Do **not** wait for confirmation. Just make the change and verify it.
 
-Safe work is exactly this: **move one cohesive prefix group of files into a new or existing namespace directory, drop the redundant prefix from each filename, and update every import path that points at or out of those files** — done by the Recipe in Step 5, and nothing else. When the namespace directory already exists, preserve its existing files and add only flat files that are clearly related to the code already in that namespace; an existing namespace may receive any number of related files. Because the whole namespace moves as a unit, this **includes moving and re-pathing the group's colocated `*.test.ts(x)` files** — that is expected here, and is *not* the forbidden "editing a test" from other tasks, because you change only their location and import paths, never their assertions or logic.
+Safe work is exactly this: **move one cohesive prefix group of files into a new or existing namespace directory, drop the redundant prefix from each filename, update every import path that points at or out of those files, and rename the moved tests' path keys in the lint baseline** — done by the Recipe in Step 5, and nothing else. When the namespace directory already exists, preserve its existing files and add only flat files that are clearly related to the code already in that namespace; an existing namespace may receive any number of related files. Because the whole namespace moves as a unit, this **includes moving and re-pathing the group's colocated `*.test.ts(x)` files** — that is expected here, and is *not* the forbidden "editing a test" from other tasks, because you change only their location and import paths, never their assertions or logic.
 
 ### Blocked work — skip and pick a different group
 
@@ -46,7 +46,7 @@ If doing the move would require any of the following, **go back to Step 3** and 
 
 If every remaining candidate group is blocked, report which groups you considered and why each was blocked, and stop without moving any files.
 
-> **The only files you may touch:** (a) the files in the one group you picked — you *move* them; and (b) any file, anywhere in `src/` or `web/src/`, that imports a moved file — you edit **only the import path string** in it. You may **not** edit any file's logic, move code *within* a file, change any test's assertions, or reformat anything.
+> **The only files you may touch:** (a) the files in the one group you picked — you *move* them; (b) any file, anywhere in `src/` or `web/src/`, that imports a moved file — you edit **only the import path string** in it; and (c) `eslint-suppressions.json`, when it names a moved test — you rename **only that test's path key** and leave its rules and counts unchanged. A test named there never blocks the group. You may **not** edit any file's logic, move code *within* a file, change any test's assertions, or reformat anything.
 
 ---
 
@@ -151,7 +151,7 @@ Drop **only** the leading `<prefix>-` segment; keep the rest (`harness-recording
 rg -n -F '<prefix>' src web/src -g '*.ts' -g '*.tsx'
 ```
 
-Read each hit. The ones that matter are **import/require/mock paths** — lines like `from '.../<prefix>-name.js'`, `import('.../<prefix>-name.js')`, or `vi.mock('.../<prefix>-name.js')`. (Hits that are string literals, comments, or command names — not module paths — do not move; leave them.) Resolve each path to its actual old target and match it against the move inventory. A matching prefix alone is insufficient: the same prefix can exist in another parent directory. Include references to the bare entry, exports, dynamic imports, requires, mocks, and configured aliases such as `@shared/`. Note which files contain such paths. These, plus the moved files themselves, are the only files you will edit.
+Read each hit. The ones that matter are **import/require/mock paths** — lines like `from '.../<prefix>-name.js'`, `import('.../<prefix>-name.js')`, or `vi.mock('.../<prefix>-name.js')`. (Hits that are string literals, comments, or command names — not module paths — do not move; leave them.) Resolve each path to its actual old target and match it against the move inventory. A matching prefix alone is insufficient: the same prefix can exist in another parent directory. Include references to the bare entry, exports, dynamic imports, requires, mocks, and configured aliases such as `@shared/`. Note which files contain such paths. These, plus the moved files themselves and `eslint-suppressions.json` when it names a moved test, are the only files you will edit.
 
 Re-check the plan against **What you may and may not do**. If any blocked-work rule applies → go back to Step 3. Otherwise → go to Step 5 and make the change **now, on your own, without asking.**
 
@@ -182,6 +182,14 @@ git status
 ```
 
 You should see one rename per file in your list — **including a rename for every selected `.test.ts(x)` file** — and nothing else. Repeat the Step 3 listing and confirm no selected source or test remains at its old path. Unrelated prefix matches that were excluded from the inventory stay in place. If any source or test file is missing from the renames, you skipped it — move it now.
+
+**Then carry over the lint baseline.** If the project has an `eslint-suppressions.json`, it records old lint violations by file path, so a moved test loses its record until you rename its entry. Find the entries for the group:
+
+```bash
+rg -n -F '"<base>/<prefix>' eslint-suppressions.json
+```
+
+For each hit that is the old path of a test in your move list, change that key to the new path from the list. Leave its rules and counts exactly as they are, and leave every other entry alone. For example, `"src/acp-loop.test.ts": {` becomes `"src/acp/loop.test.ts": {`. Run the search again and confirm no moved test is still listed under its old path. If there are no hits, or the project has no such file, there is nothing to carry over.
 
 ### 5b — Rewire import paths using two mechanical rules
 
@@ -241,7 +249,7 @@ npm run quality 2>&1
 ```
 
 - **Tests pass.** Every test stays green. A failure is again a stale import/mock path (in a moved test or a file it imports) — fix the **path**, never a test's assertions. If it won't go green quickly, undo (Step 5) and report.
-- **Lint is no worse.** The `✖ … problems (… errors, … warnings)` line must match Step 1 — **errors 0**, warnings the **same** count. A new finding is usually a dropped `.js` extension or an import left unused/misordered by a re-path — fix it in the source. Never silence with `eslint-disable`.
+- **Lint is no worse.** The `✖ … problems (… errors, … warnings)` line must match Step 1 — **errors 0**, warnings the **same** count. A new finding is usually a dropped `.js` extension or an import left unused/misordered by a re-path — fix it in the source. If a moved test reports violations it had before the move, its key in `eslint-suppressions.json` still has the old path or a mistyped new one, so fix the key (Step 5a). Never silence with `eslint-disable`, and never add an entry, raise a count, or run `--suppress-rule` or `--suppress-all`, because that would hide a violation the move introduced.
 - **Quality did not regress.** FTA scores and line counts should be **unchanged** (files only moved). If a score changed, you edited more than a path — find and revert that stray edit.
 
 Finally, confirm no old path survives. For **each** old filename stem in your move list, grep and inspect:
@@ -263,6 +271,7 @@ Namespace:        <base>/<prefix>/   (from <base>/<prefix>-*)
 Files moved:      <n> source + <n> test   (old -> new, one per line)
 Bare entry:       <base>/<prefix>.ts(x) -> <base>/<prefix>/index.ts(x)   (or: none; list tests too)
 Imports rewired:  <n> inbound files, <n> moved files re-pathed
+Lint baseline:    <n> path keys renamed in eslint-suppressions.json   (or: none)
 Typecheck loop:   clean after <n> pass(es)
 Tests:            all pass / <what failed>
 Lint problems:    <before> -> <after>   (must be unchanged)

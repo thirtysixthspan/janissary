@@ -1,6 +1,6 @@
 # Remove an Existing Feature
 
-Your job: take the feature the user names, settle the scope of its removal with the user, record the removal as a plan, remove the feature's code, tests, specs, and documentation, detach every remaining feature that touched it without breaking that feature, remove the dead code the removal created, prove the remaining features still work, and open a pull request that leaves the removal for a human to merge. You change only what the settled plan names: source, tests, styles, specs, documentation, the applicable pages under `help/`, docs-site configuration, screenshot definitions and assets, dependency lines, backlog entries, and the plan file itself.
+Your job: take the feature the user names, settle the scope of its removal with the user, record the removal as a plan, remove the feature's code, tests, specs, and documentation, detach every remaining feature that touched it without breaking that feature, remove the dead code the removal created, prove the remaining features still work, and open a pull request that leaves the removal for a human to merge. You change only what the settled plan names: source, tests, styles, specs, documentation, the applicable pages under `help/`, docs-site configuration, screenshot definitions and assets, dependency lines, backlog entries, and the plan file itself. The one change the plan need not name is the prune of the project's lint baseline, `eslint-suppressions.json`, when it has one (Step 7).
 
 Read `ai/shared/agents.md` in full and follow the “Project `./product/` directory” section at this point. Janissary's own scripts are reached as `$janissary/scripts/run.mjs`.
 
@@ -14,18 +14,18 @@ Read `ai/shared/agents.md` in full and follow the “No AI attribution” sectio
 
 ### Allowed — do it automatically, never ask
 
-Read any file in the repo. Ask the user questions. Delete and edit source, tests, styles, specs, documentation, applicable pages under `help/`, docs-site configuration, screenshot definitions and assets, dependency lines, and `./product/backlog/*.md` entries as the settled plan directs. Write the plan and move it through `./product/plans/draft/` → `./product/plans/ready/` → `./product/plans/complete/`. Create and delete anything under `./temp/remove-an-existing-feature/`. Run the check commands Step 2 discovers and `npm --silent run check:diff -- --quiet`. Execute the four workspace tasks. The one `temp/` line `start-application.md` Step 2 may append to `.gitignore` ships in the PR.
+Read any file in the repo. Ask the user questions. Delete and edit source, tests, styles, specs, documentation, applicable pages under `help/`, docs-site configuration, screenshot definitions and assets, dependency lines, and `./product/backlog/*.md` entries as the settled plan directs. Write the plan and move it through `./product/plans/draft/` → `./product/plans/ready/` → `./product/plans/complete/`. Create and delete anything under `./temp/remove-an-existing-feature/`. Run the check commands Step 2 discovers and `npm --silent run check:diff -- --quiet`. Prune `eslint-suppressions.json`, when the project has one, with `npx eslint . --prune-suppressions` as Step 7 directs, and change that file in no other way. Execute the four workspace tasks. The one `temp/` line `start-application.md` Step 2 may append to `.gitignore` ships in the PR.
 
 ### Forbidden — no exceptions
 
 1. **Starting with a dirty tree or a red baseline.** Steps 0–2 stop the run instead.
 2. **Removing anything before the scope is settled** and the plan is in `./product/plans/ready/`.
-3. **Changing anything the settled plan does not name** without first asking the user and writing the answer into the plan.
+3. **Changing anything the settled plan does not name** without first asking the user and writing the answer into the plan. The lint baseline prune in Step 7 needs no question.
 4. **Editing historical records.** Completed plans in `./product/plans/complete/` and changelog entries record what happened, not current behavior. Never edit or delete them.
 5. **Removing dead code that was already there.** A dead-code finding present in the Step 2 baseline is left alone for `ai/tasks/hygiene/remove-deadcode.md`.
 6. **Running an automatic fixer** across the project, such as `knip --fix` or `eslint --fix`.
 7. **Adding a migration, a deprecation shim, or a "this was removed" message** for anything removed.
-8. **Silencing a check to get green.** No skipped test, no `eslint-disable`, no scanner `ignore` entry.
+8. **Silencing a check to get green.** No skipped test, no `eslint-disable`, no scanner `ignore` entry, no entry added or count raised in `eslint-suppressions.json`.
 9. **Editing a remaining feature's test** except to delete an assertion about the removed feature itself.
 10. **Running `npm run check`.** That is the human's end-of-work gate.
 11. **Merging the PR.** `open-feature-pull-request.md` opens it; merging is the human's decision.
@@ -162,6 +162,7 @@ Follow the plan's implementation steps in order. After each step, run the fast c
 - **Pages and specs.** A spec or documentation page that describes only the removed feature is deleted. One that also describes something that stays has only the feature's sections removed. A deleted page takes every link to it with it, along with its navigation entry and the assets and screenshot definitions only it used.
 - **Detaching.** Change each remaining feature only as far as it needs to keep working without the removed one, as the plan says.
 - **Tests of remaining features.** Edit one only to delete an assertion about the removed feature itself. Any other failure means the removal broke something. Fix it in the remaining feature's code within the plan, or ask the user when the fix falls outside the plan.
+- **Lint baseline.** When the project has an `eslint-suppressions.json`, run `npx eslint . --prune-suppressions` after a step, here or in Step 8, that deletes a test recorded in it or removes a recorded violation from a remaining test. Fix the step's other lint errors first, because a test that doesn't parse would lose its counts. The prune can also drop entries for files this run didn't touch, as the “Test lint baseline” section of `product/specs/testing.md` explains.
 - **Backlog.** Delete every entry that concerns only the removed feature, from its `*` bullet through its last paragraph, plus the blank lines that separated it from the next entry. Leave every other entry, heading, and section byte for byte as it was.
 - **Anything the plan did not cover.** An unforeseen caller, a helper the feature shares with something else, a doc page nobody listed, a deep tie found only now: put the decision to the user in another round with a recommended answer, write the answer into the plan, and continue. Never widen or narrow the scope silently.
 
@@ -183,7 +184,7 @@ Remove a finding the way `ai/tasks/hygiene/remove-deadcode.md` Step 4 does: the 
 
 The remaining features are proven to work in three layers. The fast check after each step was the first.
 
-**Full checks.** Run the discovered typecheck, lint, and test commands. Each must be as green as the Step 2 baseline. If the removal deleted or edited any page of a documentation site, run the docs build too; it must pass. On Janissary, `npm run docs:build` fails on a link to a deleted page because `documentation/.vitepress/config.mts` sets no `ignoreDeadLinks`. Never run `npm run check`.
+**Full checks.** Run the discovered typecheck, lint, and test commands. Each must be as green as the Step 2 baseline. When the project has an `eslint-suppressions.json`, also search it for the path of each test the run deleted, because lint doesn't report a deleted file's entry. If one is still there, or lint exits 2 over leftover suppressions, run Step 7's prune and lint again. If the removal deleted or edited any page of a documentation site, run the docs build too; it must pass. On Janissary, `npm run docs:build` fails on a link to a deleted page because `documentation/.vitepress/config.mts` sets no `ignoreDeadLinks`. Never run `npm run check`.
 
 **Live check of each detached feature.** Every remaining feature that touched the removed one, and so had to be detached from it, is checked in a scratch instance of the app the way `fix-a-bug.md` Step 5 does it. When nothing was detached, there is no live check.
 
@@ -242,6 +243,7 @@ Removed:   <N files deleted, M edited> — code, tests, specs, docs
 Detached:  none | <remaining feature — what changed>, one each
 Dead code: <N new findings removed>; <K pre-existing left> | no scan — reference search
 Backlog:   none | <entries removed, file each>
+Pruned:    none | eslint-suppressions.json — <test files whose entries were dropped or lowered>
 Checks:    typecheck, lint, tests green | <missing command each>
 Live:      <features checked live> | none — nothing detached | skipped — <reason>
 PR:        <url> (#<number>) | none
