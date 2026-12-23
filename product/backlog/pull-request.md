@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The task row label tests never try a plain folder whose name ends in `.md`, so the rule that a folder keeps its full name is unprotected.
-Severity: 4/10, Risk: 3/10
-This misses *Covers boundaries*. `taskRowLabel` in `web/src/pickers/task-picker-keys.ts` returns the name unchanged when `dir || isModule` is true and otherwise strips a trailing `.md`; its comment says "a folder or a task module shows its directory name whole". In `web/src/pickers/task-picker-keys.test.ts`, the parameterized tests "keeps the full directory name of %s" and "hides the extension of %s" cover two module rows and two file rows, all with `dir: false`. No row has `dir: true`. The folder rows rendered through `web/src/pickers/TaskPicker.tsx` in `web/src/pickers/TaskPicker.test.tsx` are all named `sub`, and the one in `web/src/pickers/PickerOverlays.test.tsx` is named `src`, so stripping `.md` would not change any of them. The missing case is a row with path `notes.md`, name `notes.md`, and `dir: true`, which should be labeled `notes.md`.
-Someone could drop the `dir ||` half of the condition, for example while simplifying the module check, and every test would still pass. A folder named `notes.md` that holds ordinary tasks would then show as `notes`, which is the same mislabeling these tests were added to prevent for modules.
-
-
 * The subagent prompt tests that promise verbatim text use fixtures that trimming would leave unchanged.
 Severity: 4/10, Risk: 2/10
 This misses *Tests what its title claims*. In `src/subagent/primer.test.ts`, "orders the lead-in, task text and context verbatim" passes `TASK BODY` and `EXTRA CONTEXT` to `subagentTaskPrompt` in `src/subagent/primer.ts`, and checks order with `indexOf` and presence with `toContain`. "places an inline assignment verbatim and only once, with no task path" compares the whole prompt exactly, but its text is `Investigate the parser`. None of these strings has leading or trailing whitespace or a line break, so a version that trims or collapses whitespace passes both tests. `src/subagent/attempt.test.ts` does use `TASK\nverbatim ` and `EXTRA\ncontext `, but it builds the expected prompt by calling `subagentTaskPrompt` itself, so a change inside that function alters both sides equally. `src/subagent/integration.test.ts` uses a two-line task with no whitespace at either end, so it would catch collapsed line breaks but not trimming. The missing case is a task text and a context that start or end with whitespace, compared with a literal expected prompt.

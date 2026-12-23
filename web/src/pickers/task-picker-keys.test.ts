@@ -36,6 +36,10 @@ describe('taskRowLabel', () => {
     expect(taskRowLabel(row)).toBe('notes.md');
   });
 
+  it('keeps the full name of a plain folder whose name ends in .md', () => {
+    expect(taskRowLabel(dirRow('notes.md', 0))).toBe('notes.md');
+  });
+
   it.each([
     ['a task.md in the root', 'task.md', 'task'],
     ['a task file in a folder whose name ends in .md', 'notes.md/build.md', 'build'],
