@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The test-quality review promises that a run started from the installed copy can't have its rules changed by the pull request, but in a Janissary checkout the installed copy can be the pull request's own.
-
-Severity: 4/10, Risk: 3/10
-
-The "Test-quality review" section of `product/specs/pull-request-review.md` says "a review started that way can't have its rules changed by the pull request it judges". The preamble of `ai/tasks/analysis/test-quality.md` says the same under "Start from a copy the pull request can't edit", and contrasts the `$janissary` path with "A `./ai/` path". The pull request description says the task "is started from the installed copy, so a pull request can't rewrite the rules it is judged by". `$janissary` holds the install root that `janissaryRoot` in `src/janissary-root.ts` returns, which is the directory above the running code. When Janissary runs from a source checkout, that root is the checkout itself. The "Listing" section of `product/specs/task-picker.md` describes "running inside the Janissary repository itself (where the two sources are the same directory)", and `ai/guidelines/running-scripts.md` says a Janissary workspace "points `$janissary` at the main checkout". With the pull request's branch checked out there, `$janissary/ai/tasks/analysis/test-quality.md` and `./ai/tasks/analysis/test-quality.md` are the same file, and the run opens the branch's copy. It then reaches `master` only if that copy still carries the switch, which is the limit the spec admits for the `./ai/` path alone. The fallback for a file `master` lacks reads the same branch tree. Requirements 1 and 6 of `product/plans/complete/test-quality-task-from-primary-branch.md` ask for an invocation that "opens a copy of the task that the pull request under review can't edit" and for documents that "promise only what these rules deliver". `ai/guidelines/testing-practices.md` rules out automated tests of files under `ai/`, so only reading catches this.
-
-A maintainer who checks out a Janissary pull request in the checkout Janissary runs from, then starts the review with the recommended command, can get a run that follows rules the pull request edited, with push access to the branch. The documents say that can't happen, so a clean report from that run is trusted when it shouldn't be. The repository where this happens is also the one whose pull requests edit this task.
-
-
 * The test-quality review says it never records a check the linter owns, but its list of those checks leaves out promise assertions that are never awaited, which the test lint already reports.
 
 Severity: 3/10, Risk: 3/10
