@@ -265,7 +265,7 @@ Each finding is a Problem Item in the shape the “Writing a finding” section 
 
 ### Group minor findings
 
-**In `aggregate` scope, write the minor findings as one entry.** A finding is minor when its `Severity` and its `Risk` are both 2 or lower. Do this after the dedupe, with what it left. One minor finding on its own stays an ordinary entry. In `commit` and `range` scopes, group nothing, because the workflow that asks for those reviews declines entries one at a time.
+**In `aggregate` scope, write the minor findings as one entry.** A finding is minor when its `Severity` and its `Risk` are both 3 or lower. Do this after the dedupe, with what it left. One minor finding on its own stays an ordinary entry. In `commit` and `range` scopes, group nothing, because the workflow that asks for those reviews declines entries one at a time.
 
 The grouped entry is a Problem Item like any other, and it goes last:
 
