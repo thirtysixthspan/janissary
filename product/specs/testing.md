@@ -43,9 +43,9 @@ The root lint holds test files (`*.test.ts`, `*.test.tsx`, and `*.test.mjs`) to 
 Every rule in the Vitest plugin's recommended preset applies, including the bans on focused, disabled, and commented-out tests. On top of the preset:
 
 - A test needs an assertion. `expect`, any function whose name starts with `expect`, `assert`, and any `assert.*` call count.
-- An `it` or `test` title has at least three words and doesn't start with "should". The title is judged as written in the source, so `rejects %s` counts as two words.
+- An `it` or `test` title has at least three words and doesn't start with "should". The title is judged as written in the source, so `rejects %s` counts as two words. A title built with an interpolation or by joining strings is not checked for either.
 - A call check names its expected arguments. A positive `toHaveBeenCalled()` or `toBeCalled()` is reported, and the negated forms are not. This check allows a bare `toHaveBeenCalledOnce()`. The preset still reports one that is paired with a separate `toHaveBeenCalledWith()`.
-- A test body has no `if` statement.
+- An `if` statement written directly in the test callback is reported. One nested in a loop, a `try`, or another callback is not, and neither is a ternary or a `switch`, so branching in those forms is left to review.
 - Snapshot matchers are reported with "Snapshot assertions are not used in this repository; assert the specific values instead."
 - A `new Promise` that calls `setTimeout` with a delay other than the literal `0`, and any import from `timers/promises`, are reported with "Avoid real sleeps in tests: use fake timers (vi.useFakeTimers with vi.advanceTimersByTimeAsync), vi.waitFor, or await the event itself." A zero-delay tick and a `setTimeout` outside a `new Promise` are allowed.
 - `Math.random` is reported with "Use fixed or seeded values in tests; Math.random makes a failure unrepeatable." Random functions from `node:crypto` and `Date.now()` are allowed.

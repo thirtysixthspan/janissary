@@ -164,6 +164,16 @@ describe('test lint', () => {
       const source = inTest('if (ready) { run(); } expect(1).toBe(1);');
       expect(await reported(source, 'vitest/no-conditional-in-test')).toHaveLength(1);
     });
+
+    it.each([
+      ['an if in a loop', 'for (const item of items) { if (item) { run(); } }'],
+      ['an if in a try', 'try { if (ready) { run(); } } finally { stop(); }'],
+      ['an if in a nested callback', 'items.forEach((item) => { if (item) { run(); } });'],
+      ['a ternary', 'run(ready ? 1 : 2);'],
+      ['a switch', 'switch (kind) { case 1: { run(); break; } default: { stop(); } }'],
+    ])('does not report %s, a documented limit of the conditional check', async (_name, body) => {
+      expect(await reported(inTest(`${body} expect(1).toBe(1);`), 'vitest/no-conditional-in-test')).toEqual([]);
+    });
   });
 
   describe('test titles', () => {
@@ -177,6 +187,14 @@ describe('test lint', () => {
 
     it.each(['reports the original rejection', 'reports what should happen'])('allows the title "%s"', async (title) => {
       expect(await reported(inTest('expect(1).toBe(1);', title), 'vitest/valid-title')).toEqual([]);
+    });
+
+    it.each([
+      ['an interpolated title', '`should ${verb}`'],
+      ['a concatenated title', "'should ' + verb"],
+    ])('does not report %s, a documented limit of the title check', async (_name, title) => {
+      const source = `import { expect, it } from 'vitest';\nit(${title}, () => { expect(1).toBe(1); });\n`;
+      expect(await reported(source, 'vitest/valid-title')).toEqual([]);
     });
 
     it('holds test() titles to the same shape as it() titles', async () => {

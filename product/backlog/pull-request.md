@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The testing spec says a test body has no conditional and every title has at least three words, but the enabled rules miss nested conditionals and interpolated titles.
-
-Severity: 3/10, Risk: 3/10
-
-The "Test lint" section of `product/specs/testing.md` states "A test body has no `if` statement" and "An `it` or `test` title has at least three words and doesn't start with "should"", with no exception for either. `vitest/no-conditional-in-test` reports an `if` only when it sits directly in the test callback's own block, so one inside a loop, a `try`, or a nested callback passes. `scripts/check-diff.test.mjs` and `src/application-commands.parity.test.ts` both have an `if` inside a `for` loop in a test body, and neither has an entry for that rule in `eslint-suppressions.json`. `vitest/valid-title` returns without a report for a template literal that contains an interpolation, so a title such as the ones built from a name in `src/harness/busy-status.test.ts` is never measured. The same spec section does state the limits of the network check, and "Test lint baseline" states the limit of the shared count, so a reader has reason to think these two have none. In `src/eslint-test-lint.test.ts`, "rejects a conditional in a test body" covers only a top-level `if`, and the title cases use only plain strings.
-
-A reader who trusts the spec assumes that lint has ruled out branching tests and vague titles, and stops looking for them in review. A later plugin release that closes either gap would then turn lint red across many files without anyone having known the gap existed.
-
-
 * The snapshot ban does not report a snapshot matcher called on a soft assertion.
 
 Severity: 2/10, Risk: 2/10
