@@ -173,7 +173,8 @@ walks both task trees. So
 adding, renaming, or removing a task file (or subdirectory) reaches the picker within about a
 second, not instantly. A task file's row displays its name with the `.md` extension hidden
 (`work-an-issue`, not `work-an-issue.md`); the extension is still present in the command
-inserted when the row is picked. A module's row displays its directory name. Directory rows show a caret-icon chevron indicating their expand state (pointing
+inserted when the row is picked. A module's row displays its directory name in full,
+even when that name ends in `.md`. Directory rows show a caret-icon chevron indicating their expand state (pointing
 right when collapsed, down when expanded) and are indented one level deeper than their parent.
 There is a small space between the chevron and the directory name.
 

@@ -40,6 +40,13 @@ describe('TaskPicker', () => {
     expect(queryByText('b.md')).toBeNull();
   });
 
+  it('renders a task module row with its full directory name and no chevron', () => {
+    const rows: VisibleTaskRow[] = [{ path: 'notes.md/task.md', name: 'notes.md', depth: 0, dir: false, source: 'project' }];
+    const { container } = render(React.createElement(TaskPicker, { rows, selected: 0, onPick: vi.fn(), onToggleDir: vi.fn() }));
+    expect(container.querySelector('.picker-row')!.textContent).toBe('notes.md');
+    expect(container.querySelector('.picker-chevron')).toBeNull();
+  });
+
   it('renders a directory row with its name and a chevron', () => {
     const rows = [dirRow('sub', false)];
     const { container, getByText } = render(React.createElement(TaskPicker, { rows, selected: 0, onPick: vi.fn(), onToggleDir: vi.fn() }));

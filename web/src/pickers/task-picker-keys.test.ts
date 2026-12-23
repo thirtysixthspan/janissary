@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { flattenVisibleTaskRows, handleTaskPickerKey, dispatchTaskPickerKey, taskRowKey } from './task-picker-keys';
+import { flattenVisibleTaskRows, handleTaskPickerKey, dispatchTaskPickerKey, taskRowKey, taskRowLabel } from './task-picker-keys';
 import type { TaskRow } from '@shared/protocol';
 import type { VisibleTaskRow } from './task-picker-keys';
 
@@ -29,6 +29,22 @@ const rows: TaskRow[] = [
 function taskPaths(visible: VisibleTaskRow[]): string[] {
   return visible.filter((r) => !r.header).map((r) => r.path);
 }
+
+describe('taskRowLabel', () => {
+  it.each([
+    ['a module inside a folder', 'docs/notes.md/task.md', 'notes.md'],
+    ['a module whose directory is named task.md', 'task.md/task.md', 'task.md'],
+  ])('keeps the full directory name of %s', (_case, path, name) => {
+    expect(taskRowLabel({ path, name, depth: 0, dir: false, source: 'project' })).toBe(name);
+  });
+
+  it.each([
+    ['a task.md in the root', 'task.md', 'task'],
+    ['a task file in a folder whose name ends in .md', 'notes.md/build.md', 'build'],
+  ])('hides the extension of %s', (_case, path, label) => {
+    expect(taskRowLabel(fileRow(path, 0))).toBe(label);
+  });
+});
 
 describe('flattenVisibleTaskRows', () => {
   it('prepends a Project section header for a project-only tree', () => {
