@@ -6,7 +6,7 @@ Meet the standards in every test you write or change. When a test misses one, ci
 
 ## Fault detection
 
-- **Rejects a wrong implementation.** At least one plausible wrong version of the code would fail the test. It breaks when the test would still pass with the behavior it covers removed, inverted, or hard-coded. A test that catches only one kind of mistake is fine, because its neighbors can catch the others.
+- **Rejects a wrong implementation.** At least one plausible wrong version of the code would fail the test. It breaks when every plausible wrong version would pass too, such as a save test that checks only the text it passed in. A test that catches only some mistakes is fine, such as a single fixed example that code returning its literal answer would pass, because its neighbors can catch the others.
 - **Expected value from the requirement.** The expected result comes from the spec, plan, or requirement, not from repeating the code's own logic. It breaks when the test works out the expected value with the same formula or helper as the code, or copies whatever the code printed. A literal worked out by hand from the requirement is fine, even though it equals what the code returns today.
 - **Tests what its title claims.** The action and assertions exercise the behavior the title names. It breaks when the test triggers or checks something else, such as a title about a rejected save over a test that only saves successfully. A title that leaves out setup detail is fine when the behavior it names is the one checked.
 

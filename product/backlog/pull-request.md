@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The "Rejects a wrong implementation" standard says a test breaks it by passing against a hard-coded behavior, which is true of almost every sound single-example test.
-
-Severity: 5/10, Risk: 5/10
-
-In `ai/guidelines/test-standards.md`, the standard opens with "At least one plausible wrong version of the code would fail the test", which matches requirement 1 of `product/plans/complete/test-standards-and-quality-review.md`. Its next sentence sets a different bar: "It breaks when the test would still pass with the behavior it covers removed, inverted, or hard-coded." Any one of the three is enough to break it. A test with one fixed input and one literal expected value, such as a check that adding 2 and 3 gives 5, always passes against code that returns that literal, so it breaks the standard as written even though it rejects many wrong versions. The sentence after that says "A test that catches only one kind of mistake is fine, because its neighbors can catch the others", which contradicts the hard-coded condition. `ai/tasks/analysis/test-quality.md` Step 5 judges each case on its own against every standard, and `ai/tasks/hygiene/improve-test-coverage.md` Step 5 requires every new test to meet them, so both apply the sentence to single cases. `ai/guidelines/testing-practices.md` rules out automated tests of files under `ai/`, so nothing else checks the wording.
-
-Two reviewers can read the same sound test and reach opposite verdicts. One reading fills the pull request backlog with findings against ordinary example tests, each costing a repair run, and pushes test writers to add redundant cases that the "Each case adds something" standard then counts against them.
-
-
 * The description's task picker check expects a row reading `test-quality.md`, but the picker hides the extension and shows `test-quality`.
 
 Severity: 2/10, Risk: 2/10
