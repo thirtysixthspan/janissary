@@ -2,15 +2,6 @@
 
 # pull-request
 
-* In the Janissary repository, the task picker starts the test-quality review from the working tree's copy, which is the start the task tells people to avoid.
-
-Severity: 3/10, Risk: 3/10
-
-`ai/tasks/analysis/test-quality.md` says "Start from the installed copy" and gives its invocation with the `$janissary` path. It warns that a `./ai/` path opens the working tree's copy, "which is the pull request's own whenever its branch is checked out". `product/specs/pull-request-review.md` says the review "is meant to be started from the installed copy of the task". The picker does the opposite for a project task: `pickTask` in `web/src/pickers/useTaskPicker.ts` inserts `execute ./ai/tasks/<path>` for one, and the `$janissary` form only for a Janissary task. `product/specs/task-picker.md` says that running inside the Janissary repository "shows only the Project section", so there the picker can only insert the `./ai/` form. Step 4 under "How to verify" in the pull request description sends the reader to that same Project row. The description says the picker "lists the new task without a code change" and doesn't mention which command it inserts. The task, the spec, and the description never say that a picked command has to be changed to the `$janissary` path. `product/plans/complete/test-quality-installed-copy-limit.md` puts changing how the picker lists tasks out of scope, but not telling people about this. The test "pickTask inserts execute ./ai/tasks/<path> at the cursor and closes without submitting" in `web/src/pickers/useTaskPicker.test.ts` pins the picker's behavior, which is correct for tasks in general.
-
-A maintainer who picks the task in a tab that has a pull request's branch checked out runs that branch's copy of the task. If the branch removed the switch to `master`, the run follows rules the pull request wrote, with push access, and its clean report looks like any other.
-
-
 * The test-quality task reads the tests before the requirements, although its plan, its spec, and the pull request description all say the requirements come first.
 
 Severity: 3/10, Risk: 3/10
