@@ -14,6 +14,7 @@ Read each guideline below before starting work matching its trigger, and also be
 | [React code organization](ai/guidelines/react-code-organization.md) | Working on the web UI in `web/src/` or its build and configuration |
 | [Plugin guidance](ai/guidelines/plugins.md), [tab plugins](ai/guidelines/plugins-tabs.md) | Working on plugins or plugin APIs in `src/plugins/` or `web/src/plugins/` |
 | [Testing practices](ai/guidelines/testing-practices.md) | Writing, running, planning, reviewing, or debugging tests or other verification |
+| [Test standards](ai/guidelines/test-standards.md) | Writing, changing, planning, or reviewing tests |
 | [Package updates](ai/guidelines/package.md) | Installing, updating, removing, replacing, auditing, or researching a dependency, or changing `package.json` or a lockfile |
 | [Running scripts](ai/guidelines/running-scripts.md), [shortcuts](ai/guidelines/shortcuts.md) | Running any script, resolving a `$`-path, or meeting a script invocation in a task or document |
 | [Asking the user questions](ai/guidelines/asking-the-user-questions.md) | About to ask the user, or a decision or clarification from the user may be needed |

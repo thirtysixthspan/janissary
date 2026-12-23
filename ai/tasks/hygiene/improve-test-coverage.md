@@ -124,6 +124,8 @@ Now check your plan against **What you may and may not do** above:
 
 Create or extend the test file using [Testing practices](../../guidelines/testing-practices.md#writing-and-placing-tests).
 
+Every test you write must meet the [Test standards](../../guidelines/test-standards.md). The **Blocked work** rules still apply, so leave an existing test as it is even when it misses a standard.
+
 ---
 
 ## Step 6 — Verify
