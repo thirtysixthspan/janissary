@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The technical-debt analysis judges a project that has no guidelines of its own against Janissary's guidelines.
-
-Severity: 4/10, Risk: 4/10
-
-`ai/tasks/analysis/technical-debt.md` needs "the guidelines under `ai/guidelines/` that govern the changed files, starting with `code-guidelines.md`", and lists "a shape inconsistent with the surrounding code or with `ai/guidelines/`" as a finding. "Where instructions come from" in `ai/shared/analysis.md` tells every analysis task to read each guideline from `origin/master` and, when `master` has no copy, from the installation under `$janissary/`. `review-pull-request.md` puts the same fallback in every reviewer's brief. Neither separates the review's own rules from files that describe a project. `janus init` creates an empty `ai/guidelines/` directory, as `product/specs/cli.md` says, so in such a project the fallback supplies Janissary's own files, including `react-code-organization.md`, `plugins.md`, `imports-and-barrel-files.md`, and the limit in `code-guidelines.md`, which points at Janissary's ESLint configuration. `ai/tasks/analysis/test-quality.md` rules this out for its own dimension: "Only the review's own rules come from the installation, never a file that describes the project", read from `master` alone, and "When `master` has no copy, go on without it." No automated test covers files under `ai/`.
-
-Pull requests in other projects collect findings for breaking conventions those projects never adopted. The build workflows launch a repair for each recorded finding, so the code is then reshaped to match Janissary's structure, and the two kinds of analysis task disagree about which rules apply to the same project.
-
-
 * A reviewer that hangs on the harness-child route outlives the delegated review that launched it, so the finished reviewers' findings are lost.
 
 Severity: 4/10, Risk: 4/10

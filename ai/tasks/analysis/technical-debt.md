@@ -8,18 +8,22 @@ Without a brief from a caller, first run `git fetch origin master`. Then follow 
 
 ## What you need
 
-The guidelines under `ai/guidelines/` that govern the changed files, starting with [`code-guidelines.md`](../../guidelines/code-guidelines.md). You need no promises, so leave `Promises:` out of your result.
+The project's own guidelines that govern the changed files, starting with `ai/guidelines/code-guidelines.md`. List what the project has with `git ls-tree -r --name-only origin/master ai/guidelines/`, and read those files from `master` alone. The installation's copies describe Janissary, so never judge another project by them.
+
+**A project with no guidelines is still judged.** Compare the change with the surrounding code, and hold it to no size limit, structure, or test placement that the project hasn't written down.
+
+You need no promises, so leave `Promises:` out of your result.
 
 ## What to find
 
 Judge only what this diff *adds*. Name the design gap behind the smell, not the smell itself. These are findings:
 
 - Duplication the diff creates instead of sharing.
-- A shape inconsistent with the surrounding code or with `ai/guidelines/`.
-- A file pushed past the 200-line limit in `code-guidelines.md`.
+- A shape inconsistent with the surrounding code or with the project's own guidelines.
+- A file pushed past the size limit in the project's own guidelines, when they set one.
 - An eroded type boundary.
 - A `TODO`, `FIXME`, or `HACK` marker left behind.
-- Risky logic, such as parsing, state transitions, or error paths, arriving with no colocated test.
+- Risky logic, such as parsing, state transitions, or error paths, arriving with no test where the project keeps its tests.
 
 ## What the other tasks own
 
