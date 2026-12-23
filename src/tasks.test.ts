@@ -150,6 +150,58 @@ describe('listTasks', () => {
     ]);
   });
 
+  it('omits shared.md at every depth and keeps the tasks beside it', () => {
+    writeTask(root, 'shared.md');
+    writeTask(root, 'top.md');
+    writeTask(root, 'analysis/shared.md');
+    writeTask(root, 'analysis/security.md');
+    expect(listTasks(root, janissary)).toEqual([
+      { path: 'top.md', name: 'top.md', depth: 0, dir: false, source: 'project' },
+      { path: 'analysis', name: 'analysis', depth: 0, dir: true, source: 'project' },
+      { path: 'analysis/security.md', name: 'security.md', depth: 1, dir: false, source: 'project' },
+    ]);
+  });
+
+  it('omits a shared directory and everything beneath it at every depth', () => {
+    writeTask(root, 'shared/rules.md');
+    writeTask(root, 'shared/nested/deep.md');
+    writeTask(root, 'analysis/shared/rules.md');
+    writeTask(root, 'analysis/security.md');
+    expect(listTasks(root, janissary)).toEqual([
+      { path: 'analysis', name: 'analysis', depth: 0, dir: true, source: 'project' },
+      { path: 'analysis/security.md', name: 'security.md', depth: 1, dir: false, source: 'project' },
+    ]);
+  });
+
+  it('omits shared Janissary files and a Janissary folder that holds nothing else', () => {
+    writeTask(janissary, 'built-in.md');
+    writeTask(janissary, 'shared.md');
+    writeTask(janissary, 'only-file/shared.md');
+    writeTask(janissary, 'only-folder/shared/rules.md');
+    expect(listTasks(root, janissary)).toEqual([
+      { path: 'built-in.md', name: 'built-in.md', depth: 0, dir: false, source: 'janissary' },
+    ]);
+  });
+
+  it('still lists a file or directory whose name only contains the word shared', () => {
+    writeTask(root, 'shared-notes.md');
+    writeTask(root, 'shared-tools/build.md');
+    expect(listTasks(root, janissary)).toEqual([
+      { path: 'shared-notes.md', name: 'shared-notes.md', depth: 0, dir: false, source: 'project' },
+      { path: 'shared-tools', name: 'shared-tools', depth: 0, dir: true, source: 'project' },
+      { path: 'shared-tools/build.md', name: 'build.md', depth: 1, dir: false, source: 'project' },
+    ]);
+  });
+
+  it('keeps shared files in the unfiltered listing the agent command searches', () => {
+    writeTask(root, 'analysis/shared.md');
+    writeTask(root, 'shared/rules.md');
+    expect(listTasksFromRoot(root, 'project', true).filter((row) => !row.dir).map((row) => row.path)).toEqual([
+      'analysis/shared.md',
+      'shared/rules.md',
+    ]);
+  });
+
   it('lists only the Janissary section when the project has no tasks', () => {
     writeTask(janissary, 'built-in.md');
     expect(listTasks(root, janissary)).toEqual([

@@ -56,15 +56,23 @@ export function listTasksFromRoot(root: string, source: TaskRow['source'], stric
   return listOne(root, source, strict);
 }
 
+const SHARED_NAMES = new Set(['shared.md', 'shared']);
+
+function isShared(row: TaskRow): boolean {
+  return row.path.split('/').some((segment) => SHARED_NAMES.has(segment));
+}
+
 // Executable task prompts: markdown files under `ai/tasks/` (`feature/build-a-feature.md`,
 // `fix-a-small-issue.md`, …), recursed into any subdirectory. The `.md` extension is kept in
-// `path`. Tasks are drawn from two roots — the project working directory and the Janissary install
-// — tagged with their `source`. When the same relative `path` exists in both, the project copy
-// wins and the built-in copy is dropped; project rows are listed before Janissary rows.
+// `path`. Guidance shared by several tasks (`shared.md` files and `shared/` directories) is left
+// out, since it isn't a task to run. Tasks are drawn from two roots — the project working directory
+// and the Janissary install — tagged with their `source`. When the same relative `path` exists in
+// both, the project copy wins and the built-in copy is dropped; project rows are listed before
+// Janissary rows.
 export function listTasks(projectDir: string = process.cwd(), janissaryDir: string = janissaryRoot(), strict = false): TaskRow[] {
-  const project = listOne(projectDir, 'project', strict);
+  const project = listOne(projectDir, 'project', strict).filter((row) => !isShared(row));
   const projectFiles = new Set(project.filter((row) => !row.dir).map((row) => row.path));
-  const builtInRows = listOne(janissaryDir, 'janissary', strict);
+  const builtInRows = listOne(janissaryDir, 'janissary', strict).filter((row) => !isShared(row));
   const janissaryFiles = builtInRows.filter((row) => !row.dir && !projectFiles.has(row.path));
   const janissaryPaths = new Set<string>();
   for (const file of janissaryFiles) {
