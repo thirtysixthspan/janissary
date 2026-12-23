@@ -20,7 +20,7 @@ execute ./ai/tasks/feature/review-pull-request.md 232 scope: commit 1a2b3c4
 
 The scope takes one of these forms: `scope: commit <sha>`, `scope: range <base>..<head>`, or `scope: aggregate`. With no scope, the agent uses `aggregate` and reviews the whole pull request. `commit` reviews one commit against its parent. `range` reviews the changes from `<base>` to `<head>`.
 
-A `commit` or `range` scope reads no plan and checks no promises. It judges only functionality gaps, technical debt, and security issues, and its report shows description fidelity and plan fidelity as out of scope. An `aggregate` review checks all five points in [What the review covers](#what-the-review-covers).
+A `commit` or `range` scope reads no plan and checks no promises. It judges only functionality gaps, technical debt, security issues, and the tests, and its report shows description fidelity and plan fidelity as out of scope. An `aggregate` review checks all six points in [What the review covers](#what-the-review-covers).
 
 A scope the agent can't use falls back to `aggregate`, and the report names the value it ignored. That covers an unknown keyword, a missing commit, a value that isn't a commit identifier, a commit that doesn't exist or isn't on the pull request's branch, and a range that starts outside the pull request. A range may start at the commit the branch grew from, which reviews the branch from its start.
 
@@ -28,13 +28,16 @@ A `commit` or `range` scope with no changes is a clean review, so the agent reco
 
 ## What the review covers
 
-The agent reads every line the pull request adds, changes, or removes, in every kind of file, and checks each file of a repeated pattern on its own. It also checks every promise the pull request makes: the goal, decisions, preserved-behavior entries (the behavior to keep, what must not happen with it, and the test that pins it), changes, tests, documentation edits, and verification steps in its plan, each fix plan a repair added, and each claim in the description. For each preserved-behavior entry, the agent checks the code for the behavior the plan says must not happen and records a finding when a test pins behavior the plan forbids. It judges all of that on five points:
+The agent reads every line the pull request adds, changes, or removes, in every kind of file, and checks each file of a repeated pattern on its own. It also checks every promise the pull request makes: the goal, decisions, preserved-behavior entries (the behavior to keep, what must not happen with it, and the test that pins it), changes, tests, documentation edits, and verification steps in its plan, each fix plan a repair added, and each claim in the description. For each preserved-behavior entry, the agent checks the code for the behavior the plan says must not happen and records a finding when a test pins behavior the plan forbids. It judges all of that on six points:
 
 - Does the description match what the code does?
 - Does the code deliver the plan?
 - What functionality is missing?
 - What technical debt does the change add?
 - What security issues does it add?
+- Are the tests it adds or changes good enough to catch a mistake?
+
+The last point covers only the tests the pull request touches. When it touches none, the report says `tests none to judge` in place of a count.
 
 There is no limit on the number of findings, and a minor one is recorded with a low severity rather than dropped. A review that finds nothing says so and records nothing. Its report names the scope it reviewed and how many changed files it covered. Only an aggregate review reports a promise-item count, since commit and range reviews check no promises.
 
@@ -76,7 +79,7 @@ Run the repair task with the pull request number and the description of the entr
 execute ./ai/tasks/feature/work-pull-request-issue.md 232 "the description claims the guard rejects binary frames"
 ```
 
-This route is the same for all five points, security included. References to other tasks provide detection guidance only. They do not redirect implementation to another task or substitute a human-only handoff. The repair needs an explicit number, `#number`, or pull request URL. A branch name doesn't work, and the agent won't guess a pull request from context. The text after it picks an entry by its title, a paraphrase, or a position such as "the second one".
+This route is the same for all six points, security included. References to other tasks provide detection guidance only. They do not redirect implementation to another task or substitute a human-only handoff. The repair needs an explicit number, `#number`, or pull request URL. A branch name doesn't work, and the agent won't guess a pull request from context. The text after it picks an entry by its title, a paraphrase, or a position such as "the second one".
 
 With no text after the number, the agent takes the first entry rated below 7/10. If you name an entry rated 7/10 or higher, it stops instead of picking another. If every entry rates 7 or higher and you named none, it reports them and stops rather than substituting one. A missing or empty backlog stops it only when you named no work item, and a bare position that names no entry stops too. It never falls back to ordinary issue work on `master`. It adds commits to the branch instead of rewriting published history, and never force-pushes; a failed push keeps the local work and is reported as outstanding rather than as success.
 The repair works on that pull request's branch, writes a fix plan, updates the specs and any help the change affects, and removes the resolved entry. A finding that asks for user or developer documentation is [refiled instead](#documentation-in-a-review). When the last entry goes, the file goes back to its empty form: the leading comment and the `# pull-request` heading. Then it commits and pushes to the same branch and leaves the pull request open.

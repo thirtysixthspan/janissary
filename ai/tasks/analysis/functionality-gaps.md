@@ -30,4 +30,4 @@ These are the usual places to look, not a limit. A case the code handles wrongly
 - An undelivered plan item belongs to `plan-fidelity.md`, never here, even when it leaves a real gap. `commit` and `range` scopes read no plan, so judge the gap on its own there.
 - A spec or help page the change leaves stale belongs to `plan-fidelity.md`. `commit` and `range` scopes don't run that task, and there it isn't a finding at all.
 - A gap an attacker could use belongs to `security.md`.
-- Working code that lacks a test belongs to `technical-debt.md`.
+- Working code with no test at all belongs to `technical-debt.md`. A case the tests skip in a behavior they cover belongs to `test-quality.md`.
