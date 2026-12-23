@@ -4,7 +4,6 @@
 
 ## ready
 
-* split each aspect of the review-pull-request.md into individual tasks that live in ai/tasks/analysis/. The tasks should just analyze the current branch and report to the caller the identified issues as backlog items. update review-pull-request.md to call each task in a subagent. Given these tasks don't change the code it is safe to parallelize them. 
 
 ## development
 
