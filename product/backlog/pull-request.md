@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The pull request description cites the wrong line of the test-lint module as the source of the title pattern.
-
-Severity: 1/10, Risk: 2/10
-
-Under "Behavior examples", the description's proof for the title report says the text "comes from the pattern at `eslint.test-lint.mjs:52`". That line is now the end of the `restrictedMatchers` list, and the pattern, `AT_LEAST_THREE_WORDS`, sits two lines lower. The repair in `product/plans/complete/pr-2688-soft-and-polled-snapshots.md` added comment lines above it after `product/plans/complete/pr-2688-description-proof-anchors.md` had set the anchor. That earlier plan promises that every transcript names the code or test that proves it, and calls the correction incomplete if a cited line doesn't exist. The case "rejects a title with %s" in `src/eslint-test-lint.test.ts` only counts the reports, as the description says, so this line is the only proof given for the message text. The description's other line references still match.
-
-A reviewer who follows the reference lands on unrelated code and cannot confirm the claim from it, which makes the other references less trusted as well.
-
-
 * Baseline entries for a deleted or renamed test file stay in the baseline without lint reporting them, which the testing spec does not say.
 
 Severity: 1/10, Risk: 2/10
