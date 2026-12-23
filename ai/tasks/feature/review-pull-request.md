@@ -161,7 +161,7 @@ Then add what one task alone needs, with the numbers from Step 2's list:
 
 ### Launch the reviewers
 
-Record the branch from `git branch --show-current` and the full SHA from `git rev-parse HEAD`, and confirm `git status --porcelain` prints nothing. Then confirm that `gh pr view <number> --json headRefOid` gives that same SHA, so the head you recorded is the one published now. If either check fails, stop as [Confirm the checkout](#confirm-the-checkout) directs.
+Record the branch from `git branch --show-current` and the full SHA from `git rev-parse HEAD`, and confirm `git status --porcelain` prints nothing. Then confirm that `gh pr view <number> --json headRefOid` gives that same SHA, so the head you recorded is the one published now. GitHub can still give the old head for some seconds after a push, so when the SHAs differ, read it again every 10 seconds, at most three times, before you count the check as failed. If either check fails, stop as [Confirm the checkout](#confirm-the-checkout) directs.
 
 Choose one route before you launch anything, and keep it for the whole review. Take the first that works, and move to the next only when a route can't launch any reviewer at all:
 
@@ -187,7 +187,7 @@ Wait until every reviewer has finished or run out of attempts before you go on.
 The reviewers were told to change nothing, and Step 5 stages everything, so make sure. All of these must hold, whichever route they ran on:
 
 - The branch and `HEAD` equal what you recorded before the launch, and `git status --porcelain` prints nothing.
-- `gh pr view <number> --json headRefOid` still gives the `HEAD` you recorded. A reviewer can push without touching your checkout, from another worktree or its own clone. Don't use `git ls-remote origin` here, because it prints nothing for a pull request from a fork.
+- `gh pr view <number> --json headRefOid` still gives the `HEAD` you recorded. Read it no sooner than 30 seconds after the last reviewer finished, because an earlier match can miss a push made just before. A reviewer can push without touching your checkout, from another worktree or its own clone. Don't use `git ls-remote origin` here, because it prints nothing for a pull request from a fork.
 - No envelope a harness child returned says `Pushed: yes`, failed attempts included.
 
 Otherwise stop without writing, committing, or pulling, and leave the checkout as it is. Stop even when no reviewer admits to a push, because you can't tell whose commit it is. Report what changed, with the recorded head, the pull request's head now, and each reviewer that said it pushed. A delegated review that stops here hands back `Status: blocked` with the reason.
@@ -272,7 +272,7 @@ Read `ai/shared/git.md` in full and follow the “Retry a rejected push” secti
 gh pr view <number> --json state,headRefName,headRefOid,url
 ```
 
-Confirm the state is `OPEN` and, when Step 5 pushed, that `headRefOid` matches `git rev-parse HEAD`. **Do not merge it** — merging is the human's decision.
+Confirm the state is `OPEN` and, when Step 5 pushed, that `headRefOid` matches `git rev-parse HEAD`. If it differs, read it again as [Launch the reviewers](#launch-the-reviewers) says. **Do not merge it** — merging is the human's decision.
 
 ---
 
