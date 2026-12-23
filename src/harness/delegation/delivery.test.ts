@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageBus } from '../../bus.js';
 import type { Managers } from '../../managers.js';
 import * as ptyModule from '../../pty.js';
@@ -105,7 +105,7 @@ describe('first prompt', () => {
   it('names the receipt run ID in the launched first prompt and queues follow-ups verbatim', () => {
     const service = new RunService({ newRunId: () => 'run-9', capabilities: CAPABILITIES });
     const outcome = service.launch(caller, { harness: 'claude', command: 'task', context: 'why' });
-    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    assert('receipt' in outcome, 'Expected a receipt.');
     expect(service.send(outcome.receipt.runId, caller, 'more')).toHaveProperty('record');
     expect(service.get('run-9')?.delivery?.prompts).toEqual([`task\n\nwhy\n\n${runNote('run-9')}`, 'more']);
     service.dispose();

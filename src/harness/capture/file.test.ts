@@ -56,8 +56,7 @@ describe('harness-capture-file', () => {
     initHarnessCaptureDirectory('/test/project');
     const launchedAt = Date.UTC(2026, 6, 10, 18, 30, 5, 123);
     await reapHarnessCaptures(launchedAt, 7);
-    expect(reapFilesOlderThan).toHaveBeenCalledOnce();
-    expect(reapFilesOlderThan).toHaveBeenCalledWith(
+    expect(reapFilesOlderThan).toHaveBeenCalledExactlyOnceWith(
       path.join('/test/project', '.janissary', 'captures'),
       '.txt',
       launchedAt - 7 * 86_400_000,

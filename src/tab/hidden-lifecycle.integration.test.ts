@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Controller } from '../controller.js';
 import { createControllerTestProject } from '../controller/test-project.js';
 import type { ClientMessage, TabView } from '../protocol.js';
@@ -215,7 +215,7 @@ describe('hidden lifecycle through real controller and RPC dispatch', () => {
       id: 'build', key: 'test-key', command: 'script build', script: 'build', spec: 'at 9am',
       nextRun: Date.now() + 60_000, recurring: false,
     });
-    if (!schedule.ok || !schedule.entry) throw new Error('system schedule was not added');
+    assert(schedule.ok && schedule.entry, 'system schedule was not added');
     const ensure = vi.spyOn(controller.managers.systemShell, 'ensure').mockResolvedValue({ status: 'ok', tab });
 
     runTopicAction(controller.managers, {

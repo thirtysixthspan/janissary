@@ -16,8 +16,7 @@ describe('EventBus', () => {
     b.on('test', 'ping', fn);
     const event = ping();
     b.emit('test', event);
-    expect(fn).toHaveBeenCalledOnce();
-    expect(fn).toHaveBeenCalledWith(event);
+    expect(fn).toHaveBeenCalledExactlyOnceWith(event);
   });
 
   it('type filtering: ping listener is not called on pong emit', () => {
@@ -87,8 +86,7 @@ describe('EventBus', () => {
     const boom = new Error('boom');
     b.on('test', 'ping', () => { throw boom; });
     b.emit('test', ping());
-    expect(sink).toHaveBeenCalledOnce();
-    expect(sink).toHaveBeenCalledWith('test', 'ping', boom);
+    expect(sink).toHaveBeenCalledExactlyOnceWith('test', 'ping', boom);
   });
 
   it('a throwing sink is itself swallowed and emit still does not throw', () => {

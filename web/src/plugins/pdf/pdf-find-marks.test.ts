@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, describe, expect, it, vi } from 'vitest';
 import {
   PDF_FIND_CURRENT, PDF_FIND_MATCH, occurrencesInLayer, paintMarks,
 } from './pdf-find-marks';
@@ -162,7 +162,7 @@ describe('paintMarks', () => {
     const layer = layerWith('alpha beta');
     const occurrences = occurrencesInLayer(layer, 'a');
     const [first, second, third] = occurrences;
-    if (!first || !second || !third) throw new Error('missing occurrences');
+    assert(first && second && third, 'missing occurrences');
 
     const cleanup = paintMarks(occurrences.map((occurrence) => occurrence.range), second.range);
 
@@ -180,7 +180,7 @@ describe('paintMarks', () => {
     const layer = layerWith('alpha');
     const [first] = occurrencesInLayer(layer, 'alpha');
     const [second] = occurrencesInLayer(layer, 'alpha');
-    if (!first || !second) throw new Error('missing occurrences');
+    assert(first && second, 'missing occurrences');
 
     paintMarks([first.range, second.range], second.range);
 
@@ -193,7 +193,7 @@ describe('paintMarks', () => {
     const layer = layerWith('alpha beta');
     const [alpha] = occurrencesInLayer(layer, 'alpha');
     const [beta] = occurrencesInLayer(layer, 'beta');
-    if (!alpha || !beta) throw new Error('missing occurrences');
+    assert(alpha && beta, 'missing occurrences');
 
     const firstCleanup = paintMarks([alpha.range], null);
     const registered = highlights.get(PDF_FIND_MATCH);

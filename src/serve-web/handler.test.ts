@@ -223,7 +223,7 @@ describe('refusals', () => {
     const url = await start();
     for (const target of ['/in-link.txt', '/out-link.txt', '/dir-link/page.txt', '/dir-link/']) {
       const response = await get(`${url}${target}`);
-      expect(response.status, target).toBe(404);
+      expect(response.status, `status for ${target}`).toBe(404);
       const body = await response.text();
       expect(body).toContain('<p>Message: File not found.</p>');
       expect(body).not.toMatch(/inside|outside|page$/);
@@ -248,7 +248,7 @@ describe('refusals', () => {
     const url = await start();
     for (const target of ['/.env', '/.git/config', '/sub/.hidden/page.html', '/%2eenv']) {
       const response = await get(`${url}${target}`);
-      expect(response.status, target).toBe(404);
+      expect(response.status, `status for ${target}`).toBe(404);
       expect(await response.text()).not.toContain('secret');
     }
   });
@@ -258,9 +258,9 @@ describe('refusals', () => {
     await start();
     for (const target of ['/../outside.txt', '/%2e%2e/outside.txt', '/sub/..%2f..%2foutside.txt', '/%2E%2E%2Foutside.txt']) {
       const response = await rawGet(target);
-      expect(response.status, target).toBe(404);
-      expect(response.body, target).not.toContain('outside');
-      expect(output.at(-1), target).toContain(`"GET ${target} HTTP/1.1" 404 -`);
+      expect(response.status, `status for ${target}`).toBe(404);
+      expect(response.body, `body for ${target}`).not.toContain('outside');
+      expect(output.at(-1), `log line for ${target}`).toContain(`"GET ${target} HTTP/1.1" 404 -`);
     }
   });
 

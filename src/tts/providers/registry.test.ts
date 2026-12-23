@@ -170,8 +170,7 @@ describe('createTtsProviderRegistry', () => {
 
     expect(first).toEqual({ kind: 'plugin-failed', reason: 'provider failed: boom' });
     expect(again).toEqual({ kind: 'plugin-failed', reason: 'provider failed: second failure' });
-    expect(report).toHaveBeenCalledOnce();
-    expect(report).toHaveBeenCalledWith('elevenlabs', 'provider failed: boom');
+    expect(report).toHaveBeenCalledExactlyOnceWith('elevenlabs', 'provider failed: boom');
     expect(ids(registry.resolveAttempts('auto', 'wav', TOKENS))).toEqual(['second']);
     expect(line(registry.resolveAttempts('elevenlabs', 'wav', TOKENS)))
       .toBe('TTS failed (elevenlabs): provider failed: boom.');
@@ -220,8 +219,7 @@ describe('createTtsProviderRegistry', () => {
 
     expect(first).toEqual(expected);
     expect(again).toEqual(expected);
-    expect(report).toHaveBeenCalledOnce();
-    expect(report).toHaveBeenCalledWith('elevenlabs', 'provider failed: module has no synthesize');
+    expect(report).toHaveBeenCalledExactlyOnceWith('elevenlabs', 'provider failed: module has no synthesize');
     expect(line(registry.resolveAttempts('elevenlabs', 'wav', TOKENS)))
       .toBe('TTS failed (elevenlabs): provider failed: module has no synthesize.');
   });
@@ -238,8 +236,7 @@ describe('createTtsProviderRegistry', () => {
     expect(first).toEqual(expected);
     expect(again).toEqual(expected);
     expect(manifest.activate).not.toHaveBeenCalled();
-    expect(report).toHaveBeenCalledOnce();
-    expect(report).toHaveBeenCalledWith('elevenlabs', 'requires provider API 2');
+    expect(report).toHaveBeenCalledExactlyOnceWith('elevenlabs', 'requires provider API 2');
     expect(line(registry.resolveAttempts('elevenlabs', 'wav', TOKENS)))
       .toBe('TTS failed (elevenlabs): requires provider API 2.');
   });
@@ -258,8 +255,7 @@ describe('createTtsProviderRegistry', () => {
 
     expect(first).toEqual(expected);
     expect(again).toEqual(expected);
-    expect(report).toHaveBeenCalledOnce();
-    expect(report).toHaveBeenCalledWith('elevenlabs', 'provider failed: synthesize did not return bytes');
+    expect(report).toHaveBeenCalledExactlyOnceWith('elevenlabs', 'provider failed: synthesize did not return bytes');
     expect(line(registry.resolveAttempts('elevenlabs', 'wav', TOKENS)))
       .toBe('TTS failed (elevenlabs): provider failed: synthesize did not return bytes.');
   });

@@ -208,8 +208,7 @@ describe('the bus subscriptions the controller projects onto clients', () => {
 
     messageBus.emit('memory', { type: 'store-ready', memory: READY_STORE });
 
-    expect(sinks.emitState).toHaveBeenCalledOnce();
-    expect(sinks.emitState).toHaveBeenCalledWith();
+    expect(sinks.emitState).toHaveBeenCalledExactlyOnceWith();
     expect(sinks.sendTabView).not.toHaveBeenCalled();
   });
 });

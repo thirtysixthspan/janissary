@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { assert, describe, it, expect, vi, beforeEach } from 'vitest';
 import type * as Workspace from './index.js';
 
 const findRepoRootMock = vi.fn();
@@ -184,12 +184,12 @@ describe('WorkspaceManager', () => {
         const report = vi.fn();
         const manager = new WorkspaceManager('/repo', report);
         const oldAttempt = manager.create('agent');
-        if (!('ready' in oldAttempt)) throw new Error('old attempt did not start');
+        assert('ready' in oldAttempt, 'old attempt did not start');
 
         oldAttempt.cancel?.();
         manager.release(dir);
         const newAttempt = manager.create('agent');
-        if (!('ready' in newAttempt)) throw new Error('new attempt did not start');
+        assert('ready' in newAttempt, 'new attempt did not start');
         oldAttempt.cancel?.();
         expect(newCancel).not.toHaveBeenCalled();
 
@@ -374,7 +374,7 @@ describe('WorkspaceManager', () => {
 
       const borrowed = manager.acquireAgentWorkspace('docs');
       expect(borrowed).toMatchObject({ dir });
-      if (!borrowed) throw new Error('named workspace was not available');
+      assert(borrowed, 'named workspace was not available');
       await borrowed.release();
 
       expect(removeWorkspaceStrictMock).not.toHaveBeenCalled();
@@ -393,7 +393,7 @@ describe('WorkspaceManager', () => {
       const manager = new WorkspaceManager('/repo');
       const created = manager.create('docs');
       const borrowed = manager.acquireAgentWorkspace('docs');
-      if (!borrowed) throw new Error('named workspace was not available');
+      assert(borrowed, 'named workspace was not available');
 
       manager.cancel('docs');
       manager.release(dir);
@@ -418,7 +418,7 @@ describe('WorkspaceManager', () => {
       provisionWorkspaceMock.mockReturnValue({ ...handle(dir, cancel), ready: ready.promise });
       const manager = new WorkspaceManager();
       const created = manager.create('agent-run');
-      if (!('ready' in created)) throw new Error('workspace was not created');
+      assert('ready' in created, 'workspace was not created');
       const release = manager.acquireAgentLease(dir);
       manager.release(dir);
 
@@ -564,7 +564,7 @@ describe('WorkspaceManager', () => {
       provisionSyncWorktreeMock.mockReturnValue(handle(dir));
       const manager = new WorkspaceManager('/repo');
       const result = manager.createWorktree('git-sync');
-      if (!('ready' in result)) throw new Error('worktree did not start');
+      assert('ready' in result, 'worktree did not start');
       await result.ready;
 
       expect(provisionSyncWorktreeMock).toHaveBeenCalledWith('git-sync', '/repo');

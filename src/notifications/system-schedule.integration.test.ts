@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
@@ -82,7 +82,7 @@ describe('system schedule notification delivery', () => {
 
   it('does not queue, record, toast, or alert when the system schedule toggle is disabled', () => {
     const events = getConfig().notifications?.events;
-    if (!events) throw new Error('notification defaults were not loaded');
+    assert(events, 'notification defaults were not loaded');
     expect(updateConfig({ notifications: {
       ...getConfig().notifications!, events: { ...events, systemScheduleFire: false },
     } })).toBe(true);

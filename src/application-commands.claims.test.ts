@@ -40,11 +40,11 @@ describe('application command inventory plugin claims', () => {
     for (const command of coreCommands) {
       const owners = rows.filter((row) => row.name === command.name.toLowerCase().split('-', 1)[0]
         || row.forms.includes(command.name.toLowerCase()));
-      expect(owners.length, command.name).toBeGreaterThan(0);
+      expect(owners.length, `rows that own ${command.name}`).toBeGreaterThan(0);
     }
     expect(rows.filter((row) => row.kind === 'help')).toHaveLength(1);
     for (const name of NATIVE_ACP_COMMANDS) {
-      expect(rows.filter((row) => row.kind === 'native' && row.name === name), name).toHaveLength(1);
+      expect(rows.filter((row) => row.kind === 'native' && row.name === name), `native rows named ${name}`).toHaveLength(1);
     }
     expect(rows.filter((row) => row.kind === 'native' && row.name === 'memory export')).toEqual([{
       name: 'memory export', kind: 'native', aliases: [], forms: ['memory export'], parent: 'memory', nativeTool: 'memory',

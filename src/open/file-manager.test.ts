@@ -52,8 +52,7 @@ describe('OpenFileManager.edit', () => {
     manager.edit('edit first.txt', 'first.txt', 'janus', undefined, 'run-1');
     manager.edit('edit first.txt', 'first.txt', 'janus', undefined, 'run-1');
 
-    expect(trackCreatedTab).toHaveBeenCalledOnce();
-    expect(trackCreatedTab).toHaveBeenCalledWith('run-1', 'editor');
+    expect(trackCreatedTab).toHaveBeenCalledExactlyOnceWith('run-1', 'editor');
   });
 
   it('opens the editor for a new file that does not exist on disk', () => {

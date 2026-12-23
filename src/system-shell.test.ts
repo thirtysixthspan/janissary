@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -49,7 +49,7 @@ describe('SystemShellManager', () => {
     const result = await manager.ensure();
 
     expect(result.status).toBe('ok');
-    if (result.status !== 'ok') throw new Error('expected the system shell to open');
+    assert(result.status === 'ok', 'expected the system shell to open');
     expect(result.tab).toMatchObject({ label: 'system', systemShell: true, hidden: true, view: 'plugin' });
     expect(managers.tab.cur().label).toBe('janus');
     expect(result.tab.plugin?.id).toBe('shell');
@@ -64,7 +64,7 @@ describe('SystemShellManager', () => {
 
   it('returns an existing live managed shell without reopening, focusing, or hiding it', async () => {
     const opened = await manager.ensure();
-    if (opened.status !== 'ok') throw new Error('expected the system shell to open');
+    assert(opened.status === 'ok', 'expected the system shell to open');
     managers.tab.setActiveTab(managers.tab.findIndex('system'));
     managers.tab.setActiveTab(managers.tab.findIndex('janus'));
     const run = vi.spyOn(managers.plugins, 'runCommandResult');
@@ -79,16 +79,17 @@ describe('SystemShellManager', () => {
 
   it('replaces a server-exited shell in place after broadcasting its exit', async () => {
     const opened = await manager.ensure();
-    if (opened.status !== 'ok') throw new Error('expected the system shell to open');
+    assert(opened.status === 'ok', 'expected the system shell to open');
     const tab = opened.tab;
     const position = managers.tab.tabs.indexOf(tab);
     const oldPty = managers.pty.terminalIdFor('system');
-    if (!oldPty) throw new Error('expected the system PTY');
+    assert(oldPty, 'expected the system PTY');
     expect(managers.terminalRuntime.get(oldPty)).toBeDefined();
     const oldPayload = tab.plugin?.payload;
-    if (typeof oldPayload !== 'object' || oldPayload === null || !('hookNonce' in oldPayload)) {
-      throw new Error('expected a shell payload');
-    }
+    assert(
+      typeof oldPayload === 'object' && oldPayload !== null && 'hookNonce' in oldPayload,
+      'expected a shell payload',
+    );
     tab.title = 'private shell';
     tab.group = 8;
     tab.dock = 'right';
@@ -130,10 +131,10 @@ describe('SystemShellManager', () => {
 
   it('ignores stale, mismatched, duplicate, ordinary and closing-tab exit events', async () => {
     const opened = await manager.ensure();
-    if (opened.status !== 'ok') throw new Error('expected the system shell to open');
+    assert(opened.status === 'ok', 'expected the system shell to open');
     const tab = opened.tab;
     const oldPty = managers.pty.terminalIdFor('system');
-    if (!oldPty) throw new Error('expected the system PTY');
+    assert(oldPty, 'expected the system PTY');
     const initialSpawnCount = vi.mocked(spawnPty).mock.calls.length;
 
     await manager.handlePtyExit('stale');
@@ -153,9 +154,9 @@ describe('SystemShellManager', () => {
 
   it('keeps a failed hidden generation for a later explicit ensure retry', async () => {
     const opened = await manager.ensure();
-    if (opened.status !== 'ok') throw new Error('expected the system shell to open');
+    assert(opened.status === 'ok', 'expected the system shell to open');
     const oldPty = managers.pty.terminalIdFor('system');
-    if (!oldPty) throw new Error('expected the system PTY');
+    assert(oldPty, 'expected the system PTY');
     managers.pty.closeTab('system');
     vi.spyOn(managers.plugins, 'intent').mockRejectedValueOnce(new Error('restart was refused'));
 
@@ -174,9 +175,9 @@ describe('SystemShellManager', () => {
 
   it('does not recover a closing or disposed shell, or a shell plugin disabled for a fault', async () => {
     const opened = await manager.ensure();
-    if (opened.status !== 'ok') throw new Error('expected the system shell to open');
+    assert(opened.status === 'ok', 'expected the system shell to open');
     const oldPty = managers.pty.terminalIdFor('system');
-    if (!oldPty) throw new Error('expected the system PTY');
+    assert(oldPty, 'expected the system PTY');
     const initialSpawnCount = vi.mocked(spawnPty).mock.calls.length;
 
     opened.tab.runtime!.closing = true;
@@ -299,7 +300,7 @@ describe('SystemShellManager', () => {
 
   it('reports a dead existing managed shell without replacing or closing it', async () => {
     const opened = await manager.ensure();
-    if (opened.status !== 'ok') throw new Error('expected the system shell to open');
+    assert(opened.status === 'ok', 'expected the system shell to open');
     managers.pty.closeTab('system');
     const ptyCount = vi.mocked(spawnPty).mock.calls.length;
 
@@ -314,11 +315,9 @@ describe('SystemShellManager', () => {
 
   it('rejects a managed tab whose payload PTY does not match its registered terminal', async () => {
     const opened = await manager.ensure();
-    if (opened.status !== 'ok') throw new Error('expected the system shell to open');
+    assert(opened.status === 'ok', 'expected the system shell to open');
     const payload = opened.tab.plugin?.payload;
-    if (typeof payload !== 'object' || payload === null || !('ptyId' in payload)) {
-      throw new Error('expected a shell terminal payload');
-    }
+    assert(typeof payload === 'object' && payload !== null && 'ptyId' in payload, 'expected a shell terminal payload');
     opened.tab.plugin!.payload = { ...payload, ptyId: 'other-terminal' };
 
     const result = await manager.ensure();

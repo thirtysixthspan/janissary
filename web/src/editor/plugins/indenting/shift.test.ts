@@ -35,7 +35,7 @@ function caretRequest(text: string, line: number, col: number): EditorPluginRequ
 function applied(text: string, result: EditorPluginResult | null): string {
   expect(result).not.toBeNull();
   const outcome = applyPluginResult(stateOf(text), result as EditorPluginResult);
-  expect(outcome.ok, outcome.ok ? '' : outcome.reason).toBe(true);
+  expect(outcome.ok, `edit refused: ${outcome.ok ? '' : outcome.reason}`).toBe(true);
   return outcome.ok ? outcome.state.lines.join('\n') : '';
 }
 

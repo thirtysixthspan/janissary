@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import { decodeAcpRunSnapshot } from './decode-acp-run.js';
 
 const row = { name: 'file read', effectiveEnabled: false, effectiveAgentAccess: false };
@@ -51,7 +51,7 @@ describe('decodeAcpRunSnapshot', () => {
     expect(decoded).toEqual(core);
     expect(decoded).not.toBe(input);
     expect(decoded?.grants).not.toBe(input.grants);
-    if (decoded?.kind !== 'core') throw new Error('Expected a core snapshot');
+    assert(decoded?.kind === 'core', 'Expected a core snapshot');
     expect(decoded.rows).not.toBe(input.rows);
     expect(decoded.rows[0]).not.toBe(input.rows[0]);
   });

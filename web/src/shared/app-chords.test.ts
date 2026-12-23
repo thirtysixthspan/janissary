@@ -48,7 +48,7 @@ describe('the application chord table', () => {
 
     for (const [id, entry] of Object.entries(APP_CHORDS)) {
       if (commandChords.has(id)) continue;
-      expect(entry.command, id).toBeUndefined();
+      expect(entry.command, `command of the ${id} chord`).toBeUndefined();
     }
     expect(appChordCommand('nonsense')).toBeUndefined();
     expect(appChordCommand('constructor')).toBeUndefined();

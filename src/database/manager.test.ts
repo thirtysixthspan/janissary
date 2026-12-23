@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import { assert, describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -161,7 +161,7 @@ describe('the browser side of DatabaseManager', () => {
     const manager = new DatabaseManager();
     manager.browseCreate('browsed', 'r1');
     const result = manager.readView().results.find((entry) => entry.requestId === 'r1');
-    if (result?.kind !== 'schema') throw new Error('expected a schema answer');
+    assert(result?.kind === 'schema', 'expected a schema answer');
     expect(result.database).toBe('browsed');
     expect(manager.listFiles()).toContain('browsed');
     expect(manager.listOpen()).toContain('browsed');

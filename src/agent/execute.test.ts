@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -427,7 +427,7 @@ describe('executeAgentRun', () => {
       handlers.finished('answered', Infinity);
     });
     const model = OPENCODE_MODELS[0];
-    if (!model) throw new Error('No OpenCode model is available for this test.');
+    assert(model, 'No OpenCode model is available for this test.');
     const caller = { label: 'janus', incarnation: 'caller-1', cwd: '/source', context: [] };
     const run = new AgentRun(caller, { taskPath: '/clone/task.md', taskText: 'Task', skills: [], grants: [] }, undefined, undefined, '/clone');
     const invocation: CommandInvocationContext = {
@@ -462,7 +462,7 @@ describe('executeAgentRun', () => {
       },
     } as unknown as RemoteChannel;
     const model = OPENCODE_MODELS[0];
-    if (!model) throw new Error('No OpenCode model is available for this test.');
+    assert(model, 'No OpenCode model is available for this test.');
     const caller = { label: 'janus', incarnation: 'caller-1', cwd: '/source', context: [] };
     const run = new AgentRun(caller, { taskPath: '/remote/task.md', taskText: 'Task', skills: [], grants: [] });
     const { managers, callerTab, feed } = notificationManagers();
@@ -498,7 +498,7 @@ describe('executeAgentRun', () => {
       handlers.finished('answered', Infinity);
     });
     const model = OPENCODE_MODELS[0];
-    if (!model) throw new Error('No OpenCode model is available for this test.');
+    assert(model, 'No OpenCode model is available for this test.');
     const snapshot: AgentSnapshot = { taskPath: '/clone/ai/tasks/task.md', taskText: 'Task', skills: [], grants: [] };
     const caller = { label: 'janus', incarnation: 'caller-1', cwd: '/source', context: [] };
     const run = new AgentRun(caller, snapshot, undefined, undefined, '/clone');
@@ -526,7 +526,7 @@ describe('executeAgentRun', () => {
       handlers.finished('answered', Infinity);
     });
     const model = OPENCODE_MODELS[0];
-    if (!model) throw new Error('No OpenCode model is available for this test.');
+    assert(model, 'No OpenCode model is available for this test.');
     const snapshot: AgentSnapshot = {
       taskPath: '/clone/ai/tasks/task.md',
       taskText: 'Task',
@@ -568,7 +568,7 @@ describe('executeAgentRun', () => {
       handlers.finished('answered', Infinity);
     });
     const model = OPENCODE_MODELS[0];
-    if (!model) throw new Error('No OpenCode model is available for this test.');
+    assert(model, 'No OpenCode model is available for this test.');
     const caller = { label: 'janus', incarnation: 'caller-1', cwd: '/source', context: [] };
     const run = new AgentRun(caller, { taskPath: '/clone/task.md', taskText: 'Task', skills: [], grants: [] },
       releaseWorkspace, undefined, '/clone');

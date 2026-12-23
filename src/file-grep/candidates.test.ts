@@ -250,8 +250,7 @@ describe('directory prefixes', () => {
       directoryTarget(searchDir, 'src'), 'commands/*.ts', '', new AbortController().signal,
     );
     expect(result).toEqual(['src/commands/a.ts']);
-    expect(vi.mocked(listProjectFiles)).toHaveBeenCalledOnce();
-    expect(vi.mocked(listProjectFiles)).toHaveBeenCalledWith(searchDir);
+    expect(vi.mocked(listProjectFiles)).toHaveBeenCalledExactlyOnceWith(searchDir);
     expect(vi.mocked(listProjectFiles)).not.toHaveBeenCalledWith(root);
   });
 
@@ -380,8 +379,7 @@ describe('single-file targets', () => {
     const parent = path.join(root, 'src');
     const result = await discoverGrepCandidates(fileTarget(path.join(parent, 'a.ts'), 'src'), '', '', new AbortController().signal);
     expect(result).toEqual(['src/a.ts']);
-    expect(vi.mocked(listProjectFiles)).toHaveBeenCalledOnce();
-    expect(vi.mocked(listProjectFiles)).toHaveBeenCalledWith(parent);
+    expect(vi.mocked(listProjectFiles)).toHaveBeenCalledExactlyOnceWith(parent);
   });
 
   it('omits a git-ignored named file', async () => {

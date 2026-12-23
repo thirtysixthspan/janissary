@@ -83,8 +83,7 @@ describe('fetchWebInTab', () => {
   ] as const)('fetches locally for a local tab with %s', async (_case, tab) => {
     const { managers } = localManagers(tab);
     await expect(fetchWebInTab(managers, 'janus', 'web fetch https://example.com/page')).resolves.toBe('fetched page');
-    expect(mocks.webFetch).toHaveBeenCalledOnce();
-    expect(mocks.webFetch).toHaveBeenCalledWith(PARSED, expect.anything());
+    expect(mocks.webFetch).toHaveBeenCalledExactlyOnceWith(PARSED, expect.anything());
     expect(depsOf(0).tokens).toBe(TOKENS);
     expect(depsOf(0).fetch).toBe(globalThis.fetch);
     expect(depsOf(0).signal).toBeUndefined();
@@ -102,8 +101,7 @@ describe('fetchWebInTab', () => {
     const { managers } = localManagers();
     await fetchWebInTab(managers, 'janus', 'web fetch https://example.com/page');
     depsOf(0).reportDisabled?.('tavily', 'provider failed: boom');
-    expect(mocks.notify).toHaveBeenCalledOnce();
-    expect(mocks.notify).toHaveBeenCalledWith(
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(
       managers,
       'plugin-failure',
       'janus',
@@ -129,8 +127,7 @@ describe('fetchWebInTab', () => {
     const controller = new AbortController();
     await expect(fetchWebInTab(managers, 'far', 'web fetch https://example.com/page', controller.signal)).resolves.toBe('remote page');
     expect(mocks.withRemoteTabPort).toHaveBeenCalledWith(managers, 'far', 'web-fetch', expect.any(Function));
-    expect(webFetch).toHaveBeenCalledOnce();
-    expect(webFetch).toHaveBeenCalledWith(PARSED);
+    expect(webFetch).toHaveBeenCalledExactlyOnceWith(PARSED);
     expect(mocks.webFetch).not.toHaveBeenCalled();
   });
 

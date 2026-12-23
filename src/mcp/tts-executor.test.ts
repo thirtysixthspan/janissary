@@ -187,8 +187,7 @@ describe('createTtsExecutor', () => {
     const { managers } = managersWith({ label: 'claude', workspaceDir: '/home/me/clone' });
     await createTtsExecutor(managers)('tts', COMMAND, live(), { sourceId: 'claude' });
     runCall(0)[2].reportDisabled?.('elevenlabs', 'boom');
-    expect(mocks.notify).toHaveBeenCalledOnce();
-    expect(mocks.notify).toHaveBeenCalledWith(
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(
       managers, 'plugin-failure', 'claude', 'TTS provider "elevenlabs" disabled: boom.',
     );
   });

@@ -207,8 +207,7 @@ describe('ShellTranscriptManager', () => {
     manager.install('pty-2', 'shell');
     data('pty-1', 'one\r\n');
     data('pty-2', 'two\r\n');
-    expect(mocks.notify).toHaveBeenCalledOnce();
-    expect(mocks.notify).toHaveBeenCalledWith(expect.anything(), 'shell-transcript-failed', 'shell');
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'shell-transcript-failed', 'shell');
 
     manager.closeTab('shell');
     manager.install('pty-3', 'shell');
@@ -233,8 +232,7 @@ describe('ShellTranscriptManager', () => {
     lockTranscriptDirectory();
     manager.install('pty-2', 'shell');
     data('pty-2', 'two\r\n');
-    expect(mocks.notify).toHaveBeenCalledOnce();
-    expect(mocks.notify).toHaveBeenCalledWith(expect.anything(), 'shell-transcript-failed', 'shell');
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'shell-transcript-failed', 'shell');
   });
 
   it('ignores a late failure from a writer whose PTY exited before its tab closed, so a later tab with that label still notifies once', async () => {
@@ -256,8 +254,7 @@ describe('ShellTranscriptManager', () => {
     lockTranscriptDirectory();
     manager.install('pty-2', 'shell');
     data('pty-2', 'two\r\n');
-    expect(mocks.notify).toHaveBeenCalledOnce();
-    expect(mocks.notify).toHaveBeenCalledWith(expect.anything(), 'shell-transcript-failed', 'shell');
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'shell-transcript-failed', 'shell');
   });
 
   it('ignores a closed tab\'s late failure that arrives after a new tab reused its label, so the new tab still notifies once', async () => {
@@ -281,8 +278,7 @@ describe('ShellTranscriptManager', () => {
     lockTranscriptDirectory();
     manager.install('pty-3', 'shell');
     data('pty-3', 'three\r\n');
-    expect(mocks.notify).toHaveBeenCalledOnce();
-    expect(mocks.notify).toHaveBeenCalledWith(expect.anything(), 'shell-transcript-failed', 'shell');
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'shell-transcript-failed', 'shell');
   });
 
   it('notifies a failure from a writer whose PTY exited while its tab is still open', async () => {
@@ -295,8 +291,7 @@ describe('ShellTranscriptManager', () => {
     await vi.waitFor(() => { expect(fileDispose).toHaveBeenCalledOnce(); });
     await (fileDispose.mock.results[0]?.value as Promise<void>);
     abandon(fileDispose.mock.contexts[0]);
-    expect(mocks.notify).toHaveBeenCalledOnce();
-    expect(mocks.notify).toHaveBeenCalledWith(expect.anything(), 'shell-transcript-failed', 'shell');
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'shell-transcript-failed', 'shell');
   });
 
   it('returns nothing from dispose when it holds no writers', () => {

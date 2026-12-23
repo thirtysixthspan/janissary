@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
 import { TabManager } from '../tab/manager.js';
 import type { TabPluginActivation, TabPluginDeclaration } from './api.js';
@@ -74,7 +74,7 @@ describe('plugin teardown', () => {
     const managers = makeManagers();
     openFixture(managers, 'queued', '/tmp/queued.fixture');
     const pluginTab = managers.tab.tabs.find((tab) => tab.plugin?.instanceKey === 'queued');
-    if (!pluginTab) throw new Error('The plugin tab was not created.');
+    assert(pluginTab, 'The plugin tab was not created.');
     pluginTab.runtime?.queue.push('work');
     const receipt = managers.tab.dequeueCommand(pluginTab.label, 'fixture');
     expect(pluginTab.runtime?.queueReceipts?.size).toBe(1);
@@ -89,14 +89,14 @@ describe('plugin teardown', () => {
   it('keeps a core tab when the failed launch shell owns the final central tab', () => {
     const managers = makeManagers();
     const root = managers.tab.tabs[0];
-    if (!root) throw new Error('The test root tab was not created.');
+    assert(root, 'The test root tab was not created.');
     root.dock = 'right';
     openFixture(managers, 'launch', '/tmp/launch.fixture', 'shell');
     const shellManifest = { ...manifest, id: 'shell', tabLabelPrefix: 'janus' };
     const host = new TabPluginHost(managers, [shellManifest], {});
     const emit = vi.spyOn(messageBus, 'emit');
     const launchTab = managers.tab.tabs.find((tab) => tab.plugin?.id === 'shell');
-    if (!launchTab) throw new Error('The launch shell tab was not created.');
+    assert(launchTab, 'The launch shell tab was not created.');
 
     host.clientFailed(launchTab.label, 'launch shell crashed');
 
@@ -112,12 +112,12 @@ describe('plugin teardown', () => {
   it('removes multiple failed central tabs while preserving focus and an unrelated docked tab', () => {
     const managers = makeManagers();
     const root = managers.tab.tabs[0];
-    if (!root) throw new Error('The test root tab was not created.');
+    assert(root, 'The test root tab was not created.');
     root.dock = 'left';
     openFixture(managers, 'first-central', '/tmp/first-central.fixture');
     openFixture(managers, 'second-central', '/tmp/second-central.fixture');
     const first = managers.tab.tabs.find((tab) => tab.plugin?.instanceKey === 'first-central');
-    if (!first) throw new Error('The first plugin tab was not created.');
+    assert(first, 'The first plugin tab was not created.');
     const host = new TabPluginHost(managers, [manifest], {});
     const emit = vi.spyOn(messageBus, 'emit');
 
@@ -167,7 +167,7 @@ describe('plugin teardown', () => {
     const managers = makeManagers();
     openFixture(managers, 'update-refusal');
     const pluginTab = managers.tab.tabs.find((tab) => tab.plugin?.instanceKey === 'update-refusal');
-    if (!pluginTab) throw new Error('The plugin tab was not created.');
+    assert(pluginTab, 'The plugin tab was not created.');
     const activation: TabPluginActivation = {
       isPayload: () => true,
       intent: (_request, capabilities) => {

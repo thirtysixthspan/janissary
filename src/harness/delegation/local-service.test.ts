@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import type { Managers } from '../../managers.js';
 import { delegationServiceFor, disposeLocalDelegation, localDelegationService, localLaunchOptionsFor } from './local-service.js';
 
@@ -23,7 +23,7 @@ describe('local delegation service', () => {
       { label: 'caller', incarnation: 'caller-incarnation' },
       { harness: 'claude', command: 'work' },
     );
-    if (!('receipt' in outcome)) throw new Error('launch refused');
+    assert('receipt' in outcome, 'launch refused');
     const record = service.get(outcome.receipt.runId)!;
     expect(record.status).toBe('provisioning');
 

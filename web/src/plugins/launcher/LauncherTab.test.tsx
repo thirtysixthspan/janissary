@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isLauncherPayload, type LauncherCommand, type LauncherPayload, type LauncherTabRow } from '@shared/plugins/launcher/shared';
 import type { TabPluginClientCapabilities } from '../api';
 import { LauncherTab } from './LauncherTab';
@@ -567,7 +567,7 @@ describe('the tab list', () => {
   it.each(['__proto__', 'constructor', 'toString'])('renders label %s without an inherited summary', (label) => {
     const serialized = JSON.stringify(payload({ tabs: [row(label)] }));
     const decoded: unknown = JSON.parse(serialized);
-    if (!isLauncherPayload(decoded)) throw new Error('payload rejected');
+    assert(isLauncherPayload(decoded), 'payload rejected');
 
     const { container } = launcher(decoded);
 

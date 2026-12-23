@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AcpOptions, PromptHandlers } from './types.js';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -410,7 +410,7 @@ describe('core ACP for plugin tabs', () => {
     expect(receipt.name).toBe('acp:ask:consumer');
     expect(tab.runtime?.acpRoles?.ask?.recordId).toBe(recordId);
 
-    if (!('role' in receipt)) throw new Error('expected a role receipt');
+    assert('role' in receipt, 'expected a role receipt');
     const dispatch = vi.spyOn(managers.command, 'dispatchTo');
     openConnectionRecord(managers, {
       tab: 'consumer', acpRef: { scope: 'tab', label: 'consumer', role: receipt.role },

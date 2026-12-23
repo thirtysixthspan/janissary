@@ -64,8 +64,8 @@ describe('client plugin registry', () => {
     for (const [id, load] of Object.entries(clientPluginLoaders)) {
       const module = await load();
 
-      expect(module.default, id).toBeTypeOf('function');
-      expect(module.isPayload, id).toBeTypeOf('function');
+      expect(module.default, `component of the ${id} plugin`).toBeTypeOf('function');
+      expect(module.isPayload, `payload guard of the ${id} plugin`).toBeTypeOf('function');
     }
   });
 

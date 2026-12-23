@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, truncateSync, w
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FILE_READ_MAX_LIMIT, FILE_READ_USAGE, parseFileRead, type FileReadArgs } from './command.js';
 import { FILE_READ_MAX_BYTES, readWorkspaceCommand, readWorkspaceLines } from './read.js';
 
@@ -47,7 +47,7 @@ describe('readWorkspaceLines reading text', () => {
   it('passes offset and limit to the formatter', () => {
     write('a.md', 'one\ntwo\nthree\nfour\n');
     const parsed = parseFileRead('file read a.md --offset 2 --limit 2');
-    if ('error' in parsed) throw new Error(parsed.error);
+    assert(!('error' in parsed), JSON.stringify(parsed));
     expect(readWorkspaceLines(root, parsed)).toBe('2\ttwo\n3\tthree\n(showing lines 2-3 of 4; continue with --offset 4)');
   });
 

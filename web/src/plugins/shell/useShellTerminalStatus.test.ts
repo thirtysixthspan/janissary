@@ -27,8 +27,7 @@ describe('useShellTerminalStatus', () => {
 
     await act(async () => {});
 
-    expect(capabilities.close).toHaveBeenCalledOnce();
-    expect(capabilities.close).toHaveBeenCalledWith({ terminalExited: 'pty-original' });
+    expect(capabilities.close).toHaveBeenCalledExactlyOnceWith({ terminalExited: 'pty-original' });
   });
 
   it('ignores a status response for a different PTY generation', async () => {

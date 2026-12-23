@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { assert, describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -136,7 +136,7 @@ describe('getOutput help pages', () => {
     expect(text).toContain('`subagent --role <role> [--task <file.md>] [--context <text>]`');
     expect(text).toContain('`subagent {"role":"<role>","context":"<text>"}`');
     const row = outputText('help commands').split('\n').find((line) => line.startsWith('| `subagent` |'));
-    if (!row) throw new Error('subagent command row is missing');
+    assert(row, 'subagent command row is missing');
     expect(row).toContain('`subagent --role <role> [--task <file.md>] [--context <text>]`');
     const table = outputText('help commands');
     expect(table.indexOf('| `ssh` |')).toBeLessThan(table.indexOf('| `subagent` |'));
@@ -148,7 +148,7 @@ describe('getOutput help pages', () => {
       .filter((line) => line.startsWith('| `'))
       .map((line) => [line.slice(3, line.indexOf('`', 3)), line]));
     const filesRow = rows.get('files');
-    if (!filesRow) throw new Error('files command row is missing');
+    assert(filesRow, 'files command row is missing');
 
     for (const syntax of ['`with <name\\|size\\|modified\\|permissions>`', '(quote labels with spaces or quotes)']) {
       expect(filesRow).toContain(syntax);
@@ -163,7 +163,7 @@ describe('getOutput help pages', () => {
     const filesRow = readFileSync(path.join(helpDirectory, 'commands.md'), 'utf8')
       .split('\n')
       .find((line) => line.startsWith('| `files` |'));
-    if (!filesRow) throw new Error('files command source row is missing');
+    assert(filesRow, 'files command source row is missing');
 
     const descriptionStart = filesRow.indexOf(' | ', filesRow.indexOf('`') + 1) + 3;
     const description = filesRow.slice(descriptionStart, filesRow.lastIndexOf(' |'));

@@ -286,8 +286,7 @@ describe('createHandler', () => {
       context(new AbortController().signal),
     );
 
-    expect(incarnationOf).toHaveBeenCalledOnce();
-    expect(incarnationOf).toHaveBeenCalledWith('build');
+    expect(incarnationOf).toHaveBeenCalledExactlyOnceWith('build');
     expect(executor.mock.calls[0]?.[3]).toEqual({ sourceId: 'build', incarnation: 'build-incarnation' });
   });
 

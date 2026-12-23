@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type * as nodeOs from 'node:os';
 import { tmpdir } from 'node:os';
@@ -503,7 +503,7 @@ describe('core record feeds', () => {
   it('keeps one retained record through a real far-side grep, read, and answer', async () => {
     const f = setup(true, true);
     const far = f.far;
-    if (!far) throw new Error('Expected a far-side loop fixture.');
+    assert(far, 'Expected a far-side loop fixture.');
     writeFileSync(path.join(f.root, 'module.ts'), 'local FILE_READ_USAGE\n');
     writeFileSync(path.join(far.root, 'module.ts'), 'export const first = 1;\nexport const FILE_READ_USAGE = 2;\n');
     f.managers.tab.tabs[0].workspaceDir = f.root;

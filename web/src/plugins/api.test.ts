@@ -150,8 +150,7 @@ describe('createPluginClientCapabilities', () => {
     const { client, send } = makeClient();
     createPluginClientCapabilities({ host, pluginId: 'video', label: 'video', client, active: true, dock: null, onClose: vi.fn() }).reportFailure('render exploded');
     createPluginClientCapabilities({ host, pluginId: 'video', label: 'video-2', client, active: true, dock: null, onClose: vi.fn() }).reportFailure('render exploded too');
-    expect(send).toHaveBeenCalledOnce();
-    expect(send).toHaveBeenCalledWith({
+    expect(send).toHaveBeenCalledExactlyOnceWith({
       method: 'pluginFailed', params: { tab: 'video', reason: 'render exploded' },
     });
   });

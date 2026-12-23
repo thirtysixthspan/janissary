@@ -42,8 +42,7 @@ describe('harness-transcript-file', () => {
     initHarnessTranscriptDirectory('/test/project');
     const launchedAt = Date.UTC(2026, 6, 10, 18, 30, 5, 123);
     await reapHarnessTranscripts(launchedAt, 7);
-    expect(reapFilesOlderThan).toHaveBeenCalledOnce();
-    expect(reapFilesOlderThan).toHaveBeenCalledWith(
+    expect(reapFilesOlderThan).toHaveBeenCalledExactlyOnceWith(
       path.join('/test/project', '.janissary', 'transcripts', 'harness'),
       '.txt',
       launchedAt - 7 * 86_400_000,

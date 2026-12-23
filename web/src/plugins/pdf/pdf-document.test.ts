@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDocument, RenderingCancelledException } from 'pdfjs-dist';
 import { isRenderCancellation, loadPdf, type LoadedPdf } from './pdf-document';
 
@@ -55,7 +55,7 @@ describe('PDF page rendering', () => {
     } as unknown as ReturnType<typeof getDocument>);
     const result = await loadPdf('/broken.pdf');
     expect(result.ok).toBe(true);
-    if (!result.ok) throw new Error('fixture failed to load');
+    assert(result.ok, 'fixture failed to load');
     await expect(result.document.renderPage(0, document.createElement('canvas'), 1, document.createElement('div'))).rejects.toBe(failure);
     result.document.destroy();
   });

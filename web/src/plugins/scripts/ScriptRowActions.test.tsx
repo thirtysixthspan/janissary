@@ -19,8 +19,7 @@ describe('ScriptRowActions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: `${label} deploy` }));
 
-    expect(onAction).toHaveBeenCalledWith(action);
-    expect(onAction).toHaveBeenCalledOnce();
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(action);
   });
 
   it('gives each button the tooltip Run, Duplicate, or Delete', () => {
@@ -53,8 +52,7 @@ describe('ScriptRowActions', () => {
 
     await user.dblClick(screen.getByRole('button', { name: `${label} deploy` }));
 
-    expect(onAction).toHaveBeenCalledOnce();
-    expect(onAction).toHaveBeenCalledWith(action);
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(action);
   });
 
   it.each(['Run', 'Duplicate', 'Delete'])('stops a double-click on the %s button from reaching the row around it', async (label) => {

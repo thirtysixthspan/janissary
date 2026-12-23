@@ -191,8 +191,7 @@ describe('createProviderRegistry', () => {
 
     await expect(registry.runAttempt(broken, REQUEST, capability(), reportDisabled))
       .resolves.toEqual({ kind: 'plugin-failed', reason: 'provider failed: import failed' });
-    expect(reportDisabled).toHaveBeenCalledOnce();
-    expect(reportDisabled).toHaveBeenCalledWith('tavily', 'provider failed: import failed');
+    expect(reportDisabled).toHaveBeenCalledExactlyOnceWith('tavily', 'provider failed: import failed');
     expect(ids(registry.resolveAttempts('auto', TOKENS))).toEqual(['tinyfish']);
   });
 
@@ -224,8 +223,7 @@ describe('createProviderRegistry', () => {
 
     await expect(registry.runAttempt(manifest, REQUEST, capability(), reportDisabled))
       .resolves.toEqual({ kind: 'plugin-failed', reason: 'provider failed: module has no provider' });
-    expect(reportDisabled).toHaveBeenCalledOnce();
-    expect(reportDisabled).toHaveBeenCalledWith('tavily', 'provider failed: module has no provider');
+    expect(reportDisabled).toHaveBeenCalledExactlyOnceWith('tavily', 'provider failed: module has no provider');
     expect(ids(registry.resolveAttempts('auto', TOKENS))).toEqual(['tinyfish']);
   });
 
@@ -241,9 +239,8 @@ describe('createProviderRegistry', () => {
         kind: 'plugin-failed',
         reason: 'provider failed: search did not return an array',
       });
-    expect(reportDisabled).toHaveBeenCalledOnce();
     expect(reportDisabled)
-      .toHaveBeenCalledWith('tavily', 'provider failed: search did not return an array');
+      .toHaveBeenCalledExactlyOnceWith('tavily', 'provider failed: search did not return an array');
     expect(ids(registry.resolveAttempts('auto', TOKENS))).toEqual(['tinyfish']);
   });
 
@@ -261,8 +258,7 @@ describe('createProviderRegistry', () => {
     failure = 'second failure.';
     const second = await registry.runAttempt(manifest, REQUEST, capability(), reportDisabled);
 
-    expect(reportDisabled).toHaveBeenCalledOnce();
-    expect(reportDisabled).toHaveBeenCalledWith('tavily', 'provider failed: first failure');
+    expect(reportDisabled).toHaveBeenCalledExactlyOnceWith('tavily', 'provider failed: first failure');
     expect(second).toEqual({ kind: 'plugin-failed', reason: 'provider failed: second failure' });
     expect(ids(registry.resolveAttempts('auto', TOKENS))).toEqual(['tinyfish']);
     expect(line(registry.resolveAttempts('tavily', TOKENS)))
@@ -559,8 +555,7 @@ describe('createProviderRegistry', () => {
 
     await expect(registry.runFetchAttempt(manifest, FETCH_REQUEST, capability(), reportDisabled))
       .resolves.toEqual({ kind: 'plugin-failed', reason: 'provider failed: module has no fetch' });
-    expect(reportDisabled).toHaveBeenCalledOnce();
-    expect(reportDisabled).toHaveBeenCalledWith('tavily', 'provider failed: module has no fetch');
+    expect(reportDisabled).toHaveBeenCalledExactlyOnceWith('tavily', 'provider failed: module has no fetch');
     expect(ids(registry.resolveFetchAttempts('auto', 'markdown', TOKENS))).toEqual(['tinyfish']);
   });
 
@@ -580,9 +575,8 @@ describe('createProviderRegistry', () => {
         kind: 'plugin-failed',
         reason: 'provider failed: fetch did not return a page',
       });
-    expect(reportDisabled).toHaveBeenCalledOnce();
     expect(reportDisabled)
-      .toHaveBeenCalledWith('tavily', 'provider failed: fetch did not return a page');
+      .toHaveBeenCalledExactlyOnceWith('tavily', 'provider failed: fetch did not return a page');
     expect(ids(registry.resolveFetchAttempts('auto', 'markdown', TOKENS))).toEqual(['tinyfish']);
   });
 
@@ -789,8 +783,7 @@ describe('createProviderRegistry', () => {
     await expect(registry.runAttempt(manifest, REQUEST, capability(), reportDisabled))
       .resolves.toEqual({ kind: 'plugin-failed', reason: 'provider failed: search broke' });
 
-    expect(reportDisabled).toHaveBeenCalledOnce();
-    expect(reportDisabled).toHaveBeenCalledWith('tavily', 'provider failed: fetch broke');
+    expect(reportDisabled).toHaveBeenCalledExactlyOnceWith('tavily', 'provider failed: fetch broke');
     expect(ids(registry.resolveFetchAttempts('auto', 'markdown', TOKENS))).toEqual(['tinyfish']);
     expect(line(registry.resolveFetchAttempts('tavily', 'markdown', TOKENS)))
       .toBe('Web fetch failed (tavily): provider failed: fetch broke.');

@@ -253,8 +253,7 @@ describe('runTts provider walk', () => {
 
     const outcome = await runTts(root, text(), deps([first, fakeProvider('second')], { reportDisabled }));
 
-    expect(reportDisabled).toHaveBeenCalledOnce();
-    expect(reportDisabled).toHaveBeenCalledWith('first', 'provider failed: boom');
+    expect(reportDisabled).toHaveBeenCalledExactlyOnceWith('first', 'provider failed: boom');
     expect(outcome.kind).toBe('ok');
   });
 });

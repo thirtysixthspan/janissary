@@ -111,8 +111,7 @@ describe('AcpManager — ask role fallback', () => {
 
     answer(loop(1), 'the answer');
 
-    expect(onDone).toHaveBeenCalledOnce();
-    expect(onDone).toHaveBeenCalledWith({ answered: true, reply: 'the answer', session: expect.any(String) });
+    expect(onDone).toHaveBeenCalledExactlyOnceWith({ answered: true, reply: 'the answer', session: expect.any(String) });
   });
 
   it('moves to the next model when the agent fails to start', () => {
@@ -157,8 +156,7 @@ describe('AcpManager — ask role fallback', () => {
     expect(onDone).not.toHaveBeenCalled();
     loop(1).error('not authenticated');
 
-    expect(onDone).toHaveBeenCalledOnce();
-    expect(onDone).toHaveBeenCalledWith({
+    expect(onDone).toHaveBeenCalledExactlyOnceWith({
       answered: false,
       error: [
         'ACP: every model in the ask role failed.',

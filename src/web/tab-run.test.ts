@@ -75,8 +75,7 @@ describe('runWebSubcommandInTab', () => {
     mocks.localReadRoot.mockReturnValue('/workspace');
     await runWebSubcommandInTab(managers, 'janus', 'good', undefined, makeSpec());
     depsOf(0).reportDisabled?.('tavily', 'provider failed: boom');
-    expect(mocks.notify).toHaveBeenCalledOnce();
-    expect(mocks.notify).toHaveBeenCalledWith(
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(
       managers,
       'plugin-failure',
       'janus',

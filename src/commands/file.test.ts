@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OUTSIDE_ROOT_REASON } from '../file-navigator/file-operation-result.js';
 import { FILE_GREP_USAGE, parseFileGrep } from '../file-grep/command.js';
 import { FILE_PATCH_USAGE, parseFilePatchCommand } from '../file-patch/command.js';
@@ -183,7 +183,7 @@ describe('file command run', () => {
 
   it('declares a patch sample that parses as intended', () => {
     const sample = command.samples.find((value) => value.startsWith('file patch'));
-    if (!sample) throw new Error('file patch sample is missing');
+    assert(sample, 'file patch sample is missing');
     expect(sample).toBe('file patch {"patchText":"*** Delete File: old.txt"}');
     expect(parseFilePatchCommand(sample)).toEqual({ patchText: '*** Delete File: old.txt' });
   });
@@ -385,7 +385,7 @@ describe('file command run', () => {
       expect(request).toMatchObject({
         type: 'filesystem-request', operation: 'read-lines', args: { path: 'notes/a.md', offset: 1, limit: 2000 },
       });
-      if (request.type !== 'filesystem-request') throw new Error('Expected a filesystem request.');
+      assert(request.type === 'filesystem-request', 'Expected a filesystem request.');
       expect(request.session.startsWith('file-read-')).toBe(true);
       expect(request.session).not.toBe('janus');
       expect(output()).not.toContain('project one');
@@ -459,7 +459,7 @@ describe('file command run', () => {
       expect(await readWithReply('file grep needle', { text: 'remote/a.ts:2: remote needle' }))
         .toBe('remote/a.ts:2: remote needle');
       const [request] = remote.requests();
-      if (request.type !== 'filesystem-request') throw new Error('Expected a filesystem request.');
+      assert(request.type === 'filesystem-request', 'Expected a filesystem request.');
       expect(request.operation).toBe('grep-files');
       expect(request.args).toEqual({
         pattern: 'needle', include: '', exclude: '', literal: false, word: false, caseSensitive: false, limit: 100,
@@ -472,7 +472,7 @@ describe('file command run', () => {
     it('sends glob-paths on its own session and prints the reply unchanged', async () => {
       expect(await readWithReply('file glob *.md', { text: 'a.md\nb.md' })).toBe('a.md\nb.md');
       const [request] = remote.requests();
-      if (request.type !== 'filesystem-request') throw new Error('Expected a filesystem request.');
+      assert(request.type === 'filesystem-request', 'Expected a filesystem request.');
       expect(request.operation).toBe('glob-paths');
       expect(request.args).toEqual({ pattern: '*.md', limit: 100 });
       expect(request.session.startsWith('file-glob-')).toBe(true);
@@ -549,9 +549,10 @@ describe('file command run', () => {
         expect(output()).toBe('a.ts:1: remote needle one\nb.ts:1: remote needle two');
         expect(output()).not.toContain('near');
         const [request] = wired.requests();
-        if (request?.frame.type !== 'filesystem-request' || request.frame.operation !== 'grep-files') {
-          throw new Error('Expected one grep-files request.');
-        }
+        assert(
+          request?.frame.type === 'filesystem-request' && request.frame.operation === 'grep-files',
+          'Expected one grep-files request.',
+        );
         expect(request.frame.args).toEqual({
           pattern: 'needle', include: '', exclude: '', literal: false, word: false, caseSensitive: false, limit: 100,
         });
@@ -579,9 +580,10 @@ describe('file command run', () => {
           'file grep --literal --word --case-sensitive --path ./src/ --include *.ts --exclude beta.ts --limit 5 REFERENCE',
         );
         const [first] = wired.requests();
-        if (first?.frame.type !== 'filesystem-request' || first.frame.operation !== 'grep-files') {
-          throw new Error('Expected one grep-files request.');
-        }
+        assert(
+          first?.frame.type === 'filesystem-request' && first.frame.operation === 'grep-files',
+          'Expected one grep-files request.',
+        );
         expect(first.frame.args).toEqual({
           pattern: 'REFERENCE', include: '*.ts', exclude: 'beta.ts',
           literal: true, word: true, caseSensitive: true, limit: 5, path: 'src',
@@ -594,9 +596,10 @@ describe('file command run', () => {
 
         expect(output()).toBe('Path not found: ./missing/.');
         const [, second] = wired.requests();
-        if (second?.frame.type !== 'filesystem-request' || second.frame.operation !== 'grep-files') {
-          throw new Error('Expected a second grep-files request.');
-        }
+        assert(
+          second?.frame.type === 'filesystem-request' && second.frame.operation === 'grep-files',
+          'Expected a second grep-files request.',
+        );
         expect(second.frame.args).toMatchObject({ pattern: 'x', path: 'missing', limit: 100 });
         expect(second.frame.session).not.toBe(first.frame.session);
         expect(second.frame.session.startsWith('file-grep-')).toBe(true);

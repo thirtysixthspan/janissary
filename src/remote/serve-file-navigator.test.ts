@@ -900,8 +900,7 @@ describe('RemoteFileNavigators', () => {
         type: 'filesystem-reply', session: 'files2', request: expect.any(String),
         result: { text: '1. [Vitest](https://vitest.dev)' },
       });
-      expect(webSearch).toHaveBeenCalledOnce();
-      expect(webSearch).toHaveBeenCalledWith(command, { tokens, fetch: globalThis.fetch });
+      expect(webSearch).toHaveBeenCalledExactlyOnceWith(command, { tokens, fetch: globalThis.fetch });
       const deps = vi.mocked(webSearch).mock.calls[0][1];
       expect(Object.hasOwn(deps, 'signal')).toBe(false);
       expect(Object.hasOwn(deps, 'reportDisabled')).toBe(false);
@@ -953,8 +952,7 @@ describe('RemoteFileNavigators', () => {
         type: 'filesystem-reply', session: 'child-files', request: expect.any(String),
         result: { text: line, ok: true },
       });
-      expect(runTts).toHaveBeenCalledOnce();
-      expect(runTts).toHaveBeenCalledWith(child, command, { tokens, fetch: globalThis.fetch });
+      expect(runTts).toHaveBeenCalledExactlyOnceWith(child, command, { tokens, fetch: globalThis.fetch });
       holder.dispose();
     });
 
@@ -1000,8 +998,7 @@ describe('RemoteFileNavigators', () => {
         type: 'filesystem-reply', session: 'files2', request: expect.any(String),
         result: { text: 'Source: https://example.com/page' },
       });
-      expect(webFetch).toHaveBeenCalledOnce();
-      expect(webFetch).toHaveBeenCalledWith(command, { tokens, fetch: globalThis.fetch });
+      expect(webFetch).toHaveBeenCalledExactlyOnceWith(command, { tokens, fetch: globalThis.fetch });
       const deps = vi.mocked(webFetch).mock.calls[0][1];
       expect(Object.hasOwn(deps, 'signal')).toBe(false);
       expect(Object.hasOwn(deps, 'reportDisabled')).toBe(false);

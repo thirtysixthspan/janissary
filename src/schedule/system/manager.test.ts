@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 import { createController } from '../../controller.js';
 import { messageBus } from '../../bus.js';
 import { makeTab } from '../../tab/index.js';
@@ -57,7 +57,7 @@ describe('SystemScheduleManager mutations', () => {
     const controller = createController(sinks, root);
     const system = controller.managers.systemSchedule;
     const added = system.add(schedule('build', 'unused'));
-    if (!added.ok || !added.entry) throw new Error('system schedule was not added');
+    assert(added.ok && added.entry, 'system schedule was not added');
     seedRootTab(controller.managers.tab);
     controller.managers.schedule.set('janus', [{
       id: 'timer', command: 'help', spec: 'at 9am', nextRun: Date.now() + 60_000, recurring: false,
@@ -119,9 +119,7 @@ describe('SystemScheduleManager mutations', () => {
       ...schedule('often', 'ignored'), command: 'script empty', script: 'empty', spec: 'every 1m', nextRun: 0,
       recurring: true, intervalMs: 60_000,
     });
-    if (!oneShot.ok || !oneShot.entry || !recurring.ok || !recurring.entry) {
-      throw new Error('empty schedules were not added');
-    }
+    assert(oneShot.ok && oneShot.entry && recurring.ok && recurring.entry, 'empty schedules were not added');
     const toast = vi.fn();
     const subscription = messageBus.on('notifications', 'toast', toast);
 
@@ -143,7 +141,7 @@ describe('SystemScheduleManager mutations', () => {
     controller.managers.tab.tabs.push(system);
     vi.spyOn(controller.managers.systemShell, 'ensure').mockResolvedValue({ status: 'ok', tab: system });
     const added = controller.managers.systemSchedule.add({ ...schedule('build', 'ignored'), nextRun: 0 });
-    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    assert(added.ok && added.entry, 'schedule was not added');
     const toast = vi.fn();
     const subscription = messageBus.on('notifications', 'toast', toast);
 
@@ -177,9 +175,7 @@ describe('SystemScheduleManager mutations', () => {
     const oneShot = controller.managers.systemSchedule.add({
       ...schedule('same', 'ignored'), script: 'one-shot', command: 'script one-shot', nextRun: 0,
     });
-    if (!recurring.ok || !recurring.entry || !oneShot.ok || !oneShot.entry) {
-      throw new Error('same-named schedules were not added');
-    }
+    assert(recurring.ok && recurring.entry && oneShot.ok && oneShot.entry, 'same-named schedules were not added');
     expect(recurring.entry.key).not.toBe(oneShot.entry.key);
 
     await controller.managers.systemSchedule.tick(1);
@@ -272,8 +268,7 @@ describe('SystemScheduleManager mutations', () => {
     expect(controller.managers.systemSchedule.list()).toEqual([unreadableEntry]);
     expect(new SystemScheduleStore(root).load()).toEqual({ ok: true, snapshot: { version: 2, entries: [unreadableEntry] } });
     expect(system.runtime?.queue).toEqual([{ line: 'run good', origin: { kind: 'system-schedule', scheduleKey: readable.ok ? readable.entry!.key : '' } }]);
-    expect(toast).toHaveBeenCalledOnce();
-    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('System schedule good ran') }));
+    expect(toast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: expect.stringContaining('System schedule good ran') }));
     subscription.unsubscribe();
     await controller.shutdown();
   });
@@ -285,7 +280,7 @@ describe('SystemScheduleManager mutations', () => {
       ...makeTab('system'), systemShell: true, runtime: { busy: false, context: [], queue: [] },
     });
     const entry = controller.managers.systemSchedule.add({ ...schedule('missing', 'unused'), nextRun: 0 });
-    if (!entry.ok || !entry.entry) throw new Error('schedule was not added');
+    assert(entry.ok && entry.entry, 'schedule was not added');
     const toast = vi.fn();
     const snapshotsAtNotice: ReturnType<SystemScheduleStore['load']>[] = [];
     const subscription = messageBus.on('notifications', 'toast', (event) => {
@@ -323,7 +318,7 @@ describe('SystemScheduleManager mutations', () => {
       })
       .mockResolvedValue({ status: 'ok', tab: system });
     const added = controller.managers.systemSchedule.add({ ...schedule('build', 'unused'), nextRun: 0 });
-    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    assert(added.ok && added.entry, 'schedule was not added');
     const due = added.entry;
 
     await controller.managers.systemSchedule.tick(1);
@@ -338,7 +333,7 @@ describe('SystemScheduleManager mutations', () => {
     const gate = Promise.withResolvers<{ lines: string[]; entry: undefined; missing: false }>();
     vi.spyOn(firing, 'fireSystemBatch').mockReturnValueOnce(gate.promise);
     const secondResult = controller.managers.systemSchedule.add({ ...schedule('second', 'unused'), nextRun: 0 });
-    if (!secondResult.ok || !secondResult.entry) throw new Error('schedule was not added');
+    assert(secondResult.ok && secondResult.entry, 'schedule was not added');
     const second = secondResult.entry;
     const firingTick = controller.managers.systemSchedule.tick(3);
     await Promise.resolve();
@@ -364,7 +359,7 @@ describe('SystemScheduleManager mutations', () => {
     const gate = Promise.withResolvers<{ status: 'ok'; tab: typeof system }>();
     vi.spyOn(controller.managers.systemShell, 'ensure').mockReturnValue(gate.promise);
     const result = controller.managers.systemSchedule.add({ ...schedule('build', 'unused'), nextRun: 0 });
-    if (!result.ok || !result.entry) throw new Error('schedule was not added');
+    assert(result.ok && result.entry, 'schedule was not added');
     const due = result.entry;
     const ticking = controller.managers.systemSchedule.tick(1);
     await Promise.resolve();
@@ -389,7 +384,7 @@ describe('SystemScheduleManager mutations', () => {
     const added = controller.managers.systemSchedule.add({
       ...schedule('clear', 'ignored'), command: 'script clear', script: 'clear', nextRun: 0,
     });
-    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    assert(added.ok && added.entry, 'schedule was not added');
 
     await controller.managers.systemSchedule.tick(1);
     expect(system.runtime?.queue).toHaveLength(1);
@@ -415,7 +410,7 @@ describe('SystemScheduleManager mutations', () => {
       ...schedule('morning', 'ignored'), command: 'script morning', script: 'morning',
       spec: 'every 1m', recurring: true, intervalMs: 60_000, nextRun: 1_800_000_000_000,
     });
-    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    assert(added.ok && added.entry, 'schedule was not added');
     const original = added.entry;
 
     expect(system.pauseByKey(original.key)).toEqual({ ok: true });
@@ -441,9 +436,7 @@ describe('SystemScheduleManager mutations', () => {
     const other = system.add({
       ...schedule('evening', 'ignored'), command: 'script other', script: 'other', nextRun: 1_800_000_012_000,
     });
-    if (!first.ok || !first.entry || !second.ok || !second.entry || !other.ok || !other.entry) {
-      throw new Error('schedules were not added');
-    }
+    assert(first.ok && first.entry && second.ok && second.entry && other.ok && other.entry, 'schedules were not added');
 
     expect(system.pauseByName('morning')).toEqual({ ok: true });
 
@@ -469,7 +462,7 @@ describe('SystemScheduleManager mutations', () => {
     const added = controller.managers.systemSchedule.add({
       ...schedule('build', 'ignored'), spec: 'every 1m', recurring: true, intervalMs: 60_000, nextRun: 0,
     });
-    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    assert(added.ok && added.entry, 'schedule was not added');
     expect(controller.managers.systemSchedule.pauseByKey(added.entry.key).ok).toBe(true);
     const paused = { ...added.entry, paused: true };
 
@@ -497,7 +490,7 @@ describe('SystemScheduleManager mutations', () => {
     const added = controller.managers.systemSchedule.add({
       ...schedule('build', 'ignored'), spec: 'every 1m', recurring: true, intervalMs: 60_000, nextRun: 0,
     });
-    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    assert(added.ok && added.entry, 'schedule was not added');
     const due = added.entry;
     const ticking = controller.managers.systemSchedule.tick(1);
     await Promise.resolve();
@@ -529,7 +522,7 @@ describe('SystemScheduleManager mutations', () => {
     const added = owner.add({
       ...schedule('build', 'unused'), spec: 'every 1m', recurring: true, intervalMs: 60_000, nextRun: 0,
     });
-    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    assert(added.ok && added.entry, 'schedule was not added');
     const toast = vi.fn();
     const subscription = messageBus.on('notifications', 'toast', toast);
 
@@ -573,7 +566,7 @@ describe('SystemScheduleManager mutations', () => {
     const second = owner.add({
       ...schedule('second', 'unused'), spec: 'every 1m', recurring: true, intervalMs: 60_000, nextRun: 0,
     });
-    if (!first.ok || !first.entry || !second.ok || !second.entry) throw new Error('schedules were not added');
+    assert(first.ok && first.entry && second.ok && second.entry, 'schedules were not added');
 
     const ticking = owner.tick(1);
     await Promise.resolve();
@@ -608,7 +601,7 @@ describe('SystemScheduleManager mutations', () => {
       ...schedule('build', 'ignored'), command: 'script build', script: 'build',
       spec: 'every 1m', recurring: true, intervalMs: 60_000, nextRun: 0,
     });
-    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    assert(added.ok && added.entry, 'schedule was not added');
     expect(controller.managers.systemSchedule.pauseByKey(added.entry.key).ok).toBe(true);
     const before = Date.now();
     expect(controller.managers.systemSchedule.resumeByKey(added.entry.key)).toEqual({ ok: true });
@@ -633,7 +626,7 @@ describe('SystemScheduleManager mutations', () => {
       ...schedule('morning', 'ignored'), command: 'script morning', script: 'morning', spec: 'every 1m',
       recurring: true, intervalMs: 60_000, nextRun: 0,
     });
-    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    assert(added.ok && added.entry, 'schedule was not added');
     expect(system.pauseByName('morning')).toEqual({ ok: true });
 
     const before = Date.now();
@@ -655,7 +648,7 @@ describe('SystemScheduleManager mutations', () => {
       ...schedule('morning', 'ignored'), spec: 'every 1m', recurring: true, intervalMs: 60_000,
       nextRun: 1_800_000_000_000,
     });
-    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    assert(added.ok && added.entry, 'schedule was not added');
     expect(system.pauseByKey(added.entry.key).ok).toBe(true);
     const save = vi.spyOn(SystemScheduleStore.prototype, 'save');
     save.mockClear();
@@ -683,7 +676,7 @@ describe('SystemScheduleManager mutations', () => {
       ...schedule('morning', 'ignored'), spec: 'every 1m', recurring: true, intervalMs: 60_000,
       nextRun: 1_800_000_000_000,
     });
-    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    assert(added.ok && added.entry, 'schedule was not added');
     const active = system.list();
     const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     vi.spyOn(SystemScheduleStore.prototype, 'save').mockReturnValue({ ok: false, kind: 'io', error: new Error('disk full') });
@@ -702,7 +695,7 @@ describe('SystemScheduleManager mutations', () => {
     const controller = createController(sinks, root);
     const system = controller.managers.systemSchedule;
     const added = system.add({ ...schedule('once', 'ignored'), nextRun: 1_800_000_000_000 });
-    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    assert(added.ok && added.entry, 'schedule was not added');
     const save = vi.spyOn(SystemScheduleStore.prototype, 'save');
     save.mockClear();
 
@@ -722,7 +715,7 @@ describe('SystemScheduleManager mutations', () => {
       ...schedule('morning', 'ignored'), command: 'script morning', script: 'morning',
       spec: 'every 1m', recurring: true, intervalMs: 60_000, nextRun: 0,
     });
-    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    assert(added.ok && added.entry, 'schedule was not added');
     expect(first.managers.systemSchedule.pauseByKey(added.entry.key).ok).toBe(true);
     const paused = { ...added.entry, paused: true };
     void first.shutdown();

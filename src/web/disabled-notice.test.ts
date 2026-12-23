@@ -20,8 +20,7 @@ describe('reportProviderDisabled', () => {
   it('returns a callback that posts the disabled-provider notice', () => {
     const report = reportProviderDisabled(managers, 'janus');
     report('tavily', 'provider failed: boom');
-    expect(mocks.notify).toHaveBeenCalledOnce();
-    expect(mocks.notify).toHaveBeenCalledWith(
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(
       managers,
       'plugin-failure',
       'janus',
@@ -32,8 +31,7 @@ describe('reportProviderDisabled', () => {
   it('posts the notice with the given subject', () => {
     const report = reportProviderDisabled(managers, 'janus', 'TTS');
     report('elevenlabs', 'provider failed: boom');
-    expect(mocks.notify).toHaveBeenCalledOnce();
-    expect(mocks.notify).toHaveBeenCalledWith(
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(
       managers,
       'plugin-failure',
       'janus',

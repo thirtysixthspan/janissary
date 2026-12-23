@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -97,7 +97,7 @@ function nestedContext(snapshot: AgentSnapshot): CommandInvocationContext {
 describe('agent command', () => {
   it.each([false, true])('records remote launch provenance and completion (headed: %s)', async (headed) => {
     const address = parseRemoteAddress('devbox');
-    if ('error' in address) throw new Error(address.error);
+    assert(!('error' in address), JSON.stringify(address));
     const channel = { attached: true, resolveAgentSnapshot: vi.fn(async () => ({
       taskPath: '/remote/resolved/task.md', taskText: 'Remote task', skills: [], grants: [],
     })) } as unknown as RemoteChannel;
@@ -120,7 +120,7 @@ describe('agent command', () => {
 
   it('retains the launch selector on remote task resolution failure', async () => {
     const address = parseRemoteAddress('devbox');
-    if ('error' in address) throw new Error(address.error);
+    assert(!('error' in address), JSON.stringify(address));
     const channel = { attached: true, resolveAgentSnapshot: vi.fn(async () => { throw new Error('remote task missing'); }) } as unknown as RemoteChannel;
     vi.spyOn(managers.remote, 'addressOf').mockReturnValue(address);
     vi.spyOn(managers.remote, 'get').mockReturnValue(channel);
@@ -224,7 +224,7 @@ describe('agent command', () => {
 
   it('broadcasts its caller row under the resolved remote task title while the run is live', async () => {
     const address = parseRemoteAddress('devbox');
-    if ('error' in address) throw new Error(address.error);
+    assert(!('error' in address), JSON.stringify(address));
     const channel = { attached: true, resolveAgentSnapshot: vi.fn(async () => ({
       taskPath: '/remote/resolved/other.md', taskText: 'Remote task', skills: [], grants: [],
     })) } as unknown as RemoteChannel;
@@ -466,7 +466,7 @@ describe('agent command', () => {
     const pending = run('agent in a tab execute task.md');
     await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce());
     const monitor = managers.tab.tabs.find((tab) => tab.plugin?.id === 'agent-monitor');
-    if (!monitor?.plugin?.agentRunId) throw new Error('Monitor run binding missing.');
+    assert(monitor?.plugin?.agentRunId, 'Monitor run binding missing.');
     const runId = monitor.plugin.agentRunId;
 
     await managers.plugins.intent(monitor.label, 'terminate', null);
@@ -522,7 +522,7 @@ describe('agent command', () => {
 
   it('defaults a headed monitor to the caller group when no group is selected', async () => {
     const callerTab = managers.tab.byLabel('janus');
-    if (!callerTab) throw new Error('Caller tab not found.');
+    assert(callerTab, 'Caller tab not found.');
     callerTab.group = 4;
     callerTab.groupName = 'Review';
     execute.mockResolvedValue({ status: 'completed', response: 'Finished.', cleanupWarnings: [] });
@@ -536,7 +536,7 @@ describe('agent command', () => {
 
   it('opens a run-only remote target for a local caller and keeps Janissary commands in caller context', async () => {
     const parsed = parseRemoteAddress('build-box');
-    if ('error' in parsed) throw new Error(parsed.error);
+    assert(!('error' in parsed), JSON.stringify(parsed));
     const snapshot = { taskPath: '/remote/project/ai/tasks/task.md', taskText: 'Remote task.', skills: [], grants: [] };
     const channel = { attached: true, resolveAgentSnapshot: vi.fn(async () => snapshot) } as unknown as RemoteChannel;
     const release = vi.fn(async () => {});
@@ -563,7 +563,7 @@ describe('agent command', () => {
   it('switches from an established remote caller to a distinct requested host', async () => {
     const original = parseRemoteAddress('devbox');
     const target = parseRemoteAddress('build-box');
-    if ('error' in original || 'error' in target) throw new Error('Invalid test remote host.');
+    assert(!('error' in original) && !('error' in target), 'Invalid test remote host.');
     const currentChannel = { attached: true } as RemoteChannel;
     const targetChannel = { attached: true, resolveAgentSnapshot: vi.fn(async () => ({
       taskPath: '/build/project/task.md', taskText: 'Target task.', skills: [], grants: [],
@@ -588,7 +588,7 @@ describe('agent command', () => {
   it('does not borrow a matching host reached through a different SSH user', async () => {
     const established = parseRemoteAddress('admin@build-box');
     const requested = parseRemoteAddress('build-box');
-    if ('error' in established || 'error' in requested) throw new Error('Invalid test remote host.');
+    assert(!('error' in established) && !('error' in requested), 'Invalid test remote host.');
     const currentChannel = { attached: true } as RemoteChannel;
     const targetChannel = { attached: true, resolveAgentSnapshot: vi.fn(async () => ({
       taskPath: '/build/project/task.md', taskText: 'Target task.', skills: [], grants: [],
@@ -616,7 +616,7 @@ describe('agent command', () => {
   it('does not borrow a default-user workspace for a user-qualified destination', async () => {
     const established = parseRemoteAddress('build-box');
     const requested = parseRemoteAddress('admin@build-box');
-    if ('error' in established || 'error' in requested) throw new Error('Invalid test remote host.');
+    assert(!('error' in established) && !('error' in requested), 'Invalid test remote host.');
     const currentChannel = { attached: true } as RemoteChannel;
     const targetChannel = { attached: true, resolveAgentSnapshot: vi.fn(async () => ({
       taskPath: '/build/project/task.md', taskText: 'Target task.', skills: [], grants: [],
@@ -640,7 +640,7 @@ describe('agent command', () => {
 
   it('borrows an established workspace with the exact full SSH destination', async () => {
     const established = parseRemoteAddress('admin@build-box');
-    if ('error' in established) throw new Error(established.error);
+    assert(!('error' in established), JSON.stringify(established));
     const channel = { attached: true, resolveAgentSnapshot: vi.fn(async () => ({
       taskPath: '/build/project/task.md', taskText: 'Target task.', skills: [], grants: [],
     })) } as unknown as RemoteChannel;
@@ -664,7 +664,7 @@ describe('agent command', () => {
   it('provisions a run-only target when the selector includes an explicit project path', async () => {
     const established = parseRemoteAddress('admin@build-box');
     const requested = parseRemoteAddress('admin@build-box:/other/project');
-    if ('error' in established || 'error' in requested) throw new Error('Invalid test remote host.');
+    assert(!('error' in established) && !('error' in requested), 'Invalid test remote host.');
     const currentChannel = { attached: true } as RemoteChannel;
     const targetChannel = { attached: true, resolveAgentSnapshot: vi.fn(async () => ({
       taskPath: '/other/project/task.md', taskText: 'Target task.', skills: [], grants: [],
@@ -723,7 +723,7 @@ describe('agent command', () => {
 
   it('resolves remote task snapshots and holds a run-only workspace reference through cleanup', async () => {
     const parsed = parseRemoteAddress('devbox');
-    if ('error' in parsed) throw new Error(parsed.error);
+    assert(!('error' in parsed), JSON.stringify(parsed));
     const snapshot = { taskPath: '/remote/ai/tasks/task.md', taskText: 'Remote task.', skills: [], grants: [] };
     const channel = { attached: true, resolveAgentSnapshot: vi.fn(async () => snapshot) } as unknown as RemoteChannel;
     const release = vi.fn(async () => {});
@@ -811,7 +811,7 @@ describe('agent command', () => {
   it('parent termination aborts and awaits nested execution cleanup', async () => {
     const context = nestedContext({ taskPath: '/parent.md', taskText: 'parent', skills: [], grants: ['agent'] });
     const parent = managers.agent.runs.get(context.runId);
-    if (!parent) throw new Error('Parent run not found.');
+    assert(parent, 'Parent run not found.');
     execute.mockImplementation(async (agentRun) => new Promise((resolve) => {
       const child = agentRun as { abortController: AbortController };
       child.abortController.signal.addEventListener('abort', () => {

@@ -130,8 +130,7 @@ describe('runTtsInTab', () => {
     const { managers } = localManagers();
     await runTtsInTab(managers, 'janus', 'tts text Hi', USER);
     runCall(0)[2].reportDisabled?.('elevenlabs', 'boom');
-    expect(mocks.notify).toHaveBeenCalledOnce();
-    expect(mocks.notify).toHaveBeenCalledWith(managers, 'plugin-failure', 'janus', 'TTS provider "elevenlabs" disabled: boom.');
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(managers, 'plugin-failure', 'janus', 'TTS provider "elevenlabs" disabled: boom.');
   });
 
   it.each([true, false])('prints the remote text unchanged when speak resolves with ok %j', async (ok) => {
@@ -166,8 +165,7 @@ describe('runTtsInTab', () => {
     const { managers } = localManagers();
     mocks.runTts.mockResolvedValue({ kind: 'ok', text: 'Wrote /ws/a b/x.wav (1.00 s).', path: '/ws/a b/x.wav' });
     await expect(runTtsInTab(managers, 'janus', 'tts text Hi --play', USER)).resolves.toBe('Wrote /ws/a b/x.wav (1.00 s).');
-    expect(mocks.runPlay).toHaveBeenCalledOnce();
-    expect(mocks.runPlay).toHaveBeenCalledWith(managers, 'play /ws/a b/x.wav', 'janus');
+    expect(mocks.runPlay).toHaveBeenCalledExactlyOnceWith(managers, 'play /ws/a b/x.wav', 'janus');
   });
 
   it('appends a playback refusal on the next line', async () => {

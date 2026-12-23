@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import { initDbDir, closeAllConnections, removeDatabaseFile, dbPath, listOpenConnections } from '../connections.js';
 import { runDatabaseCommand } from './index.js';
@@ -157,7 +157,7 @@ describe('DatabaseBrowser', () => {
     const requestId = nextId();
     browser.query('shop', requestId, { object: 'orders', filters: [], order: [], limit: 10, offset: 0 });
     const answer = browser.view().results.find((result) => result.requestId === requestId);
-    if (answer?.kind !== 'query') throw new Error('expected a query answer');
+    assert(answer?.kind === 'query', 'expected a query answer');
     expect(answer.grid.columns).toEqual(['id', 'status']);
     expect(answer.grid.total).toBe(2);
     expect(answer.grid.rows.map((row) => row.cells[1].text)).toEqual(['paid', 'open']);
@@ -174,7 +174,7 @@ describe('DatabaseBrowser', () => {
     const second = nextId();
     browser.query('shop', second, { object: 'orders', filters: [{ column: 'status', op: 'eq', value: 'paid' }], order: [], limit: 10, offset: 0 });
     const answer = browser.view().results.find((result) => result.requestId === second);
-    if (answer?.kind !== 'query') throw new Error('expected a query answer');
+    assert(answer?.kind === 'query', 'expected a query answer');
     expect(answer.grid.total).toBe(1);
     expect(answer.grid.unfilteredTotal).toBe(2);
     browser.dispose();
@@ -188,13 +188,13 @@ describe('DatabaseBrowser', () => {
     const requestId = nextId();
     browser.query('shop', requestId, { object: 'orders', filters: [{ column: 'status', op: 'eq', value: 'paid' }], order: [], limit: 10, offset: 0 });
     const first = browser.view().results.find((result) => result.requestId === requestId);
-    if (first?.kind !== 'query') throw new Error('expected a query answer');
+    assert(first?.kind === 'query', 'expected a query answer');
     expect(first.grid.total).toBe(1);
     expect(first.grid.unfilteredTotal).toBe(2);
     const second = nextId();
     browser.query('shop', second, { object: 'orders', filters: [{ column: 'status', op: 'eq', value: 'open' }], order: [], limit: 10, offset: 0 });
     const answer = browser.view().results.find((result) => result.requestId === second);
-    if (answer?.kind !== 'query') throw new Error('expected a query answer');
+    assert(answer?.kind === 'query', 'expected a query answer');
     expect(answer.grid.unfilteredTotal).toBe(2);
     browser.dispose();
   });
@@ -208,13 +208,13 @@ describe('DatabaseBrowser', () => {
     const requestId = nextId();
     browser.query('shop', requestId, { object: 'orders', filters: [], global: 'paid', order: [], limit: 10, offset: 0 });
     const first = browser.view().results.find((result) => result.requestId === requestId);
-    if (first?.kind !== 'query') throw new Error('expected a query answer');
+    assert(first?.kind === 'query', 'expected a query answer');
     expect(first.grid.total).toBe(1);
     expect(first.grid.unfilteredTotal).toBe(2);
     const second = nextId();
     browser.query('shop', second, { object: 'orders', filters: [], order: [], limit: 10, offset: 0 });
     const answer = browser.view().results.find((result) => result.requestId === second);
-    if (answer?.kind !== 'query') throw new Error('expected a query answer');
+    assert(answer?.kind === 'query', 'expected a query answer');
     expect(answer.grid.total).toBe(2);
     expect(answer.grid.unfilteredTotal).toBe(2);
     browser.dispose();
@@ -226,7 +226,7 @@ describe('DatabaseBrowser', () => {
     const before = nextId();
     browser.query('shop', before, { object: 'orders', filters: [], order: [], limit: 10, offset: 0 });
     const first = browser.view().results.find((result) => result.requestId === before);
-    if (first?.kind !== 'query') throw new Error('expected a query answer');
+    assert(first?.kind === 'query', 'expected a query answer');
     expect(first.grid.unfilteredTotal).toBe(2);
 
     const writeId = nextId();
@@ -234,7 +234,7 @@ describe('DatabaseBrowser', () => {
     const after = nextId();
     browser.query('shop', after, { object: 'orders', filters: [], order: [], limit: 10, offset: 0 });
     const answer = browser.view().results.find((result) => result.requestId === after);
-    if (answer?.kind !== 'query') throw new Error('expected a query answer');
+    assert(answer?.kind === 'query', 'expected a query answer');
     // A count the write outlived reports a filtered total larger than the one it is divided against.
     expect(answer.grid.total).toBe(3);
     expect(answer.grid.unfilteredTotal).toBe(3);
@@ -247,7 +247,7 @@ describe('DatabaseBrowser', () => {
     const first = nextId();
     browser.query('shop', first, { object: 'orders', filters: [{ column: 'status', op: 'eq', value: 'paid' }], order: [], limit: 10, offset: 0 });
     const counted = browser.view().results.find((result) => result.requestId === first);
-    if (counted?.kind !== 'query') throw new Error('expected a query answer');
+    assert(counted?.kind === 'query', 'expected a query answer');
     expect(counted.grid.unfilteredTotal).toBe(2);
 
     // A statement may be a DROP or an ALTER, and nothing here is told what it touched.
@@ -255,7 +255,7 @@ describe('DatabaseBrowser', () => {
     const after = nextId();
     browser.query('shop', after, { object: 'orders', filters: [{ column: 'status', op: 'eq', value: 'paid' }], order: [], limit: 10, offset: 0 });
     const answer = browser.view().results.find((result) => result.requestId === after);
-    if (answer?.kind !== 'query') throw new Error('expected a query answer');
+    assert(answer?.kind === 'query', 'expected a query answer');
     expect(answer.grid.total).toBe(2);
     expect(answer.grid.unfilteredTotal).toBe(3);
     browser.dispose();
@@ -267,7 +267,7 @@ describe('DatabaseBrowser', () => {
     const first = nextId();
     browser.query('shop', first, { object: 'orders', filters: [{ column: 'status', op: 'eq', value: 'paid' }], order: [], limit: 10, offset: 0 });
     const counted = browser.view().results.find((result) => result.requestId === first);
-    if (counted?.kind !== 'query') throw new Error('expected a query answer');
+    assert(counted?.kind === 'query', 'expected a query answer');
     expect(counted.grid.unfilteredTotal).toBe(2);
 
     // What Refresh issues, after a change made from outside this surface.
@@ -275,7 +275,7 @@ describe('DatabaseBrowser', () => {
     const after = nextId();
     browser.query('shop', after, { object: 'orders', filters: [{ column: 'status', op: 'eq', value: 'paid' }], order: [], limit: 10, offset: 0 });
     const answer = browser.view().results.find((result) => result.requestId === after);
-    if (answer?.kind !== 'query') throw new Error('expected a query answer');
+    assert(answer?.kind === 'query', 'expected a query answer');
     expect(answer.grid.unfilteredTotal).toBe(2);
     browser.dispose();
   });
@@ -286,7 +286,7 @@ describe('DatabaseBrowser', () => {
     const requestId = nextId();
     browser.query('shop', requestId, { object: 'nope', filters: [], order: [], limit: 10, offset: 0 });
     const answer = browser.view().results.find((result) => result.requestId === requestId);
-    if (answer?.kind !== 'query') throw new Error('expected a query answer');
+    assert(answer?.kind === 'query', 'expected a query answer');
     expect(answer.error).toBe('"nope" is not in "shop".');
     expect(answer.grid.rows).toEqual([]);
     browser.dispose();
@@ -320,7 +320,7 @@ describe('DatabaseBrowser', () => {
     const read = nextId();
     browser.run('shop', read, 'SELECT id FROM many', true);
     const answer = browser.view().results.find((result) => result.requestId === read);
-    if (answer?.kind !== 'query') throw new Error('expected a query answer');
+    assert(answer?.kind === 'query', 'expected a query answer');
     expect(answer.grid.rows).toHaveLength(CONSOLE_ROW_LIMIT);
     expect(answer.grid.total).toBe(CONSOLE_ROW_LIMIT);
     expect(answer.grid.truncated).toBe(true);
@@ -335,7 +335,7 @@ describe('DatabaseBrowser', () => {
     const read = nextId();
     browser.run('shop', read, 'SELECT status FROM orders', true);
     const answer = browser.view().results.find((result) => result.requestId === read);
-    if (answer?.kind !== 'query') throw new Error('expected a query answer');
+    assert(answer?.kind === 'query', 'expected a query answer');
     expect(answer.grid.rows).toHaveLength(2);
     expect(answer.grid.total).toBe(2);
     expect(answer.grid.truncated).toBeFalsy();
@@ -348,7 +348,7 @@ describe('DatabaseBrowser', () => {
     const queryId = nextId();
     browser.query('shop', queryId, { object: 'orders', filters: [], order: [], limit: 10, offset: 0 });
     const page = browser.view().results.find((result) => result.requestId === queryId);
-    if (page?.kind !== 'query') throw new Error('expected a query answer');
+    assert(page?.kind === 'query', 'expected a query answer');
     const first = page.grid.rows[0]?.key ?? '';
 
     const updateId = nextId();
@@ -401,7 +401,7 @@ describe('DatabaseBrowser', () => {
     const queryId = nextId();
     browser.query('shop', queryId, { object: 'codes', filters: [], order: [], limit: 10, offset: 0 });
     const page = browser.view().results.find((result) => result.requestId === queryId);
-    if (page?.kind !== 'query') throw new Error('expected a query answer');
+    assert(page?.kind === 'query', 'expected a query answer');
     const first = page.grid.rows[0]?.key ?? '';
     const requestId = nextId();
     expect(() => browser.updateCell('shop', requestId, first, 'code', 'b')).not.toThrow();
@@ -410,7 +410,7 @@ describe('DatabaseBrowser', () => {
     const after = nextId();
     browser.query('shop', after, { object: 'codes', filters: [], order: [], limit: 10, offset: 0 });
     const reread = browser.view().results.find((result) => result.requestId === after);
-    if (reread?.kind !== 'query') throw new Error('expected a query answer');
+    assert(reread?.kind === 'query', 'expected a query answer');
     expect(reread.grid.rows.map((row) => row.cells[1].text)).toEqual(['a', 'b']);
     browser.dispose();
   });
@@ -423,7 +423,7 @@ describe('DatabaseBrowser', () => {
     const queryId = nextId();
     browser.query('shop', queryId, { object: 'orders', filters: [], order: [], limit: 10, offset: 0 });
     const page = browser.view().results.find((result) => result.requestId === queryId);
-    if (page?.kind !== 'query') throw new Error('expected a query answer');
+    assert(page?.kind === 'query', 'expected a query answer');
     const requestId = nextId();
     expect(() => browser.deleteRow('shop', requestId, page.grid.rows[0]?.key ?? '')).not.toThrow();
     expect(browser.view().results.find((result) => result.requestId === requestId))
@@ -482,7 +482,7 @@ describe('DatabaseBrowser', () => {
     const requestId = nextId();
     browser.query('shop', requestId, { object: 'orders', filters: [], order: [], limit: 10, offset: 0 });
     const answer = browser.view().results.find((result) => result.requestId === requestId);
-    if (answer?.kind !== 'query') throw new Error('expected a query answer');
+    assert(answer?.kind === 'query', 'expected a query answer');
     expect(answer.error).toContain('does not exist');
     expect(answer.grid.rows).toEqual([]);
     browser.dispose();
@@ -507,7 +507,7 @@ describe('DatabaseBrowser', () => {
     const queryId = nextId();
     browser.query('shop', queryId, { object: 'orders', filters: [], order: [], limit: 10, offset: 0 });
     const page = browser.view().results.find((result) => result.requestId === queryId);
-    if (page?.kind !== 'query') throw new Error('expected a query answer');
+    assert(page?.kind === 'query', 'expected a query answer');
     const first = page.grid.rows[0]?.key ?? '';
     runDatabaseCommand('db sqlite delete shop');
 
@@ -532,14 +532,14 @@ describe('DatabaseBrowser', () => {
     const queryId = nextId();
     browser.query('other', queryId, { object: 'orders', filters: [], order: [], limit: 10, offset: 0 });
     const page = browser.view().results.find((result) => result.requestId === queryId);
-    if (page?.kind !== 'query') throw new Error('expected a query answer');
+    assert(page?.kind === 'query', 'expected a query answer');
     const foreign = page.grid.rows[0]?.key ?? '';
 
     const requestId = nextId();
     browser.updateCell('shop', requestId, foreign, 'status', 'x');
     const answer = browser.view().results.find((result) => result.requestId === requestId);
     expect(answer).toMatchObject({ kind: 'write', error: 'That row is no longer loaded. Refresh and try again.' });
-    if (answer?.kind !== 'write') throw new Error('expected a write answer');
+    assert(answer?.kind === 'write', 'expected a write answer');
     expect(answer.changed).toBe(0);
     browser.dispose();
   });
@@ -561,13 +561,13 @@ describe('DatabaseBrowser', () => {
       browser.query(file, pathQueryId, { object: 'orders', filters: [], order: [], limit: 10, offset: 0 });
 
       const namedSchema = browser.view().results.find((result) => result.requestId === namedSchemaId);
-      if (namedSchema?.kind !== 'schema') throw new Error('expected a named schema answer');
+      assert(namedSchema?.kind === 'schema', 'expected a named schema answer');
       const pathSchema = browser.view().results.find((result) => result.requestId === pathSchemaId);
-      if (pathSchema?.kind !== 'schema') throw new Error('expected a path schema answer');
+      assert(pathSchema?.kind === 'schema', 'expected a path schema answer');
       const namedQuery = browser.view().results.find((result) => result.requestId === namedQueryId);
-      if (namedQuery?.kind !== 'query') throw new Error('expected a named query answer');
+      assert(namedQuery?.kind === 'query', 'expected a named query answer');
       const pathQuery = browser.view().results.find((result) => result.requestId === pathQueryId);
-      if (pathQuery?.kind !== 'query') throw new Error('expected a path query answer');
+      assert(pathQuery?.kind === 'query', 'expected a path query answer');
       expect(pathSchema.objects).toEqual(namedSchema.objects);
       expect(pathQuery.grid.columns).toEqual(namedQuery.grid.columns);
       expect(pathQuery.grid.total).toBe(namedQuery.grid.total);

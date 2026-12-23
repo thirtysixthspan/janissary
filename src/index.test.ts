@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { assert, describe, it, expect, afterEach, vi } from 'vitest';
 import { tmpdir } from 'node:os';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -320,7 +320,7 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
     const blocker = http.createServer();
     await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve));
     const address = blocker.address();
-    if (!address || typeof address === 'string') throw new Error('expected a TCP listener');
+    assert(address && typeof address !== 'string', 'expected a TCP listener');
 
     const gate = Promise.withResolvers<void>();
     const shutdown = vi.spyOn(AgentRunManager.prototype, 'dispose').mockImplementation(() => gate.promise);
@@ -375,7 +375,7 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
     const blocker = http.createServer();
     await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve));
     const address = blocker.address();
-    if (!address || typeof address === 'string') throw new Error('expected a TCP listener');
+    assert(address && typeof address !== 'string', 'expected a TCP listener');
     const dispose = vi.spyOn(AgentRunManager.prototype, 'dispose');
     const stop = vi.spyOn(ResumeWatch.prototype, 'stop');
     try {

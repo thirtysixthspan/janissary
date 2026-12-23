@@ -216,8 +216,7 @@ describe('handle', () => {
       method: 'reorderTabTo',
       params: { parentIdentity: 'parent', sourceIdentity: 'source', destinationIdentity: 'destination' },
     });
-    expect(controller.reorderTabToSibling).toHaveBeenCalledOnce();
-    expect(controller.reorderTabToSibling).toHaveBeenCalledWith('parent', 'source', 'destination');
+    expect(controller.reorderTabToSibling).toHaveBeenCalledExactlyOnceWith('parent', 'source', 'destination');
     expect(replies).toEqual([{ t: 'rpc-reply', id: 35, result: 'ok' }]);
   });
 

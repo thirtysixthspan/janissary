@@ -99,8 +99,7 @@ describe('ttsOperation', () => {
     const command = ttsOperation.decode(minimal);
 
     await expect(ttsOperation.run(operationContext, command)).resolves.toEqual({ text: line, ok: true });
-    expect(runTts).toHaveBeenCalledOnce();
-    expect(runTts).toHaveBeenCalledWith(root, command, { tokens: operationContext.tokens, fetch: globalThis.fetch });
+    expect(runTts).toHaveBeenCalledExactlyOnceWith(root, command, { tokens: operationContext.tokens, fetch: globalThis.fetch });
     const deps = vi.mocked(runTts).mock.calls[0][2];
     expect(Object.hasOwn(deps, 'signal')).toBe(false);
     expect(Object.hasOwn(deps, 'reportDisabled')).toBe(false);

@@ -41,8 +41,7 @@ describe('startLaunchSweeps', () => {
   it('starts every sweep once with the launch time and retention days', () => {
     startLaunchSweeps(LAUNCHED_AT, 7);
     for (const sweep of allSweeps) {
-      expect(sweep).toHaveBeenCalledOnce();
-      expect(sweep).toHaveBeenCalledWith(LAUNCHED_AT, 7);
+      expect(sweep).toHaveBeenCalledExactlyOnceWith(LAUNCHED_AT, 7);
     }
   });
 

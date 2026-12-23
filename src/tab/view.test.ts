@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { assert, describe, it, expect, afterEach } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -889,7 +889,7 @@ describe('buildTabView', () => {
 
       const view = buildTabView(tab, defaultContext);
       expect(view.view).toBe('harness');
-      if (view.view !== 'harness') throw new Error('expected a harness view');
+      assert(view.view === 'harness', 'expected a harness view');
       expect(view.harness).toEqual(tab.harness);
     });
 

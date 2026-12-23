@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -750,7 +750,7 @@ describe('ConversationsManager', () => {
     });
     manager.load('first');
     const opencode = liveCatalog.opencode?.[0];
-    if (!opencode) throw new Error('Missing OpenCode model fixture.');
+    assert(opencode, 'Missing OpenCode model fixture.');
     opencode.disabled = true;
 
     expect(manager.view().models).toEqual([{ harness: 'claude', model: 'enabled-claude' }]);

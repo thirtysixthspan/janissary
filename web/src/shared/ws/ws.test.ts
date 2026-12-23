@@ -64,7 +64,7 @@ describe('JanusClient', () => {
       category: 'warning', desktop: true, volume: 0.8,
     };
     messageHandler!({ data: JSON.stringify(event) });
-    expect(listener).toHaveBeenCalledWith(event);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(event);
     unsubscribe();
     messageHandler!({ data: JSON.stringify(event) });
     expect(listener).toHaveBeenCalledOnce();
@@ -283,8 +283,7 @@ describe('JanusClient', () => {
     messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: 'live' }) });
 
     expect(original).not.toHaveBeenCalled();
-    expect(replacement).toHaveBeenCalledOnce();
-    expect(replacement).toHaveBeenCalledWith('live');
+    expect(replacement).toHaveBeenCalledExactlyOnceWith('live');
   });
 
   it('saveFile resolves with result from the pending map', async () => {

@@ -94,7 +94,7 @@ describe('FileNavigatorHeader', () => {
 
     expect(actions?.querySelector('.tab-split')).toBeNull();
     for (const action of ['.files-pull', '.files-commit', '.files-search', '.files-new-file', '.files-new-directory', '.files-dock-cycle', '.files-detail-cycle', '.files-collapse-all']) {
-      expect(actions?.querySelector(action), action).not.toBeNull();
+      expect(actions?.querySelector(action), `header action ${action}`).not.toBeNull();
     }
   });
 

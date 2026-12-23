@@ -95,8 +95,7 @@ describe('createFileNavigatorControllerAdapter', () => {
 
     adapter.fileNavigatorCommit('files-2', 'sync: notes', ['notes.md']);
 
-    expect(commit).toHaveBeenCalledOnce();
-    expect(commit).toHaveBeenCalledWith('files-2', 'sync: notes', ['notes.md']);
+    expect(commit).toHaveBeenCalledExactlyOnceWith('files-2', 'sync: notes', ['notes.md']);
   });
 
   it('forwards the multi-path, paste, delete-many, rename, and redo calls in argument order', () => {

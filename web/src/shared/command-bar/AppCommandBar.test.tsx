@@ -218,8 +218,8 @@ describe('useAppCommandLine', () => {
     });
 
     for (const line of ['close', 'exit', 'close other', '/close']) {
-      expect(intercept(line), line).toBe(true);
-      expect(reportBlockedCommand, line).toHaveBeenLastCalledWith('close', 'shell1');
+      expect(intercept(line), `interception of "${line}"`).toBe(true);
+      expect(reportBlockedCommand, `blocked report for "${line}"`).toHaveBeenLastCalledWith('close', 'shell1');
     }
     expect(reportBlockedCommand).toHaveBeenCalledTimes(4);
     expect(guard).not.toHaveBeenCalled();

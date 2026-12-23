@@ -321,8 +321,7 @@ describe('plugin-owned tab lookups are scoped to the calling plugin', () => {
 
     capabilities.setBusy('one', true);
     capabilities.snapshotTab('one', 'mine');
-    expect(managers.tab.setPluginBusy).toHaveBeenCalledOnce();
-    expect(managers.tab.setPluginBusy).toHaveBeenCalledWith(own, true);
+    expect(managers.tab.setPluginBusy).toHaveBeenCalledExactlyOnceWith(own, true);
     expect(managers.tab.setPageSnapshot).toHaveBeenCalledWith(own, 'mine');
     expect(own.plugin?.busy).toBe(true);
     expect(own.pageSnapshot).toMatchObject({ text: 'mine' });

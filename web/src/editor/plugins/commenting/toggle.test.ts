@@ -39,7 +39,7 @@ function caretRequest(text: string, line: number, col: number, file = 'a.ts'): E
 function applied(text: string, result: EditorPluginResult | null): string {
   expect(result).not.toBeNull();
   const outcome = applyPluginResult(stateOf(text), result as EditorPluginResult);
-  expect(outcome.ok, outcome.ok ? '' : outcome.reason).toBe(true);
+  expect(outcome.ok, `edit refused: ${outcome.ok ? '' : outcome.reason}`).toBe(true);
   return outcome.ok ? outcome.state.lines.join('\n') : '';
 }
 
@@ -170,8 +170,8 @@ describe('toggleComments — languages resolved from the file name', () => {
     ];
     for (const { file, text, expected } of cases) {
       const syntax = syntaxForFile(file);
-      expect(syntax, file).not.toBeNull();
-      expect(applied(text, toggleComments(request(text, 0, 0, file), syntax!)), file).toBe(expected);
+      expect(syntax, `syntax for ${file}`).not.toBeNull();
+      expect(applied(text, toggleComments(request(text, 0, 0, file), syntax!)), `toggled text for ${file}`).toBe(expected);
     }
   });
 });
