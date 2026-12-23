@@ -81,12 +81,12 @@ If neither `master` nor the installation has a copy of `test-standards.md`, or o
 2. Run that diff with `--name-status`. Pick out the files it adds, modifies, or renames whose names match the project's test naming from Step 1. In the Janissary repository that is `.test.ts`, `.test.tsx`, and `.test.mjs`. Leave the implementation's diff closed for now.
 3. **In `commit` and `range` scopes**, read the diff of each of those files alone and list its test cases by the rules below. **In `aggregate` scope**, don't open those files or their diffs. Step 5 lists the cases, so that you read the requirements before any test.
 
-**List every test case the diff adds or modifies**, by file and title, and mark it as added or changed. A test case is one `it` or `test` block, or whatever the project's test framework uses for a single test, such as a `test_` function in pytest. New cases in an existing test file count. In a parameterized block, each row the diff adds or changes is a case, even when the table sits outside the block, and a change to the block's shared callback or title changes every row's case. Give a renamed file's diff both its old and new paths, or every line shows as added. Compare a moved test with its body in the old place.
+**List every test case the diff adds or modifies**, by file and title, and mark it as added or changed. A test case is one `it` or `test` block, or whatever the project's test framework uses for a single test, such as a `test_` function in pytest. New cases in an existing test file count. In a parameterized block, each row the diff adds or changes is a case, even when the table sits outside the block, and a change to the block's shared callback changes every row's case. Give a renamed file's diff both its old and new paths, or every line shows as added. Compare a moved test with its body in the old place.
 
 These are not in scope:
 
 - A case the diff leaves untouched, even in a file it changes, and even when the diff edits a setup block, fixture, or shared helper that case uses.
-- A renamed or moved test whose body is unchanged, other than a parameterized block with a new title.
+- A renamed or moved test whose body is unchanged.
 - A deleted test.
 - An edited setup block, fixture, or helper in its own right. Read it to understand the cases that use it.
 
