@@ -262,6 +262,15 @@ function connect(
   return { session, info: connected.promise, errors, started };
 }
 
+// Takes a second agent from spawn through a whole turn to its observed exit. Something an earlier
+// agent was already going to do has happened by the time this resolves, so a test can assert that it
+// did not without guessing how long to wait.
+async function runAnotherAgent(): Promise<void> {
+  const { session } = connect('basic');
+  await prompt(session, 'hi');
+  await session.shutdown();
+}
+
 function prompt(session: AcpSession, text: string): Promise<{ text: string; stopReason: string }> {
   return new Promise((resolve, reject) => {
     let streamed = '';
@@ -624,7 +633,7 @@ describe('connectAcp — provider session id', () => {
   it('does not initialize merely because a caller supplied the hook', async () => {
     const { session, started } = connect('basic');
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await runAnotherAgent();
 
     expect(started).not.toHaveBeenCalled();
     expect(await prompt(session, 'hi')).toMatchObject({ text: 'protocol=1 sessions=1 hello' });
@@ -880,8 +889,8 @@ describe('connectAcp — the agent process ending', () => {
     const { session, errors } = connect('exit');
     await prompt(session, 'hi');
 
-    for (let i = 0; i < 100 && errors.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(errors).not.toEqual([]));
+    await runAnotherAgent();
 
     expect(errors).toEqual(['ACP agent exited.']);
   });
@@ -891,7 +900,7 @@ describe('connectAcp — the agent process ending', () => {
     await prompt(session, 'hi');
 
     session.kill();
-    await new Promise((r) => setTimeout(r, 150));
+    await runAnotherAgent();
 
     expect(errors).toEqual([]);
   });
@@ -942,8 +951,8 @@ describe('connectAcp — the agent process ending', () => {
     const { session, errors } = connect('stderr');
     await prompt(session, 'hi');
 
-    for (let i = 0; i < 100 && errors.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(errors).not.toEqual([]));
+    await runAnotherAgent();
 
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain('ACP agent exited.');

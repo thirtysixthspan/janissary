@@ -21,7 +21,9 @@ const files: Record<string, string> = {
 
 const rowsOf = (batches: ScanBatch[]) => batches.flatMap((batch) => batch.rows);
 const relOf = (absPath: string) => absPath.replace('/repo/', '');
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+// A scan reading from memory runs entirely in microtasks, so it has finished by the next turn of the
+// event loop.
+const settle = () => new Promise<void>((resolve) => { setImmediate(resolve); });
 
 function startScan(options: ScanOptions, request: ScanQuery) {
   return runScan({ ...options, createMatcher: options.createMatcher ?? inlineMatcher }, request);
@@ -143,7 +145,8 @@ describe('startScan', () => {
         listFiles: async () => ({ root, paths: ['linked.txt', 'visible.txt'] }),
         onBatch: (batch) => { batches.push(batch); },
       }, query);
-      await settle();
+      // This one reads real files, so it takes as long as they take.
+      await vi.waitFor(() => expect(batches.at(-1)?.done).toBe(true));
       expect(rowsOf(batches).map((row) => row.path)).toEqual(['visible.txt']);
     } finally {
       rmSync(base, { recursive: true, force: true });

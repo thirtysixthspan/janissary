@@ -25,13 +25,12 @@ writeFileSync(path.join(webDir, 'index.html'), '<!DOCTYPE html><html><body></bod
 let server: RunningServer | null = null;
 afterEach(async () => { await server?.close(); server = null; });
 
-const waitFor = async (pred: () => boolean, ms = 2000) => {
-  const start = Date.now();
-  while (!pred()) {
-    if (Date.now() - start > ms) throw new Error('timeout');
-    await new Promise((r) => setTimeout(r, 10));
-  }
-};
+const waitFor = (pred: () => boolean) => vi.waitFor(() => {
+  if (!pred()) throw new Error('timeout');
+}, { timeout: 2000, interval: 10 });
+
+// Longer than the countdown that exits the process once the last client has gone.
+const PAST_DISCONNECT_GRACE_MS = 2000;
 
 // A WebSocket upgrade is the handshake and nothing else — there is no seam above it to drive without
 // a socket, and a stubbed `ws` would only be asserting that the stub works. So the cases below ask
@@ -550,27 +549,38 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
     await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
 
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
-    ws.close();
-    await new Promise((res) => ws.on('close', res));
-    await server.close();
-    server = null;
-    await new Promise((res) => setTimeout(res, 150));
-    expect(exitSpy).not.toHaveBeenCalled();
-    exitSpy.mockRestore();
+    // Real time still passes on the fake clock, since closing the server waits on timers of its own.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      ws.close();
+      await new Promise((res) => ws.on('close', res));
+      // The server hears the disconnect in the same turn or the next, and only then starts the countdown.
+      await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+      await server.close();
+      server = null;
+      await vi.advanceTimersByTimeAsync(PAST_DISCONNECT_GRACE_MS);
+      expect(exitSpy).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); exitSpy.mockRestore(); }
   });
 
   it('keeps serving when a client reconnects after the last connection closes', async () => {
     server = await startServer({ webDir: tmpdir() });
     const first = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
     await new Promise((res, rej) => { first.on('open', res); first.on('error', rej); });
-    first.close();
-    await new Promise((res) => first.on('close', res));
-
-    const second = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
     const events: ServerEvent[] = [];
-    second.on('message', (data) => { events.push(JSON.parse(data.toString())); });
-    await new Promise((res, rej) => { second.on('open', res); second.on('error', rej); });
-    await new Promise((res) => setTimeout(res, 150));
+    let second: WebSocket;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      first.close();
+      await new Promise((res) => first.on('close', res));
+
+      second = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
+      second.on('message', (data) => { events.push(JSON.parse(data.toString())); });
+      await new Promise((res, rej) => { second.on('open', res); second.on('error', rej); });
+      await vi.advanceTimersByTimeAsync(PAST_DISCONNECT_GRACE_MS);
+      expect(exitSpy).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); exitSpy.mockRestore(); }
 
     second.send(JSON.stringify({ t: 'rpc', id: 1, method: 'init', params: {} }));
     await waitFor(() => events.some((event) => event.t === 'state'));
@@ -615,7 +625,6 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
       ws.on('open', () => res(true));
       ws.on('error', () => res(false));
       ws.on('unexpected-response', () => res(false));
-      setTimeout(() => res(false), 1500);
     });
     expect(opened).toBe(false);
   });

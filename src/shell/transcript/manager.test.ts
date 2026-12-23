@@ -21,7 +21,6 @@ const locked: string[] = [];
 
 const emit = (event: Parameters<typeof messageBus.emit<'pty'>>[1]) => messageBus.emit('pty', event);
 const data = (id: string, text: string) => { emit({ type: 'data', id, data: text }); };
-const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function addTab(label: string): { label: string; transcript?: string } {
   const tab = { label };
@@ -66,6 +65,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   await manager.dispose();
   for (const dir of locked) chmodSync(dir, 0o700);
@@ -188,7 +188,7 @@ describe('ShellTranscriptManager', () => {
     data('pty-1', 'first');
     const earlier = tab.transcript;
     // Files are named by their start time in milliseconds.
-    await pause(5);
+    vi.setSystemTime(Date.now() + 1);
 
     manager.install('pty-1', 'shell');
     expect(dispose).toHaveBeenCalledOnce();

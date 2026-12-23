@@ -8,8 +8,11 @@ describe('guardPluginCall', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
+  // Work that takes `ms` on the fake clock.
   function after<Value>(ms: number, value: Value): Promise<Value> {
-    return new Promise((resolve) => { setTimeout(() => { resolve(value); }, ms); });
+    const { promise, resolve } = deferred<Value>();
+    setTimeout(() => { resolve(value); }, ms);
+    return promise;
   }
 
   it('resolves with what a call returns inside its deadline', async () => {

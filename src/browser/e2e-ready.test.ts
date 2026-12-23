@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newSession, stopSession, type E2ESession } from './e2e-session.js';
 import { waitForListening, type PortProbe } from './e2e-ready.js';
 
@@ -23,15 +23,17 @@ function answering(...answers: boolean[]): PortProbe {
   return vi.fn(async () => answers[Math.min(asked++, answers.length - 1)] ?? false);
 }
 
-// Whether the wait had already settled when the grace period elapsed.
+// Whether the wait had already settled when the grace period elapsed. Needs the fake clock.
 async function settled(promise: Promise<unknown>): Promise<boolean> {
   const answer = { done: false };
   void promise.then(() => { answer.done = true; }, () => { answer.done = true; });
-  await new Promise((resolve) => setTimeout(resolve, PATIENCE));
+  await vi.advanceTimersByTimeAsync(PATIENCE);
   return answer.done;
 }
 
 describe('waitForListening', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
   it('resolves as soon as a probe says something is listening', async () => {
     const probe = answering(true);
     await expect(waitForListening(session(), PORT, PATIENCE, probe)).resolves.toBeUndefined();
@@ -47,12 +49,14 @@ describe('waitForListening', () => {
   it('keeps waiting while nothing is listening, and resolves the moment a probe says it is', async () => {
     // The launch that this wait exists for: a child that is up and has not bound yet. Four refusals
     // first, so the answer lands after the grace period the case checks with.
+    vi.useFakeTimers();
     const probe = answering(false, false, false, false, true);
     const pending = waitForListening(session(), PORT, PATIENCE * 100, probe);
     expect(await settled(pending)).toBe(false);
 
+    await vi.advanceTimersByTimeAsync(PATIENCE);
     await expect(pending).resolves.toBeUndefined();
-    expect(probe.mock.calls.length).toBeGreaterThanOrEqual(5);
+    expect(probe).toHaveBeenCalledTimes(5);
   });
 
   // The case the wait exists for: a child that fails to launch exits after the spawn returned, and

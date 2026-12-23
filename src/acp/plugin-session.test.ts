@@ -813,13 +813,18 @@ describe('core ACP for plugin tabs', () => {
     const declaration = managers.plugins.declarations[0];
     const invalid = acpCapabilities({ managers, declaration, origin: { label: 'agent' }, isEnabled: () => true });
     expect(() => invalid.startAcp()).toThrow('ACP tab is unavailable.');
-    const answering = guardPluginCall((deadline) => acpCapabilities({
-      managers, declaration, origin: { label: 'agent' }, answeringLabel: 'consumer', isEnabled: () => true, deadline,
-    }).promptAcp('hello'), 10);
-    await new Promise((resolve) => setTimeout(resolve, 25));
-    handlers().onChunk('reply');
-    handlers().onEnd('end_turn');
-    await expect(answering).resolves.toBe('reply');
+    vi.useFakeTimers();
+    try {
+      const answering = guardPluginCall((deadline) => acpCapabilities({
+        managers, declaration, origin: { label: 'agent' }, answeringLabel: 'consumer', isEnabled: () => true, deadline,
+      }).promptAcp('hello'), 10);
+      await vi.advanceTimersByTimeAsync(25);
+      handlers().onChunk('reply');
+      handlers().onEnd('end_turn');
+      await expect(answering).resolves.toBe('reply');
+    } finally {
+      vi.useRealTimers();
+    }
     managers.acp.closeAll();
   });
 

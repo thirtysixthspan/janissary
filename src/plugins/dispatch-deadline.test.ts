@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
 import { fakeNotificationsHost } from '../notifications/tab-test-fixture.js';
 import { NotificationQueue } from '../notifications/queue.js';
@@ -18,6 +18,9 @@ const HANDLER_TIMEOUT_MS = 20;
 const SLOW_COMMAND_MS = 100;
 const SLOW_TERMINATION_CLEANUP_MS = 5100;
 
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
 function setup(intent: TabPluginActivation['intent']) {
   const plugin = {
     id: 'shell', instanceKey: 'shell-1', schemaVersion: 1,
@@ -28,9 +31,9 @@ function setup(intent: TabPluginActivation['intent']) {
     { label: 'shell', dotColor: '#123', log: [], plugin },
   ];
   const closeTab = vi.fn();
-  const dispatchLineWithOutput = vi.fn((_label: string, line: string) => new Promise((resolve) => {
-    setTimeout(() => { resolve({ dispatched: true, output: `ran ${line}` }); }, SLOW_COMMAND_MS);
-  }));
+  // The command runs until the test answers it.
+  const command = Promise.withResolvers<{ dispatched: boolean; output: string; result?: unknown }>();
+  const dispatchLineWithOutput = vi.fn((_label: string, _line: string) => command.promise);
   const managers = {
     tab: { tabs, append: vi.fn(), closeTab, cur: () => tabs[0], ...fakeNotificationsHost(tabs) },
     command: { dispatchLineWithOutput },
@@ -45,7 +48,7 @@ function setup(intent: TabPluginActivation['intent']) {
     managers, [declaration], { shell: async () => ({ activate: () => activation }) },
     { handlerTimeoutMs: HANDLER_TIMEOUT_MS },
   );
-  return { closeTab, dispatchLineWithOutput, host };
+  return { closeTab, command, dispatchLineWithOutput, host };
 }
 
 describe('dispatching an application command from a plugin intent', () => {
@@ -53,8 +56,10 @@ describe('dispatching an application command from a plugin intent', () => {
     const fixture = setup((request, capabilities) =>
       capabilities.dispatchLineWithOutput(request.payload as string));
 
-    await expect(fixture.host.intent('shell', 'dispatch', 'slow-command'))
-      .resolves.toEqual({ dispatched: true, output: 'ran slow-command' });
+    const answer = fixture.host.intent('shell', 'dispatch', 'slow-command');
+    await vi.advanceTimersByTimeAsync(SLOW_COMMAND_MS);
+    fixture.command.resolve({ dispatched: true, output: 'ran slow-command' });
+    await expect(answer).resolves.toEqual({ dispatched: true, output: 'ran slow-command' });
 
     expect(fixture.dispatchLineWithOutput).toHaveBeenCalledWith('shell', 'slow-command');
     expect(fixture.host.statusFor('shell')).toMatchObject({ state: 'active' });
@@ -63,20 +68,22 @@ describe('dispatching an application command from a plugin intent', () => {
 
   it('forwards a structured result after slow host work without charging it to the plugin', async () => {
     const fixture = setup((_request, capabilities) => capabilities.dispatchLineWithOutput('agent execute task.md'));
-    fixture.dispatchLineWithOutput.mockImplementation(async () => new Promise((resolve) => {
-      setTimeout(() => { resolve({ dispatched: true, output: '', result: { status: 'completed' } }); }, SLOW_COMMAND_MS);
-    }));
 
-    await expect(fixture.host.intent('shell', 'dispatch', 'slow-agent'))
-      .resolves.toEqual({ dispatched: true, output: '', result: { status: 'completed' } });
+    const answer = fixture.host.intent('shell', 'dispatch', 'slow-agent');
+    await vi.advanceTimersByTimeAsync(SLOW_COMMAND_MS);
+    fixture.command.resolve({ dispatched: true, output: '', result: { status: 'completed' } });
+    await expect(answer).resolves.toEqual({ dispatched: true, output: '', result: { status: 'completed' } });
     expect(fixture.host.statusFor('shell')).toMatchObject({ state: 'active' });
   });
 
   it('still disables a plugin whose own handler hangs', async () => {
     const fixture = setup(() => new Promise(() => {}));
 
-    await expect(fixture.host.intent('shell', 'dispatch', 'ls'))
-      .rejects.toThrow(`Tab plugin "shell" disabled: handler timed out after ${HANDLER_TIMEOUT_MS} ms.`);
+    await Promise.all([
+      expect(fixture.host.intent('shell', 'dispatch', 'ls'))
+        .rejects.toThrow(`Tab plugin "shell" disabled: handler timed out after ${HANDLER_TIMEOUT_MS} ms.`),
+      vi.advanceTimersByTimeAsync(HANDLER_TIMEOUT_MS),
+    ]);
 
     expect(fixture.host.statusFor('shell')).toMatchObject({ state: 'disabled' });
     expect(fixture.closeTab).toHaveBeenCalledWith(1);
@@ -89,15 +96,21 @@ describe('dispatching an application command from a plugin intent', () => {
       return reply;
     });
 
-    await expect(fixture.host.intent('shell', 'dispatch', 'slow-command'))
-      .rejects.toThrow('handler timed out');
+    const answer = fixture.host.intent('shell', 'dispatch', 'slow-command');
+    await vi.advanceTimersByTimeAsync(SLOW_COMMAND_MS);
+    expect(fixture.host.statusFor('shell')).toMatchObject({ state: 'active' });
+    fixture.command.resolve({ dispatched: true, output: 'ran slow-command' });
+    await Promise.all([
+      expect(answer).rejects.toThrow('handler timed out'),
+      vi.advanceTimersByTimeAsync(HANDLER_TIMEOUT_MS),
+    ]);
 
     expect(fixture.dispatchLineWithOutput).toHaveBeenCalledOnce();
     expect(fixture.host.statusFor('shell')).toMatchObject({ state: 'disabled' });
   });
 });
 
-function setupMonitorTermination(cleanupDelayMs: number, runAvailable = true) {
+function setupMonitorTermination(runAvailable = true) {
   const plugin = {
     id: 'agent-monitor', instanceKey: 'monitor-run-1', schemaVersion: 1,
     payload: {}, fileRefs: [], sourceLabel: 'agent1', agentRunId: 'run-1',
@@ -107,9 +120,9 @@ function setupMonitorTermination(cleanupDelayMs: number, runAvailable = true) {
     { label: 'agent-monitor', dotColor: '#123', log: [], plugin },
   ];
   const closeTab = vi.fn();
-  const finish = vi.fn(async () => new Promise<void>((resolve) => {
-    setTimeout(resolve, cleanupDelayMs);
-  }));
+  // The host's cleanup runs until the test ends it.
+  const cleanup = Promise.withResolvers<void>();
+  const finish = vi.fn(() => cleanup.promise);
   const runs = new Map(runAvailable ? [['run-1', {}]] : []);
   const managers = {
     tab: { tabs, append: vi.fn(), closeTab, cur: () => tabs[0], ...fakeNotificationsHost(tabs) },
@@ -133,22 +146,25 @@ function setupMonitorTermination(cleanupDelayMs: number, runAvailable = true) {
     managers, [declaration], { 'agent-monitor': async () => ({ activate: () => activation }) },
     { handlerTimeoutMs: HANDLER_TIMEOUT_MS },
   );
-  return { closeTab, finish, host };
+  return { cleanup, closeTab, finish, host };
 }
 
 describe('terminating an agent run from its monitor', () => {
   it('does not charge slow host cleanup to the plugin or close its monitor', async () => {
-    const fixture = setupMonitorTermination(SLOW_TERMINATION_CLEANUP_MS);
+    const fixture = setupMonitorTermination();
 
-    await expect(fixture.host.intent('agent-monitor', 'terminate', null)).resolves.toBeNull();
+    const answer = fixture.host.intent('agent-monitor', 'terminate', null);
+    await vi.advanceTimersByTimeAsync(SLOW_TERMINATION_CLEANUP_MS);
+    fixture.cleanup.resolve();
+    await expect(answer).resolves.toBeNull();
 
     expect(fixture.finish).toHaveBeenCalledWith('run-1', 'terminated');
     expect(fixture.host.statusFor('agent-monitor')).toMatchObject({ state: 'active' });
     expect(fixture.closeTab).not.toHaveBeenCalled();
-  }, 10_000);
+  });
 
   it('rejects termination when the monitor has no available bound run', async () => {
-    const fixture = setupMonitorTermination(0, false);
+    const fixture = setupMonitorTermination(false);
 
     await expect(fixture.host.intent('agent-monitor', 'terminate', null))
       .rejects.toThrow('agent run is no longer available');

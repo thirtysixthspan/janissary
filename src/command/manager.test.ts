@@ -561,11 +561,12 @@ describe('CommandManager structured results', () => {
   it('keeps output appended after the legacy 30-second deadline', async () => {
     vi.useFakeTimers();
     const { managers } = makeManagers();
+    const slowWork = Promise.withResolvers<void>();
     const command = {
       name: 'fixture-late-result', match: (input: string) => input === 'fixture-late-result',
       samples: ['fixture-late-result'], structuredResult: true as const,
       run: async (_input: string, tab: { label: string }, services: Managers, invocation: CommandInvocationContext) => {
-        await new Promise((resolve) => { setTimeout(resolve, 30_001); });
+        await slowWork.promise;
         services.tab.appendForInvocation(tab.label, { input: 'fixture-late-result', output: 'late reply' }, invocation.invocationId);
         return { status: 'completed', response: 'late result' };
       },
@@ -574,6 +575,7 @@ describe('CommandManager structured results', () => {
     try {
       const reply = managers.command.dispatchLineWithOutput('janus', 'fixture-late-result');
       await vi.advanceTimersByTimeAsync(30_001);
+      slowWork.resolve();
       await expect(reply).resolves.toEqual({
         dispatched: true, output: 'late reply', result: { status: 'completed', response: 'late result' },
       });

@@ -1234,15 +1234,18 @@ describe('RemoteServer — settling the root', { timeout: 30_000 }, () => {
   });
 
   it('declines a pending offer on shutdown, creating nothing', async () => {
-    const target = path.join(tmpDir, 'abandoned');
+    const parent = path.join(tmpDir, 'abandoned');
+    const target = path.join(parent, 'proj');
     const { server, frames, exit } = serverAt(target);
     server.receive(`${encodeFrame({ type: 'provision', label: 'abandoned-label', origin: origin() })}\n`);
     await vi.waitFor(() => expect(frames.map((frame) => frame.type)).toEqual(['clone-offer']));
     server.shutdown(0);
     expect(exit).toHaveBeenCalledWith(0);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // A declined offer unwinds in microtasks, all of which have run by the next turn of the event loop.
+    await new Promise<void>((resolve) => { setImmediate(resolve); });
     expect(frames.map((frame) => frame.type)).toEqual(['clone-offer']);
-    expect(existsSync(target)).toBe(false);
+    // An accepted offer makes the parent before its clone starts, so this shows none was started.
+    expect(existsSync(parent)).toBe(false);
   });
 
   it('refuses a clone-answer with no offer pending', () => {
@@ -1703,16 +1706,18 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
       const ended = vi.fn();
       expect(relayPeer(repoDir, peer.session, (data) => { output.push(data); }, ended)).toBeUndefined();
       expect(ended).toHaveBeenCalledExactlyOnceWith(false);
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(output).toEqual([]); expect(received).not.toHaveBeenCalled();
       writeFileSync(recordPath, JSON.stringify(record));
       const socket = relayPeer(repoDir, peer.session, (data) => { output.push(data); }, vi.fn())!;
       try {
+        // The peer takes connections in order, so one made by the refused relay would have been answered
+        // before this one, and its frames would be in the same output.
         await vi.waitFor(() => expect(output.join('')).toContain('transcript'));
         expect(output.join('').trim().split('\n').map((line) => decodeFrame(line))).toEqual([
           { type: 'attach-result', accepted: true },
           { type: 'transcript', blocks: ['held while parked'] },
         ]);
+        // The empty remainder of this relay's own attach line, and nothing from the refused one.
+        expect(received).toHaveBeenCalledExactlyOnceWith('');
       } finally { socket.destroy(); }
     } finally { peer.dispose(); }
   });
@@ -1724,13 +1729,16 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
 
     // A stand-in for a peer of any version: it records every byte it is sent and answers the first
     // line with `answer`, so the test sees exactly what reached the peer and nothing a decoder dropped.
+    // `disconnected` resolves once its connection has closed, after which nothing more can reach it.
     const fakePeer = async (session: string, answer: string, version?: number) => {
       const dir = mkdtempSync(path.join(tmpdir(), 'jt-'));
       const socketPath = path.join(dir, 'peer.sock');
       const received: string[] = [];
+      const disconnected = Promise.withResolvers<void>();
       const server = createServer((socket) => {
         socket.setEncoding('utf8');
         socket.on('error', () => socket.destroy());
+        socket.on('close', () => { disconnected.resolve(); });
         socket.on('data', (data: string) => {
           const first = !received.join('').includes('\n');
           received.push(data);
@@ -1742,6 +1750,7 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
       writeFileSync(recordPathOf(session), JSON.stringify({ pid: process.pid, socket: socketPath, ...(version !== undefined && { version }) }));
       return {
         received,
+        disconnected: disconnected.promise,
         close: () => { server.close(); rmSync(recordPathOf(session), { force: true }); rmSync(dir, { recursive: true, force: true }); },
       };
     };
@@ -1760,7 +1769,7 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
         await vi.waitFor(() => expect(output).toEqual([ACCEPTED]));
         socket.write(`${encodeFrame(ACP_OPEN_FRAME)}\n`);
         await vi.waitFor(() => expect(ended).toHaveBeenCalledExactlyOnceWith(false));
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await peer.disconnected;
         expect(peer.received.join('')).toBe(`{"type":"attach","session":"${session}"}\n{"type":"shutdown"}\n`);
         expect(output).toEqual([ACCEPTED]);
         expect(kill.mock.calls.filter(([, signal]) => signal !== 0)).toEqual([]);
@@ -1846,7 +1855,8 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
         server.receive(`${encodeFrame({ type: 'attach', session, restore: true, terminate: true })}\n`);
         await vi.waitFor(() => expect(peer.received.join('')).toContain('\n'));
         server.receive(`${encodeFrame(ACP_OPEN_FRAME)}\n${encodeFrame(SPAWN_FRAME)}\n`);
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        server.shutdown(0);
+        await peer.disconnected;
         expect(peer.received.join('')).toBe(`{"type":"attach","session":"${session}"}\n`);
       } finally { server.shutdown(0); peer.close(); }
     });

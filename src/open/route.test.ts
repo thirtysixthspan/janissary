@@ -52,14 +52,6 @@ afterEach(() => {
   syncReads.length = 0;
 });
 
-const waitFor = async (predicate: () => boolean, ms = 2000) => {
-  const start = Date.now();
-  while (!predicate()) {
-    if (Date.now() - start > ms) throw new Error('timeout');
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-};
-
 // The route is driven directly rather than over a socket: what it decides is the status line, the
 // headers, and the byte window, and a loopback round trip would only add a way for the answer to go
 // missing without saying anything about that decision. The response is still a real `Writable`, so
@@ -74,7 +66,7 @@ async function fetchRange(
   await serveOpenFile(fakeRequest({ headers: range ? { range } : {} }), fake.res, filePath, {
     'content-type': contentType,
   }, editorReference);
-  await waitFor(() => fake.recorded.ended || fake.recorded.destroyed);
+  await fake.done;
   return fake.recorded;
 }
 
@@ -168,7 +160,7 @@ describe('serveOpenFile', () => {
     await serving;
 
     expect(fake.recorded.status).toBe(206);
-    await waitFor(() => opened[0].destroyed);
+    await vi.waitFor(() => { expect(opened[0].destroyed).toBe(true); });
   });
 
   // The read error the route contains: a file removed between its `stat` and its open. It has to end
@@ -180,7 +172,7 @@ describe('serveOpenFile', () => {
     await serveOpenFile(
       fakeRequest({ headers: { range: 'bytes=0-3' } }), fake.res, vanished, { 'content-type': 'video/mp4' },
     );
-    await waitFor(() => fake.recorded.destroyed);
+    await vi.waitFor(() => { expect(fake.recorded.destroyed).toBe(true); });
 
     // `stat` was mocked to answer a size for this path, so the route chose the ranged path and then
     // failed to open it — which is the window this case exists for.

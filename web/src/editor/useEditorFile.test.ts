@@ -361,9 +361,8 @@ describe('useEditorFile overlapping saves', () => {
 
   it('keeps the buffer and baseline after a timed-out save and releases queued saves', async () => {
     const api = makeApi();
-    const saveFile = vi.fn(() => new Promise<string | undefined>((resolve) => {
-      setTimeout(() => resolve('request timed out'), 30_000);
-    }));
+    const request = deferred<string | undefined>();
+    const saveFile = vi.fn(() => request.promise);
     const client = makeClient({ saveFile });
     const { result } = renderHook(() => useEditorFile(client, makeView(), api));
     await waitFor(() => expect(api.load).toHaveBeenCalledOnce());
@@ -378,7 +377,11 @@ describe('useEditorFile overlapping saves', () => {
     });
     expect(saveFile).toHaveBeenCalledOnce();
 
-    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); await outcomes; });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+      request.resolve('request timed out');
+      await outcomes;
+    });
 
     const settled = await outcomes;
     expect(settled.map((value) => value.status)).toEqual(['rejected', 'rejected']);

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import * as pty from 'node-pty';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ZshStartupDirectory } from './directory.js';
 import { shellStartupEnvironment } from './script.js';
 
@@ -39,15 +39,11 @@ function startShell(home: string, startup: string, userZdotdir?: string): Shell 
   let output = '';
   child.onData((data) => { output += data; });
   const exited = new Promise<void>((resolve) => { child.onExit(() => { resolve(); }); });
-  const waitFor = async (text: string, from = 0): Promise<number> => {
-    const deadline = Date.now() + WAIT_MS;
-    while (Date.now() < deadline) {
-      const index = output.indexOf(text, from);
-      if (index !== -1) return index + text.length;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    throw new Error(`zsh never printed ${JSON.stringify(text)}; output was ${JSON.stringify(output)}`);
-  };
+  const waitFor = (text: string, from = 0): Promise<number> => vi.waitFor(() => {
+    const index = output.indexOf(text, from);
+    if (index === -1) throw new Error(`zsh never printed ${JSON.stringify(text)}; output was ${JSON.stringify(output)}`);
+    return index + text.length;
+  }, { timeout: WAIT_MS, interval: 20 });
   return { output: () => output, write: (data) => { child.write(data); }, waitFor, exited };
 }
 

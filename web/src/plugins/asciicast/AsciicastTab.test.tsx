@@ -1,10 +1,11 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AsciicastPayload } from '@shared/plugins/asciicast/shared';
 import type { TabPluginClientCapabilities } from '../api';
 import { AsciicastTab } from './AsciicastTab';
+import { POLL_MS } from './source-reader';
 
 const HEADER = '{"version":3,"term":{"cols":80,"rows":24,"theme":{"fg":"#123456","bg":"#654321"}},'
   + '"timestamp":1504467315,"idle_time_limit":2,"command":"claude","title":"claude"}\n';
@@ -250,15 +251,29 @@ it('drops the badge once the host says nothing is writing the recording', async 
 
 it('never badges a recording that was finished when it opened, and never asks about it', async () => {
   const asked: string[] = [];
-  renderTab(makePayload(), makeCapabilities({
-    intent: async <Result,>(name: string) => { asked.push(name); return { live: true } as Result; },
-  }));
-  await waitFor(() => expect(screen.getByLabelText('Pause')).toBeDefined());
+  const fetchMock = vi.fn();
+  fetchMock.mockResolvedValueOnce(new Response(encode(HEADER + '[0, "o", "one"]\n')));
+  fetchMock.mockResolvedValue(new Response(new ArrayBuffer(0), { status: 206 }));
+  vi.stubGlobal('fetch', fetchMock);
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    render(<AsciicastTab
+      payload={makePayload()}
+      capabilities={makeCapabilities({
+        intent: async <Result,>(name: string) => { asked.push(name); return { live: true } as Result; },
+      })}
+    />);
+    await waitFor(() => expect(screen.getByLabelText('Pause')).toBeDefined());
 
-  // Nothing is writing this file and the host has said so, so there is nothing left to ask it about.
-  await new Promise((resolve) => { setTimeout(resolve, 1000); });
-  expect(document.querySelector('.asciicast-live')).toBeNull();
-  expect(asked).toEqual([]);
+    // Nothing is writing this file and the host has said so, so a poll that brings nothing new, which
+    // is when a live recording asks, has nothing to ask it about. A third read means the second ended.
+    await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS * 3); });
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(2);
+    expect(document.querySelector('.asciicast-live')).toBeNull();
+    expect(asked).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('renders the host\'s own split control rather than one of its own', async () => {

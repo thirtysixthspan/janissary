@@ -2,7 +2,7 @@
 // `signal` operation by default, so kill() throws EPERM when the test runner itself is executing
 // inside a sandboxed workspace. Kept out of `npm test` / `npm run check` for that reason — run via
 // `npm run test:unsandboxed` on the host.
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, vi } from 'vitest';
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
@@ -15,16 +15,19 @@ import { TabManager } from '../tab/manager.js';
 import { seedRootTab } from '../tab/root-tab-test-fixture.js';
 import type { Managers } from '../managers.js';
 
+// The output a command reports on completing. Gives up before the test itself times out, so the
+// caller's cleanup still runs and no shell is left behind.
+async function completed(onComplete: ReturnType<typeof vi.fn<(result: string) => void>>): Promise<string> {
+  await vi.waitFor(() => expect(onComplete).toHaveBeenCalledOnce(), { timeout: 10_000 });
+  return onComplete.mock.calls[0][0];
+}
+
 // Drives the real `executeShellCmd` rather than re-implementing what it writes, so the format the
 // shell actually receives is the one under test.
 function runCommand(shell: ChildProcess, command: string, tabIndex: number): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('Timed out')), 10_000);
-    executeShellCmd(shell, command, tabIndex, () => {}, (result) => {
-      clearTimeout(timeout);
-      resolve(result);
-    });
-  });
+  const onComplete = vi.fn<(result: string) => void>();
+  executeShellCmd(shell, command, tabIndex, () => {}, onComplete);
+  return completed(onComplete);
 }
 
 function spawnRealShell(): ChildProcess {
@@ -84,13 +87,9 @@ describe('persistent shell', () => {
     const shellManager = new ShellManager(managers);
 
     try {
-      const output = await new Promise<string>((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error('Timed out')), 10_000);
-        shellManager.run('janus', 'pwd', {
-          onComplete: (result) => { clearTimeout(timeout); resolve(result); },
-        });
-      });
-      expect(output).toBe(cwd);
+      const onComplete = vi.fn<(result: string) => void>();
+      shellManager.run('janus', 'pwd', { onComplete });
+      expect(await completed(onComplete)).toBe(cwd);
     } finally {
       shellManager.closeAll();
     }
