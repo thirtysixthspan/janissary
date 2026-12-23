@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The review task never switches to its own copy on `master`, so a delegated review of a pull request that edits the review rules follows the edited rules.
-
-Severity: 7/10, Risk: 6/10
-
-The description says "Instructions come from `master`" and that a pull request that edits the review rules "is therefore judged by the version it would replace". `product/specs/pull-request-review.md` promises the same under "Separate reviewers", for "the reviewers and the review". The "Instructions come from `master`" paragraph in `ai/tasks/feature/review-pull-request.md` covers only "every shared file, guideline, and analysis task this task cites", and only "once Step 1 has checked out the branch". It never tells the agent to re-read the review task itself from `origin/master`. Step 8 of `ai/tasks/feature/build-a-feature.md` and Steps 6 and 9 of `ai/tasks/feature/build-a-complex-feature.md` launch `execute ./ai/tasks/feature/review-pull-request.md` with the no-install setup in `ai/guidelines/harness-delegation.md`, whose item 2 checks out the pull request's branch before the task's own steps begin. The `./` path therefore opens the branch's copy. The files the task cites before Step 1, `ai/shared/agents.md`, `ai/shared/git.md`, and `ai/shared/analysis.md`, come from the branch too. The sibling `ai/tasks/analysis/test-quality.md` closes this hole: it says "This file comes first", tells the agent to read its own file with `git show origin/master:<path>` before Step 0, and to follow that text in place of the copy it opened. The five new analysis tasks carry a similar switch for direct runs, and the brief covers them otherwise. Only the review lacks one. No automated test covers files under `ai/`, by the rule in `ai/guidelines/testing-practices.md`.
-
-A branch can rewrite the review task to launch fewer reviewers, accept any result, or report clean, and the delegated review obeys it with push access to the branch. A reader who trusts the description or the spec believes that can't happen. A branch cut before a later rule change is also reviewed under its own old rules, so the same review behaves differently from one pull request to the next.
-
-
 * The technical-debt analysis judges a project that has no guidelines of its own against Janissary's guidelines.
 
 Severity: 4/10, Risk: 4/10
