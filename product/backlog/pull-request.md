@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The test-quality task promises that a pull request can't change the rules it is judged by, but nothing makes a run take the task file itself from the primary branch.
-
-Severity: 5/10, Risk: 4/10
-
-The description says the task "takes its instructions from `master`, so a pull request can't rewrite the rules it is judged by", and the "Test-quality review" section of `product/specs/pull-request-review.md` says "The standards and the review's own instructions come from the primary branch". The preamble of `ai/tasks/analysis/test-quality.md` applies `git show origin/master:<path>` to "every guideline, shared file, and task step it follows", and its Step 1 lists the files to read that way. Neither names `ai/tasks/analysis/test-quality.md`, and no step compares the running copy with the one on `master`. The documented invocation, `execute ./ai/tasks/analysis/test-quality.md <target>`, reads the working tree's copy. That copy is the branch's own in two ordinary cases. In the first, the run starts with the pull request's branch already checked out, which Step 0 supports by resolving a missing target from the current branch through `ai/tasks/feature/review-pull-request.md`. In the second, the run is a harness child, because the no-install setup in `ai/guidelines/harness-delegation.md` checks out the pull request's branch before the child starts its task. The guideline and the cited steps are still read from `master` in both cases, but the scope rules, the Forbidden list, the drop rules, the severity scale, and the instruction to read from `master` all come from the branch. `ai/guidelines/testing-practices.md` rules out automated tests of files under `ai/`, so only reading catches this.
-
-A pull request that edits the task file can narrow which tests are judged, drop findings, or remove the rule that sends the reviewer to `master`, and the run follows it with push access to the branch. The spec and the description tell a reader that this can't happen, so a clean report from such a run is trusted when it shouldn't be.
-
-
 * The "Rejects a wrong implementation" standard says a test breaks it by passing against a hard-coded behavior, which is true of almost every sound single-example test.
 
 Severity: 5/10, Risk: 5/10
