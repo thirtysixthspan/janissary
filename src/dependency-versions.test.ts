@@ -29,7 +29,7 @@ function expectAtLeast(name: string, minimum: string): void {
   expect(installed.filter((version) => !atLeast(version, minimum))).toEqual([]);
 }
 
-describe('installed production dependencies', () => {
+describe('installed dependencies', () => {
   it('has dompurify at least 3.5.0 everywhere, so GHSA-hrxw-jjj6-2g2j stays fixed', () => {
     expectAtLeast('dompurify', '3.5.0');
   });
@@ -44,5 +44,20 @@ describe('installed production dependencies', () => {
 
   it('has hono at least 4.13.26 everywhere, so GHSA-fchq-xxfc-3c5m stays fixed', () => {
     expectAtLeast('hono', '4.13.26');
+  });
+
+  it('has vite at least 8.3.7 and rolldown at least 1.2.17 everywhere, so GHSA-p4f5-76q4-ffq7 stays fixed', () => {
+    expectAtLeast('vite', '8.3.7');
+    expectAtLeast('rolldown', '1.2.17');
+  });
+
+  it('has parse5 at least 8.1.1 everywhere, so GHSA-wp8c-jm64-5g84 stays fixed', () => {
+    expectAtLeast('parse5', '8.1.1');
+  });
+
+  it('has semver at least the fixed release of each major line, so GHSA-rfgr-cjwv-66j6 stays fixed', () => {
+    const installed = installedVersions('semver');
+    expect(installed.length).toBeGreaterThan(0);
+    expect(installed.filter((version) => !atLeast(version, version.startsWith('6.') ? '6.3.2' : '7.8.6'))).toEqual([]);
   });
 });

@@ -168,7 +168,7 @@
     "tsx": "^4.22.4",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.61.1",
-    "vite": "^8.3.3",
+    "vite": "8.3.8",
     "vitepress": "2.0.0-alpha.20",
     "vitest": "^5.0.3"
   }
