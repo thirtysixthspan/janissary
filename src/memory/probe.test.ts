@@ -17,7 +17,7 @@ describe('matchExceedsEngineDepth', () => {
 });
 
 describe('isEngineNestingError', () => {
-  it.each(['fts5: parser stack overflow', 'fts5 expression tree is too large (maximum depth 256)'])('accepts %s', (message) => {
+  it.each(['fts5: parser stack overflow', 'fts5 expression tree is too large (maximum depth 256)'])('accepts %s as a nesting error', (message) => {
     expect(isEngineNestingError(new Error(message))).toBe(true);
   });
 

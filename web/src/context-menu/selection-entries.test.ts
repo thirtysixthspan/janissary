@@ -8,7 +8,7 @@ describe('selectionUrl', () => {
     'http://example.com/path?query=1#hash',
     'HTTPS://Example.com/Upper',
     'https://localhost:5173/',
-  ])('accepts %s', (text) => {
+  ])('accepts %s as a URL', (text) => {
     expect(selectionUrl(text)).toBe(text);
   });
 
@@ -26,7 +26,7 @@ describe('selectionUrl', () => {
     ['two addresses', 'https://a.example https://b.example'],
     ['a scheme with no host', 'https://'],
     ['an empty selection', ''],
-  ])('rejects %s', (_name, text) => {
+  ])('rejects %s as a URL', (_name, text) => {
     expect(selectionUrl(text)).toBeNull();
   });
 });

@@ -56,7 +56,7 @@ describe('ttsOperation', () => {
     ['a format of ogg', { ...minimal, format: 'ogg' }],
     ['play true', { ...minimal, play: true }],
     ['a missing play', { kind: 'text', text: 'Hello', provider: 'auto' }],
-  ])('refuses %s', (_name, args) => {
+  ])('refuses tts arguments with %s', (_name, args) => {
     expect(ttsOperation.valid(args)).toBe(false);
   });
 

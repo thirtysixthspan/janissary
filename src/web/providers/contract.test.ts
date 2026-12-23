@@ -35,7 +35,7 @@ const manifest: WebSearchProviderManifest = {
 };
 
 describe('WEB_PROVIDER_API_VERSION', () => {
-  it('is 1', () => {
+  it('is pinned at 1', () => {
     expect(WEB_PROVIDER_API_VERSION).toBe(1);
   });
 });

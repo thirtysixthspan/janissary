@@ -45,7 +45,7 @@ describe('resyncEditorTab', () => {
     await resyncPromise;
   });
 
-  it('calls openSync', async () => {
+  it('calls openSync exactly once', async () => {
     const openSync = vi.fn().mockResolvedValue({ dir: '/repo' });
     const { managers, url } = setup(openSync);
     await resyncEditorTab(managers, url);

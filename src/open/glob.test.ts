@@ -53,7 +53,7 @@ describe('expandGlob', () => {
 
   // A directory is not something `open` can hand to an opener, so it is dropped — leaving a pattern
   // that matches only directories with nothing, which the caller reports as no matching files.
-  it('drops directories', () => {
+  it('drops directories from the matches', () => {
     expect(expandGlob('s*', root)).toEqual([]);
     expect(names(expandGlob('*', root))).toEqual(['a.png', 'b.png', 'c.txt', 'd.jpg']);
   });

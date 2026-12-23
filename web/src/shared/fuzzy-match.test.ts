@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { contiguousMatch, fuzzyMatch, hasSubsequence } from './fuzzy-match';
 
 describe('hasSubsequence', () => {
-  it('is case-insensitive', () => {
+  it('matches a subsequence case-insensitively', () => {
     expect(hasSubsequence('web/src/profilepicker.tsx', 'wsprof')).toBe(true);
   });
 
@@ -14,7 +14,7 @@ describe('hasSubsequence', () => {
 });
 
 describe('fuzzyMatch', () => {
-  it('matches case-insensitively', () => {
+  it('matches the query case-insensitively', () => {
     const results = fuzzyMatch(['web/src/App.tsx'], 'APP', 10);
     expect(results.map((r) => r.path)).toEqual(['web/src/App.tsx']);
   });

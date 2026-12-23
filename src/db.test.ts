@@ -18,7 +18,7 @@ describe('parseDbCommand', () => {
     expect(parseDatabaseCommand('db sqlite delete mydb')).toEqual({ action: 'delete', name: 'mydb' });
   });
 
-  it('parses list', () => {
+  it('parses the list action', () => {
     expect(parseDatabaseCommand('db sqlite list')).toEqual({ action: 'list' });
   });
 

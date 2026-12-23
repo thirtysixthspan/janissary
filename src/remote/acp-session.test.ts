@@ -707,7 +707,7 @@ describe('createRemoteAcpSession — killing', () => {
     expect(s.detached).toEqual(['racp1']);
   });
 
-  it('is idempotent', () => {
+  it('sends one close frame when killed twice', () => {
     const s = makeSession();
 
     s.session.kill();

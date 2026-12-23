@@ -23,7 +23,7 @@ describe('validateMemoryArgs store id', () => {
     [{ memory: 7 }, 'Invalid memory store id "".'],
     [{ memory: 'ABC' }, 'Invalid memory store id "ABC".'],
     [{ memory: STORE.toUpperCase() }, `Invalid memory store id "${STORE.toUpperCase()}".`],
-  ])('refuses %j', (args, text) => {
+  ])('refuses the store id in %j', (args, text) => {
     refused(validateMemoryArgs({ action: 'search', ...args }), text);
   });
 
@@ -45,7 +45,7 @@ describe('validateMemoryArgs store id', () => {
 
 describe('validateMemoryArgs action', () => {
   it.each([[{ action: 'list' }], [{ action: 'open' }], [{}], [{ action: 3 }]])(
-    'refuses %j',
+    'refuses the action in %j',
     (args) => {
       refused(call(args), ACTION_TEXT);
     },

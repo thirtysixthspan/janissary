@@ -32,7 +32,7 @@ describe('scopeFrom', () => {
     expect(scopeFrom({ ...base, workspace: noHost })).toEqual({ kind: 'scope', scope: { ...remote, host: '' } });
   });
 
-  it('ignores offline', () => {
+  it('ignores the workspace offline flag', () => {
     expect(scopeFrom({ ...base, workspace: { ...localWs, offline: true } })).toEqual({ kind: 'scope', scope: local });
   });
 

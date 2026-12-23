@@ -29,15 +29,15 @@ describe('cloneAnswerEcho', () => {
 });
 
 describe('cloneKeyAnswer', () => {
-  it.each(['y', 'Y'])('accepts %j', (key) => {
+  it.each(['y', 'Y'])('accepts the clone on %j', (key) => {
     expect(cloneKeyAnswer(key)).toBe('accept');
   });
 
-  it.each(['n', 'N', '\r', '\n', '\u{1B}', '\u{3}'])('declines %j', (key) => {
+  it.each(['n', 'N', '\r', '\n', '\u{1B}', '\u{3}'])('declines the clone on %j', (key) => {
     expect(cloneKeyAnswer(key)).toBe('decline');
   });
 
-  it.each(['x', ' ', '1', '\u{1B}[A', '\u{7F}', ''])('ignores %j', (key) => {
+  it.each(['x', ' ', '1', '\u{1B}[A', '\u{7F}', ''])('ignores the key %j', (key) => {
     expect(cloneKeyAnswer(key)).toBe('ignore');
   });
 

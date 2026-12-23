@@ -100,7 +100,7 @@ describe('notifications clear', () => {
     expect(clears).toBe(1);
   });
 
-  it('opens nothing', () => {
+  it('opens no notifications tab', () => {
     command.run('notifications clear', issuer, managers);
     expect(notificationsTab(managers)).toBeUndefined();
   });

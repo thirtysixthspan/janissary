@@ -43,7 +43,7 @@ describe('isFileStatCommandLine', () => {
     expect(isFileStatCommandLine('FILE  STAT a.md')).toBe(true);
   });
 
-  it('rejects lookalikes', () => {
+  it('rejects lookalike command lines', () => {
     expect(isFileStatCommandLine('file')).toBe(false);
     expect(isFileStatCommandLine('file status a.md')).toBe(false);
     expect(isFileStatCommandLine('file stat-a.md')).toBe(false);

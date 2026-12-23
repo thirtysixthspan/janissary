@@ -38,7 +38,7 @@ describe('findMatches', () => {
     expect(findMatches(lines, '[')).toEqual([]);
   });
 
-  it('matches case-insensitively', () => {
+  it('matches line text case-insensitively', () => {
     const lines = [line('AN ERROR')];
     expect(findMatches(lines, 'error')).toEqual([0]);
   });

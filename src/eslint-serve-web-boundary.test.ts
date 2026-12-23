@@ -30,7 +30,7 @@ describe('serve-web import boundary', () => {
     ['a bare package', 'tsx'],
     ['a scoped package', '@eslint/js'],
     ['an unprefixed built-in', 'path'],
-  ])('rejects %s', async (_name, specifier) => {
+  ])('rejects an import of %s', async (_name, specifier) => {
     const messages = await boundaryMessages(importOf(specifier), 'src/serve-web/target.ts');
     expect(messages).toHaveLength(1);
     expect(messages[0]?.message).toContain('the sandbox carves in only dist/serve-web/, src/serve-web/, and the tsx closure');
@@ -40,7 +40,7 @@ describe('serve-web import boundary', () => {
     ['a node: built-in', importOf('node:path'), 'src/serve-web/target.ts'],
     ['a sibling module', importOf('./pages.js'), 'src/serve-web/target.ts'],
     ['a test reaching outside the directory', importOf('../plugins/serve/shared.js'), 'src/serve-web/log.test.ts'],
-  ])('allows %s', async (_name, source, filePath) => {
+  ])('allows %s without a boundary error', async (_name, source, filePath) => {
     expect(await boundaryMessages(source, filePath)).toEqual([]);
   });
 });

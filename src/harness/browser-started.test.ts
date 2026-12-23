@@ -34,7 +34,7 @@ describe('reportBrowserStarted', () => {
   });
 
   // A browser starting is what the agent asked for, not something to tell the user about.
-  it('notifies nothing', () => {
+  it('sends no notification for a started browser', () => {
     reportBrowserStarted(managersWith([harnessTab('bot')]), 'bot');
     expect(notify).not.toHaveBeenCalled();
   });

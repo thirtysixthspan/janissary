@@ -91,7 +91,7 @@ describe('plugin architecture import boundaries', () => {
       importOf('../../pickers/overlay-registry'), 'web/src/overlay-plugins/clipboard-history/store.ts',
       'must use web/src/overlay-plugins/api.ts',
     ],
-  ])('rejects %s', async (_name, source, filePath, fragment) => {
+  ])('rejects %s at the plugin boundary', async (_name, source, filePath, fragment) => {
     const messages = await boundaryMessages(source, filePath);
     expect(messages).toHaveLength(1);
     // Checked by message, not just by count: a case that tripped a different block's rule would
@@ -119,7 +119,7 @@ describe('plugin architecture import boundaries', () => {
       'an overlay plugin reading the capture seam',
       importOf('../../shared/clipboard-captures'), 'web/src/overlay-plugins/clipboard-history/store.ts',
     ],
-  ])('allows %s', async (_name, source, filePath) => {
+  ])('allows %s at the plugin boundary', async (_name, source, filePath) => {
     expect(await boundaryMessages(source, filePath)).toEqual([]);
   });
 });

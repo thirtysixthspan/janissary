@@ -13,7 +13,7 @@ describe('parseLayoutCommand', () => {
     ['layout reporting 100', { action: 'reporting', percent: 100 }],
     ['layout show', { action: 'show' }],
     ['layout sidebar left 100000', { action: 'sidebar', side: 'left', width: 100_000 }],
-  ])('parses %s', (input, parsed) => {
+  ])('parses the layout command %s', (input, parsed) => {
     expect(parseLayoutCommand(input)).toEqual(parsed);
   });
 

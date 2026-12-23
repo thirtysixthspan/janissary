@@ -48,7 +48,7 @@ describe('parseMemoryQuery translations', () => {
     ['(foo())', '("foo()")'],
     ['(a OR b)', '("a" OR "b")'],
     ['(a b)', '("a" AND "b")'],
-  ])('translates %j', (query, expected) => {
+  ])('translates %j into a match expression', (query, expected) => {
     expect(translate(query)).toBe(expected);
   });
 

@@ -163,12 +163,12 @@ describe('readWorkspaceLines containment', () => {
 });
 
 describe('readWorkspaceLines secrets', () => {
-  it.each(['.env', 'config/.env.local', '.env.example', '.ENV'])('refuses %s', (name) => {
+  it.each(['.env', 'config/.env.local', '.env.example', '.ENV'])('refuses the environment file %s', (name) => {
     write(name, 'KEY=1\n');
     expect(read(name)).toBe(`Secret file: ${name}.`);
   });
 
-  it.each(['.ssh/id_rsa', 'notes/.ssh/key', '.config/gh/hosts.yml'])('refuses %s', (name) => {
+  it.each(['.ssh/id_rsa', 'notes/.ssh/key', '.config/gh/hosts.yml'])('refuses the credential file %s', (name) => {
     write(name, 'token\n');
     expect(read(name)).toBe(`Secret file: ${name}.`);
   });

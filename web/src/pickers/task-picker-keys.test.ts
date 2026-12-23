@@ -225,7 +225,7 @@ describe('handleTaskPickerKey — activation', () => {
     expect(handleTaskPickerKey(visible, 7, 'Enter')).toEqual({ index: 2 });
   });
 
-  it('Escape closes', () => {
+  it('closes the picker on Escape', () => {
     expect(handleTaskPickerKey(visible, 1, 'Escape').action).toEqual({ type: 'close' });
   });
 });

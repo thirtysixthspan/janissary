@@ -17,7 +17,7 @@ function command(patchText: string): string {
 }
 
 describe('file patch command', () => {
-  it.each(['file patch {}', 'FILE PATCH {}', 'file\tpatch {}', 'file patch'])('recognizes %s', (line) => {
+  it.each(['file patch {}', 'FILE PATCH {}', 'file\tpatch {}', 'file patch'])('recognizes %s as a patch command', (line) => {
     expect(isFilePatchCommandLine(line)).toBe(true);
   });
 

@@ -38,7 +38,7 @@ describe('defaultCommitMessageForCount', () => {
     expect(defaultCommitMessageForCount(1)).toBe('sync: 1 file');
   });
 
-  it('counts several', () => {
+  it('reads a plural count for several files', () => {
     expect(defaultCommitMessageForCount(3)).toBe('sync: 3 files');
   });
 });

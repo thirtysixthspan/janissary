@@ -46,7 +46,7 @@ describe('isFileListCommandLine', () => {
     expect(isFileListCommandLine('FILE  LS docs')).toBe(true);
   });
 
-  it('rejects lookalikes', () => {
+  it('rejects lookalike command lines', () => {
     expect(isFileListCommandLine('file')).toBe(false);
     expect(isFileListCommandLine('file listing docs')).toBe(false);
     expect(isFileListCommandLine('file ls-docs')).toBe(false);

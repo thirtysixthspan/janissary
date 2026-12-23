@@ -15,7 +15,7 @@ describe('startE2EBrowserServer close', () => {
     expect(mocks.scratchRemove).toHaveBeenCalledTimes(1);
   });
 
-  it('is idempotent', async () => {
+  it('tears down once when closed repeatedly', async () => {
     const { handle } = await start();
     handle.close();
     handle.close();

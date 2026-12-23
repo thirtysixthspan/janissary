@@ -10,7 +10,7 @@ describe('parseProfileCommand', () => {
     expect(parseProfileCommand('profile launch writing-code')).toEqual({ action: 'launch', name: 'writing-code' });
   });
 
-  it('parses list', () => {
+  it('parses the list action', () => {
     expect(parseProfileCommand('profile list')).toEqual({ action: 'list' });
   });
 

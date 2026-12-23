@@ -207,7 +207,7 @@ describe('elevenlabsFailureReason', () => {
     ['a trailing period', '{"detail":{"code":"text_too_long","message":"Text is too long."}}', 'text_too_long: Text is too long'],
     ['trailing punctuation', '{"detail":{"code":"quota_exceeded","message":"Out of quota!?"}}', 'quota_exceeded: Out of quota'],
     ['a two-line message', String.raw`{"detail":{"code":"bad_request","message":"First line\nSecond line"}}`, 'bad_request: First line'],
-  ])('decodes %s', (_case, body, reason) => {
+  ])('decodes a failure reason: %s', (_case, body, reason) => {
     expect(elevenlabsFailureReason(400, 'Bad Request', body)).toBe(reason);
   });
 

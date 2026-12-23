@@ -50,7 +50,7 @@ describe('the TinyFish provider', () => {
     expect(new Headers(calls[0]?.init?.headers).get('x-api-key')).toBe('test-key');
   });
 
-  it('ignores depth', async () => {
+  it('sends the same request for every depth', async () => {
     const calls: Call[] = [];
     const fetcher = recordingFetcher(calls);
 

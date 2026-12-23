@@ -81,7 +81,7 @@ describe('acceptedContentType', () => {
     ['application/octet-stream', 'unsupported content type application/octet-stream'],
     [null, 'unsupported content type application/octet-stream'],
     ['', 'unsupported content type application/octet-stream'],
-  ])('refuses %s', (header, reason) => {
+  ])('refuses the content type %s', (header, reason) => {
     expect(() => acceptedContentType(header)).toThrowError(ProviderRequestError);
     expect(() => acceptedContentType(header)).toThrow(reason);
   });

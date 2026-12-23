@@ -24,15 +24,15 @@ describe('parseCliArgs', () => {
     expect(args.projectDir).toBeUndefined();
   });
 
-  it('parses --help', () => {
+  it('parses the --help flag', () => {
     expect(parseCliArgs(['--help']).help).toBe(true);
   });
 
-  it('parses --version', () => {
+  it('parses the --version flag', () => {
     expect(parseCliArgs(['--version']).version).toBe(true);
   });
 
-  it('parses --port=3000', () => {
+  it('parses --port=3000 as a number', () => {
     expect(parseCliArgs(['--port=3000']).port).toBe(3000);
   });
 
@@ -40,7 +40,7 @@ describe('parseCliArgs', () => {
     expect(parseCliArgs([]).port).toBeUndefined();
   });
 
-  it('parses --no-open', () => {
+  it('parses the --no-open flag', () => {
     expect(parseCliArgs(['--no-open']).noOpen).toBe(true);
   });
 

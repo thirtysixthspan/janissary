@@ -27,7 +27,7 @@ describe('resolveTargetAliases', () => {
       .toEqual([{ kind: 'tab', label: 'worker' }]);
   });
 
-  it('matches case-insensitively', () => {
+  it('matches a tab title case-insensitively', () => {
     const worker = { ...makeTab('worker', '#aaa'), title: 'Reviewer' };
     expect(resolveTargetAliases([worker], [{ kind: 'tab', label: 'REVIEWER' }]))
       .toEqual([{ kind: 'tab', label: 'worker' }]);

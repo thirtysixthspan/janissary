@@ -35,7 +35,7 @@ function texts(occurrences: ReturnType<typeof occurrencesInLayer>): string[] {
 }
 
 describe('occurrencesInLayer', () => {
-  it('matches case-insensitively', () => {
+  it('matches the query case-insensitively', () => {
     const layer = layerWith('Alpha Beta');
 
     expect(texts(occurrencesInLayer(layer, 'ALPHA'))).toEqual(['Alpha']);

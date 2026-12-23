@@ -56,7 +56,7 @@ describe('globWorkspace', () => {
       expect(await glob('*.{js,md}')).toBe('b.js\nc.md');
     });
 
-    it('is case-sensitive', async () => {
+    it('matches a pattern case-sensitively', async () => {
       expect(await glob('*.TS')).toBe('(no matches)');
     });
 

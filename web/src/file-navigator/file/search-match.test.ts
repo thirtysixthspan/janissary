@@ -40,7 +40,7 @@ describe('ghostSuffix', () => {
     expect(ghostSuffix('src/App.tsx', 'App')).toBe('.tsx');
   });
 
-  it('is case-insensitive', () => {
+  it('matches the typed text case-insensitively', () => {
     expect(ghostSuffix('src/App.tsx', 'app')).toBe('.tsx');
   });
 
