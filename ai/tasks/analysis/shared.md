@@ -1,6 +1,6 @@
 # Analysis
 
-Rules shared by the tasks in `ai/tasks/analysis/` that judge a branch in one dimension: `description-fidelity.md`, `plan-fidelity.md`, `functionality-gaps.md`, `technical-debt.md`, `security.md`, and `test-quality.md`. An analysis task reads this file in full and follows every section. `review-pull-request.md` cites single sections by name. "The brief" below is what a caller such as `review-pull-request.md` hands an analysis task: a launch prompt, and the [review memory](#read-the-review-memory) it names. A task started without one is a direct run.
+Rules shared by the tasks in `ai/tasks/analysis/` that judge a branch in one dimension: `description-fidelity.md`, `plan-fidelity.md`, `functionality-gaps.md`, `completeness.md`, `technical-debt.md`, `security.md`, and `test-quality.md`. An analysis task reads this file in full and follows every section. `review-pull-request.md` cites single sections by name. "The brief" below is what a caller such as `review-pull-request.md` hands an analysis task: a launch prompt, and the [review memory](#read-the-review-memory) it names. A task started without one is a direct run.
 
 ## Read only
 

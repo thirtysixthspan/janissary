@@ -30,5 +30,5 @@ A wrong security fix still passes the tests, so nothing downstream would catch i
 
 ## What the other tasks own
 
-- An unhandled case with no security consequence belongs to `functionality-gaps.md`.
+- An unhandled case with no security consequence belongs to `functionality-gaps.md`, and a missed variant with none belongs to `completeness.md`.
 - A security promise in the plan that the code doesn't keep belongs to `plan-fidelity.md`, unless the diff also opens a hole. Then the hole is yours.
