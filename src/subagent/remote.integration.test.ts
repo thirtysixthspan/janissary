@@ -152,18 +152,18 @@ describe('subagent remote integration — established channel clone lifecycle', 
   });
 
   it.each([
-    ['the workspace-relative path', { workspaceTaskPath: 'ai/tasks/review/task.md' }, 'ai/tasks/review/task.md'],
-    ['the absolute path, with no relative one,', {}, '/remote/clone/research/ai/tasks/review/task.md'],
-  ])('names %s that the remote host sent above the task text', async (_label, sent, named) => {
+    ['the workspace-relative path, without a note,', { workspaceTaskPath: 'ai/tasks/review/task.md' }, 'ai/tasks/review/task.md', false],
+    ['the absolute path, with a note that other task files may not open,', {}, '/remote/clone/research/ai/tasks/review/task.md', true],
+  ])('names %s that the remote host sent above the task text', async (_label, sent, named, noted) => {
     vi.mocked(channel.resolveAgentSnapshot).mockResolvedValue({
       taskPath: '/remote/clone/research/ai/tasks/review/task.md', taskText: 'REMOTE TASK', skills: [], grants: [], ...sent,
     });
     launch();
     await drain();
     const session = mocks.createRemoteAcpSession.mock.results[0]!.value as ControlledRemote;
-    expect(vi.mocked(session.run).mock.calls[0]![0]).toContain(
-      `\n\nTask (${named}):\nREMOTE TASK\n\nremote query`,
-    );
+    const prompt = vi.mocked(session.run).mock.calls[0]![0];
+    expect(prompt).toContain(`\n\nTask (${named}):\nREMOTE TASK\n\nremote query`);
+    expect(prompt.includes('you may not be able to open the other files that belong with this task.')).toBe(noted);
   });
 
   it('retains a ready clone when execution reports a cleanup warning, releasing only the lease', async () => {

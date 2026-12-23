@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getConfig } from '../config.js';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { initWorkspaceDir, workspacePath } from '../workspace/index.js';
@@ -242,6 +242,36 @@ describe('subagent integration — local command to human reply', () => {
       answer(0, block(`file read ${path.posix.join(path.posix.dirname(entry), 'part.md')}`));
       await vi.waitFor(() => expect(sessionPrompts[0]).toHaveBeenCalledTimes(2));
       expect(sessionPrompts[0]!.mock.calls[1]![0]).toContain('Second file of the module.');
+    });
+  });
+
+  it('launches an installed module with a note that its other files may not open, and refuses its second file', async () => {
+    const actual = await vi.importActual<typeof TaskResolution>('../agent/task-resolution.js');
+    const installation = path.join(scratch, 'installation');
+    const module = path.join(installation, 'ai', 'tasks', 'review');
+    mkdirSync(module, { recursive: true });
+    writeFileSync(path.join(module, 'task.md'), 'Follow part.md beside this file.');
+    writeFileSync(path.join(module, 'part.md'), 'Second file of the module.');
+    mocks.resolve.mockImplementation((...args: Parameters<typeof actual.resolveAgentSnapshot>) => (
+      actual.resolveAgentSnapshot(args[0], args[1], { ...args[2], installationDir: installation }, args[3])
+    ));
+    vi.mocked(controller.managers.workspace.create).mockImplementation((name: string) => {
+      mkdirSync(workspacePath(name), { recursive: true });
+      return { dir: workspacePath(name), ready: provisioning.promise, cancel: () => provisioning.resolve() };
+    });
+    await withRealLoop(async () => {
+      launch('subagent --role research --task review');
+      await drain();
+      const entry = path.join(realpathSync(module), 'task.md');
+      expect(loopPrompt(0)).toContain('you may not be able to open the other files that belong with this task.');
+      expect(loopPrompt(0).endsWith(`\n\nTask (${entry}):\nFollow part.md beside this file.`)).toBe(true);
+
+      const part = path.join(path.dirname(entry), 'part.md');
+      answer(0, block(`file read ${part}`));
+      await vi.waitFor(() => expect(sessionPrompts[0]).toHaveBeenCalledTimes(2));
+      const reply = sessionPrompts[0]!.mock.calls[1]![0];
+      expect(reply).toContain(`Outside the workspace: ${part}.`);
+      expect(reply).not.toContain('Second file of the module.');
     });
   });
 

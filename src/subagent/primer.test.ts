@@ -108,10 +108,11 @@ describe('subagentTaskPrompt', () => {
     expect(prompt.indexOf('Write only that final result')).toBeLessThan(prompt.indexOf('TASK BODY'));
   });
 
-  it('names the task path directly above the text and omits context when none is supplied', () => {
+  it('says the files beside a task named by its absolute path may not open, then names the path directly above the text', () => {
     expect(subagentTaskPrompt(TASK)).toBe(
       'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.\n\n'
       + 'Write only that final result between <final_result> and </final_result> tags. Keep reasoning, thoughts, and tool calls outside the tags, and write nothing after the closing tag. The tags and everything outside them are discarded; only the contents reach the caller.\n\n'
+      + 'The task path below is absolute, and your file commands accept only paths relative to your workspace, so you may not be able to open the other files that belong with this task. A project file that only shares a name with one of them is not a substitute. If the task tells you to follow an instruction file you cannot open, name that file in your final result, and do not report the work as complete without saying so.\n\n'
       + 'Task (/clone/ai/tasks/review/task.md):\nTASK BODY',
     );
   });
