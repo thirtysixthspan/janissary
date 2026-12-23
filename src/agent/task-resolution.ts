@@ -90,6 +90,15 @@ export function resolveAgentTask(request: string, options: AgentResolutionOption
   }
 }
 
+function workspaceRelativePath(workspaceDir: string, realTask: string): string | undefined {
+  try {
+    const realWorkspace = realpathSync(workspaceDir);
+    return containedAbsolute(realWorkspace, realTask) ? path.relative(realWorkspace, realTask) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function resolveAgentSnapshot(
   request: string,
   skillNames: readonly string[],
@@ -98,5 +107,12 @@ export function resolveAgentSnapshot(
 ): AgentSnapshot {
   const task = resolveAgentTask(request, options);
   const skills = resolveAgentSkills(skillNames, options, canonicalCommands);
-  return Object.freeze({ taskPath: task.path, taskText: task.text, skills: skills.skills, grants: skills.grants });
+  const workspaceTaskPath = workspaceRelativePath(options.workspaceDir, task.path);
+  return Object.freeze({
+    taskPath: task.path,
+    ...(workspaceTaskPath !== undefined && { workspaceTaskPath }),
+    taskText: task.text,
+    skills: skills.skills,
+    grants: skills.grants,
+  });
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getConfig } from '../config.js';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { initWorkspaceDir, workspacePath } from '../workspace/index.js';
@@ -220,22 +220,28 @@ describe('subagent integration — local command to human reply', () => {
     });
   });
 
-  it('names the path of the entry file above the text of a module launched by its bare name', async () => {
+  it('names a module launched by its bare name by a path that opens its second file', async () => {
     const actual = await vi.importActual<typeof TaskResolution>('../agent/task-resolution.js');
     mocks.resolve.mockImplementation(actual.resolveAgentSnapshot);
-    let module = '';
     vi.mocked(controller.managers.workspace.create).mockImplementation((name: string) => {
-      module = path.join(workspacePath(name), 'ai', 'tasks', 'review');
+      const clone = path.join(scratch, 'real-clone');
+      const module = path.join(clone, 'ai', 'tasks', 'review');
       mkdirSync(module, { recursive: true });
+      mkdirSync(path.dirname(workspacePath(name)), { recursive: true });
+      symlinkSync(clone, workspacePath(name));
       writeFileSync(path.join(module, 'task.md'), 'Follow part.md beside this file.');
-      writeFileSync(path.join(module, 'part.md'), 'Part.');
+      writeFileSync(path.join(module, 'part.md'), 'Second file of the module.');
       return { dir: workspacePath(name), ready: provisioning.promise, cancel: () => provisioning.resolve() };
     });
     await withRealLoop(async () => {
       launch('subagent --role research --task review');
       await drain();
-      const entry = path.join(realpathSync(module), 'task.md');
-      expect(loopPrompt(0)).toContain(`\n\nTask (${entry}):\nFollow part.md beside this file.`);
+      const entry = /\n\nTask \((.+)\):\nFollow part\.md beside this file\.$/.exec(loopPrompt(0))?.[1] ?? '';
+      expect(entry).toBe('ai/tasks/review/task.md');
+
+      answer(0, block(`file read ${path.posix.join(path.posix.dirname(entry), 'part.md')}`));
+      await vi.waitFor(() => expect(sessionPrompts[0]).toHaveBeenCalledTimes(2));
+      expect(sessionPrompts[0]!.mock.calls[1]![0]).toContain('Second file of the module.');
     });
   });
 

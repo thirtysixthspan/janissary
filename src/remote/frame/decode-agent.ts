@@ -8,7 +8,8 @@ function stringArray(value: unknown): value is string[] {
 function decodeSnapshot(value: unknown): AgentSnapshot | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
   const snapshot = value as Record<string, unknown>;
-  if (!nonEmptyString(snapshot.taskPath) || typeof snapshot.taskText !== 'string'
+  const { workspaceTaskPath } = snapshot;
+  if (!nonEmptyString(snapshot.taskPath) || !optionalNonEmptyString(workspaceTaskPath) || typeof snapshot.taskText !== 'string'
     || !stringArray(snapshot.grants) || !Array.isArray(snapshot.skills)) return undefined;
   const skills = snapshot.skills.filter((skill): skill is Record<string, unknown> =>
     typeof skill === 'object' && skill !== null && !Array.isArray(skill));
@@ -17,6 +18,7 @@ function decodeSnapshot(value: unknown): AgentSnapshot | undefined {
     || !nonEmptyString(skill.name) || !nonEmptyString(skill.path) || typeof skill.instructions !== 'string')) return undefined;
   return {
     taskPath: snapshot.taskPath,
+    ...(workspaceTaskPath !== undefined && { workspaceTaskPath }),
     taskText: snapshot.taskText,
     skills: skills.map((skill) => ({
       source: skill.source as 'project' | 'janissary',

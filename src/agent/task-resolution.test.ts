@@ -254,6 +254,26 @@ describe('resolveAgentSnapshot', () => {
     expect(snapshot.skills[0]?.instructions).toBe('execution skill');
   });
 
+  it('gives the workspace-relative path of a task in a workspace reached through a symlink', () => {
+    const task = writeTask(workspace, 'review/task.md', 'module');
+    const link = path.join(outside, 'linked-workspace');
+    symlinkSync(workspace, link);
+
+    const snapshot = resolveAgentSnapshot('review', [], { workspaceDir: link, installationDir: installation }, []);
+
+    expect(snapshot.workspaceTaskPath).toBe('ai/tasks/review/task.md');
+    expect(snapshot.taskPath).toBe(realpathSync(task));
+  });
+
+  it('gives no workspace-relative path for an installed task outside the workspace', () => {
+    const task = writeTask(installation, 'review/task.md', 'installed module');
+
+    const snapshot = resolveAgentSnapshot('review', [], options(), []);
+
+    expect(snapshot).not.toHaveProperty('workspaceTaskPath');
+    expect(snapshot.taskPath).toBe(realpathSync(task));
+  });
+
   it('freezes task text, skill instructions, and grants before later file edits', () => {
     const task = writeTask(workspace, 'snapshot.md', 'task at launch');
     writeSkill(workspace, 'selected', 'skill at launch', '{"version":1,"commands":["question"]}');

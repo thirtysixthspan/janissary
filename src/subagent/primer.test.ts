@@ -116,6 +116,12 @@ describe('subagentTaskPrompt', () => {
     );
   });
 
+  it('names a task inside the workspace by its workspace-relative path', () => {
+    expect(subagentTaskPrompt({ ...TASK, workspaceTaskPath: 'ai/tasks/review/task.md' })).toMatch(
+      /only the contents reach the caller\.\n\nTask \(ai\/tasks\/review\/task\.md\):\nTASK BODY$/,
+    );
+  });
+
   it('places an inline assignment verbatim and only once, with no task path', () => {
     expect(subagentTaskPrompt({ taskPath: SUBAGENT_INLINE_TASK_PATH, taskText: 'Investigate the parser' })).toBe(
       'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.\n\n'
