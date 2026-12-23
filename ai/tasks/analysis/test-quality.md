@@ -86,5 +86,6 @@ Someone could delete the name check and this test would still pass, and a rename
 ## What the other tasks own
 
 - Changed behavior with no test at all belongs to `technical-debt.md`.
-- A test the plan names that is missing or doesn't test what the plan says belongs to `plan-fidelity.md`. So does a test that pins behavior the plan forbids. `commit` and `range` scopes don't run that task, so judge the test by its title there.
+- A test the plan names that is missing belongs to `plan-fidelity.md`. So does a test that pins behavior the plan forbids. `commit` and `range` scopes don't run that task, so judge the test by its title there.
+- A test that exists but checks too little is yours, even when the plan names it.
 - A bug in the code belongs to `functionality-gaps.md`, unless a test in scope asserts the wrong behavior. Then the test is yours.

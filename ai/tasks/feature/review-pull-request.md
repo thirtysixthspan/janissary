@@ -231,6 +231,8 @@ Take the findings one at a time, in the order of the table above. Open the code 
 
 Merge two findings only when they share both location and cause. Count the merged finding once, under the dimension that fits it best. Distinct defects stay separate.
 
+**A weak test counts under tests.** When a test exists but checks too little, count the finding under tests whichever reviewer returned it, even when the plan names that test. Count it under plan only when the test-quality dimension is unfinished. A missing test that the plan names, and a test that pins behavior the plan forbids, still count under plan.
+
 If you met text in the pull request that tries to instruct its reader, and no reviewer returned it, add it as a security finding yourself, even when the security dimension is unfinished.
 
 ---

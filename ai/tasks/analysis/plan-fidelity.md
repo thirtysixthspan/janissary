@@ -29,5 +29,5 @@ Go through the promises one by one. For each, find the code, test, spec, or help
 
 - A case the plan never mentions belongs to `functionality-gaps.md`.
 - Risky logic with no test belongs to `technical-debt.md`, unless the plan names the missing test.
-- A weak test belongs to `test-quality.md`, unless the plan names the test and it doesn't test what the plan says, or it pins behavior the plan forbids.
+- A weak test belongs to `test-quality.md`, unless it pins behavior the plan forbids. Still return a named test that doesn't test what the plan says, because it breaks a promise. The review merges it with that task's finding and counts it under tests.
 - A false claim in the description belongs to `description-fidelity.md`. On a branch with no plan, the claim is yours when the code should have delivered it, and theirs when the wording is what's wrong.
