@@ -27,3 +27,12 @@ describe('agent run terminal status', () => {
     expect(run.view()).toMatchObject({ status, response: 'updated response' });
   });
 });
+
+describe('agent run default command', () => {
+  it('names a task module by its directory when constructed without metadata', () => {
+    const run = new AgentRun({ label: 'caller', incarnation: 'one', cwd: '/work', context: [] }, {
+      taskPath: 'ai/tasks/demo/task.md', taskText: 'Task', skills: [], grants: [],
+    });
+    expect(run.view().command).toBe('agent execute demo');
+  });
+});

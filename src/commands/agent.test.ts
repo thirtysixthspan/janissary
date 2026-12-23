@@ -464,6 +464,19 @@ describe('agent command', () => {
     expect(managers.tab.tabs.some((tab) => tab.plugin?.id === 'agent-monitor')).toBe(false);
   });
 
+  it('titles the monitor of a task module with its directory name', async () => {
+    mkdirSync(path.join(cloneWorkspace, 'ai', 'tasks', 'demo'));
+    writeFileSync(path.join(cloneWorkspace, 'ai', 'tasks', 'demo', 'task.md'), 'Module task.');
+    const gate = Promise.withResolvers<AgentResult>();
+    execute.mockReturnValue(gate.promise);
+    const pending = run('agent in a tab execute ai/tasks/demo/task.md');
+    await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce());
+    const monitor = managers.tab.tabs.find((tab) => tab.plugin?.id === 'agent-monitor');
+    expect(monitor?.title).toBe('Agent: demo');
+    gate.resolve({ status: 'completed', response: 'Finished.', cleanupWarnings: [] });
+    await expect(pending).resolves.toMatchObject({ status: 'completed' });
+  });
+
   it('keeps monitor termination visible after pending execution and cleanup settle', async () => {
     execute.mockImplementation((agentRun) => new Promise((resolve) => {
       const activeRun = agentRun as { abortController: AbortController };

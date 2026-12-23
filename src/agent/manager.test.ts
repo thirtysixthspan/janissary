@@ -168,6 +168,16 @@ describe('AgentRunManager', () => {
     }
   });
 
+  it('names a live task module run after its directory in the caller row and the default command', async () => {
+    const { manager, captured, controller } = setup();
+    const run = manager.create({ caller: captured, snapshot: { ...snapshot, taskPath: 'ai/tasks/demo/task.md' } });
+    expect(controller.managers.connection.connectionsFor(captured.label)).toContainEqual({
+      text: 'Agent: demo', kind: 'acp', recordId: run.recordId,
+    });
+    expect(run.view().command).toBe('agent execute demo');
+    await manager.finish(run.id, 'completed');
+  });
+
   it('broadcasts the caller row gone when a monitored run finishes and stays retained for the monitor', async () => {
     const { manager, captured, controller } = setup();
     const rowsAtBroadcast: string[][] = [];

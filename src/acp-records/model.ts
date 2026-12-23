@@ -1,4 +1,4 @@
-import path from 'node:path';
+import { taskDisplayName } from '../tasks.js';
 import type { AcpRecord, AcpRecordBlock, AcpRecordEntry, AcpRecordRow, AcpRecordSource, AcpRecordWindow } from './types.js';
 
 export const ACP_RECORD_SCHEMA_VERSION = 1;
@@ -8,7 +8,7 @@ export const ACP_RECORD_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function recordTitle(source: AcpRecordSource, prompt?: string): string {
   if (source.kind === 'agent') {
-    const name = path.basename(source.taskPath);
+    const name = taskDisplayName(source.taskPath);
     return source.subagentRole === undefined ? `Agent: ${name}` : `Subagent: ${name}`;
   }
   const line = prompt?.split('\n', 1)[0].trim();

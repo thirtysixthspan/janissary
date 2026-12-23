@@ -10,6 +10,7 @@ import type { AgentRunView } from './types.js';
 import { selectedModel } from './model.js';
 import { AgentRecordFeed, validateAgentRecordMetadata } from './record-feed.js';
 import { ownRecord } from '../acp/record-feed.js';
+import { taskDisplayName } from '../tasks.js';
 
 export class AgentRunManager {
   readonly runs = new Map<string, AgentRun>();
@@ -50,7 +51,7 @@ export class AgentRunManager {
       ? undefined
       : this.managers.workspace.acquireAgentLease(options.workspaceDir));
     const run = new AgentRun(copyAgentCaller(options.caller), options.snapshot, releaseWorkspace, {
-      command: options.command ?? `agent execute ${options.snapshot.taskPath.split('/').at(-1) ?? options.snapshot.taskPath}`,
+      command: options.command ?? `agent execute ${taskDisplayName(options.snapshot.taskPath)}`,
       model,
       effort: options.effort ?? 'medium',
       host: options.executionHost ?? 'Local',

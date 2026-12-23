@@ -8,6 +8,7 @@ import type { AcpRole } from '../acp/role.js';
 import type { AgentRecordFeed } from './record-feed.js';
 import { cleanupAgentRun } from './run-cleanup.js';
 import { terminalStatusFor, type AgentOutcome } from './outcome.js';
+import { taskDisplayName } from '../tasks.js';
 
 export type AgentCaller = Readonly<{
   label: string;
@@ -68,7 +69,7 @@ export class AgentRun {
     snapshot: AgentSnapshot,
     private releaseWorkspace?: () => Promise<void>,
     private readonly metadata: { command: string; model: string; effort: string; host: string; workspace: string } = {
-      command: `agent execute ${snapshot.taskPath.split('/').at(-1) ?? snapshot.taskPath}`,
+      command: `agent execute ${taskDisplayName(snapshot.taskPath)}`,
       model: '', effort: 'medium', host: 'Local', workspace: caller.cwd,
     },
     readonly executionDir: string = caller.cwd,
@@ -97,7 +98,7 @@ export class AgentRun {
     return {
       id: this.id,
       revision: this.revision,
-      task: this.snapshot.taskPath.split('/').at(-1) ?? this.snapshot.taskPath,
+      task: taskDisplayName(this.snapshot.taskPath),
       ...this.metadata,
       status: this.status,
       activity: this.activity,

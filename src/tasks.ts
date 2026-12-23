@@ -4,6 +4,7 @@ import { janissaryRoot } from './janissary-root.js';
 import type { TaskRow } from './tab/types.js';
 
 const MODULE_ENTRY = 'task.md';
+const TASKS_FOLDER = '/ai/tasks/';
 
 // A task module is a directory that directly holds a regular file named exactly `task.md`. The name
 // is matched against the directory's own listing because a case-insensitive filesystem would also
@@ -78,6 +79,15 @@ function listOne(root: string, source: TaskRow['source'], strict: boolean): Task
 
 export function listTasksFromRoot(root: string, source: TaskRow['source'], strict = false): TaskRow[] {
   return listOne(root, source, strict);
+}
+
+export function taskDisplayName(taskPath: string): string {
+  const name = path.posix.basename(taskPath);
+  const rooted = `/${path.posix.normalize(taskPath)}`;
+  const tasksAt = rooted.lastIndexOf(TASKS_FOLDER);
+  if (name !== MODULE_ENTRY || tasksAt === -1) return name;
+  const folder = path.posix.dirname(rooted.slice(tasksAt + TASKS_FOLDER.length));
+  return folder === '.' ? name : path.posix.basename(folder);
 }
 
 const SHARED_NAMES = new Set(['shared.md', 'shared']);

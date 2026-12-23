@@ -3,7 +3,7 @@ import type * as Fs from 'node:fs';
 import { chmodSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { listTasks, listTasksFromRoot } from './tasks.js';
+import { listTasks, listTasksFromRoot, taskDisplayName } from './tasks.js';
 
 // Runs after each real `readdirSync`, so a test can change a folder between two reads of it.
 const afterRead = vi.hoisted(() => ({ run: undefined as ((dir: string) => void) | undefined }));
@@ -342,5 +342,33 @@ describe('listTasks', () => {
     expect(listTasks(root, janissary)).toEqual([
       { path: 'built-in.md', name: 'built-in.md', depth: 0, dir: false, source: 'janissary' },
     ]);
+  });
+});
+
+describe('taskDisplayName', () => {
+  it.each([
+    ['/project/ai/tasks/feature/demo/task.md'],
+    ['ai/tasks/demo/task.md'],
+    ['./ai/tasks/demo/task.md'],
+    ['$janissary/ai/tasks/demo/task.md'],
+  ])('names the module at %s after its directory', (taskPath) => {
+    expect(taskDisplayName(taskPath)).toBe('demo');
+  });
+
+  it('names a task.md nested deeper in a module after its own folder', () => {
+    expect(taskDisplayName('ai/tasks/demo/parts/task.md')).toBe('parts');
+  });
+
+  it.each([
+    ['/a/ai/tasks/b/ai/tasks/task.md', 'task.md'],
+    ['ai/tasks/task.md', 'task.md'],
+    ['ai/tasks/./task.md', 'task.md'],
+    ['/project/task.md', 'task.md'],
+    ['ai/tasks/feature/build.md', 'build.md'],
+    ['demo', 'demo'],
+    ['ai/tasks/feature/mytask.md', 'mytask.md'],
+    ['/work/openai/tasks/demo/task.md', 'task.md'],
+  ])('keeps the last segment of %s', (taskPath, name) => {
+    expect(taskDisplayName(taskPath)).toBe(name);
   });
 });
