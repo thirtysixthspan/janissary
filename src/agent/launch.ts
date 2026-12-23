@@ -57,7 +57,7 @@ async function openRunMonitor(
 ): Promise<AgentResult | undefined> {
   if (!launch.inTab) return undefined;
   try {
-    openAgentMonitorTab(run.id, run.snapshot.taskPath, label, group, managers);
+    openAgentMonitorTab(run.id, run.view().task, label, group, managers);
     return undefined;
   } catch (error) {
     if (!run.outcome) run.setStatus('Cleaning up', agentFailure(error).response);

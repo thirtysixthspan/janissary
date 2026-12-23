@@ -477,6 +477,25 @@ describe('agent command', () => {
     await expect(pending).resolves.toMatchObject({ status: 'completed' });
   });
 
+  it('titles the monitor of a task.md outside the task folder by its file name when the clone is beneath another ai/tasks', async () => {
+    const nestedClone = path.join(cloneWorkspace, 'ai', 'tasks', 'proj');
+    mkdirSync(path.join(nestedClone, 'docs'), { recursive: true });
+    writeFileSync(path.join(nestedClone, 'docs', 'task.md'), 'Ordinary task.');
+    vi.mocked(managers.workspace.create).mockReturnValue({ dir: nestedClone, ready: Promise.resolve() });
+    vi.mocked(managers.workspace.acquireAgentLease).mockImplementation((dir) => {
+      if (dir === nestedClone) return workspaceRelease;
+      throw new Error(`Cannot borrow untracked workspace: ${dir}`);
+    });
+    const gate = Promise.withResolvers<AgentResult>();
+    execute.mockReturnValue(gate.promise);
+    const pending = run('agent in a tab execute ./docs/task.md');
+    await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce());
+    const monitor = managers.tab.tabs.find((tab) => tab.plugin?.id === 'agent-monitor');
+    expect(monitor?.title).toBe('Agent: task.md');
+    gate.resolve({ status: 'completed', response: 'Finished.', cleanupWarnings: [] });
+    await expect(pending).resolves.toMatchObject({ status: 'completed' });
+  });
+
   it('keeps monitor termination visible after pending execution and cleanup settle', async () => {
     execute.mockImplementation((agentRun) => new Promise((resolve) => {
       const activeRun = agentRun as { abortController: AbortController };

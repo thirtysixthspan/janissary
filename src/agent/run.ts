@@ -98,7 +98,7 @@ export class AgentRun {
     return {
       id: this.id,
       revision: this.revision,
-      task: taskDisplayName(this.snapshot.taskPath),
+      task: taskDisplayName(this.snapshot.workspaceTaskPath ?? this.snapshot.taskPath),
       ...this.metadata,
       status: this.status,
       activity: this.activity,
