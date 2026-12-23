@@ -1,6 +1,6 @@
 # Analysis
 
-Rules shared by the tasks in `ai/tasks/analysis/` that judge a branch in one dimension: `description-fidelity.md`, `plan-fidelity.md`, `functionality-gaps.md`, `completeness.md`, `technical-debt.md`, `security.md`, and `test-quality.md`. An analysis task reads this file in full and follows every section. `review-pull-request.md` cites single sections by name. "The brief" below is what a caller such as `review-pull-request.md` hands an analysis task: a launch prompt, and the [review memory](#read-the-review-memory) it names. A task started without one is a direct run.
+Rules shared by the tasks in `ai/tasks/analysis/` that judge a branch in one dimension: `description-fidelity.md`, `plan-fidelity.md`, `functionality-gaps.md`, `completeness.md`, `user-interface.md`, `technical-debt.md`, `security.md`, and `test-quality.md`. An analysis task reads this file in full and follows every section. `review-pull-request.md` cites single sections by name. "The brief" below is what a caller such as `review-pull-request.md` hands an analysis task: a launch prompt, and the [review memory](#read-the-review-memory) it names. A task started without one is a direct run.
 
 ## Read only
 
@@ -77,7 +77,7 @@ Follow each change past the edge of the diff. Check the callers of a changed fun
 
 Every file in the diff is in scope, not only source. Specs, help pages, plans, tests, playbooks, configuration, and binary files all count. Judge every line the diff adds, changes, or removes under your task's question. A line counts as reviewed once you have judged it, not once you have scrolled past it. When your task needs promises, check every one on your list too.
 
-**A task may narrow what it judges when its own file says so.** `test-quality.md` judges only test cases, for example. The rules here then apply to that narrower part, and the result still has a line for every file in the diff.
+**A task may narrow what it judges when its own file says so.** `test-quality.md` judges only test cases, and `user-interface.md` only what reaches a screen. The rules here then apply to that narrower part, and the result still has a line for every file in the diff.
 
 **Never sample.** Files that follow one pattern are each checked against their own source of truth. A set of per-command help pages is one example, and each page is compared with the command it documents. A run of similar tests is another. Checking a few and assuming the rest match is how a review misses findings that later reviews then turn up one at a time.
 
@@ -142,7 +142,7 @@ Dimension: <your task's file name without .md>
 Scope:     aggregate | commit <sha> | range <base>..<head> | current branch against origin/master
 Head:      <full SHA of the diff's head>
 Files:
-- <path>: no finding | <n> finding(s) | no tests to judge
+- <path>: no finding | <n> finding(s) | no tests to judge | no interface to judge
 Promises:
 - <promise number>: kept | <n> finding(s)
 
@@ -153,6 +153,6 @@ End of analysis: <your task's file name without .md>
 ```
 
 - `Scope:` repeats the brief's scope. A direct run writes `current branch against origin/master`.
-- `Files:` has one line for every file in the diff, a renamed file under its new path. Only `test-quality.md` writes `no tests to judge`, for a file with no test case in its scope. `Promises:` has one line for every promise on your list, and only the fidelity tasks include it. A direct run has no numbers from a caller, so it numbers the promises itself and follows each number with a few words naming the promise.
+- `Files:` has one line for every file in the diff, a renamed file under its new path. Only `test-quality.md` writes `no tests to judge`, for a file with no test case in its scope, and only `user-interface.md` writes `no interface to judge`, for a file that changes nothing on screen. `Promises:` has one line for every promise on your list, and only the fidelity tasks include it. A direct run has no numbers from a caller, so it numbers the promises itself and follows each number with a few words naming the promise.
 - A finding counts on the line of every file and promise it concerns, so those lines can add up to more than the total. `Findings:` is the number of Problem Items above it.
 - A direct run prints this same result as its reply. One that stops early, because there is nothing to analyze or no description to judge, prints that reason and no result.

@@ -30,6 +30,7 @@ Judge only what this diff *adds*. Name the design gap behind the smell, not the 
 - A missing test that the plan names belongs to `plan-fidelity.md`. So does a test that pins behavior the plan forbids.
 - A spec or help page the change leaves stale belongs to `plan-fidelity.md`. `commit` and `range` scopes don't run that task, and there it isn't a finding at all.
 - A copy of the behavior that the change missed belongs to `completeness.md`. Yours is the duplication the diff adds.
+- What a person sees or does on screen belongs to `user-interface.md`. Yours is how the interface code is built.
 - An unhandled case belongs to `functionality-gaps.md`. Yours is the missing test, not the missing behavior.
 - A test that misses one of the [test standards](../../guidelines/test-standards.md) belongs to `test-quality.md`. So does a case the tests skip in a behavior they cover. Yours is risky logic with no test at all.
 - A new suppression of a security finding belongs to `security.md`.

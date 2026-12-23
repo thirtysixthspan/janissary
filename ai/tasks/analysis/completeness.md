@@ -48,6 +48,7 @@ In the evidence, name the path that got the change and the path that didn't, and
 ## What the other tasks own
 
 - A state that one variant doesn't handle, such as empty, failed, or cancelled, belongs to `functionality-gaps.md`. Yours is a variant the change didn't reach.
+- A problem with how one screen looks or works belongs to `user-interface.md`. Yours is a screen, command, or button the change didn't reach.
 - Duplicated code belongs to `technical-debt.md`. Yours is the copy that was missed.
 - A variant the plan promises and the code doesn't deliver belongs to `plan-fidelity.md`. `commit` and `range` scopes don't run that task, so the variant is yours there.
 - A stale spec or help page belongs to `plan-fidelity.md`, never here.
