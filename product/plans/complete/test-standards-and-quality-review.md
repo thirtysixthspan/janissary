@@ -4,7 +4,7 @@
 
 ## Goal
 
-Implement Proposal 1 of `product/research/adversarial-test-review-by-non-deterministic-agents.md`: "Assemble a test-quality guideline for agents from the existing practice lists". The feature text names the guideline `ai/guidelines/test-standards.md`, asks to "add it to the guidelines tab in AGENTS.md", and asks for "a new task called ai/tasks/analysis/test-quality.md that assesses the tests added in a pull request against test-standards.md and creates backlog items to work in pull-request.md", which "should be similar to review-pull-request.md". Today no guideline says what makes a test good, and the pull request review has no test-quality dimension, so a test that passes without being able to catch a wrong implementation goes unremarked. This work is agent-based: it covers what an agent must judge by reading, and nothing a deterministic check decides.
+Implement Proposal 1 of `product/research/adversarial-test-review-by-non-deterministic-agents.md`: "Assemble a test-quality guideline for agents from the existing practice lists". The feature text names the guideline `ai/guidelines/test-standards.md`, asks to "add it to the guidelines tab in AGENTS.md", and asks for "a new task called ai/tasks/analysis/test-quality.md that assesses the tests added in a pull request against test-standards.md and creates backlog items to work in pull-request.md", which "should be similar to review-pull-request.md". Before this work, no guideline said what makes a test good, and the pull request review had no test-quality dimension, so a test that passed without being able to catch a wrong implementation went unremarked. This work is agent-based: it covers what an agent must judge by reading, and nothing a deterministic check decides.
 
 ## Requirements
 
@@ -23,8 +23,8 @@ Implement Proposal 1 of `product/research/adversarial-test-review-by-non-determi
 
 ### No overlap with the lint layer
 
-6. Neither new file contains a check that the plan `vitest-test-lint-layer.md` enforces: real sleeps, `Math.random`, non-loopback network calls, snapshot matchers, tests with no assertion, focused or disabled tests, title form, conditionals in tests, and bare `toHaveBeenCalled()` (user: "there should be no overlap with product/plans/ready/vitest-test-lint-layer.md in this plan. that plan is deterministic and not agent based. this plan is agent based.").
-7. The task records no finding for a check listed in requirement 6, whether or not the lint layer has been built (same user answer).
+6. Neither new file asks an agent to look for a check that the plan `vitest-test-lint-layer.md` enforces: real sleeps, `Math.random`, non-loopback network calls, snapshot matchers, tests with no assertion, focused or disabled tests, title form, an `if` statement written directly in the test callback, bare `toHaveBeenCalled()`, and anything else the recommended preset of `@vitest/eslint-plugin` reports (user: "there should be no overlap with product/plans/ready/vitest-test-lint-layer.md in this plan. that plan is deterministic and not agent based. this plan is agent based.").
+7. The task records no finding for a check listed in requirement 6, whether or not the project has a lint rule for it (same user answer).
 
 ### The task
 
@@ -57,23 +57,63 @@ No automated test may cover `ai/` files, so these preserved-behavior selections 
 26. `improve-test-coverage.md` still may not edit existing tests or source files, even when an existing test misses the standards.
 27. `product/specs/pull-request-review.md` describes the new review and the guideline it judges against.
 
+### What counts as a miss, and what the linter keeps
+
+28. A test breaks *Rejects a wrong implementation* only when every plausible wrong version of the code would pass it. A test with one fixed example meets the standard, even though code that returns that example's literal answer would pass it.
+29. The task records nothing else checked by a rule that the project's own lint configuration on `master` turns on for test files, directly or through a preset, even where a baseline or a disable comment silences it.
+30. In a project with no lint configuration, the review still runs and applies requirement 7 alone.
+31. Every exclusion in requirements 7 and 29 covers only the forms its check reports. A form that none of them reports is still judged, such as an input or an expected value picked by a ternary, a `switch`, or an `if` nested in a loop, a `try`, or another callback ("Branching the linter leaves to review stays judgeable").
+32. A form the linter doesn't report is a finding only when it makes the test miss one of the fourteen standards, never in itself ("add no new standard").
+
+### Where the rules come from
+
+33. The documented invocation opens `$janissary/ai/tasks/analysis/test-quality.md`, the installed copy, which a pull request can't edit in a packaged installation. The task tells a caller that delegates it to use the same path.
+34. A run switches to `master`'s copy of the task before Step 0, whichever copy it opened. When `master` has no copy, it follows the installation's.
+35. When neither `master` nor the installation has a copy of the task, or of `test-standards.md`, the run reports that and stops.
+36. The task and the spec say that the installed copies, the ones used as a fallback included, are the pull request's own when Janissary runs from a source checkout that has its branch checked out. The task says to start the review there while that checkout is on `master`.
+37. The task and the spec say that a task picked from the task picker's Project section inserts a `./ai/` command, which must be changed to `$janissary/ai/` before it runs.
+38. Files that describe a project instead of the review's rules never come from the installation, because its copies describe Janissary. They are `ai/guidelines/testing-practices.md`, `AGENTS.md`, and the lint and test runner configuration. When `master` has no copy, the run goes on without it.
+
+### Finding the test cases
+
+39. The test naming comes from the first of these on `master` that settles it: the testing practices, the test runner's configuration or default patterns, and the names of the test files already there. A language that none of them covers is matched by its usual test file names, such as `rename.spec.ts` or `test_rename.py`.
+40. A single test is recognized in a framework that has no `it` or `test` block, such as a `test_` function in pytest.
+41. In a parameterized block, each row the diff adds or changes is a case, and a change to the shared callback changes every row's case. This holds in every scope.
+42. A renamed or moved test whose body is unchanged is not judged, parameterized or not. One whose body changed is.
+43. In `aggregate` scope, the task lists only the paths of the test files before it reads the requirements. It opens no test file and no test diff until then.
+44. A diff with no test files ends the review where the files are listed, and an empty case list ends it where that list is built. Both report "no tests to judge".
+
+### Safety and scoring
+
+45. The task single-quotes every value from the pull request that it puts in a command: paths, branch names, titles, search patterns, SHAs, and commit message text. The rule covers the commands in the `review-pull-request.md` steps it cites, and says to write a single quote inside a value as `'\''`.
+46. The worked example's `Risk` score fits the data loss it describes on the shared risk scale, and the spec says that a weak test that would let a change destroy the user's data scores 8 or higher.
+
 ## Design decisions
 
 - The guideline drops the source proposal's label for "whether a deterministic check owns it", because nothing in the guideline has a deterministic owner (requirement 6). *Tests what its title claims* compares the title with the test's content and never judges the title's wording, which the lint plan owns.
 - The guideline opens by saying that it judges how good a test is, while `testing-practices.md` owns what to cover and how to write, place, and run tests. It links there and restates none of it.
 - Each standard has the short name given in requirement 1, and each finding's evidence paragraph cites the standard by that name. Names survive reordering, which numbers don't.
+- In *Rejects a wrong implementation*, the "breaks" sentence is the exact opposite of the opening sentence, so a test can't both meet and miss the standard. Its example is a save test that checks only the text it passed in, because nothing the save does can make that assertion fail. The "fine" sentence names the single fixed example, because its neighbors can catch the other mistakes.
 - The test-double standards say that using a mock is never a finding in itself, only a mock that hides the claimed behavior. Sources: https://arxiv.org/abs/2602.00409, https://arxiv.org/html/2610.14629v2, https://vitest.dev/guide/learn/writing-tests-with-ai, https://abseil.io/resources/swe-book/html/ch13.html
-- The task takes `test-standards.md` and every other guideline, shared file, and task step it follows from `master`, never from the branch under review. After `git fetch origin master` it reads them with `git show origin/master:<path>`, or from `$janissary/ai/` when `master` has no copy. A pull request that edits `test-standards.md` is judged by the version on `master`. `test-pull-request.md` already works this way. Sources: https://code.claude.com/docs/en/code-review-customize, https://kilo.ai/docs/automate/code-reviews/overview, https://arxiv.org/html/2606.09935, https://cheatsheetseries.owasp.org/cheatsheets/Secure_Coding_with_AI_Cheat_Sheet.html
-- The task cites the steps of `review-pull-request.md` it shares, the way other tasks cite steps of `prepare-workspace.md`, instead of copying them: Step 0 for the target and scope argument, Step 1 for checkout and scope validation, the diff commands at the top of Step 3, the dedupe and file-creation rules in Step 4, and Step 6 for the open check. That keeps one owner for the scope rules and leaves `review-pull-request.md` unedited (requirement 24). It compares against `origin/master`, as those steps do.
-- A test case is one `it` or `test` block, including each row of a parameterized block, in a file that matches the project's test naming, which here is the `.test.ts`, `.test.tsx`, and `.test.mjs` of `testing-practices.md`. A renamed or moved test whose body is unchanged isn't modified.
+- Item 8 under "Forbidden" in the task holds the whole linter exclusion. It names the plugin's preset instead of copying its rules, because a copy would fall behind the plugin. It ends with the limit in requirement 31, so no later clause can widen an exclusion. The clause about the project's own configuration covers rules that are turned on, not rules that could exist (Assumption 9).
+- The task takes itself, `test-standards.md`, and every other guideline, shared file, and task step it follows from `master`, never from the branch under review. After `git fetch origin master` it reads them with `git show origin/master:<path>`, or from `$janissary/ai/` when `master` has no copy. A pull request that edits `test-standards.md` or the task is judged by the version on `master`. `test-pull-request.md` already works this way. Sources: https://code.claude.com/docs/en/code-review-customize, https://kilo.ai/docs/automate/code-reviews/overview, https://arxiv.org/html/2606.09935, https://cheatsheetseries.owasp.org/cheatsheets/Secure_Coding_with_AI_Cheat_Sheet.html
+- The installed invocation and the switch to `master` are both needed. The switch alone fails against a branch copy that deletes it, and the invocation alone leaves a run started with `./ai/` on the branch's rules. Neither helps when the installed copy is the branch's own and has lost the switch (Assumption 7), so the task and the spec state that limit instead of promising full protection. A check that compares the two copies would add nothing, because a branch that deletes the switch would delete the check too.
+- The task picker stays as it is, because inserting `./ai/` is right for project tasks in general (Assumption 8). The task and the spec tell the reader what to change.
+- The rule on files that describe a project sits in the task's preamble beside the fallback it limits. It also covers a file reached through another one, because `test-standards.md` links to the testing practices. The naming and the lint configuration come from `master`, so a pull request can't hide its tests or excuse a weak one by changing them.
+- The task cites the steps of `review-pull-request.md` it shares, the way other tasks cite steps of `prepare-workspace.md`, instead of copying them: Step 0 for the target and scope argument, Step 1 for checkout and scope validation, items 1 to 3 of Step 2 for finding the plans, the diff commands at the top of Step 3, the dedupe and file-creation rules in Step 4, and Step 6 for the open check. That keeps one owner for the scope rules and leaves `review-pull-request.md` unedited (requirement 24). It compares against `origin/master`, as those steps do.
+- A test case is one `it` or `test` block, or whatever the project's framework uses for a single test, in a file that matches the project's test naming, which here is the `.test.ts`, `.test.tsx`, and `.test.mjs` of `testing-practices.md`. Each row of a parameterized block is a case of its own.
+- In `aggregate` scope the case list is built after the requirements are read. An exact list needs the test diffs, and those show the expected values, so building it earlier would break requirement 14. Step 3 picks out the test files with `--name-status`, Step 4 picks the specs from those paths, the code beside them, the plan, and the description, and Step 5 reads the test diffs and builds the list. The rules for the list are stated once, in Step 3, where `commit` and `range` scopes use them directly.
 - In `aggregate` scope, a pull request with no plan uses its description, its commit subjects, and the specs for the behavior under test. When no source says what a test should expect, the task judges that test by its title and doesn't apply *Expected value from the requirement* to it.
-- In `commit` and `range` scopes, limits and failure paths come from the code's own branches, and a test asserts wrong behavior only when its assertions contradict its title.
+- In `commit` and `range` scopes, limits and failure paths come from the code's own branches, and a test asserts wrong behavior only when its assertions contradict its title. A candidate that a later commit on the branch has already resolved is dropped.
+- The quoting rule sits in the preamble, because it applies to every step and to every cited step, and the general review quotes only SHAs (Assumption 10). The whole argument is quoted, not only the value, because some arguments join a value to other text. A value that holds a single quote is escaped rather than skipped, because skipping it would leave a test unjudged.
 - A repair takes the same route as any review finding: `work-pull-request-issue.md` with the pull request number and the entry's description. `Risk` uses the scale in `ai/shared/specs.md`.
+- The worked example pairs a `Severity` of 5 with a `Risk` of 8 on purpose. A plausible bug would slip through a test that can still fail, and the bug would overwrite the user's file.
 - The commit subject is `chore(backlog): record test quality findings`.
 
 ## Preserved behavior
 
-None found
+1. The task picker keeps hiding the `.md` extension on file rows and must never start showing it. Pinned by "renders task items without the .md extension" in `web/src/pickers/TaskPicker.test.tsx`.
+2. The task picker keeps inserting the relative `./ai/tasks/` command for a Project task and must never insert the installed path for one. Pinned by "pickTask inserts execute ./ai/tasks/<path> at the cursor and closes without submitting" in `web/src/pickers/useTaskPicker.test.ts`.
 
 ## Assumptions
 
@@ -81,24 +121,30 @@ None found
 2. A task in a new folder under `ai/tasks/` appears in the task picker with no code change: `src/tasks.ts:26` `...walk(path.join(dir, dirent.name), relPath, depth + 1, source)`.
 3. `ai/` ships with the package, so both files reach installed copies: `package.json:98` `"ai"`.
 4. Files under `ai/` get no automated tests: `ai/guidelines/testing-practices.md:7` "Do not add automated test coverage of files in the repository's `ai/` tree."
-5. The lint plan leaves weak matchers and mock cleanup unenforced, so *Asserts the specific result* and *Restores what it changes* don't overlap it: `vitest-test-lint-layer.md:113` "Flagging `toBeDefined`, `toBeTruthy`" and `:117` "Drop mock cleanup from this version".
-6. `check-diff` runs nothing for `ai/` Markdown, and `lint:agents` checks those files for broken links and missing task references: `product/specs/testing.md:49` "no checks apply to the changed files" and `agent-lint.config.json:2` `"files": ["ai/**/*.md", "AGENTS.md"]`.
+5. The lint plan leaves weak matchers and mock cleanup unenforced, so *Asserts the specific result* and *Restores what it changes* don't overlap it: `product/plans/complete/vitest-test-lint-layer.md:143` "Flagging `toBeDefined`, `toBeTruthy`" and `:147` "Drop mock cleanup from this version".
+6. `check-diff` runs nothing for `ai/` Markdown, and `lint:agents` checks those files for broken links and missing task references: `product/specs/testing.md:84` "no checks apply to the changed files" and `agent-lint.config.json:2` `"files": ["ai/**/*.md", "AGENTS.md"]`.
+7. `$janissary` is the directory above the running code, so a source checkout is its own installation: `src/janissary-root.ts:12` `return path.join(import.meta.dirname, '..');`. A workspace's `$janissary` is the main checkout: `ai/guidelines/running-scripts.md:13` "A Janissary workspace, for example, points `$janissary` at the main checkout." Its `ai/` directory is readable there: `ai/guidelines/shortcuts.md:9` "only `$janissary/ai/` and `$janissary/scripts/` are readable".
+8. A Project task inserts the relative path, `web/src/pickers/useTaskPicker.ts:49` `` `execute ./ai/tasks/${path}` ``, and the Janissary repository shows no other section: `product/specs/task-picker.md:183` "shows only the Project section".
+9. The test lint is the plugin's preset plus the other checks requirement 6 names: `eslint.test-lint.mjs:91` "...vitest.configs.recommended.rules". Its limits are documented and tested: `product/specs/testing.md:48` "so branching in those forms is left to review" and `src/eslint-test-lint.test.ts:192` "a documented limit of the conditional check".
+10. The general review quotes only SHAs: `ai/tasks/feature/review-pull-request.md:72` "Every SHA placed in a command". The script runner passes arguments on without a second shell expansion: `scripts/run.mjs:35` `execFileSync(cmd, [found, ...args]`.
+11. Data loss belongs to the top band of the shared risk scale: `ai/shared/specs.md:13` "Likely, or catastrophic when it happens: data loss, silent corruption".
 
 ## Existing functionality
 
 1. The model task, whose steps the new task cites: `ai/tasks/feature/review-pull-request.md:44` "## Step 0 — Identify the pull request", with scope validation in Step 1 at `:61` "**Validate the scope.**".
 2. The base-branch instruction rule: `ai/tasks/feature/test-pull-request.md:9` "Instructions come from the base branch, never from the branch under test."
 3. The Problem Item shape: `ai/guidelines/backlog.md:31` "### Problem Item".
-4. Shared blocks: `ai/shared/agents.md` ("No AI attribution"), `ai/shared/git.md` ("Recognize the pull request from context", "Retry a rejected push"), `ai/shared/specs.md` ("Risk scale"), and `ai/shared/pull-request-backlog-template.md`.
+4. Shared blocks: `ai/shared/agents.md` ("No AI attribution", "Run autonomously", "Project `./product/` directory", "Stay within the project directory", "Run each command plainly"), `ai/shared/git.md` ("Recognize the pull request from context", "Retry a rejected push"), `ai/shared/specs.md` ("Risk scale"), and `ai/shared/pull-request-backlog-template.md`.
 5. The repair task for any backlog entry: `ai/tasks/feature/work-pull-request-issue.md:3` "Take one work item for the explicitly specified open pull request".
 6. The commit and push scripts, `pr-commit` and `pr-push-branch`: `ai/tasks/feature/review-pull-request.md:231` "`pr-commit` stages everything".
 7. The coverage task's two pointers to the writing rules: `ai/tasks/hygiene/improve-test-coverage.md:114` "Use the per-test checklist" and `:125` "Create or extend the test file using".
+8. The escaping rule for values passed to a shell: `ai/tasks/feature/create-a-feature-map.md:38` "use correct single-quote escaping for the entire argument".
 
 ## Implementation steps
 
-1. **Guideline.** Write `ai/guidelines/test-standards.md` from requirements 1, 2, and 6. Add its row to the table in `AGENTS.md`, a one-sentence link under `## Writing and placing tests` in `testing-practices.md`, and the requirement to meet it in Step 5 of `improve-test-coverage.md`, saying there that the task's Blocked work rules still apply. Build command: `$janissary/scripts/run.mjs check-diff`.
-2. **Task.** Write `ai/tasks/analysis/test-quality.md` from requirements 6 through 23 and 25. Its steps are: identify the pull request, fetch `master` and read the instructions, check out the branch and validate the scope, list the test cases in scope, read the requirements, judge the tests, check candidates against the code, write the findings, commit and push, confirm the pull request is open, and report. It cites the standards and never restates them. This step follows step 1, because `lint:agents` rejects a reference to a missing file. Build command: `$janissary/scripts/run.mjs check-diff`.
-3. **Spec.** Add a `### Test-quality review` section to `product/specs/pull-request-review.md` covering the standards it judges against, the scopes, what is recorded, and what is left to the general review. Build command: `$janissary/scripts/run.mjs check-diff`.
+1. **Guideline.** Write `ai/guidelines/test-standards.md` from requirements 1, 2, 6, and 28. Add its row to the table in `AGENTS.md`, a one-sentence link under `## Writing and placing tests` in `testing-practices.md`, and the requirement to meet it in Step 5 of `improve-test-coverage.md`, saying there that the task's Blocked work rules still apply. Build command: `$janissary/scripts/run.mjs check-diff`.
+2. **Task.** Write `ai/tasks/analysis/test-quality.md` from requirements 6 through 23, 25, and 29 through 46. Its preamble holds the installed invocation, the switch to `master`, the rule on files that describe a project, and the quoting rule, because each applies before or across the steps. Its steps are: identify the pull request, read the instructions from `master`, check out the branch and validate the scope, list the test cases in scope (only the test files in `aggregate` scope), read the requirements, judge the tests (after building the case list in `aggregate` scope), check candidates against the code, write the findings, commit and push, confirm the pull request is open, and report. It cites the standards and never restates them. This step follows step 1, because `lint:agents` rejects a reference to a missing file. Build command: `$janissary/scripts/run.mjs check-diff`.
+3. **Spec.** Add a `### Test-quality review` section to `product/specs/pull-request-review.md` covering the standards it judges against, where its rules come from and the limit on that protection, what it leaves to the linter, the scopes, how it finds the tests, what is recorded and how it is scored, and what is left to the general review. Build command: `$janissary/scripts/run.mjs check-diff`.
 
 The task ends with this report:
 
@@ -116,13 +162,15 @@ Not checked:  no test was run — every finding comes from reading
 Status:       open (not merged)
 ```
 
+`Findings:` counts each recorded entry once, under the group of the first standard its evidence cites. When an `aggregate` run finds no test files, it never reads the requirements, so `Requirements:` reads `not read — no tests to judge`.
+
 ## Tests
 
-Documentation-only plan with no code changes, so no tests are added or changed. `ai/guidelines/testing-practices.md` forbids automated tests of `ai/` files, so the documents are verified by reading.
+Documentation-only plan with no code changes, so no tests are added or changed. `ai/guidelines/testing-practices.md` forbids automated tests of `ai/` files, so the documents are verified by reading. The two existing tests named under "Preserved behavior" already cover the task picker.
 
 ## Out of scope
 
-- Every check `vitest-test-lint-layer.md` enforces, and any edit to that plan (user answer).
+- Every check `vitest-test-lint-layer.md` enforces, and any edit to that plan (user answer) or to the test lint.
 - Proposals 2 to 4 of the source report: agreement filtering across repeated runs, mutation-score qualification, and statistical evaluation of the reviewer.
 - Running the review from `build-a-feature.md` or `build-a-complex-feature.md` (offered and not selected).
 - Requiring a described wrong change to the code as proof of each finding; the ordinary Problem Item evidence rules apply (user answer: "Leave it out").
@@ -131,10 +179,18 @@ Documentation-only plan with no code changes, so no tests are added or changed. 
 - Judging edited setup blocks, fixtures, and shared test helpers in their own right (user answer: "No, only edited tests").
 - Reporting changed behavior that has no test at all, which `review-pull-request.md` covers as "risky logic (parsing, state transitions, error paths) arriving with no colocated test".
 - Fixing the tests a review finds weak; `work-pull-request-issue.md` does that.
+- The task picker, what `$janissary` points at, and the same installed-copy and fallback limits in other tasks.
+- The bare `<path>` in the general review's own commands when that review runs by itself (requirement 24).
+- Names that git itself reads specially, such as a path with pathspec wildcards or a branch name starting with `+`. Quoting stops the shell from acting on them and doesn't change what git does.
+- Tests written inside a source file, such as a Rust `#[cfg(test)]` module. The review picks files by name, and finding these would mean opening the implementation first.
 
 ## Verification
 
-1. Run `$janissary/scripts/run.mjs check-diff`. Then run `npm ci --prefix agent-lint` and `npm run lint:agents`, which must report no errors. A broken link or missing task reference means a file or path is wrong.
-2. Read `ai/guidelines/test-standards.md` and confirm it has the fourteen named standards in five groups, each with its two sentences, no code block, and nothing from requirement 6.
+1. Run `$janissary/scripts/run.mjs check-diff`. Then run `npm ci --ignore-scripts --prefix agent-lint` and `npm run lint:agents`, which must report no errors. A broken link or missing task reference means a file or path is wrong.
+2. Read `ai/guidelines/test-standards.md` and confirm it has the fourteen named standards in five groups, each with its two sentences, no code block, and nothing from requirement 6. Read *Rejects a wrong implementation* against two tests. A check that adding 2 and 3 gives 5 must meet it, and a save test that checks only its own input must break it.
 3. Read `ai/tasks/analysis/test-quality.md` beside `review-pull-request.md`. Confirm that every step it cites exists and says what the task relies on, that it restates no standard, and that its report matches the one above. Confirm that `git diff` leaves `review-pull-request.md` and the Blocked work rules in `improve-test-coverage.md` unchanged.
-4. Execute the task on an open pull request that changes tests. Expect the report above, with only `product/backlog/pull-request.md` changed on its branch, or nothing committed. Any other changed file, or a finding from requirement 6's list, is a failure.
+4. Read the task's preamble as a run started from a pull request branch would. It must reach the switch to `master` before Step 0. No command in the task may show a pull request value bare or in double quotes.
+5. Read item 8 under "Forbidden" against each limit in the "Test lint" section of `product/specs/testing.md`. An `if` written directly in the test callback must be dropped. A ternary that picks the expected value by the same condition as the code must be a finding under *Expected value from the requirement*.
+6. Read Steps 3 to 5 for an `aggregate` run. No instruction may open a test file or its diff before Step 5. A diff that edits only a parameterized block's shared callback must list every row, a diff that changes one row must list only that row, and a diff that only moves a test or changes its title must list nothing and report "no tests to judge". Read them again for a project whose tests are named `rename.spec.ts` or `test_rename.py`, where each file must be found without the installation's testing practices.
+7. Read the "Test-quality review" section of `product/specs/pull-request-review.md` beside the task and confirm the two agree.
+8. Execute the task on an open pull request that changes tests. Expect the report above, with only `product/backlog/pull-request.md` changed on its branch, or nothing committed. Any other changed file, or a finding from requirement 6's list, is a failure. This run has not been done yet. It doesn't have to wait for the merge: from a workspace, it can use the copies in a source checkout that Janissary runs from and that has this branch checked out, because the task falls back to them while `master` has neither file.
