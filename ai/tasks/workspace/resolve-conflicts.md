@@ -10,6 +10,8 @@ Read `ai/shared/agents.md` in full and follow the “No AI attribution” sectio
 
 Read `ai/shared/agents.md` in full and follow the “Stay within the project directory” section at this point.
 
+Read `ai/shared/git.md` in full and follow the “Single-quote every value from the pull request” section for the whole run.
+
 ## What you may and may not do
 
 ### Allowed — do it automatically, never ask
@@ -33,7 +35,7 @@ Read any file in the repo. Check out the pull request's head branch and rebase i
 
 1. **If a value is passed in the task invocation** (e.g. `execute ai/tasks/workspace/resolve-conflicts.md 232`), that value is the target. A pull request number, `#232`, a full pull request URL, and a head branch name are all accepted directly by `gh pr view`.
 2. Read `ai/shared/git.md` in full and follow the “Recognize the pull request from context” section at this point.
-3. Run `gh pr view <target> --json state,number,headRefName,url` and record the number, head branch, and URL for the rest of the task. If the lookup fails or the state is not `OPEN`, stop as required above.
+3. Run `gh pr view '<target>' --json state,number,headRefName,url` and record the number, head branch, and URL for the rest of the task. If the lookup fails or the state is not `OPEN`, stop as required above.
 
 State the pull request you are working and how you identified it, in one sentence.
 
@@ -68,7 +70,7 @@ $janissary/scripts/run.mjs pr-resolve-remote
 This prints a single space-separated line: `OWNER_REPO BRANCH GH_URL`. Read those values from the output — each Bash command runs in its own fresh shell with no state persisted from the previous one, so substitute the actual literal values into every later command rather than referencing shell variables. Then poll GitHub, which computes conflict status asynchronously:
 
 ```bash
-$janissary/scripts/run.mjs pr-check-mergeable <branch> <owner/repo>
+$janissary/scripts/run.mjs pr-check-mergeable '<branch>' <owner/repo>
 ```
 
 - `MERGEABLE` → no conflicts with `master`. Skip to **Step 5** — the plan check and the build gate still run.
@@ -82,7 +84,7 @@ $janissary/scripts/run.mjs pr-check-mergeable <branch> <owner/repo>
 `pr-rebase` fetches `master`, rebases the branch onto it, re-runs the check gate, and force-pushes with `--force-with-lease` when the result is clean:
 
 ```bash
-$janissary/scripts/run.mjs pr-rebase origin <branch> --quiet
+$janissary/scripts/run.mjs pr-rebase origin '<branch>' --quiet
 ```
 
 - **Exit 0** → rebased cleanly, gate green, branch pushed. Re-check the conflict status (Step 3); when it reports `MERGEABLE`, go to Step 5.
@@ -146,14 +148,14 @@ If it reports **"No changes to open a PR for"**, Steps 5 and 6 produced nothing 
 Otherwise write **one** commit. The subject follows [Conventional Commits 1.0.0](../../guidelines/conventional-commits.md): `<type>[optional scope]: <description>`. `pr-commit` stages everything and commits with a **single author and no `Co-Authored-By:` trailer**:
 
 ```bash
-$janissary/scripts/run.mjs pr-commit "fix(rebase): restore the queue-drain guard lost resolving conflicts" \
-  "The rebase onto master dropped the drain guard the plan calls for. Reapplied it against master's new scheduler shape and re-pointed its test at the renamed helper."
+$janissary/scripts/run.mjs pr-commit 'fix(rebase): restore the queue-drain guard lost resolving conflicts' \
+  'The rebase onto master dropped the drain guard the plan calls for. Reapplied it against the new scheduler shape on master and re-pointed its test at the renamed helper.'
 ```
 
 Then push through the upstream `gh pr checkout` configured:
 
 ```bash
-$janissary/scripts/run.mjs pr-push-branch origin <branch>
+$janissary/scripts/run.mjs pr-push-branch origin '<branch>'
 ```
 
 If the push is rejected because the remote branch advanced, run `git pull --rebase`, resolve any conflicts preserving both sides, re-run `$janissary/scripts/run.mjs pr-check-gate --quiet`, and retry the push. Repeat at most **3 times**. Never resolve a rejection with a bare force-push. If the third attempt fails, leave the local commit intact and report the failure.
@@ -166,7 +168,7 @@ If the push is rejected because the remote branch advanced, run `git pull --reba
 gh pr view <number> --json state,headRefName,headRefOid,url
 ```
 
-Confirm the state is `OPEN` and `headRefOid` matches `git rev-parse HEAD`. Re-run `$janissary/scripts/run.mjs pr-check-mergeable <branch> <owner/repo>` and confirm `MERGEABLE`. **Do not merge it** — merging is the human's decision.
+Confirm the state is `OPEN` and `headRefOid` matches `git rev-parse HEAD`. Re-run `$janissary/scripts/run.mjs pr-check-mergeable '<branch>' <owner/repo>` and confirm `MERGEABLE`. **Do not merge it** — merging is the human's decision.
 
 ---
 
