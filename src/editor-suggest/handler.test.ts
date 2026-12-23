@@ -108,7 +108,7 @@ describe('editorSuggest', () => {
     editorSuggest(managers, baseParams, vi.fn());
     await settle();
 
-    expect(isKnownModel).toHaveBeenCalled();
+    expect(isKnownModel).toHaveBeenCalledWith(expect.any(String), expect.any(String));
     expect(promptResult).toHaveBeenCalledTimes(1);
     expect(mocks.notify).not.toHaveBeenCalled();
   });

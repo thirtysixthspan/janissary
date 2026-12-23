@@ -241,7 +241,7 @@ describe('dispatchTaskPickerKey', () => {
     const toggleDir = vi.fn();
     const e = keyEvent('Enter');
     dispatchTaskPickerKey(e, visible, 1, vi.fn(), toggleDir, pickTask, vi.fn());
-    expect(e.preventDefault).toHaveBeenCalled();
+    expect(e.preventDefault).toHaveBeenCalledOnce();
     expect(pickTask).toHaveBeenCalledWith({ path: 'top.md', source: 'project' });
     expect(toggleDir).not.toHaveBeenCalled();
   });

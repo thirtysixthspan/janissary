@@ -38,7 +38,7 @@ describe('browser-log', () => {
     mockFs.mkdirSync.mockImplementation(() => {});
     initBrowserLogDirectory('/test/project');
     ensureBrowserLogDirectory();
-    expect(mockFs.mkdirSync).toHaveBeenCalled();
+    expect(mockFs.mkdirSync).toHaveBeenCalledOnce();
     const call = mockFs.mkdirSync.mock.calls[0];
     expect(call[0]).toContain('.janissary');
     expect(call[0]).toContain('browser-logs');
@@ -84,7 +84,7 @@ describe('browser-log', () => {
     mockFs.rmSync.mockImplementation(() => {});
     initBrowserLogDirectory('/test/project');
     clearBrowserLogDirectory();
-    expect(mockFs.rmSync).toHaveBeenCalled();
+    expect(mockFs.rmSync).toHaveBeenCalledOnce();
     const call = mockFs.rmSync.mock.calls[0];
     expect(call[0]).toContain('browser-logs');
     expect(call[1]).toHaveProperty('recursive', true);

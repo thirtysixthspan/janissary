@@ -859,7 +859,7 @@ describe('RemoteManager detach', () => {
 
     expect(h.remote.detach('creator')).toBe(true);
     expect(h.write).not.toHaveBeenCalled();
-    expect(h.kill).toHaveBeenCalled();
+    expect(h.kill).toHaveBeenCalledOnce();
   });
 
   it('releases every label riding the channel', () => {

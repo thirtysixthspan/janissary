@@ -658,7 +658,7 @@ describe('RemoteFileNavigators', () => {
       type: 'filesystem-request', session: 'files2', request: 'q1',
       operation: 'git-commit', args: { message: 'commit: 2 files', paths: [], root: 'src' },
     });
-    await vi.waitFor(() => expect(commit).toHaveBeenCalled());
+    await vi.waitFor(() => expect(commit).toHaveBeenCalledOnce());
 
     expect(commit).toHaveBeenCalledWith(path.join(root, 'src'), 'commit: 2 files', []);
     holder.dispose();
@@ -674,7 +674,7 @@ describe('RemoteFileNavigators', () => {
       type: 'filesystem-request', session: 'files2', request: 'q1',
       operation: 'change-set', args: { fullFiles: ['src/a.txt'], source: 'commit' },
     });
-    await vi.waitFor(() => expect(changeSet).toHaveBeenCalled());
+    await vi.waitFor(() => expect(changeSet).toHaveBeenCalledOnce());
 
     // The one workspace the peer provisioned, so the port is asked for the session's own root and
     // nothing else — there is no path to contain.
@@ -692,7 +692,7 @@ describe('RemoteFileNavigators', () => {
     const holder = new RemoteFileNavigators((frame) => { frames.push(frame); }, root, fake);
     holder.open('files2');
     holder.request({ type: 'filesystem-request', session: 'files2', request: 'watch', operation: 'watch', args: { path: '' } });
-    await vi.waitFor(() => expect(fake.watch).toHaveBeenCalled());
+    await vi.waitFor(() => expect(fake.watch).toHaveBeenCalledWith(root, '', expect.any(Function)));
     holder.dispose();
     expect(stop).toHaveBeenCalledOnce();
   });

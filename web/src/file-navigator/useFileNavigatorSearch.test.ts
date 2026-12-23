@@ -52,7 +52,7 @@ describe('useFileNavigatorSearch', () => {
     act(() => { result.current.closeSearch(); });
 
     expect(result.current.searchOpen).toBe(false);
-    expect(focusTree).toHaveBeenCalled();
+    expect(focusTree).toHaveBeenCalledOnce();
   });
 
   it('revealing a path asks the server for it and closes the pop-up', () => {

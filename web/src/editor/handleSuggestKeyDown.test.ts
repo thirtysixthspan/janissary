@@ -67,7 +67,7 @@ describe('handleSuggestKeyDown pending hunks', () => {
     const handled = handleSuggestKeyDown(e, api, suggest);
 
     expect(handled).toBe(true);
-    expect(e.preventDefault).toHaveBeenCalled();
+    expect(e.preventDefault).toHaveBeenCalledOnce();
     expect(suggest.acceptHunk).not.toHaveBeenCalled();
     expect(suggest.declineHunk).not.toHaveBeenCalled();
   });
@@ -83,7 +83,7 @@ describe('handleSuggestKeyDown opening the query line', () => {
     const handled = handleSuggestKeyDown(e, api, suggest);
 
     expect(handled).toBe(true);
-    expect(e.preventDefault).toHaveBeenCalled();
+    expect(e.preventDefault).toHaveBeenCalledOnce();
     expect(suggest.openQueryLine).toHaveBeenCalledWith(0);
   });
 
@@ -229,8 +229,8 @@ describe('handleSuggestKeyDown while the query line is active', () => {
     const handled = handleSuggestKeyDown(e, api, suggest);
 
     expect(handled).toBe(true);
-    expect(e.preventDefault).toHaveBeenCalled();
-    expect(suggest.closeQueryLine).toHaveBeenCalled();
+    expect(e.preventDefault).toHaveBeenCalledOnce();
+    expect(suggest.closeQueryLine).toHaveBeenCalledOnce();
     expect(suggest.setQueryLineState).not.toHaveBeenCalled();
   });
 
@@ -243,7 +243,7 @@ describe('handleSuggestKeyDown while the query line is active', () => {
     const handled = handleSuggestKeyDown(e, api, suggest);
 
     expect(handled).toBe(true);
-    expect(e.preventDefault).toHaveBeenCalled();
+    expect(e.preventDefault).toHaveBeenCalledOnce();
     expect(suggest.fireOnLine).toHaveBeenCalledWith(bufferState);
     expect(api.insert).not.toHaveBeenCalled();
   });
@@ -350,7 +350,7 @@ describe('handleSuggestKeyDown while the query line is open but the buffer holds
     const handled = handleSuggestKeyDown(e, api, suggest);
 
     expect(handled).toBe(true);
-    expect(e.preventDefault).toHaveBeenCalled();
+    expect(e.preventDefault).toHaveBeenCalledOnce();
     expect(suggest.enterQueryFromBuffer).toHaveBeenCalledWith(1, 2);
   });
 

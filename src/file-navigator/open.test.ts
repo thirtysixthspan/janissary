@@ -141,7 +141,7 @@ describe('openOrRetarget', () => {
     openOrRetarget(port, 'shell');
     expect(opened).toEqual([]);
     expect(anyState(port)).toBe(false);
-    expect(setActiveTab).toHaveBeenCalled();
+    expect(setActiveTab).toHaveBeenCalledWith(0);
   });
 
   it('retargets the most recent navigator rather than opening a second one', () => {
@@ -157,7 +157,7 @@ describe('openOrRetarget', () => {
 
     expect(opened).toEqual([]);
     expect(port.stateOf('files-1')?.root).toBe(target);
-    expect(port.unwatchDir).toHaveBeenCalled();
+    expect(port.unwatchDir).toHaveBeenCalledWith(port.stateOf('files-1'), '');
     expect(setCwd).toHaveBeenCalledWith('files-1', target);
   });
 

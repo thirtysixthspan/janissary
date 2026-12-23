@@ -27,8 +27,8 @@ describe('useSelectionLayer gestures', () => {
       container.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 45, clientY: 90 }));
     });
     expect(screen.getByTestId('probe').textContent).toBe('aa bb\ncc dd');
-    expect(prevented).toHaveBeenCalled();
-    expect(stopped).toHaveBeenCalled();
+    expect(prevented).toHaveBeenCalledOnce();
+    expect(stopped).toHaveBeenCalledOnce();
   });
 
   it('clears a held selection on a plain click and consumes that event too', () => {
@@ -42,7 +42,7 @@ describe('useSelectionLayer gestures', () => {
     clear.preventDefault = prevented;
     act(() => { container.dispatchEvent(clear); });
     expect(screen.getByTestId('probe').textContent).toBe('');
-    expect(prevented).toHaveBeenCalled();
+    expect(prevented).toHaveBeenCalledOnce();
   });
 
   it('ends the drag on a pointerup outside the container', () => {
@@ -63,7 +63,7 @@ describe('useSelectionLayer gestures', () => {
     act(() => {
       container.dispatchEvent(down);
     });
-    expect(term.focus).toHaveBeenCalled();
+    expect(term.focus).toHaveBeenCalledOnce();
   });
 
   it('takes the mousedown xterm is bound to once the gesture owns it', () => {
@@ -80,8 +80,8 @@ describe('useSelectionLayer gestures', () => {
     const stopped = vi.fn();
     e.preventDefault = prevented; e.stopPropagation = stopped;
     act(() => { container.dispatchEvent(e); });
-    expect(prevented).toHaveBeenCalled();
-    expect(stopped).toHaveBeenCalled();
+    expect(prevented).toHaveBeenCalledOnce();
+    expect(stopped).toHaveBeenCalledOnce();
   });
 
   it('lets a plain unguarded mousedown through to the terminal', () => {
@@ -192,7 +192,7 @@ describe('useSelectionLayer gestures', () => {
     clear.preventDefault = prevented;
     act(() => { container.dispatchEvent(clear); });
     expect(api?.view).toBeNull();
-    expect(prevented).toHaveBeenCalled();
+    expect(prevented).toHaveBeenCalledOnce();
   });
 
 });

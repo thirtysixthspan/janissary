@@ -1057,7 +1057,7 @@ describe('Controller harness view', () => {
     const { c } = makeController();
     c.dispatch('harness claude --no-workspace --no-auto-approve');
     c.closeTab('claude');
-    expect(capturedKill).toHaveBeenCalled();
+    expect(capturedKill).toHaveBeenCalledOnce();
     expect(c.view().map((t) => t.label)).not.toContain('claude');
   });
 
@@ -1168,7 +1168,7 @@ describe('Controller ssh tab', () => {
     const { c } = makeController();
     c.dispatch('ssh devbox');
     c.closeTab('devbox');
-    expect(capturedKill).toHaveBeenCalled();
+    expect(capturedKill).toHaveBeenCalledOnce();
     expect(c.view().map((t) => t.label)).not.toContain('devbox');
   });
 
@@ -1177,7 +1177,7 @@ describe('Controller ssh tab', () => {
     c.dispatch('ssh devbox');
     c.setActiveTab(0); // dispatch from janus, not the ssh tab (which has no command bar)
     c.dispatch('connections close ssh:devbox');
-    await vi.waitFor(() => expect(capturedKill).toHaveBeenCalled());
+    await vi.waitFor(() => expect(capturedKill).toHaveBeenCalledOnce());
   });
 
   it('registers a screen reader for the ssh PTY so the tab is monitorable', async () => {

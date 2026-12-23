@@ -157,7 +157,7 @@ describe('pruneCachedRows', () => {
     pruneCachedRows(state, () => {});
 
     expect([...state.expanded]).toEqual([]);
-    expect(stop).toHaveBeenCalled();
+    expect(stop).toHaveBeenCalledOnce();
     expect(state.watchers.has('sub')).toBe(false);
   });
 
@@ -318,7 +318,7 @@ describe('buildCachedRows settling an asynchronous stat batch', () => {
 
     expect(state.stats.get('a.txt')).toEqual({ size: 1, modified: 2, mode: 33_188 });
     expect(state.statLoads.size).toBe(0);
-    expect(onReady).toHaveBeenCalled();
+    expect(onReady).toHaveBeenCalledOnce();
   });
 
   it('does not redraw after failure and retries on the next independent refresh', async () => {
@@ -379,7 +379,7 @@ describe('a read that fails at the current generation', () => {
 
     expect(state.listings.get('')).toEqual([]);
     expect(state.listingLoads.size).toBe(0);
-    expect(onReady).toHaveBeenCalled();
+    expect(onReady).toHaveBeenCalledOnce();
   });
 });
 

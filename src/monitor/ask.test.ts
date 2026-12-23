@@ -73,7 +73,7 @@ describe('askMonitor', () => {
 
     askMonitor(reg as unknown as MonitorSub, 'owner-tab', 'test-persona', 'test question', managers);
     settle({ answered: true, reply: 'Nothing suspicious so far.', session: 's1' });
-    await vi.waitFor(() => { expect(finishRunning).toHaveBeenCalled(); });
+    await vi.waitFor(() => { expect(finishRunning).toHaveBeenCalledOnce(); });
 
     expect(finishRunning).toHaveBeenCalledExactlyOnceWith(
       'owner-tab',
@@ -90,7 +90,7 @@ describe('askMonitor', () => {
 
     askMonitor(reg as unknown as MonitorSub, 'owner-tab', 'test-persona', 'test question', managers);
     settle({ answered: false, error: 'ACP: a prompt is already running.' });
-    await vi.waitFor(() => { expect(finishRunning).toHaveBeenCalled(); });
+    await vi.waitFor(() => { expect(finishRunning).toHaveBeenCalledOnce(); });
 
     expect(finishRunning).toHaveBeenCalledExactlyOnceWith(
       'owner-tab',
@@ -107,7 +107,7 @@ describe('askMonitor', () => {
 
     askMonitor(reg as unknown as MonitorSub, 'owner-tab', 'test-persona', 'test question', managers);
     settle({ answered: false, error: '429 too many requests' });
-    await vi.waitFor(() => { expect(mocks.notify).toHaveBeenCalled(); });
+    await vi.waitFor(() => { expect(mocks.notify).toHaveBeenCalledOnce(); });
 
     expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(managers, 'rate-limited', 'owner-tab');
   });
@@ -129,7 +129,7 @@ describe('askMonitor', () => {
 
     askMonitor(reg as unknown as MonitorSub, 'owner-tab', 'test-persona', 'test question', managers);
     fail(new Error('spawn failed'));
-    await vi.waitFor(() => { expect(finishRunning).toHaveBeenCalled(); });
+    await vi.waitFor(() => { expect(finishRunning).toHaveBeenCalledOnce(); });
 
     expect(finishRunning).toHaveBeenCalledExactlyOnceWith(
       'owner-tab',

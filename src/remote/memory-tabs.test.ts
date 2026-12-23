@@ -119,7 +119,7 @@ describe('RemoteMemoryTabs', () => {
     const f = fixture();
     new RemoteMemoryTabs(f.managers).tabReleased('sql-1', f.entry);
     expect(f.release).toHaveBeenCalledWith('sql-1');
-    expect(f.clearRemoteTarget).toHaveBeenCalled();
+    expect(f.clearRemoteTarget).toHaveBeenCalledWith(f.tabs[1]);
     expect(f.releaseRemoteFilesystem).toHaveBeenCalledWith('sql-1');
     expect(f.releaseRemoteFilesystem).toHaveBeenCalledBefore(f.release);
     expect(f.tabs[1]?.memorySqlSource).toBeUndefined();

@@ -248,7 +248,7 @@ describe('useAsciicastTerminal', () => {
       term.write.mockClear();
       terminal.renderUpTo(events, 0.5);
 
-      expect(term.reset).toHaveBeenCalled();
+      expect(term.reset).toHaveBeenCalledOnce();
       expect(term.write.mock.calls).toEqual([['one']]);
     });
 
@@ -263,7 +263,7 @@ describe('useAsciicastTerminal', () => {
       term.resize.mockImplementationOnce(() => { throw new Error('not laid out yet'); });
       mounted().renderUpTo(events, 2);
 
-      expect(term.write).toHaveBeenCalled();
+      expect(term.write).toHaveBeenCalledWith('two');
     });
 
     it('does nothing when no terminal has been built', () => {

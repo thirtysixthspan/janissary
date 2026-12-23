@@ -774,7 +774,10 @@ describe('remote provider session id — transport', () => {
     expect(onConnect).not.toHaveBeenCalled();
   });
 
-  it.each(['fail-init', 'fail-new'])('reports no id when %s fails on the far side', async (mode) => {
+  it.each([
+    ['fail-init', 'initialization failed'],
+    ['fail-new', 'session creation failed'],
+  ])('reports no id when %s fails on the far side', async (mode, message) => {
     const loop = providerLoopback({ mode });
     const started = vi.fn();
     const events = remoteRunHandlers();
@@ -782,7 +785,7 @@ describe('remote provider session id — transport', () => {
 
     near.run('hi', REMOTE_SNAPSHOT, vi.fn(), events);
 
-    await vi.waitFor(() => expect(events.error).toHaveBeenCalled());
+    await vi.waitFor(() => expect(events.error).toHaveBeenCalledWith(message));
     expect(started).not.toHaveBeenCalled();
   });
 
@@ -813,7 +816,7 @@ describe('remote provider session id — transport', () => {
     const near = openNear(loop.channel, 'racp1', { onSessionStarted: ids.capture });
 
     near.run('hi', REMOTE_SNAPSHOT, vi.fn(), events);
-    await vi.waitFor(() => expect(events.error).toHaveBeenCalled());
+    await vi.waitFor(() => expect(events.error).toHaveBeenCalledWith('session creation failed'));
 
     expect(ids.values()).toEqual({ started: null, latest: null });
   });
@@ -831,7 +834,7 @@ describe('remote provider session id — transport', () => {
     const second = openNear(loop.channel, 'racp2', { onSessionStarted: ids.capture });
     const events = remoteRunHandlers();
     second.run('hi', REMOTE_SNAPSHOT, vi.fn(), events);
-    await vi.waitFor(() => expect(events.error).toHaveBeenCalled());
+    await vi.waitFor(() => expect(events.error).toHaveBeenCalledWith('session creation failed'));
 
     expect(ids.values()).toEqual({ started: 'provider-one', latest: 'provider-one' });
   });
@@ -852,7 +855,7 @@ describe('remote provider session id — transport', () => {
     expect(ids.values().started).toBe('provider-one');
 
     writeFileSync(loop.control, 'reject');
-    await vi.waitFor(() => expect(events.error).toHaveBeenCalled());
+    await vi.waitFor(() => expect(events.error).toHaveBeenCalledWith('effort rejected'));
     expect(ids.values()).toEqual({ started: 'provider-one', latest: 'provider-two' });
   });
 

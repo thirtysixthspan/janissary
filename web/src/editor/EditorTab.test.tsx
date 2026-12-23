@@ -503,7 +503,7 @@ describe('EditorTab', () => {
     type('x');
     await waitFor(() => expect(ref.current?.isDirty()).toBe(true));
     await act(async () => { await ref.current?.save(); });
-    expect(saveFile).toHaveBeenCalled();
+    expect(saveFile).toHaveBeenCalledWith('/open/1', 'xline one\nline two', expect.any(String));
     await waitFor(() => expect(ref.current?.isDirty()).toBe(false));
   });
 
@@ -877,7 +877,7 @@ describe('EditorTab', () => {
     await waitFor(() => expect(container.querySelector('.editor-commit-button')).not.toBeNull());
     fireEvent.click(container.querySelector('.editor-commit-button')!);
     await waitFor(() => expect(commitEditorFile).toHaveBeenCalledWith('/open/1', 'sync: notes.txt'));
-    expect(saveFile).toHaveBeenCalled();
+    expect(saveFile).toHaveBeenCalledWith('/open/1', 'xline one\nline two', expect.any(String));
   });
 
   it('does not render a sync status icon for an ordinary, non-synced editor tab', async () => {
@@ -2156,7 +2156,7 @@ describe('EditorTab', () => {
 
       fireEvent.keyDown(textarea(), { key: 'j', metaKey: true });
       await waitFor(() => expect(host.run).toHaveBeenCalledTimes(1));
-      expect(host.bindings).toHaveBeenCalled();
+      expect(host.bindings).toHaveBeenCalledOnce();
     });
 
     it('comments the caret\'s line with Cmd+/', async () => {
@@ -2211,7 +2211,7 @@ describe('EditorTab', () => {
       type('x');
       await waitFor(() => expect(hasEnabledSaveButton(container)).toBe(true));
       fireEvent.keyDown(textarea(), { key: 's', metaKey: true });
-      await waitFor(() => expect(saveFile).toHaveBeenCalled());
+      await waitFor(() => expect(saveFile).toHaveBeenCalledWith('/open/1', 'xline one\nline two', expect.any(String)));
 
       fireEvent.keyDown(textarea(), { key: 'z', metaKey: true });
       await waitFor(() => expect(rowText(container)[0]).toBe('line one'));
@@ -2437,7 +2437,7 @@ describe('EditorTab', () => {
       await waitFor(() => expect(selectedSpans(container)).toEqual(['foo', 'foo']));
 
       fireEvent.keyDown(textarea(), { key: 's', metaKey: true });
-      await waitFor(() => expect(saveFile).toHaveBeenCalled());
+      await waitFor(() => expect(saveFile).toHaveBeenCalledWith('/open/1', 'foo bar\nfoo baz', expect.any(String)));
       expect(selectedSpans(container)).toEqual([]);
     });
   });

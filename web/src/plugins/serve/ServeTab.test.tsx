@@ -90,7 +90,7 @@ describe('ServeTabMeta', () => {
     vi.mocked(tryCopyText).mockResolvedValue(false);
     render(<ServeTabMeta payload={KNOWN} capabilities={capabilities()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Copy URL' }));
-    await waitFor(() => { expect(tryCopyText).toHaveBeenCalled(); });
+    await waitFor(() => { expect(tryCopyText).toHaveBeenCalledWith('http://localhost:8080'); });
     expect(screen.queryByRole('button', { name: 'Copied URL' })).toBeNull();
   });
 

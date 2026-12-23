@@ -128,7 +128,7 @@ describe('AudioTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back 10 seconds' }));
     expect(player.currentTime).toBe(100);
     fireEvent.click(screen.getByRole('button', { name: 'Play or pause' }));
-    expect(play).toHaveBeenCalled();
+    expect(play).toHaveBeenCalledWith();
     fireEvent.click(screen.getByRole('button', { name: 'Next track' }));
     expect(intent).toHaveBeenCalledWith('select-track', { path: '/music/b.mp3' });
   });

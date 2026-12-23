@@ -81,7 +81,7 @@ describe('RemoteChannel — handshake', () => {
     const h = harness();
     h.channel.receive(`${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: REMOTE_PROTOCOL_VERSION + 1, root: '/x' })}\n`);
     expect(h.errors[0]).toContain(String(REMOTE_PROTOCOL_VERSION));
-    expect(h.kill).toHaveBeenCalled();
+    expect(h.kill).toHaveBeenCalledOnce();
     expect(h.channel.attached).toBe(false);
   });
 });
@@ -290,7 +290,7 @@ describe('RemoteChannel — attached', () => {
     const h = attachedChannel();
     h.channel.receive(`${JSON.stringify({ type: 'exec', id: 'r1' })}\n`);
     expect(h.errors[0]).toContain('Unknown remote frame type "exec"');
-    expect(h.kill).toHaveBeenCalled();
+    expect(h.kill).toHaveBeenCalledOnce();
   });
 
   it('fails the channel on a frame that only the local side may send', () => {
@@ -858,7 +858,7 @@ describe('RemoteChannel — closing', () => {
   it('kills the transport when asked to close', () => {
     const h = harness();
     h.channel.close();
-    expect(h.kill).toHaveBeenCalled();
+    expect(h.kill).toHaveBeenCalledOnce();
   });
 });
 

@@ -65,7 +65,7 @@ describe('usePdfDocument', () => {
     const { view } = setup({ ok: true, document });
     view.unmount();
 
-    await waitFor(() => { expect(document.destroy).toHaveBeenCalled(); });
+    await waitFor(() => { expect(document.destroy).toHaveBeenCalledOnce(); });
   });
 
   it('aborts a pending load and ignores its late failure', async () => {

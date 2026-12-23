@@ -23,7 +23,7 @@ describe('applyKeyAction', () => {
     const onSave = vi.fn();
     const surface = makeSurface(st('abc'), onSave);
     applyKeyAction(surface, { kind: 'save' }, 20);
-    expect(onSave).toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledOnce();
     expect(surface.get().lines).toEqual(['abc']);
   });
 
@@ -266,7 +266,7 @@ describe('applyKeyAction — several selections', () => {
     const onSave = vi.fn();
     const surface = makeSurface(threeFoos(), onSave);
     applyKeyAction(surface, { kind: 'save' }, 20);
-    expect(onSave).toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledOnce();
     expect(surface.get().extraSelections).toBeUndefined();
     expect(surface.get().lines).toEqual(['foo foo foo']);
   });

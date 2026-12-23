@@ -80,8 +80,8 @@ describe('QuickOpen', () => {
   it('Escape closes and restores focus to the bar that opened it', () => {
     const { onClose, restoreFocus } = renderQuickOpen({ query: 'app', results });
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
-    expect(onClose).toHaveBeenCalled();
-    expect(restoreFocus).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(restoreFocus).toHaveBeenCalledOnce();
   });
 
   it('typed characters flow through onChangeQuery', () => {

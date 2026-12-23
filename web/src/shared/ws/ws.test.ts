@@ -329,7 +329,7 @@ describe('JanusClient', () => {
     const closeSpy = vi.spyOn(globalThis, 'close').mockImplementation(() => {});
     new JanusClient();
     messageHandler!({ data: JSON.stringify({ t: 'bye' }) });
-    expect(closeSpy).toHaveBeenCalled();
+    expect(closeSpy).toHaveBeenCalledOnce();
     closeSpy.mockRestore();
   });
 
@@ -438,7 +438,7 @@ describe('JanusClient', () => {
   it('dispose closes the socket', () => {
     const client = new JanusClient();
     client.dispose();
-    expect(inst.close).toHaveBeenCalled();
+    expect(inst.close).toHaveBeenCalledOnce();
   });
 
   it('dispose stops state listeners being called for a later state event', () => {

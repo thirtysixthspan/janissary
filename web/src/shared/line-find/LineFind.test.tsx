@@ -180,7 +180,7 @@ describe('LineFind', () => {
   it('closes on Escape', () => {
     const { onClose } = renderFind();
     fireEvent.keyDown(input(), { key: 'Escape' });
-    expect(onClose).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('selects the first result on Enter without closing the overlay', () => {

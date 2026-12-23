@@ -26,7 +26,7 @@ describe('harness-capture-file', () => {
     mockFs.mkdirSync.mockImplementation(() => {});
     initHarnessCaptureDirectory('/test/project');
     ensureCaptureDirectory();
-    expect(mockFs.mkdirSync).toHaveBeenCalled();
+    expect(mockFs.mkdirSync).toHaveBeenCalledOnce();
     const call = mockFs.mkdirSync.mock.calls[0];
     expect(call[0]).toContain('.janissary');
     expect(call[0]).toContain('captures');

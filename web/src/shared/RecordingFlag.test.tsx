@@ -25,7 +25,7 @@ describe('RecordingFlag', () => {
     expect(button).toHaveClass('tab-flag', 'tab-flag--active', 'tab-recording');
     button?.click();
 
-    expect(onOpen).toHaveBeenCalled();
+    expect(onOpen).toHaveBeenCalledOnce();
   });
 
   it('is a plain inert span when there is no recording, and not a focusable dead button', () => {

@@ -270,7 +270,7 @@ describe('WorkspaceManager', () => {
       const manager = new WorkspaceManager();
       manager.create('agent-1');
       manager.cancel('agent-1');
-      expect(cancel).toHaveBeenCalled();
+      expect(cancel).toHaveBeenCalledOnce();
     });
 
     it('is a no-op when nothing is pending for that name', () => {
@@ -534,8 +534,8 @@ describe('WorkspaceManager', () => {
       manager.create('a');
       manager.create('b');
       manager.removeAll();
-      expect(cancelA).toHaveBeenCalled();
-      expect(cancelB).toHaveBeenCalled();
+      expect(cancelA).toHaveBeenCalledOnce();
+      expect(cancelB).toHaveBeenCalledOnce();
     });
 
     it('removes a multiply retained workspace once', () => {

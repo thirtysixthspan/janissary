@@ -841,7 +841,7 @@ describe('CommandManager bare-schedule launch dialog', () => {
     const { managers } = makeManagers();
     managers.command.dispatch('schedule fetch every 5m echo hi');
     expect(managers.schedule.openScheduleLaunch).not.toHaveBeenCalled();
-    expect(managers.schedule.set).toHaveBeenCalled();
+    expect(managers.schedule.set).toHaveBeenCalledWith('janus', [expect.objectContaining({ id: 'fetch', spec: 'every 5m', command: 'echo hi' })]);
   });
 });
 

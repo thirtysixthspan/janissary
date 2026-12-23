@@ -954,7 +954,7 @@ describe('App client state collectors', () => {
     const { App } = await import('./App');
     const { unmount } = render(<App client={client} />);
     unmount();
-    expect(unregisterStateCollectorMock).toHaveBeenCalled();
+    expect(unregisterStateCollectorMock).toHaveBeenCalledOnce();
   }, 15_000);
 });
 
@@ -1178,7 +1178,7 @@ describe('App nested harness strip', () => {
 
     terminalFocusMock.mockClear();
     emit(tabs, 2);
-    expect(terminalFocusMock).toHaveBeenCalled();
+    expect(terminalFocusMock).toHaveBeenCalledOnce();
     expect(container.querySelector<HTMLElement>('[data-tab-label="claude-0123456789ab"]')!.style.display).toBe('flex');
     expect(container.querySelector<HTMLElement>('[data-tab-label="child-b"]')!.style.display).toBe('none');
   }, 15_000);
@@ -1194,7 +1194,7 @@ describe('App nested harness strip', () => {
 
     terminalFocusMock.mockClear();
     emit(tabs, 1);
-    expect(terminalFocusMock).toHaveBeenCalled();
+    expect(terminalFocusMock).toHaveBeenCalledOnce();
     expect(container.querySelector<HTMLElement>('[data-tab-label="child-b"]')!.style.display).toBe('flex');
   }, 15_000);
 
@@ -1229,7 +1229,7 @@ describe('App nested harness strip', () => {
 
     terminalFocusMock.mockClear();
     emit([rootA()], 0);
-    expect(terminalFocusMock).toHaveBeenCalled();
+    expect(terminalFocusMock).toHaveBeenCalledOnce();
   }, 15_000);
 
   it('does not steal focus after an unfocused child close is removed', async () => {
@@ -1318,7 +1318,7 @@ describe('App nested harness strip', () => {
 
     terminalFocusMock.mockClear();
     emit([current, secondary], 0, 1);
-    expect(terminalFocusMock).toHaveBeenCalled();
+    expect(terminalFocusMock).toHaveBeenCalledOnce();
     expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'Cancel' }));
   }, 15_000);
 

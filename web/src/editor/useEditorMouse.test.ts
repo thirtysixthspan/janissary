@@ -58,7 +58,7 @@ describe('useEditorMouse', () => {
 
     const event = { preventDefault: vi.fn(), target: document.createElement('div'), clientX: 0, clientY: 0, detail: 1, shiftKey: false } as unknown as React.MouseEvent;
     act(() => { result.current.onMouseDown(event); });
-    expect(event.preventDefault).toHaveBeenCalled();
+    expect(event.preventDefault).toHaveBeenCalledOnce();
   });
 
   it('places caret on single click in content', () => {
@@ -73,9 +73,9 @@ describe('useEditorMouse', () => {
     const event = { preventDefault: vi.fn(), target: content, clientX: 10, clientY: 10, detail: 1, shiftKey: false } as unknown as React.MouseEvent;
     act(() => { result.current.onMouseDown(event); });
 
-    expect(focus).toHaveBeenCalled();
-    expect(api.sealUndo).toHaveBeenCalled();
-    expect(api.setState).toHaveBeenCalled();
+    expect(focus).toHaveBeenCalledOnce();
+    expect(api.sealUndo).toHaveBeenCalledOnce();
+    expect(api.setState).toHaveBeenCalledWith(expect.objectContaining({ cursor: { line: 0, col: 0 } }));
     body.remove();
   });
 
@@ -88,8 +88,8 @@ describe('useEditorMouse', () => {
     const content = body.querySelector('.editor-content') as HTMLElement;
     const event = { button: 2, preventDefault: vi.fn(), target: content, clientX: 10, clientY: 10, detail: 1, shiftKey: false } as unknown as React.MouseEvent;
     act(() => { result.current.onMouseDown(event); });
-    expect(focus).toHaveBeenCalled();
-    expect(event.preventDefault).toHaveBeenCalled();
+    expect(focus).toHaveBeenCalledOnce();
+    expect(event.preventDefault).toHaveBeenCalledOnce();
     expect(api.sealUndo).not.toHaveBeenCalled();
     expect(api.setState).not.toHaveBeenCalled();
     body.remove();
@@ -122,7 +122,7 @@ describe('useEditorMouse', () => {
     const event = { preventDefault: vi.fn(), target: gutter, clientX: 5, clientY: 5, detail: 1, shiftKey: false } as unknown as React.MouseEvent;
     act(() => { result.current.onMouseDown(event); });
 
-    expect(api.setState).toHaveBeenCalled();
+    expect(api.setState).toHaveBeenCalledOnce();
     const newState = (api.setState as ReturnType<typeof vi.fn>).mock.calls[0][0] as EditorState;
     expect(newState.anchor).toEqual({ line: 0, col: 0 });
     body.remove();
@@ -140,7 +140,7 @@ describe('useEditorMouse', () => {
     const event = { preventDefault: vi.fn(), target: content, clientX: 10, clientY: 10, detail: 2, shiftKey: false } as unknown as React.MouseEvent;
     act(() => { result.current.onMouseDown(event); });
 
-    expect(api.setState).toHaveBeenCalled();
+    expect(api.setState).toHaveBeenCalledOnce();
     const newState = (api.setState as ReturnType<typeof vi.fn>).mock.calls[0][0] as EditorState;
     expect(newState.anchor).not.toBeNull();
     body.remove();
@@ -158,7 +158,7 @@ describe('useEditorMouse', () => {
     const event = { preventDefault: vi.fn(), target: content, clientX: 10, clientY: 10, detail: 3, shiftKey: false } as unknown as React.MouseEvent;
     act(() => { result.current.onMouseDown(event); });
 
-    expect(api.setState).toHaveBeenCalled();
+    expect(api.setState).toHaveBeenCalledOnce();
     const newState = (api.setState as ReturnType<typeof vi.fn>).mock.calls[0][0] as EditorState;
     expect(newState.anchor).toEqual({ line: 0, col: 0 });
     expect(newState.cursor).toEqual({ line: 1, col: 0 });
@@ -204,7 +204,7 @@ describe('useEditorMouse', () => {
     const event = { preventDefault: vi.fn(), target: content, clientX: 10, clientY: 30, detail: 1, shiftKey: true } as unknown as React.MouseEvent;
     act(() => { result.current.onMouseDown(event); });
 
-    expect(api.setState).toHaveBeenCalled();
+    expect(api.setState).toHaveBeenCalledOnce();
     const newState = (api.setState as ReturnType<typeof vi.fn>).mock.calls[0][0] as EditorState;
     expect(newState.anchor).toEqual({ line: 0, col: 0 });
     body.remove();
@@ -228,7 +228,7 @@ describe('useEditorMouse', () => {
     const upEvent = new MouseEvent('mouseup');
     act(() => { globalThis.dispatchEvent(upEvent); });
 
-    expect(api.setState).toHaveBeenCalled();
+    expect(api.setState).toHaveBeenCalledWith(expect.objectContaining({ anchor: { line: 0, col: 0 } }));
     body.remove();
   });
 
@@ -283,7 +283,7 @@ describe('useEditorMouse', () => {
     const upEvent = new MouseEvent('mouseup');
     act(() => { globalThis.dispatchEvent(upEvent); });
 
-    expect(api.setState).toHaveBeenCalled();
+    expect(api.setState).toHaveBeenCalledWith(expect.objectContaining({ anchor: { line: 0, col: 0 }, cursor: { line: 2, col: 0 } }));
     body.remove();
   });
 
@@ -304,7 +304,7 @@ describe('useEditorMouse', () => {
     act(() => { result.current.onMouseDown(event); });
 
     expect(setFocusTarget).toHaveBeenCalledWith('query');
-    expect(setQueryLineState).toHaveBeenCalled();
+    expect(setQueryLineState).toHaveBeenCalledWith(expect.objectContaining({ lines: ['> summ'] }));
     expect(api.setState).not.toHaveBeenCalled();
     body.remove();
   });
@@ -327,7 +327,7 @@ describe('useEditorMouse', () => {
 
     expect(setFocusTarget).toHaveBeenCalledWith('buffer');
     expect(setQueryLineState).not.toHaveBeenCalled();
-    expect(api.setState).toHaveBeenCalled();
+    expect(api.setState).toHaveBeenCalledWith(expect.objectContaining({ lines: ['hello', ''] }));
     body.remove();
   });
 });

@@ -29,16 +29,8 @@
     "no-restricted-syntax": {
       "count": 6
     },
-    "vitest/prefer-called-with": {
-      "count": 4
-    },
     "vitest/valid-expect": {
       "count": 1
-    }
-  },
-  "src/acp/manager-fallback.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 2
     }
   },
   "src/acp/native-commands.test.ts": {
@@ -52,9 +44,6 @@
     },
     "vitest/no-conditional-expect": {
       "count": 1
-    },
-    "vitest/prefer-called-with": {
-      "count": 4
     }
   },
   "src/acp/prompt-control.test.ts": {
@@ -75,20 +64,12 @@
       "count": 1
     }
   },
-  "src/acp/run-prompt.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 9
-    }
-  },
   "src/agent/command-tools.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 5
     },
     "vitest/no-conditional-in-test": {
       "count": 2
-    },
-    "vitest/prefer-called-with": {
-      "count": 1
     }
   },
   "src/agent/execute.test.ts": {
@@ -117,16 +98,6 @@
       "count": 2
     }
   },
-  "src/browser/browser-log.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 2
-    }
-  },
-  "src/browser/e2e-guard.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
   "src/browser/e2e-ready.test.ts": {
     "no-restricted-syntax": {
       "count": 1
@@ -148,11 +119,6 @@
       "count": 1
     }
   },
-  "src/browser/tab.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 2
-    }
-  },
   "src/cdp-pipe.test.ts": {
     "vitest/valid-expect": {
       "count": 1
@@ -166,17 +132,11 @@
   "src/command/manager.test.ts": {
     "no-restricted-syntax": {
       "count": 1
-    },
-    "vitest/prefer-called-with": {
-      "count": 1
     }
   },
   "src/commands/agent.test.ts": {
     "vitest/no-standalone-expect": {
       "count": 2
-    },
-    "vitest/prefer-called-with": {
-      "count": 1
     }
   },
   "src/commands/commands.test.ts": {
@@ -209,9 +169,6 @@
     },
     "vitest/no-conditional-in-test": {
       "count": 1
-    },
-    "vitest/prefer-called-with": {
-      "count": 3
     }
   },
   "src/controller/create-managers.test.ts": {
@@ -230,16 +187,10 @@
   "src/conversations/manager.test.ts": {
     "vitest/no-standalone-expect": {
       "count": 1
-    },
-    "vitest/prefer-called-with": {
-      "count": 1
     }
   },
   "src/conversations/responder.test.ts": {
     "vitest/no-conditional-in-test": {
-      "count": 1
-    },
-    "vitest/prefer-called-with": {
       "count": 1
     }
   },
@@ -253,11 +204,6 @@
       "count": 8
     }
   },
-  "src/editor-suggest/handler.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
   "src/editor/save-synced-stale.test.ts": {
     "no-restricted-syntax": {
       "count": 1
@@ -266,11 +212,6 @@
   "src/editor/save.test.ts": {
     "no-restricted-syntax": {
       "count": 1
-    }
-  },
-  "src/editor/watch-manager.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 4
     }
   },
   "src/file-grep/candidates.test.ts": {
@@ -302,9 +243,6 @@
     },
     "vitest/no-conditional-in-test": {
       "count": 2
-    },
-    "vitest/prefer-called-with": {
-      "count": 3
     }
   },
   "src/file-navigator/filesystem.test.ts": {
@@ -315,27 +253,9 @@
       "count": 2
     }
   },
-  "src/file-navigator/manager.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 14
-    }
-  },
   "src/file-navigator/open.test.ts": {
     "vitest/no-conditional-in-test": {
       "count": 1
-    },
-    "vitest/prefer-called-with": {
-      "count": 2
-    }
-  },
-  "src/file-navigator/remote/file-cache.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "src/file-navigator/remote/port-git.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 3
     }
   },
   "src/file-navigator/remote/port-requests.test.ts": {
@@ -401,11 +321,6 @@
       "count": 8
     }
   },
-  "src/harness/capture/file.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
   "src/harness/delegation/delivery.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 9
@@ -424,24 +339,9 @@
       "count": 1
     }
   },
-  "src/harness/manager.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 4
-    }
-  },
-  "src/harness/observers.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
   "src/harness/recorder.test.ts": {
     "no-restricted-syntax": {
       "count": 5
-    }
-  },
-  "src/harness/recording-file.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
     }
   },
   "src/index.test.ts": {
@@ -455,21 +355,6 @@
   "src/mcp/manager-close.integration.test.ts": {
     "vitest/no-conditional-in-test": {
       "count": 1
-    }
-  },
-  "src/mcp/roles-resource.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "src/message/handler.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "src/monitor/ask.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 4
     }
   },
   "src/monitor/stop.test.ts": {
@@ -509,9 +394,6 @@
   "src/plugins/diff/activate.test.ts": {
     "no-restricted-syntax": {
       "count": 1
-    },
-    "vitest/prefer-called-with": {
-      "count": 1
     }
   },
   "src/plugins/dispatch-deadline.test.ts": {
@@ -542,11 +424,6 @@
       "count": 1
     }
   },
-  "src/plugins/launch-tab-remote.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 2
-    }
-  },
   "src/plugins/launcher/activate.test.ts": {
     "vitest/no-conditional-in-test": {
       "count": 1
@@ -567,11 +444,6 @@
       "count": 1
     }
   },
-  "src/profile/manager.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
   "src/project/init.test.ts": {
     "vitest/no-conditional-in-test": {
       "count": 1
@@ -580,9 +452,6 @@
   "src/remote/acp-session.test.ts": {
     "vitest/no-conditional-in-test": {
       "count": 3
-    },
-    "vitest/prefer-called-with": {
-      "count": 1
     },
     "vitest/valid-expect": {
       "count": 1
@@ -605,9 +474,6 @@
     "vitest/no-conditional-in-test": {
       "count": 6
     },
-    "vitest/prefer-called-with": {
-      "count": 3
-    },
     "vitest/valid-expect": {
       "count": 6
     }
@@ -615,21 +481,6 @@
   "src/remote/channel/pending-requests.test.ts": {
     "vitest/valid-expect": {
       "count": 2
-    }
-  },
-  "src/remote/channel/sql-requests.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "src/remote/manager.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "src/remote/memory-tabs.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
     }
   },
   "src/remote/protocol.test.ts": {
@@ -642,25 +493,12 @@
       "count": 1
     }
   },
-  "src/remote/serve-file-navigator.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 3
-    }
-  },
-  "src/remote/serve-mcp.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 5
-    }
-  },
   "src/remote/serve-processes.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 6
     },
     "vitest/no-conditional-in-test": {
       "count": 4
-    },
-    "vitest/prefer-called-with": {
-      "count": 7
     }
   },
   "src/remote/serve-root-lock.test.ts": {
@@ -673,9 +511,6 @@
       "count": 4
     },
     "vitest/no-conditional-expect": {
-      "count": 3
-    },
-    "vitest/prefer-called-with": {
       "count": 3
     }
   },
@@ -723,16 +558,6 @@
       "count": 1
     }
   },
-  "src/sessions/actions.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 3
-    }
-  },
-  "src/sessions/manager.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
   "src/shell/transcript/manager.test.ts": {
     "no-restricted-syntax": {
       "count": 1
@@ -771,11 +596,6 @@
       "count": 1
     }
   },
-  "src/tab/opening-state.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
   "src/tab/view.test.ts": {
     "vitest/no-conditional-in-test": {
       "count": 1
@@ -787,29 +607,6 @@
     },
     "vitest/no-conditional-in-test": {
       "count": 9
-    },
-    "vitest/prefer-called-with": {
-      "count": 3
-    }
-  },
-  "src/workspace/provision-wire.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/App.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 5
-    }
-  },
-  "web/src/QuitDialog/useQuitConfirm.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/TabStrip.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 1
     }
   },
   "web/src/context-menu/DefaultContextMenu.test.tsx": {
@@ -817,96 +614,8 @@
       "count": 1
     }
   },
-  "web/src/editor/EditorMetaName.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 3
-    }
-  },
-  "web/src/editor/EditorTab.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 5
-    }
-  },
-  "web/src/editor/applyKeyAction.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 2
-    }
-  },
-  "web/src/editor/handleSuggestKeyDown.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 6
-    }
-  },
-  "web/src/editor/useEditor.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 3
-    }
-  },
   "web/src/editor/useEditorFile.test.ts": {
     "no-restricted-syntax": {
-      "count": 1
-    },
-    "vitest/prefer-called-with": {
-      "count": 8
-    }
-  },
-  "web/src/editor/useEditorMouse.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 14
-    }
-  },
-  "web/src/editor/useEditorSuggest.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/file-navigator/FileNavigatorOverlays.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 3
-    }
-  },
-  "web/src/file-navigator/FileNavigatorTab.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 3
-    }
-  },
-  "web/src/file-navigator/file/navigator-chords.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 7
-    }
-  },
-  "web/src/file-navigator/file/navigator-menu-items.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 2
-    }
-  },
-  "web/src/file-navigator/useFileNavigatorOpener.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/file-navigator/useFileNavigatorSearch.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/harness/HarnessTab.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 3
-    }
-  },
-  "web/src/harness/HarnessTabMeta.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 2
-    }
-  },
-  "web/src/pickers/QuickOpen.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 2
-    }
-  },
-  "web/src/pickers/task-picker-keys.test.ts": {
-    "vitest/prefer-called-with": {
       "count": 1
     }
   },
@@ -915,82 +624,9 @@
       "count": 1
     }
   },
-  "web/src/plugins/asciicast/TransportBar.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 2
-    }
-  },
-  "web/src/plugins/asciicast/useAsciicastSource.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 2
-    }
-  },
-  "web/src/plugins/asciicast/useAsciicastTerminal.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 2
-    }
-  },
-  "web/src/plugins/audio/AudioTab.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/plugins/diff/DiffTab.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/plugins/image/ImageEditor.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 2
-    }
-  },
-  "web/src/plugins/image/edit-render.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
   "web/src/plugins/pdf/PdfTab.test.tsx": {
     "vitest/no-conditional-in-test": {
       "count": 1
-    },
-    "vitest/prefer-called-with": {
-      "count": 3
-    }
-  },
-  "web/src/plugins/pdf/usePdfDocument.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/plugins/schedules/SchedulesTab.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/plugins/scripts/ScriptsTab.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/plugins/serve/ServeTab.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/plugins/serve/useServeTerminal.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 7
-    }
-  },
-  "web/src/plugins/shell/ShellTab.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 3
-    }
-  },
-  "web/src/plugins/shell/useShellCommandQueue.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 2
     }
   },
   "web/src/plugins/shell/useShellReplyWriters.test.ts": {
@@ -1003,18 +639,8 @@
       "count": 3
     }
   },
-  "web/src/plugins/sql/column-fit.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
   "web/src/shared/ContextMenu.test.tsx": {
     "vitest/no-conditional-in-test": {
-      "count": 1
-    }
-  },
-  "web/src/shared/RecordingFlag.test.tsx": {
-    "vitest/prefer-called-with": {
       "count": 1
     }
   },
@@ -1026,54 +652,9 @@
       "count": 1
     }
   },
-  "web/src/shared/command-bar/textarea-splice.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
   "web/src/shared/fuzzy-match.test.ts": {
     "vitest/no-disabled-tests": {
       "count": 1
-    }
-  },
-  "web/src/shared/line-find/LineFind.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/shared/questions/useAnswerButtons.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 11
-    }
-  },
-  "web/src/shared/terminal/useSelectionLayer.lifecycle.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/shared/terminal/useSelectionLayer.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 7
-    }
-  },
-  "web/src/shared/transcript/transcript-line.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 1
-    }
-  },
-  "web/src/shared/transcript/useTranscriptScroll.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 11
-    }
-  },
-  "web/src/shared/ws/ws.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 2
-    }
-  },
-  "web/src/unsaved-work/CloseSaveGuard.test.tsx": {
-    "vitest/prefer-called-with": {
-      "count": 10
     }
   },
   "web/src/unsaved-work/SaveChangesDialog.test.tsx": {
@@ -1082,11 +663,6 @@
     },
     "vitest/no-conditional-in-test": {
       "count": 1
-    }
-  },
-  "web/src/useWindowKeys.test.ts": {
-    "vitest/prefer-called-with": {
-      "count": 11
     }
   }
 }

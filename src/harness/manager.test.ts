@@ -293,7 +293,7 @@ describe('HarnessManager recorder lifecycle', () => {
     manager.run('harness claude');
     messageBus.emit('pty', { type: 'exit', id: 'pty-1', exitCode: 0 });
     await Promise.resolve();
-    expect(recorderMock.instances[0].dispose).toHaveBeenCalled();
+    expect(recorderMock.instances[0].dispose).toHaveBeenCalledOnce();
   });
 });
 
@@ -330,7 +330,7 @@ describe('HarnessManager transcript tailer lifecycle', () => {
     manager.run('harness claude');
     messageBus.emit('pty', { type: 'exit', id: 'pty-1', exitCode: 0 });
     await Promise.resolve();
-    expect(tailerMock.instances[0].dispose).toHaveBeenCalled();
+    expect(tailerMock.instances[0].dispose).toHaveBeenCalledOnce();
     expect(manager.transcriptTailer('claude')).toBeUndefined();
   });
 });
@@ -356,7 +356,7 @@ describe('HarnessManager PTY runtime lifecycle', () => {
     messageBus.emit('pty', { type: 'exit', id: 'pty-1', exitCode: 0 });
     await Promise.resolve();
 
-    expect(readerDispose).toHaveBeenCalled();
+    expect(readerDispose).toHaveBeenCalledWith();
     expect(recorderMock.instances[0].dispose).toHaveBeenCalledOnce();
     expect(tailerMock.instances[0].dispose).toHaveBeenCalledOnce();
     expect(manager.transcriptTailer('claude')).toBeUndefined();
@@ -581,7 +581,7 @@ describe('TerminalRuntimeManager.registerSshObservers', () => {
     messageBus.emit('pty', { type: 'exit', id: 'pty-1', exitCode: 0 });
     await Promise.resolve();
 
-    expect(recorderMock.instances[0].dispose).toHaveBeenCalled();
+    expect(recorderMock.instances[0].dispose).toHaveBeenCalledOnce();
     expect(manager.latestScreenText('devbox')).toBeUndefined();
   });
 

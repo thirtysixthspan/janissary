@@ -7,7 +7,7 @@ describe('wireProvisioning', () => {
     const onFailed = vi.fn();
     wireProvisioning('claude', Promise.resolve(), () => true, onReady, onFailed);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(onReady).toHaveBeenCalled();
+    expect(onReady).toHaveBeenCalledOnce();
     expect(onFailed).not.toHaveBeenCalled();
   });
 

@@ -647,7 +647,7 @@ describe('handle', () => {
   it('routes editorPersonas to a reply carrying the editor persona names', () => {
     const controller = makeController();
     const replies = dispatchCall(controller, 43, { method: 'editorPersonas', params: {} });
-    expect(controller.editorPersonas).toHaveBeenCalled();
+    expect(controller.editorPersonas).toHaveBeenCalledOnce();
     expect(replies).toEqual([{ t: 'rpc-reply', id: 43, result: { names: expect.any(Array) } }]);
   });
 

@@ -817,8 +817,8 @@ describe('HarnessTab', () => {
         const preventDefault = vi.spyOn(down, 'preventDefault');
         const stopPropagation = vi.spyOn(down, 'stopPropagation');
         fireEvent(container.querySelector('.harness-body')!, down);
-        expect(preventDefault).toHaveBeenCalled();
-        expect(stopPropagation).toHaveBeenCalled();
+        expect(preventDefault).toHaveBeenCalledOnce();
+        expect(stopPropagation).toHaveBeenCalledOnce();
         expect(container.querySelector('.terminal-selection-overlay')).toBeNull();
       });
 
@@ -874,7 +874,7 @@ describe('HarnessTab', () => {
         method: 'ptyInput',
         params: { id: 'pty-drop', data: 'src/index.ts docs/notes.md' },
       });
-      expect(capturedFocus).toHaveBeenCalled();
+      expect(capturedFocus).toHaveBeenCalledOnce();
     });
 
     it('unregisters its handle when the tab unmounts', () => {

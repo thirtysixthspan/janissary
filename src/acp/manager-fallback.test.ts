@@ -100,7 +100,7 @@ describe('AcpManager — ask role fallback', () => {
 
     loop(0).error('out of credits');
 
-    expect(sessions[0].kill).toHaveBeenCalled();
+    expect(sessions[0].kill).toHaveBeenCalledOnce();
     expect(launched(1)).toMatchObject({ command: 'claude-agent-acp', args: [] });
     expect(launched(1).env).toEqual({ ANTHROPIC_MODEL: 'claude-haiku-4-5', CLAUDE_THINKING_EFFORT: 'high' });
     expect(launched(1).sessionMeta).toEqual({ claudeCode: { options: { tools: [] } } });
@@ -164,7 +164,7 @@ describe('AcpManager — ask role fallback', () => {
         '- claude claude-haiku-4-5: ACP error: not authenticated',
       ].join('\n'),
     });
-    expect(sessions[0].kill).toHaveBeenCalled();
+    expect(sessions[0].kill).toHaveBeenCalledOnce();
     expect(sessions[1].kill).not.toHaveBeenCalled();
   });
 

@@ -80,7 +80,7 @@ describe('EditorMetaName', () => {
     fireEvent.change(input(), { target: { value: 'typed-name.md' } });
     fireEvent.keyDown(input(), { key: 'Escape' });
     expect(jigs.commit).not.toHaveBeenCalled();
-    expect(jigs.cancel).toHaveBeenCalled();
+    expect(jigs.cancel).toHaveBeenCalledOnce();
     expect(screen.getByText('untitled.md')).toBeInTheDocument();
   });
 
@@ -88,13 +88,13 @@ describe('EditorMetaName', () => {
     const jigs = setup(makeView({ name: 'untitled.md', newFile: true }));
     fireEvent.blur(input());
     expect(jigs.commit).not.toHaveBeenCalled();
-    expect(jigs.cancel).toHaveBeenCalled();
+    expect(jigs.cancel).toHaveBeenCalledOnce();
   });
 
   it('a committed name equal to the current one cancels instead of renaming', () => {
     const jigs = setup(makeView({ name: 'untitled.md', newFile: true }));
     fireEvent.keyDown(input(), { key: 'Enter' });
     expect(jigs.commit).not.toHaveBeenCalled();
-    expect(jigs.cancel).toHaveBeenCalled();
+    expect(jigs.cancel).toHaveBeenCalledOnce();
   });
 });

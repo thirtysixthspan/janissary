@@ -548,7 +548,7 @@ describe('DiffTab', () => {
   it('scrolls the walked hunk into view', () => {
     const { container } = renderTab();
     fireEvent.keyDown(body(), { key: 'ArrowDown' });
-    expect(scrollIntoView).toHaveBeenCalled();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     expect(container.querySelector('.diff-walked')).toBeTruthy();
   });
 

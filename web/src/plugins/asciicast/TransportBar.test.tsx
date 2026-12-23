@@ -44,11 +44,11 @@ describe('TransportBar', () => {
   it('toggles playback from the same button either way', async () => {
     const stopped = renderBar(makePlayback());
     await userEvent.click(screen.getAllByRole('button', { name: 'Play' })[0]);
-    expect(stopped.toggle).toHaveBeenCalled();
+    expect(stopped.toggle).toHaveBeenCalledOnce();
 
     const playing = renderBar(makePlayback({ playing: true }));
     await userEvent.click(screen.getAllByRole('button', { name: 'Pause' })[0]);
-    expect(playing.toggle).toHaveBeenCalled();
+    expect(playing.toggle).toHaveBeenCalledOnce();
   });
 
 // The mock is held separately from the `Playback` it is handed as: the type widens to the plain

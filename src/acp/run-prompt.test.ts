@@ -1224,7 +1224,7 @@ describe('runCorePrompt file grep routing', () => {
       expect(providerPrompt.mock.calls[1]?.[0]).toContain(`Output of \`${command}\`:\nspaces.txt:1: hello   world`);
 
       reply(providerPrompt, 'Done.');
-      await vi.waitFor(() => expect(request.finish).toHaveBeenCalled());
+      await vi.waitFor(() => expect(request.finish).toHaveBeenCalledOnce());
       expect(request.finish).toHaveBeenCalledWith(expect.objectContaining({ answered: true, reply: 'Done.' }));
     });
   });
@@ -1301,7 +1301,7 @@ describe('runCorePrompt file grep routing', () => {
       await vi.waitFor(() => expect(providerPrompt).toHaveBeenCalledTimes(2));
       expect(providerPrompt.mock.calls[1][0]).toContain(`ACP error: ${failure.message}`);
       reply(providerPrompt, 'Done.');
-      await vi.waitFor(() => expect(request.finish).toHaveBeenCalled());
+      await vi.waitFor(() => expect(request.finish).toHaveBeenCalledOnce());
 
       expect(request.finish).toHaveBeenCalledWith(expect.objectContaining({ answered: true, reply: 'Done.' }));
       expect(managers.tab.append).toHaveBeenCalledWith('shell', expect.objectContaining({
@@ -1376,7 +1376,7 @@ describe('runCorePrompt file grep routing', () => {
       expect(mocks.globFilesInTab).not.toHaveBeenCalled();
 
       reply(providerPrompt, 'Found FILE_READ_USAGE.');
-      await vi.waitFor(() => expect(request.finish).toHaveBeenCalled());
+      await vi.waitFor(() => expect(request.finish).toHaveBeenCalledOnce());
 
       expect(request.finish).toHaveBeenCalledWith(expect.objectContaining({
         answered: true, reply: 'Found FILE_READ_USAGE.', session: 'session',
@@ -1416,7 +1416,7 @@ describe('runCorePrompt file grep loop preservation', () => {
       const { start, providerPrompt } = harness({ withoutTools: true, tab: { workspaceDir: dir } });
       const { request } = start('tell', ['file grep'], 'tell', 'record-1');
       reply(providerPrompt, GREP);
-      await vi.waitFor(() => expect(request.finish).toHaveBeenCalled());
+      await vi.waitFor(() => expect(request.finish).toHaveBeenCalledOnce());
 
       expect(mocks.grepFilesInTab).not.toHaveBeenCalled();
       expect(providerPrompt).toHaveBeenCalledTimes(1);
@@ -1436,7 +1436,7 @@ describe('runCorePrompt file grep loop preservation', () => {
           await vi.waitFor(() => expect(providerPrompt).toHaveBeenCalledTimes(step + 2));
         }
         reply(providerPrompt, block(GREP));
-        await vi.waitFor(() => expect(request.finish).toHaveBeenCalled());
+        await vi.waitFor(() => expect(request.finish).toHaveBeenCalledOnce());
 
         expect(mocks.grepFilesInTab).toHaveBeenCalledTimes(8);
         expect(providerPrompt).toHaveBeenCalledTimes(9);
@@ -1620,7 +1620,7 @@ describe('runCorePrompt tts routing', () => {
 
     await host.runWorkspace('web search x');
 
-    expect(mocks.runWebInTab).toHaveBeenCalled();
+    expect(mocks.runWebInTab).toHaveBeenCalledWith(expect.anything(), 'shell', 'web search x', expect.any(AbortSignal));
     expect(mocks.runTtsInTab).not.toHaveBeenCalled();
   });
 
@@ -1805,7 +1805,7 @@ describe('runCorePrompt subagent through the real command', () => {
       const { request } = seam.start('tell', GRANTS, 'tell', 'record-1');
       const line = 'subagent {"role":"research","task":"t.md"}';
       reply(seam.providerPrompt, line);
-      await vi.waitFor(() => expect(request.finish).toHaveBeenCalled());
+      await vi.waitFor(() => expect(request.finish).toHaveBeenCalledOnce());
 
       expect(seam.providerPrompt).toHaveBeenCalledTimes(1);
       expect(subagentMock.launch).not.toHaveBeenCalled();
@@ -1878,7 +1878,7 @@ describe('runCorePrompt listing and inspecting commands', () => {
     const { start } = harness({ tab: { workspaceDir: dir } });
     const { deps } = start('tell', GRANTS);
     await expect(deps.runCommand('file list')).resolves.toBe(FILE_LIST_USAGE);
-    expect(mocks.listFilesInTab).toHaveBeenCalled();
+    expect(mocks.listFilesInTab).toHaveBeenCalledWith(expect.anything(), 'shell', 'file list');
     expect(mocks.readFileInTab).not.toHaveBeenCalled();
   });
 
@@ -1904,7 +1904,7 @@ describe('runCorePrompt listing and inspecting commands', () => {
     const { deps } = start('tell', GRANTS);
     const result = await deps.runCommand('file list .');
     expect(result).toBe('Remote connection unavailable.');
-    expect(mocks.listFilesInTab).toHaveBeenCalled();
+    expect(mocks.listFilesInTab).toHaveBeenCalledWith(expect.anything(), 'shell', 'file list .');
     expect(mocks.readFileInTab).not.toHaveBeenCalled();
     expect(dispatchNativeLine).not.toHaveBeenCalled();
   });

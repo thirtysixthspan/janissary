@@ -63,63 +63,63 @@ describe('useTranscriptScroll', () => {
     const onKey = vi.fn();
     render(React.createElement(TestComponent, { scrollTop: 100, scrollHeight: 500, clientHeight: 200, onKey }));
     dispatchKey('PageUp');
-    expect(onKey).toHaveBeenCalled();
+    expect(onKey).toHaveBeenCalledOnce();
   });
 
   it('PageDown scrolls down by half clientHeight', () => {
     const onKey = vi.fn();
     render(React.createElement(TestComponent, { scrollTop: 0, scrollHeight: 500, clientHeight: 200, onKey }));
     dispatchKey('PageDown');
-    expect(onKey).toHaveBeenCalled();
+    expect(onKey).toHaveBeenCalledOnce();
   });
 
   it('Shift+ArrowUp scrolls up', () => {
     const onKey = vi.fn();
     render(React.createElement(TestComponent, { scrollTop: 100, scrollHeight: 500, clientHeight: 200, onKey }));
     dispatchKey('ArrowUp', { shiftKey: true });
-    expect(onKey).toHaveBeenCalled();
+    expect(onKey).toHaveBeenCalledOnce();
   });
 
   it('Shift+ArrowDown scrolls down', () => {
     const onKey = vi.fn();
     render(React.createElement(TestComponent, { scrollTop: 0, scrollHeight: 500, clientHeight: 200, onKey }));
     dispatchKey('ArrowDown', { shiftKey: true });
-    expect(onKey).toHaveBeenCalled();
+    expect(onKey).toHaveBeenCalledOnce();
   });
 
   it('Ctrl+ArrowUp scrolls up', () => {
     const onKey = vi.fn();
     render(React.createElement(TestComponent, { scrollTop: 100, scrollHeight: 500, clientHeight: 200, onKey }));
     dispatchKey('ArrowUp', { ctrlKey: true });
-    expect(onKey).toHaveBeenCalled();
+    expect(onKey).toHaveBeenCalledOnce();
   });
 
   it('Ctrl+ArrowDown scrolls down', () => {
     const onKey = vi.fn();
     render(React.createElement(TestComponent, { scrollTop: 0, scrollHeight: 500, clientHeight: 200, onKey }));
     dispatchKey('ArrowDown', { ctrlKey: true });
-    expect(onKey).toHaveBeenCalled();
+    expect(onKey).toHaveBeenCalledOnce();
   });
 
   it('Ctrl+P scrolls up by one line', () => {
     const onKey = vi.fn();
     render(React.createElement(TestComponent, { scrollTop: 50, scrollHeight: 500, clientHeight: 200, onKey }));
     dispatchKey('p', { ctrlKey: true });
-    expect(onKey).toHaveBeenCalled();
+    expect(onKey).toHaveBeenCalledOnce();
   });
 
   it('Ctrl+N scrolls down by one line', () => {
     const onKey = vi.fn();
     render(React.createElement(TestComponent, { scrollTop: 0, scrollHeight: 500, clientHeight: 200, onKey }));
     dispatchKey('n', { ctrlKey: true });
-    expect(onKey).toHaveBeenCalled();
+    expect(onKey).toHaveBeenCalledOnce();
   });
 
   it('Escape jumps to bottom', () => {
     const onKey = vi.fn();
     render(React.createElement(TestComponent, { scrollTop: 0, scrollHeight: 500, clientHeight: 200, onKey }));
     dispatchKey('Escape');
-    expect(onKey).toHaveBeenCalled();
+    expect(onKey).toHaveBeenCalledOnce();
   });
 
   it('returns false for an unhandled key', () => {
@@ -138,13 +138,13 @@ describe('useTranscriptScroll', () => {
     const onKeyUp = vi.fn();
     render(React.createElement(TestComponent, { scrollTop: 0, scrollHeight: 500, clientHeight: 200, onKeyUp }));
     dispatchKeyUp('ArrowUp');
-    expect(onKeyUp).toHaveBeenCalled();
+    expect(onKeyUp).toHaveBeenCalledOnce();
   });
 
   it('keyup on ArrowDown resets acceleration', () => {
     const onKeyUp = vi.fn();
     render(React.createElement(TestComponent, { scrollTop: 0, scrollHeight: 500, clientHeight: 200, onKeyUp }));
     dispatchKeyUp('ArrowDown');
-    expect(onKeyUp).toHaveBeenCalled();
+    expect(onKeyUp).toHaveBeenCalledOnce();
   });
 });

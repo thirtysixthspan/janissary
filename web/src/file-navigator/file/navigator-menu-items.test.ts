@@ -127,7 +127,7 @@ describe('fileNavigatorMenuItems', () => {
     expect(actions.duplicate).toHaveBeenCalledWith(fileRow);
     expect(actions.rename).toHaveBeenCalledWith(fileRow);
     expect(actions.remove).toHaveBeenCalledWith(fileRow);
-    expect(actions.newFile).toHaveBeenCalled();
-    expect(actions.newDirectory).toHaveBeenCalled();
+    expect(actions.newFile).toHaveBeenCalledOnce();
+    expect(actions.newDirectory).toHaveBeenCalledOnce();
   });
 });

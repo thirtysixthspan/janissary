@@ -757,7 +757,7 @@ describe('FileNavigatorTab', () => {
     render(<FileNavigatorTab files={makeFiles()} client={client} index={0} label="files" autoFocus={false} />);
     expect(focusSpy).not.toHaveBeenCalled();
     render(<FileNavigatorTab files={makeFiles()} client={client} index={0} label="files" />);
-    expect(focusSpy).toHaveBeenCalled();
+    expect(focusSpy).toHaveBeenCalledOnce();
     focusSpy.mockRestore();
   });
 
@@ -785,7 +785,7 @@ describe('FileNavigatorTab', () => {
         autoFocus={false}
       />);
 
-      expect(focusSpy).toHaveBeenCalled();
+      expect(focusSpy).toHaveBeenCalledOnce();
       expect(revealAcknowledgements(send)).toEqual([{ label: 'reveal-mount', revision: 101 }]);
     });
 
@@ -804,7 +804,7 @@ describe('FileNavigatorTab', () => {
         autoFocus={false}
       />);
 
-      expect(focusSpy).toHaveBeenCalled();
+      expect(focusSpy).toHaveBeenCalledOnce();
       const focusCallsBeforeRow = focusSpy.mock.calls.length;
       expect(revealAcknowledgements(send)).toEqual([]);
 

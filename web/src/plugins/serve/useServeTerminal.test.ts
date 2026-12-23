@@ -82,7 +82,7 @@ describe('useServeTerminal', () => {
 
   it('sends one port intent once the startup line, written in two chunks, is finished', async () => {
     const { capabilities, intent, write } = setup();
-    await waitFor(() => { expect(capabilities.attachTerminal).toHaveBeenCalled(); });
+    await waitFor(() => { expect(capabilities.attachTerminal).toHaveBeenCalledWith('pty1', expect.any(Function)); });
     write('Serving HTTP on 0.0.0.0 po');
     expect(intent).not.toHaveBeenCalledWith('port', expect.anything());
     write('rt 51234 (http://0.0.0.0:51234/) ...\r\n');
@@ -92,14 +92,14 @@ describe('useServeTerminal', () => {
 
   it('sends no port intent when the payload already has one', async () => {
     const { capabilities, intent, write } = setup({ payload: { ...PAYLOAD, port: 8080 } });
-    await waitFor(() => { expect(capabilities.attachTerminal).toHaveBeenCalled(); });
+    await waitFor(() => { expect(capabilities.attachTerminal).toHaveBeenCalledWith('pty1', expect.any(Function)); });
     write('Serving HTTP on 0.0.0.0 port 8080 (http://0.0.0.0:8080/) ...\r\n');
     expect(intent).not.toHaveBeenCalledWith('port', expect.anything());
   });
 
   it('reports the stop, then closes with terminalExited when the server exits', async () => {
     const { capabilities, intent, exit } = setup();
-    await waitFor(() => { expect(capabilities.attachTerminal).toHaveBeenCalled(); });
+    await waitFor(() => { expect(capabilities.attachTerminal).toHaveBeenCalledWith('pty1', expect.any(Function)); });
     exit();
     expect(intent).toHaveBeenCalledWith('stopped', null);
     await waitFor(() => { expect(capabilities.close).toHaveBeenCalledWith({ terminalExited: 'pty1' }); });
@@ -112,7 +112,7 @@ describe('useServeTerminal', () => {
         return { ptyId: 'pty1', running: true };
       },
     });
-    await waitFor(() => { expect(capabilities.attachTerminal).toHaveBeenCalled(); });
+    await waitFor(() => { expect(capabilities.attachTerminal).toHaveBeenCalledWith('pty1', expect.any(Function)); });
     exit();
     await waitFor(() => { expect(capabilities.close).toHaveBeenCalledWith({ terminalExited: 'pty1' }); });
   });
@@ -125,10 +125,10 @@ describe('useServeTerminal', () => {
 
   it('detaches and disposes the terminal on unmount without reporting a stop', async () => {
     const { capabilities, rendered, handle, intent } = setup();
-    await waitFor(() => { expect(capabilities.attachTerminal).toHaveBeenCalled(); });
-    await waitFor(() => { expect(handle.resize).toHaveBeenCalled(); });
+    await waitFor(() => { expect(capabilities.attachTerminal).toHaveBeenCalledWith('pty1', expect.any(Function)); });
+    await waitFor(() => { expect(handle.resize).toHaveBeenCalledWith(100, 30); });
     rendered.unmount();
-    expect(handle.detach).toHaveBeenCalled();
+    expect(handle.detach).toHaveBeenCalledOnce();
     expect(terminals[0]?.disposed).toBe(true);
     expect(intent).not.toHaveBeenCalledWith('stopped', null);
   });

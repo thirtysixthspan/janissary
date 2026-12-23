@@ -79,7 +79,7 @@ describe('SchedulesTab', () => {
     const onSplit = vi.fn();
     const withSplit = renderTab([row()], null, onSplit);
     fireEvent.click(screen.getByRole('button', { name: 'Split' }));
-    expect(onSplit).toHaveBeenCalled();
+    expect(onSplit).toHaveBeenCalledOnce();
     withSplit.unmount();
 
     const { container } = renderTab([row()]);

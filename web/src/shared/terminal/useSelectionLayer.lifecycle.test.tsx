@@ -54,7 +54,7 @@ describe('useSelectionLayer lifecycle', () => {
     key.preventDefault = prevented;
     act(() => { container.dispatchEvent(key); });
     expect(screen.getByTestId('probe').textContent).toBe('');
-    expect(prevented).toHaveBeenCalled();
+    expect(prevented).toHaveBeenCalledOnce();
   });
 
   it('leaves the held selection alone when Escape is pressed outside the container', () => {

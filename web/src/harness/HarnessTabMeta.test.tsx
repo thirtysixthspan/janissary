@@ -13,7 +13,7 @@ describe('HarnessTabMeta', () => {
     fireEvent.click(flag);
 
     expect(flag).toHaveClass('tab-flag--active');
-    expect(onOpenRecording).toHaveBeenCalled();
+    expect(onOpenRecording).toHaveBeenCalledOnce();
     // The class the stylesheet resets the button's chrome with. Nothing reads it, so a rename would
     // silently drop the styling and render the flag raised and bordered among flat controls.
     expect(container.querySelector('.tab-recording')).toBe(flag);
@@ -72,7 +72,7 @@ describe('HarnessTabMeta', () => {
     const button = screen.getByRole('button', { name: 'Split' });
     expect(button).toHaveAttribute('title', 'Split');
     fireEvent.click(button);
-    expect(onSplit).toHaveBeenCalled();
+    expect(onSplit).toHaveBeenCalledOnce();
     rerender(<HarnessTabMeta cwd="~/project" />);
     expect(screen.queryByRole('button', { name: 'Split' })).toBeNull();
   });

@@ -245,7 +245,7 @@ describe('SessionsManager detach', () => {
 
     expect(h.sessions.detach('claude')).toBe(true);
     expect(h.detach).toHaveBeenCalledWith('claude');
-    expect(h.closeTab).toHaveBeenCalled();
+    expect(h.closeTab).toHaveBeenCalledWith(0);
   });
 
   it('reports a concise successful detach notice', () => {

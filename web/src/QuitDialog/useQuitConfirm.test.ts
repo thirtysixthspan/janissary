@@ -61,7 +61,7 @@ describe('useQuitConfirm', () => {
     act(() => hook!.openQuitConfirm());
     act(() => hook!.cancelQuit());
     expect(hook!.quitConfirmOpen).toBe(false);
-    expect(focusFn).toHaveBeenCalled();
+    expect(focusFn).toHaveBeenCalledOnce();
     raf.mockRestore();
   });
 

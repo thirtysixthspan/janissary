@@ -1382,7 +1382,7 @@ describe('RemoteProcesses run-host leases', () => {
     const f = fixture();
     await spawnCaller(f.processes);
     await launch(f.delegation);
-    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalled());
+    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalledOnce());
     f.workspace.settle();
     await vi.waitFor(() => expect(vi.mocked(spawnPty)).toHaveBeenCalledTimes(2));
     const child = handlers.at(-1);
@@ -1403,7 +1403,7 @@ describe('RemoteProcesses run-host leases', () => {
     await f.delegation.harness(
       'harness', { action: 'launch', launch: { harness: 'codex', command: 'go' } }, signal(), CALLER,
     );
-    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalled());
+    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalledOnce());
     f.workspace.settle();
     await vi.waitFor(() => expect(vi.mocked(spawnPty)).toHaveBeenCalledTimes(2));
 
@@ -1423,7 +1423,7 @@ describe('RemoteProcesses run-host leases', () => {
     await f.delegation.harness(
       'harness', { action: 'launch', launch: { harness: 'claude', command: 'go', model: 'claude-opus-5-5', effort: 'high' } }, signal(), CALLER,
     );
-    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalled());
+    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalledOnce());
     f.workspace.settle();
     await vi.waitFor(() => expect(vi.mocked(spawnPty)).toHaveBeenCalledTimes(2));
 
@@ -1451,7 +1451,7 @@ describe('RemoteProcesses run-host leases', () => {
       'harness', { action: 'launch', launch: { harness: 'opencode', command: 'go', model, effort: 'high' } }, signal(), CALLER,
     );
     expect(JSON.stringify(launched)).not.toContain('invalid_request');
-    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalled());
+    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalledOnce());
     f.workspace.settle();
     await vi.waitFor(() => expect(vi.mocked(spawnPty)).toHaveBeenCalledTimes(2));
 
@@ -1472,7 +1472,7 @@ describe('RemoteProcesses run-host leases', () => {
     await spawnCaller(f.processes);
     vi.mocked(spawnPty).mockImplementationOnce(() => { throw new Error('spawn failed'); });
     await launch(f.delegation);
-    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalled());
+    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalledOnce());
     f.workspace.settle();
 
     await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1));
@@ -1490,7 +1490,7 @@ describe('RemoteProcesses run-host leases', () => {
     const f = fixture();
     await spawnCaller(f.processes);
     await launch(f.delegation);
-    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalled());
+    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalledOnce());
 
     f.processes.killAll();
     f.workspace.settle();
@@ -1530,7 +1530,7 @@ describe('RemoteProcesses run-host leases', () => {
       await spawnCaller(f.processes);
       await launch(f.delegation);
       await vi.advanceTimersByTimeAsync(0);
-      expect(f.workspace.workspaces.create).toHaveBeenCalled();
+      expect(f.workspace.workspaces.create).toHaveBeenCalledOnce();
 
       f.processes.linkChanged(performance.now());
       await vi.advanceTimersByTimeAsync(60_000);

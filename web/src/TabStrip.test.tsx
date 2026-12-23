@@ -209,7 +209,7 @@ describe('TabStrip', () => {
     const tabs = [makeTab({ label: 'a' }), makeTab({ label: 'b' })];
     render(<TabStrip tabs={tabs} activeTab={0} onSelect={onSelect} onClose={vi.fn()} onRename={vi.fn()} tabNameMaxLength={100} activeTabNameMaxLength={100} />);
     await userEvent.dblClick(screen.getByText('b'));
-    expect(onSelect).toHaveBeenCalled();
+    expect(onSelect).toHaveBeenCalledWith(1);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 

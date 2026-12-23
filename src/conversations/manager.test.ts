@@ -285,7 +285,7 @@ describe('ConversationsManager when a conversation tab closes', () => {
     await tabRemoved();
 
     expect(f.manager.view().windows).toEqual([]);
-    expect(changed).toHaveBeenCalled();
+    expect(changed).toHaveBeenCalledWith({ type: 'changed' });
     subscription.unsubscribe();
   });
 
