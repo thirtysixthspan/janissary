@@ -89,14 +89,16 @@ describe('SUBAGENT_PRIMER', () => {
 
 describe('subagentTaskPrompt', () => {
   const TASK = { taskPath: '/clone/ai/tasks/review/task.md', taskText: 'TASK BODY' };
+  const LEAD_IN = 'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.\n\n'
+    + 'Write only that final result between <final_result> and </final_result> tags. Keep reasoning, thoughts, and tool calls outside the tags, and write nothing after the closing tag. The tags and everything outside them are discarded; only the contents reach the caller.\n\n';
 
   it('orders the lead-in, task text and context verbatim', () => {
-    const prompt = subagentTaskPrompt(TASK, 'EXTRA CONTEXT');
-    expect(prompt.indexOf('You are a subagent')).toBeLessThan(prompt.indexOf('TASK BODY'));
-    expect(prompt.indexOf('TASK BODY')).toBeLessThan(prompt.indexOf('EXTRA CONTEXT'));
-    expect(prompt).toContain('self-contained final result');
-    expect(prompt).toContain('TASK BODY');
-    expect(prompt).toContain('EXTRA CONTEXT');
+    const task = { ...TASK, workspaceTaskPath: 'ai/tasks/review/task.md', taskText: '\n    TASK\n\n\n  BODY  \n' };
+    expect(subagentTaskPrompt(task, ' \n  EXTRA\n\n\n    CONTEXT  \n')).toBe(
+      LEAD_IN
+      + 'Task (ai/tasks/review/task.md):\n\n    TASK\n\n\n  BODY  \n'
+      + '\n\n \n  EXTRA\n\n\n    CONTEXT  \n',
+    );
   });
 
   it('teaches the final result delimiter contract', () => {
@@ -110,8 +112,7 @@ describe('subagentTaskPrompt', () => {
 
   it('says the files beside a task named by its absolute path may not open, then names the path directly above the text', () => {
     expect(subagentTaskPrompt(TASK)).toBe(
-      'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.\n\n'
-      + 'Write only that final result between <final_result> and </final_result> tags. Keep reasoning, thoughts, and tool calls outside the tags, and write nothing after the closing tag. The tags and everything outside them are discarded; only the contents reach the caller.\n\n'
+      LEAD_IN
       + 'The task path below is absolute, and your file commands accept only paths relative to your workspace, so you may not be able to open the other files that belong with this task. A project file that only shares a name with one of them is not a substitute. If the task tells you to follow an instruction file you cannot open, name that file in your final result, and do not report the work as complete without saying so.\n\n'
       + 'Task (/clone/ai/tasks/review/task.md):\nTASK BODY',
     );
@@ -124,10 +125,8 @@ describe('subagentTaskPrompt', () => {
   });
 
   it('places an inline assignment verbatim and only once, with no task path', () => {
-    expect(subagentTaskPrompt({ inlineTask: true, taskPath: 'any title', taskText: 'Investigate the parser' })).toBe(
-      'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.\n\n'
-      + 'Write only that final result between <final_result> and </final_result> tags. Keep reasoning, thoughts, and tool calls outside the tags, and write nothing after the closing tag. The tags and everything outside them are discarded; only the contents reach the caller.\n\n'
-      + 'Investigate the parser',
+    expect(subagentTaskPrompt({ inlineTask: true, taskPath: 'any title', taskText: '\n    Investigate\n\n\n  the parser  \n' })).toBe(
+      LEAD_IN + '\n    Investigate\n\n\n  the parser  \n',
     );
   });
 
