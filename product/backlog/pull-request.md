@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The existing `lint:fix` script now rewrites the bare call assertions across the test suite into assertions that the mock was called with no arguments.
-
-Severity: 5/10, Risk: 5/10
-
-`eslint.test-lint.mjs` enables `vitest/prefer-called-with`, whose autofix turns `toHaveBeenCalled()` into `toHaveBeenCalledWith()`. The description and the "Test lint baseline" section of `product/specs/testing.md` both state that the fix also applies to violations recorded in the baseline. `eslint-suppressions.json` records violations of this rule in several hundred test files. `package.json` still defines `lint:fix` as `eslint . --fix`, and `lint-files --fix` in `scripts/lint-files.mjs` forwards the same flag for the files it is given, so neither command leaves the rule's fix out. Before this pull request both were safe to run on test files. The spec's only mitigation is to tell the reader to fill in the expected arguments afterward, which is not practical for a whole-tree run. `src/eslint-test-lint.test.ts` checks that the rule reports, and no test covers what the fix commands do to a baselined test file.
-
-Anyone who runs the documented fix command for an unrelated formatting or import problem gets a large unwanted diff of changed assertions. Most of them fail because the mock was called with arguments, and the run also leaves baseline entries that make lint exit 2 until they are pruned. An assertion that still passes after the rewrite now claims something its author never meant.
-
-
 * The pull request description's behavior examples and verification steps do not name the code or test assertion that proves them.
 
 Severity: 2/10, Risk: 2/10

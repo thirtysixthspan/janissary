@@ -181,6 +181,40 @@ describe('test lint', () => {
     });
   });
 
+  describe('with fixes on', () => {
+    const fixing = new ESLint({
+      cwd: process.cwd(),
+      overrideConfigFile: path.join(process.cwd(), 'eslint.config.mjs'),
+      fix: true,
+    });
+
+    async function fixed(source: string) {
+      const [result] = await fixing.lintText(source, { filePath: path.join(process.cwd(), SERVER_TEST) });
+      return { output: result.output, rules: result.messages.map((message) => message.ruleId) };
+    }
+
+    it.each([
+      ['toHaveBeenCalled', 'vitest/prefer-called-with', inTest('expect(spy).toHaveBeenCalled();')],
+      ['toBeCalled', 'vitest/prefer-called-with', inTest('expect(spy).toBeCalled();')],
+      ['toHaveBeenCalledOnce', 'vitest/prefer-called-with', inTest('expect(spy).toHaveBeenCalledOnce();')],
+      ['a count and arguments checked apart', 'vitest/prefer-called-exactly-once-with', inTest('\nexpect(spy).toHaveBeenCalledOnce();\nact();\nexpect(spy).toHaveBeenCalledWith(1);\n')],
+      ['an assertion awaited later', 'vitest/valid-expect', inTest("const outcome = expect(pending).rejects.toThrow('late'); advance(); await outcome;")],
+      ['an async wrapper', 'vitest/no-unneeded-async-expect-function', inTest("await expect(async () => { await run(); }).rejects.toThrow('late');")],
+      ['a node:test import', 'vitest/no-import-node-test', "import { test } from 'node:test';\nvoid test;\n"],
+      ['a focused test', 'vitest/no-focused-tests', "import { expect, it } from 'vitest';\nit.only('adds two numbers', () => { expect(1 + 1).toBe(2); });\n"],
+      ['a padded title', 'vitest/valid-title', inTest('expect(1).toBe(1);', ' reports the original rejection')],
+    ])('reports %s without rewriting it', async (_name, ruleId, source) => {
+      const { output, rules } = await fixed(source);
+      expect(output).toBeUndefined();
+      expect(rules).toContain(ruleId);
+    });
+
+    it('still applies the fixes of other rules', async () => {
+      const { output } = await fixed(inTest('let total = 2; expect(total).toBe(2); expect(spy).toHaveBeenCalled();'));
+      expect(output).toBe(inTest('const total = 2; expect(total).toBe(2); expect(spy).toHaveBeenCalled();'));
+    });
+  });
+
   it('keeps the re-export ban in server tests beside the determinism rules', async () => {
     const source = `export { x } from './y.js';\nexport * from './z.js';\n${inTest('await new Promise((r) => setTimeout(r, 50)); expect(1).toBe(1);')}`;
     expect(await reported(source, 'no-restricted-syntax')).toEqual([REEXPORT, REEXPORT, SLEEP]);

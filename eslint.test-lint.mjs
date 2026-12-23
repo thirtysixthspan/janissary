@@ -52,10 +52,24 @@ const restrictedMatchers = Object.fromEntries(
 const AT_LEAST_THREE_WORDS = String.raw`^\s*\S+(?:\s+\S+){2,}`;
 const LEADING_SHOULD = String.raw`^\s*[Ss]hould\b`;
 
+// ESLint applies fixes before the baseline, so `--fix` would also rewrite the recorded violations,
+// and several of the plugin's fixes change what a test checks: `toHaveBeenCalled()` becomes a claim
+// that there were no arguments. The rules therefore report without offering a fix.
+const withoutFix = (rule) => ({
+  ...rule,
+  create: (context) => rule.create(Object.create(context, {
+    report: { value: ({ fix: _fix, ...problem }) => context.report(problem) },
+  })),
+});
+const vitestWithoutFixes = {
+  ...vitest,
+  rules: Object.fromEntries(Object.entries(vitest.rules).map(([name, rule]) => [name, withoutFix(rule)])),
+};
+
 export const testLint = [
   {
     files: ['**/*.test.{ts,tsx,mjs}'],
-    plugins: { vitest },
+    plugins: { vitest: vitestWithoutFixes },
     rules: {
       ...vitest.configs.recommended.rules,
       'vitest/no-disabled-tests': 'error',

@@ -59,7 +59,9 @@ Violations that predate the test lint are recorded in `eslint-suppressions.json`
 
 The baseline only shrinks. After a recorded violation is fixed, lint exits 2 until `npx eslint . --prune-suppressions` lowers the count, and the smaller file is committed with the fix. To record the existing violations of a newly added rule, run `npx eslint . --suppress-rule <rule>` with that rule's name. `--suppress-all` is never used, because it would also hide violations of rules that have no baseline.
 
-Two limits are known. The sleep check, the network check, and the re-export ban share one rule name, `no-restricted-syntax`, so they share one count. A server test file with recorded sleeps can lose a sleep and gain a re-export or a remote request without lint noticing. And ESLint's `--fix` rewrites `toHaveBeenCalled()` to `toHaveBeenCalledWith()`, recorded violations included, which asserts a call with no arguments. Fill in the expected arguments after running it on a test file.
+ESLint's `--fix` never edits a test on behalf of a Vitest rule, whether it runs through `lint:fix`, `lint-files --fix`, or an editor. ESLint applies fixes to recorded violations too, and some of the plugin's fixes change what a test checks, such as turning `toHaveBeenCalled()` into an assertion that the mock was called with no arguments. These violations are reported and left for a person to fix. Fixes from other rules still apply to test files.
+
+One limit is known. The sleep check, the network check, and the re-export ban share one rule name, `no-restricted-syntax`, so they share one count. A server test file with recorded sleeps can lose a sleep and gain a re-export or a remote request without lint noticing.
 
 ### Runtime assertion check
 
