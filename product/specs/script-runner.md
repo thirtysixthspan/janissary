@@ -19,3 +19,7 @@ Helper modules that other scripts import, such as `script-path.mjs`, are ordinar
 The runner passes arguments through unchanged, so scripts can offer a quiet mode without a second entry point. `$janissary/scripts/run.mjs pr-check-gate --quiet` prints one status line per check and reports the retained log path on failure instead of the detailed step lines. `$janissary/scripts/run.mjs pr-rebase origin <branch> --quiet --check-diff` forwards the flag to the gate the rebase selects; the flag is never read as the remote or branch name. A quiet diff comes from the npm alias, called as `npm --silent run check:diff -- --quiet`, which keeps npm's launch banner out of the response.
 
 A failed quiet check leaves its full output in a retained log. The failure step searches that path with `rg -n` or reads the original log instead of quoting a tool excerpt, and a red gate still stops the workflow. Name resolution, the script listing, and exit-status passthrough behave the same in quiet mode; detailed commands keep their full output for people and CI.
+
+### Listing a file's authors
+
+`file-authors <path>` prints one line per author of a file, with the author's commit count, name, and latest commit date, and puts the author with the most commits first. `--since <date>` counts only commits made after that date. A call without exactly one path prints `Usage: file-authors [--since <date>] <path>` to stderr and exits 1.
