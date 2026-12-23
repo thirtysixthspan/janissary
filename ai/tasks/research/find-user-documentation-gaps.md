@@ -152,9 +152,7 @@ Required shape of the file:
 ## ready
 
 * Document `ssh-tab`: add a page for SSH tabs and a detailed help page for the command.
-
 Complexity: 8/10
-
 8 of 8 facts are undocumented: SSH tabs have no page under `documentation/user-documentation/` and only a terse `help/commands.md` row, with no detailed command page. The missing facts include the `ssh <host>` command syntax, the reconnect behavior, and the tab-close semantics. The ground truth is `product/specs/ssh-tab.md` and `src/ssh-tab.ts`. Fix by adding a new page under `documentation/user-documentation/tab-types/` and adding the command's detailed help page under `help/` while keeping the `help/commands.md` row accurate.
 
 

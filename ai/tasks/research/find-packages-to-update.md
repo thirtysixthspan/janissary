@@ -174,13 +174,9 @@ An entry in the right shape reads roughly like this:
 
 ```
 * Upgrade `@xterm/xterm` from 5.5.0 to 6.0.0.
-
 Complexity: 4/10, Risk: 5/10
-
 This is a runtime dependency whose declared range (`^5.5.0`) cannot reach the target, so the range has to be widened. Nine files import it, all of them through `src/terminal/`. v6 drops the deprecated `Terminal.setOption()` in favour of the `options` accessor, and only `src/terminal/session-view.ts` calls it (four call sites, mechanical to convert). The upgrade is a coordinated set — `@xterm/headless` and `@xterm/addon-fit` are versioned in lockstep and must move to their matching v6/v0.11 releases in the same change. The project publishes a v5-to-v6 migration guide covering both breaking changes. Resolve by running the `ai/tasks/hygiene/update-package-outside-range.md` task against `@xterm/xterm` at 6.0.0.
-
 v5 no longer receives fixes, and v6 fixes a resize bug that loses wrapped lines, which harness tabs hit whenever the sidebar opens.
-
 v6 changes the default `scrollback` handling on resize, and nothing will fail to compile. `product/specs/terminal-tab.md` documents scroll-position behavior on resize that has to be re-verified by hand after the bump. This is behavior-sensitive: the terminal emulator renders everything a user sees in a harness tab, so a rendering regression is a user-visible bug, not a red build.
 ```
 

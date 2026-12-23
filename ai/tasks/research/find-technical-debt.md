@@ -94,13 +94,9 @@ Read `ai/shared/specs.md` in full and follow the “Risk scale” section at thi
 
 ```
 * Hand the server's state snapshot to the web client as the one object it already is, instead of unpacking it into a sixteen-argument positional callback.
-
 Complexity: 4/10, Risk: 2/10
-
 `StateEvent` in `src/protocol/events.ts` carries sixteen named payload fields. `StateListener` in `web/src/ws.ts` re-declares them as sixteen positional parameters in a different order, and `JanusClient.onEvent`'s `state` arm spreads the event across that call by hand. The sole real subscriber, `useServerState` in `web/src/useServerState.ts`, destructures all sixteen positionally on one line. Change `StateListener` to take the `StateEvent` (or a narrowed object type exported beside it), delete the positional spread in `onEvent`, and have `useServerState` destructure by name; the two `?? null` normalizations `onEvent` applies to `route` and the launch views belong in that same place, with the comment explaining why `route` must be `null` rather than `undefined`. `web/src/App.test.tsx` builds a fake client deliberately typed against `StateListener` so a signature change is a type error there, and `web/src/useServerState.test.ts` derives the listener type from `onState`; both pin the current fan-out and must keep passing.
-
 The wire contract defines the state snapshot once as a named record, and the client immediately flattens it into a positional parameter list whose order and optionality disagree with it, so field identity survives on the wire and is lost the moment it lands. Two adjacent same-typed fields swapped in the positional call — the two `string` theme fields, the two `number` name-length limits — typecheck and ship, with no test able to tell the difference.
-
 A renamed field becomes a compile error, so a slip in the conversion is likely to be caught, but the snapshot is still fanned out into separate `useState` setters, so an added field still means an added setter and an added dependency-array entry.
 ```
 

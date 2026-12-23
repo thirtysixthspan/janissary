@@ -140,13 +140,9 @@ An entry in the right shape reads roughly like this:
 
 ```
 * Move the four flat `src/widget-*.ts` files into `src/widget/`.
-
 Complexity: 3/10, Risk: 2/10
-
 `widget-loop.ts`, `widget-manager.ts`, `widget-runner.ts`, and `widget-tools.ts` sit in the flat `src/` root with four colocated tests and no bare `src/widget.ts` entry. `src/widget/` does not exist yet. Eleven files across `src/` and `web/src/` import them, so the move is a rename plus eleven import path rewrites. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `widget` prefix.
-
 The four files are one concern, the widget session lifecycle, and carry their grouping in a filename prefix instead of a directory, so every new file in the area has to remember the convention to stay with its siblings.
-
 No config file names any of the four paths literally, and a missed import is a compile error, so the exposure is a path built from a string at runtime.
 ```
 

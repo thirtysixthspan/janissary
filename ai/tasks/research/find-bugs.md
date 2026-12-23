@@ -130,11 +130,8 @@ Read `ai/shared/specs.md` in full and follow the “Risk scale” section at thi
 
 ```
 * Undoing a delete puts the note back in the inbox instead of the list it came from.
-
 Severity: 5/10, Risk: 5/10
-
 The spec promises "Deleting a note moves it to the trash, and Undo in the toast that follows restores it to the list it came from." Reproduce it with a scratch list named `groceries` holding one note, `milk`: open `groceries`, delete `milk`, and click Undo in the toast before it closes. Expected: `milk` is back in `groceries`. Observed: `groceries` is empty and `milk` sits at the bottom of the inbox; deleting from the inbox and undoing behaves as specified, so only the source list is lost. The root cause is that `moveToTrash` in `src/notes/trash.ts` writes a trash record without the note's `listId`, and `restoreNote` in the same file rebuilds the note from that record and falls back to the inbox for a missing list. `src/notes/trash.test.ts` covers delete and restore only from the inbox.
-
 Every undone delete outside the inbox strands the note in the wrong list, and a user who does not notice straight away has to hunt for it later.
 ```
 
