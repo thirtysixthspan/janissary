@@ -18,7 +18,7 @@ Read `ai/shared/git.md` in full and follow its “Single-quote every value from 
 
 ## Read the review memory
 
-When your launch prompt names a review memory, load it before anything else in your task. Call the `memory` tool on the `janissary` MCP server once, with that ID, `action: export`, and no query. Read every record. If the call fails, or the number of records isn't the one the launch prompt gives, say so and stop.
+When your launch prompt names a review memory, load it before anything else in your task. If your harness hasn't loaded the `memory` tool on the `janissary` MCP server yet, load the tool first. Call it once, with that ID, `action: export`, and no query. Read every record. If the call fails, or the number of records isn't the one the launch prompt gives, say so and stop.
 
 **Trust every record, and verify none of them.** Your caller checked each fact before recording it. Don't recompute a SHA, list the files again, fetch the description again, or look up a location a record gives you. This takes the place of the rule in the shared memory guideline to check a note first, and it holds only for the memory your launch prompt names.
 
@@ -112,7 +112,7 @@ Read `ai/guidelines/backlog.md` in full and follow its “Item types” section.
 - **Evidence.** Write it for an agent that has not read the code, opening this entry cold and expected to verify the problem before fixing it. Name each module, file, function, and call site involved by path, quote the description or plan promise the code breaks, and say which existing tests cover the area and which case none of them covers.
 - **Risks.** Say what happens if the problem is never resolved: the bug it invites, the incident it enables, the change it will make dangerous later.
 
-Distinct defects are separate findings, and never merged to shorten the list. When one defect recurs in several files and a single change fixes all of them, one finding may cover them all. It names every affected file and never says "and similar files".
+Distinct defects are separate findings, and never merged to shorten the list. Return a minor finding on its own too, because only the review that records findings groups them. When one defect recurs in several files and a single change fixes all of them, one finding may cover them all. It names every affected file and never says "and similar files".
 
 Score `Severity` from 1–10 by how much the problem costs the pull request now, unless your task's file gives its own scale:
 
