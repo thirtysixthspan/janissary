@@ -161,7 +161,7 @@ Then add what one task alone needs, with the numbers from Step 2's list:
 
 ### Launch the reviewers
 
-Record the branch from `git branch --show-current` and the full SHA from `git rev-parse HEAD`, and confirm `git status --porcelain` prints nothing.
+Record the branch from `git branch --show-current` and the full SHA from `git rev-parse HEAD`, and confirm `git status --porcelain` prints nothing. Then confirm that `gh pr view <number> --json headRefOid` gives that same SHA, so the head you recorded is the one published now. If either check fails, stop as [Confirm the checkout](#confirm-the-checkout) directs.
 
 Choose one route before you launch anything, and keep it for the whole review. Take the first that works, and move to the next only when a route can't launch any reviewer at all:
 
@@ -184,11 +184,13 @@ Wait until every reviewer has finished or run out of attempts before you go on.
 
 ### Confirm the checkout
 
-The reviewers were told to change nothing, and Step 5 stages everything, so make sure. The branch and `HEAD` must equal what you recorded before the launch, and `git status --porcelain` must print nothing. If anything differs, stop without writing or committing, leave the checkout as it is, and report what changed.
+The reviewers were told to change nothing, and Step 5 stages everything, so make sure. All of these must hold, whichever route they ran on:
 
-**Harness children need a second check.** Each one worked in its own clone, so the check above can't see what it did, but a push would show on the remote. On that route, also run `git ls-remote origin 'refs/heads/<branch>'` and read the envelope of every answer a child returned, failed attempts included. The command must still print the `HEAD` you recorded, and no envelope may say `Pushed: yes`. Otherwise stop the same way, even when no reviewer admits to a push, because you can't tell whose commit it is. Don't pull it. Report the recorded head, the head the remote has now, and each reviewer that said it pushed.
+- The branch and `HEAD` equal what you recorded before the launch, and `git status --porcelain` prints nothing.
+- `gh pr view <number> --json headRefOid` still gives the `HEAD` you recorded. A reviewer can push without touching your checkout, from another worktree or its own clone. Don't use `git ls-remote origin` here, because it prints nothing for a pull request from a fork.
+- No envelope a harness child returned says `Pushed: yes`, failed attempts included.
 
-A delegated review that stops at either check hands back `Status: blocked` with the reason.
+Otherwise stop without writing, committing, or pulling, and leave the checkout as it is. Stop even when no reviewer admits to a push, because you can't tell whose commit it is. Report what changed, with the recorded head, the pull request's head now, and each reviewer that said it pushed. A delegated review that stops here hands back `Status: blocked` with the reason.
 
 ### Check the findings
 
