@@ -1,4 +1,7 @@
 import { commandExample } from '../acp/command-example.js';
+import type { AgentSnapshot } from '../agent/types.js';
+
+export const SUBAGENT_INLINE_TASK_PATH = 'inline';
 
 export const SUBAGENT_PRIMER = [
   'You can hand a task to another agent with the subagent command.',
@@ -19,11 +22,12 @@ export function isSubagentCommandLine(line: string): boolean {
   return first.toLowerCase() === 'subagent';
 }
 
-export function subagentTaskPrompt(taskText: string, context?: string): string {
+export function subagentTaskPrompt(task: Pick<AgentSnapshot, 'taskPath' | 'taskText'>, context?: string): string {
+  const inline = task.taskPath === SUBAGENT_INLINE_TASK_PATH;
   return [
     'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.',
     'Write only that final result between <final_result> and </final_result> tags. Keep reasoning, thoughts, and tool calls outside the tags, and write nothing after the closing tag. The tags and everything outside them are discarded; only the contents reach the caller.',
-    taskText,
+    inline ? task.taskText : `Task (${task.taskPath}):\n${task.taskText}`,
     ...(context === undefined ? [] : [context]),
   ].join('\n\n');
 }

@@ -151,6 +151,18 @@ describe('subagent remote integration — established channel clone lifecycle', 
     expect(cloneRequests).toEqual(['create', 'release']);
   });
 
+  it('names the task path the remote host resolved above the task text', async () => {
+    vi.mocked(channel.resolveAgentSnapshot).mockResolvedValue({
+      taskPath: '/remote/clone/research/ai/tasks/review/task.md', taskText: 'REMOTE TASK', skills: [], grants: [],
+    });
+    launch();
+    await drain();
+    const session = mocks.createRemoteAcpSession.mock.results[0]!.value as ControlledRemote;
+    expect(vi.mocked(session.run).mock.calls[0]![0]).toContain(
+      '\n\nTask (/remote/clone/research/ai/tasks/review/task.md):\nREMOTE TASK\n\nremote query',
+    );
+  });
+
   it('retains a ready clone when execution reports a cleanup warning, releasing only the lease', async () => {
     launch();
     await drain();

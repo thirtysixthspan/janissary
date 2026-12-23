@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSubagentCommandLine, subagentTaskPrompt, SUBAGENT_PRIMER } from './primer.js';
+import { isSubagentCommandLine, SUBAGENT_INLINE_TASK_PATH, subagentTaskPrompt, SUBAGENT_PRIMER } from './primer.js';
 
 describe('isSubagentCommandLine', () => {
   it('accepts a bare or suffixed case-insensitive subagent token', () => {
@@ -88,8 +88,10 @@ describe('SUBAGENT_PRIMER', () => {
 });
 
 describe('subagentTaskPrompt', () => {
+  const TASK = { taskPath: '/clone/ai/tasks/review/task.md', taskText: 'TASK BODY' };
+
   it('orders the lead-in, task text and context verbatim', () => {
-    const prompt = subagentTaskPrompt('TASK BODY', 'EXTRA CONTEXT');
+    const prompt = subagentTaskPrompt(TASK, 'EXTRA CONTEXT');
     expect(prompt.indexOf('You are a subagent')).toBeLessThan(prompt.indexOf('TASK BODY'));
     expect(prompt.indexOf('TASK BODY')).toBeLessThan(prompt.indexOf('EXTRA CONTEXT'));
     expect(prompt).toContain('self-contained final result');
@@ -98,7 +100,7 @@ describe('subagentTaskPrompt', () => {
   });
 
   it('teaches the final result delimiter contract', () => {
-    const prompt = subagentTaskPrompt('TASK BODY');
+    const prompt = subagentTaskPrompt(TASK);
     expect(prompt).toContain('<final_result>');
     expect(prompt).toContain('</final_result>');
     expect(prompt).toContain('Keep reasoning, thoughts, and tool calls outside the tags');
@@ -106,21 +108,23 @@ describe('subagentTaskPrompt', () => {
     expect(prompt.indexOf('Write only that final result')).toBeLessThan(prompt.indexOf('TASK BODY'));
   });
 
-  it('omits context when none is supplied', () => {
-    expect(subagentTaskPrompt('TASK BODY')).toBe(
+  it('names the task path directly above the text and omits context when none is supplied', () => {
+    expect(subagentTaskPrompt(TASK)).toBe(
       'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.\n\n'
       + 'Write only that final result between <final_result> and </final_result> tags. Keep reasoning, thoughts, and tool calls outside the tags, and write nothing after the closing tag. The tags and everything outside them are discarded; only the contents reach the caller.\n\n'
-      + 'TASK BODY',
+      + 'Task (/clone/ai/tasks/review/task.md):\nTASK BODY',
     );
   });
 
-  it('places an inline assignment verbatim and only once', () => {
-    const prompt = subagentTaskPrompt('Investigate the parser');
-    expect(prompt).toContain('Investigate the parser');
-    expect(prompt.match(/Investigate the parser/g)).toHaveLength(1);
+  it('places an inline assignment verbatim and only once, with no task path', () => {
+    expect(subagentTaskPrompt({ taskPath: SUBAGENT_INLINE_TASK_PATH, taskText: 'Investigate the parser' })).toBe(
+      'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.\n\n'
+      + 'Write only that final result between <final_result> and </final_result> tags. Keep reasoning, thoughts, and tool calls outside the tags, and write nothing after the closing tag. The tags and everything outside them are discarded; only the contents reach the caller.\n\n'
+      + 'Investigate the parser',
+    );
   });
 
   it('does not repeat the command primer', () => {
-    expect(subagentTaskPrompt('TASK BODY', 'EXTRA')).not.toContain('How commands work');
+    expect(subagentTaskPrompt(TASK, 'EXTRA')).not.toContain('How commands work');
   });
 });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getConfig } from '../config.js';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { initWorkspaceDir, workspacePath } from '../workspace/index.js';
@@ -217,6 +217,33 @@ describe('subagent integration — local command to human reply', () => {
       expect(replies[1]!.background).toBe(receipt.replyId);
       expect(replies[1]!.backgroundRecord).toMatchObject({ id: receipt.recordId, name: 'subagent:research' });
       expect(replies[1]!.output).not.toContain('provider-A');
+    });
+  });
+
+  it('names the path of the entry file above the text of a module launched by its bare name', async () => {
+    const actual = await vi.importActual<typeof TaskResolution>('../agent/task-resolution.js');
+    mocks.resolve.mockImplementation(actual.resolveAgentSnapshot);
+    let module = '';
+    vi.mocked(controller.managers.workspace.create).mockImplementation((name: string) => {
+      module = path.join(workspacePath(name), 'ai', 'tasks', 'review');
+      mkdirSync(module, { recursive: true });
+      writeFileSync(path.join(module, 'task.md'), 'Follow part.md beside this file.');
+      writeFileSync(path.join(module, 'part.md'), 'Part.');
+      return { dir: workspacePath(name), ready: provisioning.promise, cancel: () => provisioning.resolve() };
+    });
+    await withRealLoop(async () => {
+      launch('subagent --role research --task review');
+      await drain();
+      const entry = path.join(realpathSync(module), 'task.md');
+      expect(loopPrompt(0)).toContain(`\n\nTask (${entry}):\nFollow part.md beside this file.`);
+    });
+  });
+
+  it('names no task path when the context carries the whole assignment', async () => {
+    await withRealLoop(async () => {
+      launch('subagent --role research --context "Investigate the parser"');
+      await drain();
+      expect(loopPrompt(0)).toMatch(/only the contents reach the caller\.\n\nInvestigate the parser$/);
     });
   });
 

@@ -157,7 +157,7 @@ export async function runSubagentEntry(options: SubagentAttemptOptions): Promise
       active: () => state.active(),
       adoptSession,
     });
-    const prompt = subagentTaskPrompt(run.snapshot.taskText, context);
+    const prompt = subagentTaskPrompt(run.snapshot, context);
     const snapshot = attemptSnapshot(settings, nativeSettings);
     const preamble = corePrimer(snapshot, createAcpToolTable(snapshot.grants));
     run.record?.prompt(prompt, preamble);

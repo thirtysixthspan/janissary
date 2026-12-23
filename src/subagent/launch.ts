@@ -14,12 +14,11 @@ import { tabRuntime } from '../tab/runtime.js';
 import { startLocalAgentRun } from '../agent/workspace-execution.js';
 import { resolveAgentSnapshot } from '../agent/task-resolution.js';
 import { janissaryRoot } from '../janissary-root.js';
+import { SUBAGENT_INLINE_TASK_PATH } from './primer.js';
 import { executeSubagentRun, type SubagentExecutionResult } from './execute.js';
 import { prepareRemoteSubagentWorkspace, type RemoteSubagentWorkspace } from './remote-workspace.js';
 import { createSubagentReplySink, type SubagentReplySink } from './replies.js';
 import { settleSubagentRun } from './settle.js';
-
-const SUBAGENT_INLINE_TASK_PATH = 'inline';
 
 export type SubagentLaunchOptions = Readonly<{
   label: string;
