@@ -138,7 +138,8 @@ describe('WorkspaceManager', () => {
       getRemoteUrlMock.mockReturnValue('https://example.com/repo.git');
       provisionWorkspaceMock.mockReturnValue({ ...handle('/repo/workspace'), oauthNotice: 'OAuth unavailable' });
       const result = new WorkspaceManager('/repo', () => { throw new Error('notification unavailable'); }).create('agent');
-      if ('ready' in result) await expect(result.ready).resolves.toBeUndefined();
+      assert('ready' in result, 'the workspace did not start');
+      await expect(result.ready).resolves.toBeUndefined();
     });
 
     it('reports an optional OAuth notice after readiness without rejecting it', async () => {
@@ -150,7 +151,8 @@ describe('WorkspaceManager', () => {
       const result = new WorkspaceManager('/repo', report).create('agent');
       expect(report).not.toHaveBeenCalled();
       ready.resolve();
-      if ('ready' in result) await expect(result.ready).resolves.toBeUndefined();
+      assert('ready' in result, 'the workspace did not start');
+      await expect(result.ready).resolves.toBeUndefined();
       expect(report).toHaveBeenCalledExactlyOnceWith('agent', 'OAuth unavailable');
       expect(result).toMatchObject({ oauthNotice: 'OAuth unavailable' });
     });
@@ -165,12 +167,16 @@ describe('WorkspaceManager', () => {
       const result = manager.create('agent');
       manager.release('/repo/workspace');
       ready.resolve();
-      if ('ready' in result) await result.ready;
+      assert('ready' in result, 'the workspace did not start');
+      await result.ready;
       expect(report).not.toHaveBeenCalled();
     });
 
-    it.each(['resolve', 'reject'] as const)(
-      'does not let an older attempt erase or cancel its replacement after it %ss', async (outcome) => {
+    it.each([
+      ['resolve', (attempt: PromiseWithResolvers<void>) => { attempt.resolve(); }, { status: 'fulfilled', value: undefined }],
+      ['reject', (attempt: PromiseWithResolvers<void>) => { attempt.reject(new Error('old clone failed')); }, { status: 'rejected', reason: expect.objectContaining({ message: 'old clone failed' }) }],
+    ] as const)(
+      'does not let an older attempt erase or cancel its replacement after it %ss', async (_outcome, settle, settled) => {
         findRepoRootMock.mockReturnValue('/repo');
         getRemoteUrlMock.mockReturnValue('https://example.com/repo.git');
         const oldReady = Promise.withResolvers<void>();
@@ -193,13 +199,8 @@ describe('WorkspaceManager', () => {
         oldAttempt.cancel?.();
         expect(newCancel).not.toHaveBeenCalled();
 
-        if (outcome === 'resolve') {
-          oldReady.resolve();
-          await expect(oldAttempt.ready).resolves.toBeUndefined();
-        } else {
-          oldReady.reject(new Error('old clone failed'));
-          await expect(oldAttempt.ready).rejects.toThrow('old clone failed');
-        }
+        settle(oldReady);
+        expect(await Promise.allSettled([oldAttempt.ready])).toEqual([settled]);
 
         expect(manager.provisioning(dir)).toBe(true);
         const borrowed = manager.acquireAgentWorkspace('agent');
@@ -309,14 +310,16 @@ describe('WorkspaceManager', () => {
       expect(manager.provisioning(dir)).toBe(true);
       expect(manager.provisioning('/elsewhere')).toBe(false);
       clone.resolve();
-      if ('ready' in result) await result.ready;
+      assert('ready' in result, 'the workspace did not start');
+      await result.ready;
       expect(manager.provisioning(dir)).toBe(false);
     });
 
     it('is false once the clone fails', async () => {
       const manager = startClone(Promise.reject(new Error('clone failed')));
       const result = manager.create('agent-1');
-      if ('ready' in result) await expect(result.ready).rejects.toThrow('clone failed');
+      assert('ready' in result, 'the workspace did not start');
+      await expect(result.ready).rejects.toThrow('clone failed');
       expect(manager.provisioning(dir)).toBe(false);
     });
 
@@ -329,7 +332,8 @@ describe('WorkspaceManager', () => {
       const seenProvisioning: boolean[] = [];
       const emitSpy = vi.spyOn(messageBus, 'emit').mockImplementation(() => { seenProvisioning.push(manager.provisioning(dir)); });
       clone.resolve();
-      if ('ready' in result) await result.ready;
+      assert('ready' in result, 'the workspace did not start');
+      await result.ready;
       expect(emitSpy).toHaveBeenCalledWith('state', { type: 'dirty' });
       expect(seenProvisioning).toEqual([false]);
       emitSpy.mockRestore();
@@ -339,7 +343,8 @@ describe('WorkspaceManager', () => {
       const manager = startClone(Promise.reject(new Error('clone failed')));
       const emitSpy = vi.spyOn(messageBus, 'emit');
       const result = manager.create('agent-1');
-      if ('ready' in result) await expect(result.ready).rejects.toThrow('clone failed');
+      assert('ready' in result, 'the workspace did not start');
+      await expect(result.ready).rejects.toThrow('clone failed');
       expect(emitSpy).toHaveBeenCalledWith('state', { type: 'dirty' });
       emitSpy.mockRestore();
     });
@@ -406,7 +411,8 @@ describe('WorkspaceManager', () => {
 
       expect(cancel).not.toHaveBeenCalled();
       expect(removeWorkspaceStrictMock).toHaveBeenCalledWith(dir);
-      if ('ready' in created) await created.ready;
+      assert('ready' in created, 'the workspace did not start');
+      await created.ready;
     });
 
     it('cancels an agent clone and removes it after its retained run reference is released', async () => {

@@ -27,6 +27,18 @@ function harness(write?: (data: string) => void) {
   return { channel, written, terminal, frames, errors, closes, attached, truncated, kill, finalClose };
 }
 
+const SESSION_ID = '12345678-1234-1234-1234-123456789abc';
+const startSession = (h: ReturnType<typeof harness>) => {
+  h.channel.sessionId = SESSION_ID;
+  h.channel.receive(`${encodeHandshake(SESSION_ID)}\n`);
+};
+const unavailable = [
+  ['authentication', () => {}],
+  ['closed', (h: ReturnType<typeof harness>) => { h.channel.closed(); }],
+  ['reconnecting', (h: ReturnType<typeof harness>) => { startSession(h); h.channel.closed(); }],
+  ['attaching', startSession],
+] as const;
+
 afterEach(() => vi.useRealTimers());
 
 describe('RemoteChannel — authenticating', () => {
@@ -337,9 +349,16 @@ describe('RemoteChannel — attached', () => {
 });
 
 describe('RemoteChannel — ACP session routing', () => {
-  it.each(['authentication', 'disconnect', 'closed', 'fail', 'finish'])('settles all ACP listeners on %s', (phase) => {
+  type Harness = ReturnType<typeof harness>;
+  it.each([
+    { phase: 'authentication', received: [], end: (h: Harness) => { h.channel.closed(); }, errors: 0, losses: 1 },
+    { phase: 'disconnect', received: [`${encodeHandshake()}\n`], end: (h: Harness) => { h.channel.disconnect(); }, errors: 0, losses: 1 },
+    { phase: 'closed', received: [`${encodeHandshake()}\n`], end: (h: Harness) => { h.channel.closed(); }, errors: 0, losses: 1 },
+    { phase: 'fail', received: [`${encodeHandshake()}\n`], end: (h: Harness) => { h.channel.receive('{"type":"acp-cancel","id":"first"}\n'); }, errors: 0, losses: 1 },
+    { phase: 'finish', received: [`${encodeHandshake()}\n`], end: (h: Harness) => { h.channel.finish(); }, errors: 2, losses: 0 },
+  ])('settles all ACP listeners on $phase', ({ received, end, errors, losses }) => {
     const h = harness();
-    if (phase !== 'authentication') h.channel.receive(`${encodeHandshake()}\n`);
+    for (const data of received) h.channel.receive(data);
     const first = {
       onReady: vi.fn(), onChunk: vi.fn(), onTurn: vi.fn(), onToolRequest: vi.fn(), onToolStep: vi.fn(),
       onRunEnd: vi.fn(), onError: vi.fn(), onTransportLost: vi.fn(),
@@ -348,17 +367,10 @@ describe('RemoteChannel — ACP session routing', () => {
     first.onTransportLost.mockImplementation(() => { h.channel.detachAcp('second'); });
     h.channel.attachAcp('first', first);
     h.channel.attachAcp('second', second);
-    switch (phase) {
-    case 'disconnect': { h.channel.disconnect(); break; }
-    case 'fail': { h.channel.receive('{"type":"acp-cancel","id":"first"}\n'); break; }
-    case 'finish': { h.channel.finish(); break; }
-    default: { h.channel.closed(); }
-    }
-    if (phase === 'finish') expect(first.onError).toHaveBeenCalledTimes(2);
-    else {
-      expect(first.onTransportLost).toHaveBeenCalledOnce();
-      expect(second.onTransportLost).toHaveBeenCalledOnce();
-    }
+    end(h);
+    expect(first.onError).toHaveBeenCalledTimes(errors);
+    expect(first.onTransportLost).toHaveBeenCalledTimes(losses);
+    expect(second.onTransportLost).toHaveBeenCalledTimes(losses);
   });
 
   it('fails an unavailable cancel only on its addressed session', () => {
@@ -618,21 +630,10 @@ describe('RemoteChannel — agent snapshot resolution', () => {
     expect(request).not.toHaveProperty('workspace');
   });
 
-  it.each(['authentication', 'closed', 'reconnecting', 'attaching'] as const)(
-    'rejects a selected resolution with no write while %s', async (state) => {
+  it.each(unavailable)(
+    'rejects a selected resolution with no write while %s', async (_state, enter) => {
       const h = harness();
-      if (state !== 'authentication') {
-        if (state === 'reconnecting') {
-          h.channel.sessionId = '12345678-1234-1234-1234-123456789abc';
-          h.channel.receive(`${encodeHandshake(h.channel.sessionId)}\n`);
-          h.channel.closed();
-        } else if (state === 'attaching') {
-          h.channel.sessionId = '12345678-1234-1234-1234-123456789abc';
-          h.channel.receive(`${encodeHandshake(h.channel.sessionId)}\n`);
-        } else {
-          h.channel.closed();
-        }
-      }
+      enter(h);
       expect(h.channel.attached).toBe(false);
 
       await expect(h.channel.resolveAgentSnapshot('ai/tasks/fix.md', [], 'agent-run1'))
@@ -682,21 +683,10 @@ describe('RemoteChannel — run clones', () => {
     expect(h.kill).not.toHaveBeenCalled();
   });
 
-  it.each(['authentication', 'closed', 'reconnecting', 'attaching'] as const)(
-    'rejects a call with no write while %s', async (state) => {
+  it.each(unavailable)(
+    'rejects a call with no write while %s', async (_state, enter) => {
       const h = harness();
-      if (state !== 'authentication') {
-        if (state === 'reconnecting') {
-          h.channel.sessionId = '12345678-1234-1234-1234-123456789abc';
-          h.channel.receive(`${encodeHandshake(h.channel.sessionId)}\n`);
-          h.channel.closed();
-        } else if (state === 'attaching') {
-          h.channel.sessionId = '12345678-1234-1234-1234-123456789abc';
-          h.channel.receive(`${encodeHandshake(h.channel.sessionId)}\n`);
-        } else {
-          h.channel.closed();
-        }
-      }
+      enter(h);
       expect(h.channel.attached).toBe(false);
 
       await expect(h.channel.runClone('create', 'run1')).rejects.toThrow('Remote connection unavailable.');
@@ -728,10 +718,12 @@ describe('RemoteChannel — run clones', () => {
     await expectation;
   });
 
-  it.each([true, false] as const)('settles pending requests on transport loss with session id: %s', async (withSession) => {
+  it.each([
+    [true, '12345678-1234-1234-1234-123456789abc'],
+    [false, undefined],
+  ])('settles pending requests on transport loss with session id: %s', async (_withSession, sessionId) => {
     const h = harness();
-    if (withSession) h.channel.receive(`${encodeHandshake('12345678-1234-1234-1234-123456789abc')}\n`);
-    else h.channel.receive(`${encodeHandshake()}\n`);
+    h.channel.receive(`${encodeHandshake(sessionId)}\n`);
     const create = h.channel.runClone('create', 'run-a');
     const release = h.channel.runClone('release', 'run-b');
     const expectation = Promise.all([
@@ -863,17 +855,19 @@ describe('RemoteChannel — closing', () => {
 });
 
 describe('RemoteChannel — final close cleanup', () => {
-  it.each(['close', 'disconnect', 'finish', 'fail', 'closed'] as const)(
-    'calls onFinalClose exactly once on %s', (phase) => {
+  it.each([
+    ['close', (h: ReturnType<typeof harness>) => { h.channel.close(); }],
+    ['disconnect', (h: ReturnType<typeof harness>) => { h.channel.disconnect(); }],
+    ['finish', (h: ReturnType<typeof harness>) => { h.channel.finish(); }],
+    ['fail', (h: ReturnType<typeof harness>) => {
+      h.channel.receive(`${encodeHandshake()}\n`);
+      h.channel.receive(`${JSON.stringify({ type: 'exec', id: 'r1' })}\n`);
+    }],
+    ['closed', (h: ReturnType<typeof harness>) => { h.channel.closed(); }],
+  ] as const)(
+    'calls onFinalClose exactly once on %s', (_phase, end) => {
       const h = harness();
-      if (phase === 'fail') h.channel.receive(`${encodeHandshake()}\n`);
-      switch (phase) {
-      case 'close': { h.channel.close(); break; }
-      case 'disconnect': { h.channel.disconnect(); break; }
-      case 'finish': { h.channel.finish(); break; }
-      case 'fail': { h.channel.receive(`${JSON.stringify({ type: 'exec', id: 'r1' })}\n`); break; }
-      case 'closed': { h.channel.closed(); break; }
-      }
+      end(h);
       expect(h.finalClose).toHaveBeenCalledOnce();
     },
   );

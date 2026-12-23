@@ -423,8 +423,8 @@ describe('confinedHarnessSpawn', () => {
     const reads = result.args
       .filter((value, index) => result.args[index - 1] === '-D' && value.startsWith('SERVE_WEB_READ_'))
       .map((value) => value.slice(value.indexOf('=') + 1));
-    expect(reads).toContain(path.join(root, 'src', 'serve-web'));
-    if (existsSync(path.join(root, 'dist', 'serve-web'))) expect(reads).toContain(path.join(root, 'dist', 'serve-web'));
+    const builds = [path.join(root, 'dist', 'serve-web')].filter((directory) => existsSync(directory));
+    expect(reads).toEqual(expect.arrayContaining([path.join(root, 'src', 'serve-web'), ...builds]));
     expect(reads).toContain(realpathSync(path.join(root, 'node_modules', 'tsx')));
     expect(reads).toContain(realpathSync(path.join(root, 'node_modules', 'esbuild')));
     expect(reads).not.toContain(path.join(root, 'node_modules'));

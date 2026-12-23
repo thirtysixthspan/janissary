@@ -15,13 +15,16 @@ function menu(): HTMLElement {
 }
 
 describe('ContextMenu', () => {
-  it.each(['Copy', 'Paste'])('retains %s when groups and callbacks are rebuilt', (label) => {
+  it.each([
+    ['Copy', []],
+    ['Paste', ['ArrowDown']],
+  ])('retains %s when groups and callbacks are rebuilt', (label, keys) => {
     const copy = vi.fn();
     const paste = vi.fn();
     const chat = vi.fn();
     const groups = [[{ label: 'Copy', onActivate: copy }, { label: 'Paste', onActivate: paste }]];
     const rendered = render(<ContextMenu groups={groups} x={10} y={10} onClose={vi.fn()} />);
-    if (label === 'Paste') fireEvent.keyDown(menu(), { key: 'ArrowDown' });
+    for (const key of keys) fireEvent.keyDown(menu(), { key });
     rendered.rerender(<ContextMenu groups={[
       [{ label: 'Chat about this', onActivate: chat }],
       [{ label: 'Copy', onActivate: () => copy() }, { label: 'Paste', onActivate: () => paste() }],

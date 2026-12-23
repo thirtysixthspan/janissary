@@ -116,19 +116,26 @@ describe('copyItem', () => {
     expect(readFileSync(destination, 'utf8')).toBe('new');
   });
 
+  const items = {
+    file: {
+      write: (target: string, _name: string, text: string) => { writeFileSync(target, text); },
+      read: (target: string) => readFileSync(target, 'utf8'),
+    },
+    directory: {
+      write: (target: string, name: string, text: string) => {
+        mkdirSync(target);
+        writeFileSync(path.join(target, name), text);
+      },
+      read: (target: string, name: string) => readFileSync(path.join(target, name), 'utf8'),
+    },
+  };
+
   it.each(['file', 'directory'] as const)('preserves an occupied destination after a partial %s copy fails', (kind) => {
     const directory = root();
     const source = path.join(directory, 'source');
     const destination = path.join(directory, 'destination');
-    if (kind === 'directory') {
-      mkdirSync(source);
-      writeFileSync(path.join(source, 'new.txt'), 'new');
-      mkdirSync(destination);
-      writeFileSync(path.join(destination, 'old.txt'), 'old');
-    } else {
-      writeFileSync(source, 'new');
-      writeFileSync(destination, 'old');
-    }
+    items[kind].write(source, 'new.txt', 'new');
+    items[kind].write(destination, 'old.txt', 'old');
     vi.mocked(fs.cpSync).mockImplementationOnce((_source, stage) => {
       const stagePath = String(stage);
       if (kind === 'directory') mkdirSync(stagePath);
@@ -137,11 +144,7 @@ describe('copyItem', () => {
     });
 
     expect(copyItem(source, destination, true)).toMatchObject({ ok: false });
-    if (kind === 'directory') {
-      expect(readFileSync(path.join(destination, 'old.txt'), 'utf8')).toBe('old');
-    } else {
-      expect(readFileSync(destination, 'utf8')).toBe('old');
-    }
+    expect(items[kind].read(destination, 'old.txt')).toBe('old');
     expect(readdirSync(directory).filter((name) => name.includes('.stage'))).toEqual([]);
   });
 

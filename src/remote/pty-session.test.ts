@@ -527,10 +527,8 @@ describe('createRemotePtySession', () => {
 
       const elapsed = 1000;
       vi.advanceTimersByTime(elapsed);
-      if (read) {
-        managers.tab.clearUnread(tab.label);
-        expect(tab.runtime?.idleEscalation).toBeUndefined();
-      }
+      if (read) managers.tab.clearUnread(tab.label);
+      expect(tab.runtime?.idleEscalation).toBe(read ? undefined : original);
       channel.receive(`${encodeFrame({ ...idle, unread, ...(unreadIfClear && { unreadIfClear }) })}\n`);
 
       expect(tab.hasUnread).toBe(true);

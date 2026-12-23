@@ -214,9 +214,9 @@ describe('SystemScheduleManager mutations', () => {
   });
 
   it.each([
-    ['invalid data', { version: 1, entries: [{ key: 'bad' }] }],
-    ['unsupported version', { version: 3, entries: [] }],
-  ])('ignores %s without rewriting it or accepting new schedules', (_label, snapshot) => {
+    ['invalid data', { version: 1, entries: [{ key: 'bad' }] }, true, 1],
+    ['unsupported version', { version: 3, entries: [] }, false, 2],
+  ])('ignores %s without rewriting it or accepting new schedules', (_label, snapshot, accepts, warnings) => {
     const root = mkdtempSync(path.join(tmpdir(), 'system-schedule-load-error-'));
     const directory = path.join(root, '.janissary');
     mkdirSync(directory);
@@ -230,15 +230,10 @@ describe('SystemScheduleManager mutations', () => {
 
     expect(controller.managers.systemSchedule.list()).toEqual([]);
     expect(readFileSync(file, 'utf8')).toBe(original);
-    if (snapshot.version === 3) {
-      expect(controller.managers.systemSchedule.add(schedule('new', 'ignored')).ok).toBe(false);
-      expect(readFileSync(file, 'utf8')).toBe(original);
-      expect(stderr).toHaveBeenCalledTimes(2);
-    } else {
-      expect(controller.managers.systemSchedule.add(schedule('new', 'ignored')).ok).toBe(true);
-      expect(new SystemScheduleStore(root).load().ok).toBe(true);
-      expect(stderr).toHaveBeenCalledOnce();
-    }
+    expect(controller.managers.systemSchedule.add(schedule('new', 'ignored')).ok).toBe(accepts);
+    expect(readFileSync(file, 'utf8') === original).toBe(!accepts);
+    expect(new SystemScheduleStore(root).load().ok).toBe(accepts);
+    expect(stderr).toHaveBeenCalledTimes(warnings);
     stderr.mockRestore();
     void controller.shutdown();
   });

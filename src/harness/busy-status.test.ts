@@ -383,14 +383,13 @@ describe('BusyTracker', () => {
   });
 
   it.each([
-    { state: 'a staged capture', committed: false },
-    { state: 'a committed prompt', committed: true },
-  ])('requires two fresh ready captures after a write is delivered from $state', ({ committed }) => {
+    { state: 'a staged capture', captures: 1, busy: true },
+    { state: 'a committed prompt', captures: 2, busy: false },
+  ])('requires two fresh ready captures after a write is delivered from $state', ({ captures, busy }) => {
     const tracker = new BusyTracker();
-    observeReady(tracker, true);
-    if (committed) observeReady(tracker, true);
+    for (let seen = 0; seen < captures; seen += 1) observeReady(tracker, true);
     expect(tracker.recheck(false, true)).toBeUndefined();
-    expect(tracker.current()).toBe(!committed);
+    expect(tracker.current()).toBe(busy);
     expect(tracker.recheck(false, false)).toBeUndefined();
     expect(observeReady(tracker)).toBeUndefined();
     expect(tracker.recheck(false, false)).toBeUndefined();
@@ -857,6 +856,13 @@ describe('busyStatusHandler idle escalation', () => {
     expect(tab.runtime?.idleEscalation).toBeUndefined();
   }
 
+  function clearBadge(managers: Managers, tab: Tab) {
+    managers.tab.clearUnread(tab.label);
+    expectQuiet(tab);
+  }
+
+  const leaveBadge = () => {};
+
   it('looks up a newly created run service and keeps the idle caller and live child quiet', async () => {
     const { managers, harness, handler, child, childHandler, messages } = delegation();
     idle(handler);
@@ -883,13 +889,12 @@ describe('busyStatusHandler idle escalation', () => {
       await Promise.resolve();
       const resumeAt = new Date(Date.now() + 60_000).toISOString();
       pauseForUsageLimit(record, resumeAt, new Date().toISOString());
-      if (kind !== undefined) record.continuation = { kind, resumeAt };
+      record.continuation = kind && { kind, resumeAt };
       await Promise.resolve();
 
       expectQuiet(harness);
       expect(Boolean(child.hasUnread)).toBe(kind === undefined);
-      if (kind === undefined) expect(child.runtime?.idleEscalation).toBeDefined();
-      else expectQuiet(child);
+      expect(Boolean(child.runtime?.idleEscalation)).toBe(kind === undefined);
       await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS);
       expect(messages()).toEqual(kind === undefined ? ["Agent 'child' is waiting"] : []);
     },
@@ -965,10 +970,13 @@ describe('busyStatusHandler idle escalation', () => {
     expect(messages()).toEqual([`Agent '${gated.label}' is waiting`]);
   });
 
-  it.each([false, true])('waits for a caller-question write and two fresh captures (other run: %s)', async (otherRun) => {
+  it.each([
+    [false, () => {}],
+    [true, (managers: Managers, tab: Tab) => { launch(managers, tab); }],
+  ] as const)('waits for a caller-question write and two fresh captures (other run: %s)', async (otherRun, launchOther) => {
     const { managers, harness, handler, child, input, messages } = delegation();
     const { service, record } = launch(managers, harness, child);
-    if (otherRun) launch(managers, harness);
+    launchOther(managers, harness);
     idle(handler);
     service.callerWrites.pause();
     const signal = new AbortController();
@@ -998,7 +1006,11 @@ describe('busyStatusHandler idle escalation', () => {
     }
   });
 
-  it.each(['before delivery', 'during debounce', 'never'] as const)('keeps idle escalation tied to the live badge after delivery (read: %s)', async (readAt) => {
+  it.each([
+    ['before delivery', clearBadge, leaveBadge],
+    ['during debounce', leaveBadge, clearBadge],
+    ['never', leaveBadge, leaveBadge],
+  ] as const)('keeps idle escalation tied to the live badge after delivery (read: %s)', async (readAt, beforeDelivery, duringDebounce) => {
     const { managers, harness, handler, child, input, messages } = delegation();
     idle(handler);
     expect(harness.hasUnread).toBe(true);
@@ -1007,7 +1019,7 @@ describe('busyStatusHandler idle escalation', () => {
     const elapsed = 1000;
     await vi.advanceTimersByTimeAsync(elapsed);
     const readBeforeDelivery = readAt === 'before delivery';
-    if (readBeforeDelivery) managers.tab.clearUnread(harness.label);
+    beforeDelivery(managers, harness);
 
     const { service, caller } = launch(managers, harness, child);
     const signal = new AbortController();
@@ -1023,20 +1035,13 @@ describe('busyStatusHandler idle escalation', () => {
       ready(handler);
       expect(Boolean(harness.hasUnread)).toBe(!readBeforeDelivery);
       expect(harness.runtime?.idleEscalation).toBe(readBeforeDelivery ? undefined : original);
-      if (readAt === 'during debounce') {
-        managers.tab.clearUnread(harness.label);
-        expectQuiet(harness);
-      }
+      duringDebounce(managers, harness);
 
       ready(handler);
       expect(harness.hasUnread).toBe(true);
       const read = readAt !== 'never';
-      if (read) {
-        expect(harness.runtime?.idleEscalation).toBeDefined();
-        expect(harness.runtime?.idleEscalation).not.toBe(original);
-      } else {
-        expect(harness.runtime?.idleEscalation).toBe(original);
-      }
+      expect(harness.runtime?.idleEscalation).toBeDefined();
+      expect(harness.runtime?.idleEscalation === original).toBe(!read);
       const remaining = HARNESS_IDLE_ESCALATION_MS - (read ? 0 : elapsed + ENTER_DELAY_MS);
       await vi.advanceTimersByTimeAsync(remaining - 1);
       expect(messages()).toEqual([]);
@@ -1242,7 +1247,10 @@ describe('busyStatusHandler idle escalation', () => {
     }
   });
 
-  it.each([true, false])('keeps a continuing gate badge and deadline tied to whether it was read (%s)', async (read) => {
+  it.each([
+    [true, clearBadge],
+    [false, leaveBadge],
+  ] as const)('keeps a continuing gate badge and deadline tied to whether it was read (%s)', async (read, readBadge) => {
     const { managers, harness, handler, child, input, messages } = delegation();
     const gate = capture(GATE);
     handler(gate);
@@ -1251,7 +1259,7 @@ describe('busyStatusHandler idle escalation', () => {
     expect(original).toBeDefined();
     const elapsed = 1000;
     await vi.advanceTimersByTimeAsync(elapsed);
-    if (read) managers.tab.clearUnread(harness.label);
+    readBadge(managers, harness);
 
     const { service, caller } = launch(managers, harness, child);
     const signal = new AbortController();
@@ -1270,11 +1278,10 @@ describe('busyStatusHandler idle escalation', () => {
       await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS - elapsed - ENTER_DELAY_MS - 1);
       expect(messages()).toEqual([]);
       await vi.advanceTimersByTimeAsync(1);
-      expect(messages()).toEqual(read ? [] : ["Agent 'claude' is waiting"]);
-      if (read) {
-        await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS);
-        expect(messages()).toEqual([]);
-      }
+      const notices = read ? [] : ["Agent 'claude' is waiting"];
+      expect(messages()).toEqual(notices);
+      await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS);
+      expect(messages()).toEqual(notices);
     } finally {
       signal.abort();
       await asked;
@@ -1358,8 +1365,7 @@ describe('busyStatusHandler idle escalation', () => {
       expect(harness.hasUnread).toBe(true);
       const escalation = harness.runtime?.idleEscalation;
       expect(escalation).toBeDefined();
-      if (read) expect(escalation).not.toBe(original);
-      else expect(escalation).toBe(original);
+      expect(escalation === original).toBe(!read);
 
       const remaining = read ? HARNESS_IDLE_ESCALATION_MS : badgedAt + HARNESS_IDLE_ESCALATION_MS - Date.now();
       await vi.advanceTimersByTimeAsync(remaining - 1);
@@ -1400,9 +1406,10 @@ describe('busyStatusHandler idle escalation', () => {
     }
   });
 
-  it.each(['none', 'thrown', 'rejected'])('holds a terminal event through delivery or a failed paste (failure: %s)', async (failure) => {
-    const fails = failure !== 'none';
-    const { managers, harness, handler, child, input, messages } = delegation();
+  // Holds a terminal event behind paused caller writes, then lets it go through the given paste.
+  async function releaseHeldTerminal(paste?: () => boolean) {
+    const fixture = delegation();
+    const { managers, harness, handler, child, input } = fixture;
     const { record, settle, service } = launch(managers, harness, child, true);
     idle(handler);
     await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS + ENTER_DELAY_MS);
@@ -1415,24 +1422,36 @@ describe('busyStatusHandler idle escalation', () => {
     await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS);
     expect(record.events.entries).toEqual([expect.objectContaining({ event: 'terminal' })]);
     expectQuiet(harness);
-    if (failure === 'thrown') input.mockImplementationOnce(() => { throw new Error('paste failed'); });
-    else if (failure === 'rejected') input.mockImplementationOnce(() => false);
+    if (paste) input.mockImplementationOnce(paste);
     service.callerWrites.resume();
     await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS);
     expect(record.events.entries).toEqual([]);
     expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, expect.stringContaining('event terminal'));
-    if (!fails) {
-      expectQuiet(harness);
-      ready(handler);
-      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
-      expectQuiet(harness);
-      ready(handler);
-      expectQuiet(harness);
-      handler(capture(CLAUDE_GENERATING, CLAUDE_BUSY_TITLE));
-      ready(handler);
-      expectQuiet(harness);
-      ready(handler);
-    }
+    return fixture;
+  }
+
+  it('holds a terminal event through delivery or a failed paste (failure: none)', async () => {
+    const { harness, handler, messages } = await releaseHeldTerminal();
+    expectQuiet(harness);
+    ready(handler);
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    expectQuiet(harness);
+    ready(handler);
+    expectQuiet(harness);
+    handler(capture(CLAUDE_GENERATING, CLAUDE_BUSY_TITLE));
+    ready(handler);
+    expectQuiet(harness);
+    ready(handler);
+    expect(harness.hasUnread).toBe(true);
+    await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS);
+    expect(messages()).toContain("Agent 'claude' is waiting");
+  });
+
+  it.each([
+    ['thrown', () => { throw new Error('paste failed'); }],
+    ['rejected', () => false],
+  ])('holds a terminal event through delivery or a failed paste (failure: %s)', async (_failure, paste) => {
+    const { harness, messages } = await releaseHeldTerminal(paste);
     expect(harness.hasUnread).toBe(true);
     await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS);
     expect(messages()).toContain("Agent 'claude' is waiting");

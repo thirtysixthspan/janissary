@@ -857,9 +857,9 @@ describe('OpenFileManager.edit (synced path)', () => {
     });
 
     it.each([
-      ['an on-primary launch dir', true],
-      ['a feature-branch launch dir', false],
-    ])('follows the launch dir branch for a non-navigator edit with a %s', (label, primary) => {
+      ['an on-primary launch dir', true, () => path.join('/workspace', 'synced/foo.md'), 'provisioning'],
+      ['a feature-branch launch dir', false, (dir: string) => path.join(dir, 'synced', 'foo.md'), undefined],
+    ] as const)('follows the launch dir branch for a non-navigator edit with a %s', (_label, primary, editorPath, sync) => {
       const dir = mkdtempSync(path.join(tmpdir(), 'janus-synced-'));
       mkdirSync(path.join(dir, 'synced'));
       writeFileSync(path.join(dir, 'synced', 'foo.md'), 'hello', 'utf8');
@@ -873,13 +873,8 @@ describe('OpenFileManager.edit (synced path)', () => {
       // The read is pure, so the gate is the only thing keeping the cache current.
       expect(launchDirBranch.refreshLaunchDirBranch).toHaveBeenCalledWith(dir);
       expect(tabs).toHaveLength(1);
-      if (primary) {
-        expect(tabs[0].editor?.path).toBe(path.join('/workspace', 'synced/foo.md'));
-        expect(tabs[0].editor?.sync).toBe('provisioning');
-      } else {
-        expect(tabs[0].editor?.path).toBe(path.join(dir, 'synced', 'foo.md'));
-        expect(tabs[0].editor?.sync).toBeUndefined();
-      }
+      expect(tabs[0].editor?.path).toBe(editorPath(dir));
+      expect(tabs[0].editor?.sync).toBe(sync);
     });
   });
 });

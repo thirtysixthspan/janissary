@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { assert, describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -1308,10 +1308,8 @@ describe('Controller messageBus', () => {
     const events = collect();
     c.dispatch('help');
     const appended = events.find((e) => e.type === 'entry:appended');
-    expect(appended).toBeDefined();
-    if (appended?.type === 'entry:appended') {
-      expect(appended.tab.log.length).toBeGreaterThan(0);
-    }
+    assert(appended?.type === 'entry:appended', 'expected an entry:appended event');
+    expect(appended.tab.log.length).toBeGreaterThan(0);
   });
 
   it('emits tab:cleared when the clear command runs', () => {

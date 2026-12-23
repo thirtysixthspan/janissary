@@ -231,16 +231,15 @@ describe('initial conversation draft lifetime', () => {
     expect(value.updated.at(-1)?.value.payload).toHaveProperty('draftQuery', 'selection');
   });
 
-  it.each(['list', 'command'])('discards an unconsumed draft when a closed tab reopens via %s', (via) => {
+  it.each([
+    ['list', (value: ReturnType<typeof draftFixture>, id: string) => { value.run('open', { id }, { kind: 'list', entries: [] }); }],
+    ['command', (value: ReturnType<typeof draftFixture>) => { value.plugin.command?.('New conversation', value.capabilities); }],
+  ] as const)('discards an unconsumed draft when a closed tab reopens via %s', (_via, reopen) => {
     const value = draftFixture();
     const first = value.create('selection');
     value.live.delete(first.key);
     value.plugin.tabClosed?.(first.key);
-    if (via === 'list') {
-      value.run('open', { id: first.key }, { kind: 'list', entries: [] });
-    } else {
-      value.plugin.command?.('New conversation', value.capabilities);
-    }
+    reopen(value, first.key);
     expect(value.opened.at(-1)?.key).toBe(first.key);
     expect(value.opened.at(-1)?.value.payload).not.toHaveProperty('draftQuery');
     value.notify();

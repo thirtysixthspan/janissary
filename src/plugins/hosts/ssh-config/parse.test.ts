@@ -309,11 +309,9 @@ describe('readEffectiveAliases', () => {
   it('keeps imports inside ./ or package specifiers with .js extensions', () => {
     for (const file of ['./parse.ts', './parse.test.ts']) {
       const source = readFileSync(new URL(file, import.meta.url), 'utf8');
-      for (const entry of source.matchAll(/^import .* from '([^']+)';/gm)) {
-        const specifier = entry[1] ?? '';
-        expect(specifier).not.toContain('../');
-        if (specifier.startsWith('.')) expect(specifier).toMatch(/\.js$/);
-      }
+      const specifiers = Array.from(source.matchAll(/^import .* from '([^']+)';/gm), (entry) => entry[1] ?? '');
+      expect(specifiers.filter((specifier) => specifier.includes('../'))).toEqual([]);
+      expect(specifiers.filter((specifier) => specifier.startsWith('.') && !specifier.endsWith('.js'))).toEqual([]);
     }
   });
 });

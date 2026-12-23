@@ -39,15 +39,17 @@ afterEach(() => {
 });
 
 describe('OAuth provisioning boundary', () => {
-  it.each(['directory', 'symlink'])('refuses an existing scratch %s before writing credentials', (kind) => {
-    if (kind === 'directory') mkdirSync(scratch);
-    else symlinkSync(host, scratch);
+  it.each([
+    ['directory', () => { mkdirSync(scratch); }],
+    ['symlink', () => { symlinkSync(host, scratch); }],
+  ])('refuses an existing scratch %s before writing credentials', (_kind, occupy) => {
+    occupy();
     expect(() => createWorkspaceScratch(workspace)).toThrow();
     expect(readFileSync(path.join(host, 'auth.json'), 'utf8')).toBe('host-original');
     expect(readdirSync(host)).toEqual(['auth.json']);
   });
 
-  it.each(['scratch', 'data', 'opencode', 'auth'])('rejects a symlink at the %s component during lookup and later spawns', (component) => {
+  function expectSymlinkRejected(component: string) {
     createWorkspaceScratch(workspace);
     const locations: Record<string, string> = {
       scratch, data: dataHome, opencode: path.join(dataHome, 'opencode'), auth: path.join(dataHome, 'opencode', 'auth.json'),
@@ -60,8 +62,17 @@ describe('OAuth provisioning boundary', () => {
     expect(result.env.XDG_DATA_HOME).toBeUndefined();
     expect(readFileSync(path.join(host, 'auth.json'), 'utf8')).toBe('host-original');
     expect(readdirSync(host)).toEqual(['auth.json']);
-    if (component === 'scratch') expect(() => prepareOpencodeDataHome(scratch)).toThrow();
-    else expect(prepareOpencodeDataHome(scratch)).toBeUndefined();
+  }
+
+  it('rejects a symlink at the scratch component during lookup and later spawns', () => {
+    expectSymlinkRejected('scratch');
+    expect(() => prepareOpencodeDataHome(scratch)).toThrow();
+    expect(readdirSync(host)).toEqual(['auth.json']);
+  });
+
+  it.each(['data', 'opencode', 'auth'])('rejects a symlink at the %s component during lookup and later spawns', (component) => {
+    expectSymlinkRejected(component);
+    expect(prepareOpencodeDataHome(scratch)).toBeUndefined();
     expect(readdirSync(host)).toEqual(['auth.json']);
   });
 

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, describe, expect, it, vi } from 'vitest';
 import type * as FileSystem from 'node:fs';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -358,8 +358,7 @@ describe('writing and mutating the effective catalog', () => {
     });
 
     const result = mutateHostsFile(root, home, undefined, addHost({ name: 'second', host: 'second.example' }));
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    assert(result.ok, JSON.stringify(result));
     expect(result.path).toBe(projectFile(root));
     expect(result.hosts.map((host) => host.name)).toEqual(['first', 'handmade', 'second']);
     expect(result.result).toBe('added second');

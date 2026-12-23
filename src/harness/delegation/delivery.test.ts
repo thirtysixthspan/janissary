@@ -1667,15 +1667,16 @@ describe('caller writes', () => {
     service.dispose();
   });
 
-  it.each([false, true])('holds an events-off question through delivery (other live run: %s)', async (otherRun) => {
+  it.each([
+    [false, []],
+    [true, [{ harness: 'claude', command: 'separate task', events: false }]],
+  ])('holds an events-off question through delivery (other live run: %s)', async (otherRun, otherLaunches) => {
     const writes = new CallerWrites();
     const input = vi.fn();
     const { service, record } = startedService(writes, false);
     const managers = callerManagers(input);
     const controller = new AbortController();
-    if (otherRun) {
-      service.launch(caller, { harness: 'claude', command: 'separate task', events: false });
-    }
+    for (const launch of otherLaunches) service.launch(caller, launch);
     const reads: Array<{ delivered: boolean | undefined; outstanding: boolean }> = [];
     const subscription = messageBus.on('delegation', 'outstanding-changed', (event) => {
       reads.push({ delivered: event.delivered, outstanding: service.isOutstanding(caller.incarnation) });
@@ -1716,7 +1717,10 @@ describe('caller writes', () => {
     }
   });
 
-  it.each(['paste', 'Enter'])('releases an events-off question before notifying on local %s failure', async (stage) => {
+  it.each([
+    ['paste', 'running', false, [expect.stringContaining('Which port?')]],
+    ['Enter', 'waiting_for_input', true, [expect.stringContaining('Which port?'), '\r']],
+  ])('releases an events-off question before notifying on local %s failure', async (stage, statusAfterPaste, pending, writesTried) => {
     const writes = new CallerWrites();
     const input = vi.fn();
     const { service, record } = startedService(writes, false);
@@ -1746,16 +1750,12 @@ describe('caller writes', () => {
         managers, service, { label: 'child', incarnation: 'child-one' },
         { tab: 'child', kind: 'ask', question: 'Which port?', audience: 'caller' }, controller.signal,
       );
-      if (stage === 'Enter') {
-        expect(record.status).toBe('waiting_for_input');
-        expect(writes.hasPendingWrites(caller.incarnation)).toBe(true);
-        reads.length = 0;
-      }
+      expect(record.status).toBe(statusAfterPaste);
+      expect(writes.hasPendingWrites(caller.incarnation)).toBe(pending);
+      if (stage === 'Enter') reads.length = 0;
       await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
 
-      expect(input.mock.calls.map(([data]) => data)).toEqual(stage === 'paste'
-        ? [expect.stringContaining('Which port?')]
-        : [expect.stringContaining('Which port?'), '\r']);
+      expect(input.mock.calls.map(([data]) => data)).toEqual(writesTried);
       expect(reads.length).toBeGreaterThan(0);
       for (const read of reads) {
         expect(read).toEqual({
@@ -1847,7 +1847,15 @@ describe('caller writes', () => {
     }
   });
 
-  it.each([true, false])('signals progress queued after an unanswered question drains (events: %s)', async (events) => {
+  it.each([
+    {
+      events: true,
+      prompts: ['event started', 'Delegated question', 'event blocked'],
+      signals: [[{ type: 'outstanding-changed', callerIncarnation: caller.incarnation }, true]],
+      latePrompts: ['latest update'],
+    },
+    { events: false, prompts: ['Delegated question'], signals: [], latePrompts: [] },
+  ])('signals progress queued after an unanswered question drains (events: $events)', async ({ events, prompts, signals, latePrompts }) => {
     const writes = new CallerWrites();
     const input = vi.fn();
     const terminal = callerTerminalState();
@@ -1871,33 +1879,23 @@ describe('caller writes', () => {
       const questionId = record.pendingClarification?.questionId;
       if (questionId === undefined) throw new Error('Expected the delivered question to await an answer.');
       const delivered = writtenPrompts(input);
-      expect(delivered).toEqual(events
-        ? ['event started', 'Delegated question', 'event blocked'].map((text) => expect.stringContaining(text))
-        : [expect.stringContaining('Delegated question')]);
+      expect(delivered).toEqual(prompts.map((text) => expect.stringContaining(text)));
       expect(service.isOutstanding(caller.incarnation)).toBe(false);
       observed.mockClear();
       terminal.busy = true;
 
       expect(service.progress(record.runId, child, 'first update')).toHaveProperty('record');
-      if (events) {
-        expect(observed).toHaveBeenCalledExactlyOnceWith({
-          type: 'outstanding-changed', callerIncarnation: caller.incarnation,
-        }, true);
-      } else {
-        expect(observed).not.toHaveBeenCalled();
-      }
+      expect(observed.mock.calls).toEqual(signals);
       expect(service.progress(record.runId, child, 'latest update')).toHaveProperty('record');
       await tick();
 
-      expect(observed).toHaveBeenCalledTimes(events ? 1 : 0);
+      expect(observed).toHaveBeenCalledTimes(signals.length);
       expect(service.isOutstanding(caller.incarnation)).toBe(events);
       expect(writtenPrompts(input)).toEqual(delivered);
 
       terminal.busy = false;
       await tick(2);
-      expect(writtenPrompts(input)).toEqual(events
-        ? [...delivered, expect.stringContaining('latest update')]
-        : delivered);
+      expect(writtenPrompts(input)).toEqual([...delivered, ...latePrompts.map((text) => expect.stringContaining(text))]);
       expect(service.isOutstanding(caller.incarnation)).toBe(false);
       expect(service.answer(record.runId, caller, questionId, '3000')).toHaveProperty('record');
       await expect(asked).resolves.toEqual({ answer: '3000' });

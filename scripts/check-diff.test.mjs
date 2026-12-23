@@ -225,14 +225,13 @@ describe('check-diff quiet reporting', () => {
       [[], 'check:diff: no changes', 0],
       [['--base', 'master'], 'check:diff: no checks apply to the changed files', 0],
       [['--base=HEAD'], 'check:diff: no changes against HEAD', 0],
-      [['--base', 'no-such-ref'], 'check:diff: cannot diff against no-such-ref', 1],
+      [['--base', 'no-such-ref'], expect.stringContaining('check:diff: cannot diff against no-such-ref'), 1],
       [['--base'], 'check:diff: --base needs a git ref', 1],
     ];
     for (const [args, expected, status] of cases) {
       const result = run(repo, ['--quiet', ...args]);
       expect(result.status).toBe(status);
-      if (expected.startsWith('check:diff: cannot diff')) expect(result.stdout).toContain(expected);
-      else expect(result.stdout.trim()).toBe(expected);
+      expect(result.stdout.trim()).toEqual(expected);
       expect(existsSync(path.join(repo, 'temp', 'quiet-checks'))).toBe(false);
     }
   });

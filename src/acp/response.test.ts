@@ -166,11 +166,11 @@ describe('settleAcpPrompt', () => {
   });
 
   it.each([
-    ['the tab is gone', 'missing', false],
-    ['the pending prompt is gone', 'tab1', true],
-  ])('only runs the settlement callback when %s', (_name, label, dropPrompt) => {
+    ['the tab is gone', 'missing', () => {}],
+    ['the pending prompt is gone', 'tab1', (ask: ReturnType<typeof setup>['ask']) => { delete ask.prompt; }],
+  ] as const)('only runs the settlement callback when %s', (_name, label, remove) => {
     const { ask, finish, managers } = setup('record-1');
-    if (dropPrompt) delete ask.prompt;
+    remove(ask);
     const afterSettlement = vi.fn();
 
     settleAcpPrompt(managers, label, ANSWER, afterSettlement);

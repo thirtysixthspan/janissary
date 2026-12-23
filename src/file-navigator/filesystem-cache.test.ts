@@ -386,7 +386,10 @@ describe('a read that fails at the current generation', () => {
 describe('invalidateDirectory', () => {
   const stat = { size: 1, modified: 2, mode: 33_188 };
 
-  it.each(['old-first', 'new-first'])('keeps the replacement listing when reads settle %s', async (order) => {
+  it.each([
+    ['old-first', 0, 1, true],
+    ['new-first', 1, 0, false],
+  ])('keeps the replacement listing when reads settle %s', async (_order, first, second, stillLoading) => {
     const { state, listingReads } = makeAsyncState([]);
     const onReady = vi.fn();
     buildCachedRows(state, onReady);
@@ -394,18 +397,12 @@ describe('invalidateDirectory', () => {
     buildCachedRows(state, onReady);
     expect(listingReads).toHaveLength(2);
 
-    const oldEntries = [{ name: 'old.txt', dir: false }];
     const newEntries = [{ name: 'new.txt', dir: false }];
-    if (order === 'old-first') {
-      listingReads[0].resolve(oldEntries);
-      await settle();
-      expect(state.listingLoads.get('')).toBeDefined();
-      listingReads[1].resolve(newEntries);
-    } else {
-      listingReads[1].resolve(newEntries);
-      await settle();
-      listingReads[0].resolve(oldEntries);
-    }
+    const entries = [[{ name: 'old.txt', dir: false }], newEntries];
+    listingReads[first].resolve(entries[first]);
+    await settle();
+    expect(state.listingLoads.has('')).toBe(stillLoading);
+    listingReads[second].resolve(entries[second]);
     await settle();
 
     expect(state.listings.get('')).toEqual(newEntries);
@@ -429,7 +426,16 @@ describe('invalidateDirectory', () => {
     expect(state.listings.get('')).toEqual(fresh);
   });
 
-  it.each(['old-first', 'new-first'])('keeps current rows from a cross-directory stat batch when reads settle %s', async (order) => {
+  const oldStats = {
+    'src/a.ts': { size: 1, modified: 1, mode: 33_188 },
+    'docs/b.md': { size: 2, modified: 2, mode: 33_188 },
+  };
+  const freshStats = { 'src/a.ts': { size: 3, modified: 3, mode: 33_188 } };
+
+  it.each([
+    ['old-first', 0, 1, [undefined, oldStats['docs/b.md']]],
+    ['new-first', 1, 0, [freshStats['src/a.ts'], undefined]],
+  ])('keeps current rows from a cross-directory stat batch when reads settle %s', async (_order, first, second, afterFirst) => {
     const { state, statReads, listingReads } = makeAsyncState(['src', 'docs'], 'size');
     state.listings.set('', [{ name: 'src', dir: true }, { name: 'docs', dir: true }]);
     state.listings.set('src', [{ name: 'a.ts', dir: false }]);
@@ -447,22 +453,11 @@ describe('invalidateDirectory', () => {
     expect(statReads).toHaveLength(2);
     expect(statReads[1].paths).toEqual(['src/a.ts']);
 
-    const oldStats = {
-      'src/a.ts': { size: 1, modified: 1, mode: 33_188 },
-      'docs/b.md': { size: 2, modified: 2, mode: 33_188 },
-    };
-    const freshStats = { 'src/a.ts': { size: 3, modified: 3, mode: 33_188 } };
-    if (order === 'old-first') {
-      statReads[0].resolve(oldStats);
-      await settle();
-      expect(state.stats.get('docs/b.md')).toEqual(oldStats['docs/b.md']);
-      expect(state.stats.has('src/a.ts')).toBe(false);
-      statReads[1].resolve(freshStats);
-    } else {
-      statReads[1].resolve(freshStats);
-      await settle();
-      statReads[0].resolve(oldStats);
-    }
+    const stats = [oldStats, freshStats];
+    statReads[first].resolve(stats[first]);
+    await settle();
+    expect([state.stats.get('src/a.ts'), state.stats.get('docs/b.md')]).toEqual(afterFirst);
+    statReads[second].resolve(stats[second]);
     await settle();
 
     expect(state.stats.get('src/a.ts')).toEqual(freshStats['src/a.ts']);

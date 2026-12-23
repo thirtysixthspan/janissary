@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { assert, describe, it, expect } from 'vitest';
 import { resolveCommand } from '../resolve.js';
 
 describe('resolveCommand', () => {
@@ -18,26 +18,26 @@ describe('resolveCommand', () => {
 
   it('does not run a backtick-prefixed command in the shell', () => {
     const result = resolveCommand('`ls -la');
-    expect(result.kind).toBe('unknown');
-    if (result.kind === 'unknown') expect(result.output).toContain('Unknown command');
+    assert(result.kind === 'unknown', `expected unknown, got ${result.kind}`);
+    expect(result.output).toContain('Unknown command');
   });
 
   it('requires `!`: a bare shell command name is not auto-run', () => {
     const result = resolveCommand('ls');
-    expect(result.kind).toBe('unknown');
-    if (result.kind === 'unknown') expect(result.output).toContain('Unknown command');
+    assert(result.kind === 'unknown', `expected unknown, got ${result.kind}`);
+    expect(result.output).toContain('Unknown command');
   });
 
   it('returns textual output for the help built-in', () => {
     const result = resolveCommand('help');
-    expect(result.kind).toBe('output');
-    if (result.kind === 'output') expect(result.output).toContain('Commands');
+    assert(result.kind === 'output', `expected output, got ${result.kind}`);
+    expect(result.output).toContain('Commands');
   });
 
   it('returns the unknown-command message for unrecognized non-shell input', () => {
     const result = resolveCommand('definitelynotacommand');
-    expect(result.kind).toBe('unknown');
-    if (result.kind === 'unknown') expect(result.output).toContain('Unknown command');
+    assert(result.kind === 'unknown', `expected unknown, got ${result.kind}`);
+    expect(result.output).toContain('Unknown command');
   });
 
   it('treats the former acp command word as unknown now that the command is ask', () => {
@@ -80,8 +80,8 @@ describe('resolveCommand', () => {
   // a known one carrying output, which is what would have stopped route recognition running.
   it('classifies unknown by kind, independent of the message wording', () => {
     const result = resolveCommand('zzz-not-a-command');
-    expect(result.kind).toBe('unknown');
-    if (result.kind === 'unknown') expect(result.output).not.toBe('');
+    assert(result.kind === 'unknown', `expected unknown, got ${result.kind}`);
+    expect(result.output).not.toBe('');
   });
 
   it('strips a leading slash to force the built-in dispatcher', () => {

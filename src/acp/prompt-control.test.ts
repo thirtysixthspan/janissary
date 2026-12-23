@@ -69,7 +69,10 @@ describe('provider turn admission and drain', () => {
     expect(first.onEnd).toHaveBeenCalledOnce();
   });
 
-  it.each(['notification', 'provider'])('waits for both boundaries when %s finishes first', async (first) => {
+  it.each([
+    ['notification', 'provider'],
+    ['provider', 'notification'],
+  ] as const)('waits for both boundaries when %s finishes first', async (first, second) => {
     const control = new AcpPromptControl();
     const h = handlers();
     const turn = control.admit(h)!;
@@ -78,11 +81,13 @@ describe('provider turn admission and drain', () => {
     const cancellation = control.cancel(send);
     expect(control.cancel(send)).toBe(cancellation);
     expect(turn.cancelled).toBe(true);
-    if (first === 'notification') { sent.resolve(); await Promise.resolve(); }
-    else control.end(turn, 'cancelled');
+    const finish = {
+      notification: async () => { sent.resolve(); await Promise.resolve(); },
+      provider: () => { control.end(turn, 'cancelled'); },
+    };
+    await finish[first]();
     expect(h.onEnd).not.toHaveBeenCalled();
-    if (first === 'notification') control.end(turn, 'cancelled');
-    else sent.resolve();
+    await finish[second]();
     await cancellation;
     expect(control.current).toBeUndefined();
     expect(h.onEnd).toHaveBeenCalledExactlyOnceWith('cancelled');

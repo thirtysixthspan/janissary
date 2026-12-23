@@ -563,9 +563,7 @@ describe('core ACP for plugin tabs', () => {
     for (let step = 0; step < 8; step += 1) {
       handlers().onChunk(block(command));
       await handlers().onEnd('end_turn');
-      if (step < 7) {
-        await vi.waitFor(() => { expect(session.prompt).toHaveBeenCalledTimes(step + 2); });
-      }
+      await vi.waitFor(() => { expect(session.prompt).toHaveBeenCalledTimes(step + 2); });
     }
     handlers().onChunk(`Partial answer\n${block(command)}`);
     await handlers().onEnd('end_turn');

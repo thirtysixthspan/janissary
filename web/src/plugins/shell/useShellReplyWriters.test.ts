@@ -640,16 +640,17 @@ describe('useShellReplyWriters delivered pending echoes', () => {
     return { id, pending: true, name, role, echo };
   }
 
-  it.each(['ask', 'tell'] as const)('writes a typed %s reply without reserving a marker row', (role) => {
+  it.each<['ask' | 'tell', string, string | undefined, (placement: ReturnType<typeof setup>['placement']) => void]>([
+    ['ask', LINE, undefined, () => {}],
+    ['tell', 'tell hello', 'tell hello', (placement) => { placement.wrote(); }],
+  ])('writes a typed %s reply without reserving a marker row', (role, line, head, writeAfterEcho) => {
     const { fake, placement, result } = setup();
-    const line = role === 'ask' ? LINE : 'tell hello';
     insertBlock.mockReturnValue(true);
     result.current.echoCommand(line, receipt('r1', role));
-    if (role === 'tell') placement.wrote();
+    writeAfterEcho(placement);
     result.current.displayReply(line, 'Done', { id: 'r1', record: RECORD });
 
     expect(fake.writes).toEqual([{ data: formatEchoedCommand(line), args: 1 }]);
-    const head = role === 'tell' ? line : undefined;
     expect(insertBlock).toHaveBeenCalledExactlyOnceWith(fake.terminal, head, 'Done', expect.any(Function), false);
     expect(addMarker).not.toHaveBeenCalled();
   });

@@ -151,8 +151,7 @@ describe('runSubagentCommand — caller and form', () => {
 
     expect(runSubagentCommand(FLAGS, { label: 'caller', index: 0 }, managers, inv)).toBe(RECEIPT);
     success(mocks.launch.mock.calls[0][0], { task: 'task.md' });
-    if (inv === undefined) expect(mocks.launch.mock.calls[0][0].invocation).toBeUndefined();
-    else expect(mocks.launch.mock.calls[0][0].invocation).toBe(inv);
+    expect(mocks.launch.mock.calls[0][0].invocation).toBe(inv);
 
     mocks.launch.mockClear();
     expect(runSubagentCommand(JSON_LINE, { label: 'caller', index: 0 }, managers, inv)).toBeUndefined();
@@ -422,21 +421,18 @@ describe('runSubagentCommand — synchronous launch failures', () => {
     expect(appended).toHaveLength(0);
   });
 
+  const SOURCE_ERROR = 'first line\n  second line\nthird line';
   it.each([
-    ['ACP', invocation({ acpTool: true })],
-    ['person', undefined],
-  ])('preserves a multiline source error unchanged through the %s sink', (_name, inv) => {
+    ['ACP', invocation({ acpTool: true }), SOURCE_ERROR, []],
+    ['person', undefined, undefined, [SOURCE_ERROR]],
+  ])('preserves a multiline source error unchanged through the %s sink', (_name, inv, returned, posted) => {
     const root = directories();
     writeRoles(root, researchRoles());
     const { managers, appended } = fixture({ root });
-    const source = 'first line\n  second line\nthird line';
-    mocks.launch.mockImplementation(() => { throw new Error(source); });
+    mocks.launch.mockImplementation(() => { throw new Error(SOURCE_ERROR); });
     const result = runSubagentCommand(inv ? JSON_LINE : FLAGS, { label: 'caller', index: 0 }, managers, inv);
-    if (inv) expect(result).toBe(source);
-    else {
-      expect(result).toBeUndefined();
-      expect(appended[0].output).toBe(source);
-    }
+    expect(result).toBe(returned);
+    expect(appended.map((entry) => entry.output)).toEqual(posted);
   });
 
   it('suppresses a human refusal for a missing, closing or stale caller', () => {
@@ -501,9 +497,17 @@ describe('runSubagentCommand — post-creation boundary', () => {
   }
 
   it.each([
-    ['person', undefined],
-    ['ACP', invocation({ acpTool: true, acpRole: 'ask' })],
-  ])('a %s gets an immediate result then only the launcher failed completion', async (_name, inv) => {
+    {
+      name: 'person', inv: undefined, command: FLAGS,
+      returned: expect.objectContaining({ kind: 'record', name: 'subagent:research' }),
+      logged: ['Subagent research failed.\n\nAgent: unknown task "task.md".'], delivered: [],
+    },
+    {
+      name: 'ACP', inv: invocation({ acpTool: true, acpRole: 'ask' }), command: JSON_LINE,
+      returned: '',
+      logged: [], delivered: [expect.objectContaining({ status: 'failed', output: 'Agent: unknown task "task.md".' })],
+    },
+  ])('a $name gets an immediate result then only the launcher failed completion', async ({ inv, command, returned, logged, delivered }) => {
     mkdirSync(path.join(controller.managers.tab.launchDir, '.janissary'), { recursive: true });
     writeFileSync(path.join(controller.managers.tab.launchDir, '.janissary', 'roles.json'), JSON.stringify({
       research: { description: 'ignored', entries: [A], commands: [] },
@@ -512,26 +516,15 @@ describe('runSubagentCommand — post-creation boundary', () => {
     vi.spyOn(controller.managers.acp, 'sessionIdentity').mockReturnValue('identity-1');
     vi.spyOn(controller.managers.acp, 'providerSessionId').mockReturnValue('provider-1');
     const deliver = vi.spyOn(controller.managers.acp, 'deliver').mockImplementation(() => {});
-    const acp = inv !== undefined;
-    const command = acp ? JSON_LINE : FLAGS;
     const line = `  ${command}  `;
 
     const result = runSubagentCommand(command, { label: caller.label, index: 0 }, controller.managers,
       invocation({ ...inv, line }));
-    if (acp) expect(result).toBe('');
-    else expect(result).toMatchObject({ kind: 'record', name: 'subagent:research' });
+    expect(result).toEqual(returned);
 
     expect(caller.log ?? []).toHaveLength(0);
     await drain();
-    if (acp) {
-      expect(deliver).toHaveBeenCalledTimes(1);
-      const delivery = deliver.mock.calls[0][2];
-      expect(delivery.message).toMatchObject({ status: 'failed', output: 'Agent: unknown task "task.md".' });
-      expect(caller.log ?? []).toHaveLength(0);
-    } else {
-      expect(caller.log ?? []).toHaveLength(1);
-      expect(caller.log![0].output).toBe('Subagent research failed.\n\nAgent: unknown task "task.md".');
-      expect(deliver).not.toHaveBeenCalled();
-    }
+    expect((caller.log ?? []).map((entry) => entry.output)).toEqual(logged);
+    expect(deliver.mock.calls.map((call) => call[2].message)).toEqual(delivered);
   });
 });

@@ -107,9 +107,15 @@ describe('remote attachment', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); });
   afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); messageBus.clear(); });
 
-  it.each(['release', 'close', 'closeAll', 'detach'] as const)(
+  type RemoteEnd = ReturnType<typeof setup>['remote'];
+  it.each([
+    ['release', (remote: RemoteEnd) => { remote.release('sibling'); }, 1],
+    ['close', (remote: RemoteEnd) => { remote.close('sibling'); }, 1],
+    ['closeAll', (remote: RemoteEnd) => { remote.closeAll(); }, 1],
+    ['detach', (remote: RemoteEnd) => { remote.detach('sibling'); }, 0],
+  ] as const)(
     'retires file-tool ports on %s after the source tab gives up its share',
-    async (ending) => {
+    async (_ending, end, closeFrames) => {
       const h = setup();
       const entry = h.remote.entryOf(h.tab.label)!;
       const tool = remoteFileToolPort(h.managers, h.tab.label)!;
@@ -122,12 +128,11 @@ describe('remote attachment', () => {
       expect(entry.closed).toBe(false);
       wire.mockClear();
 
-      if (ending === 'closeAll') h.remote.closeAll();
-      else h.remote[ending]('sibling');
+      end(h.remote);
       expect(entry.closed).toBe(true);
       expect(entry.fileToolPorts).toBeUndefined();
       expect(wire.mock.calls.filter(([frame]) => frame === `${encodeFrame({ type: 'filesystem-close', session: tool.session })}\n`))
-        .toHaveLength(ending === 'detach' ? 0 : 1);
+        .toHaveLength(closeFrames);
       await expect(tool.port.writeFile('/remote/work', 'notes.txt', Buffer.from('change')))
         .resolves.toMatchObject({ ok: false, reason: ENDED_REASON });
       h.remote.dispose();
@@ -201,12 +206,19 @@ describe('remote attachment', () => {
     h.remote.dispose();
   });
 
-  it.each([true, false])('reports a terminated process with harness=%s and never recreates it', (harness) => {
-    const h = setup();
+  // Starts process r1 on the tab, as the harness it was set up with or as a plain shell.
+  function startWork(h: ReturnType<typeof setup>, harness: boolean) {
     if (!harness) { h.tab.view = 'agent'; h.tab.harness = undefined; }
-    const exited = vi.fn(); h.channel.attach('r1', { onOutput: vi.fn(), onExit: exited });
+    const exited = vi.fn();
+    h.channel.attach('r1', { onOutput: vi.fn(), onExit: exited });
     h.channel.send({ type: 'spawn', id: 'r1', program: 'work', command: 'work', mode: harness ? 'pty' : 'pipe',
       harness: harness ? 'claude' : undefined, agentName: 'work', cols: 80, rows: 24 });
+    return exited;
+  }
+
+  it.each([true, false])('reports a terminated process with harness=%s and never recreates it', (harness) => {
+    const h = setup();
+    const exited = startWork(h, harness);
     h.frame({ type: 'exit', id: 'r1', exitCode: 3 });
     h.frame({ type: 'exit', id: 'r1', exitCode: 3 });
     h.transports[0].onExit(); vi.advanceTimersByTime(60_000);
@@ -247,10 +259,7 @@ describe('remote attachment', () => {
   // and the notification all read the same bare sentence, with no clause appended.
   it.each([true, false])('states a per-process termination without advice appended, harness=%s', (harness) => {
     const h = setup();
-    if (!harness) { h.tab.view = 'agent'; h.tab.harness = undefined; }
-    h.channel.attach('r1', { onOutput: vi.fn(), onExit: vi.fn() });
-    h.channel.send({ type: 'spawn', id: 'r1', program: 'work', command: 'work', mode: harness ? 'pty' : 'pipe',
-      harness: harness ? 'claude' : undefined, agentName: 'work', cols: 80, rows: 24 });
+    startWork(h, harness);
     h.frame({ type: 'exit', id: 'r1', exitCode: 3 });
     const expected = harness ? "Remote harness 'work' on devbox terminated." : 'Remote shell on devbox terminated.';
     expect(h.tab.sessionTerminated).toBe(expected);
@@ -299,10 +308,7 @@ describe('remote attachment', () => {
 
   it.each([true, false])('does not report a locally requested kill as a termination, harness=%s', (harness) => {
     const h = setup();
-    if (!harness) { h.tab.view = 'agent'; h.tab.harness = undefined; }
-    const exited = vi.fn(); h.channel.attach('r1', { onOutput: vi.fn(), onExit: exited });
-    h.channel.send({ type: 'spawn', id: 'r1', program: 'work', command: 'work', mode: harness ? 'pty' : 'pipe',
-      harness: harness ? 'claude' : undefined, agentName: 'work', cols: 80, rows: 24 });
+    const exited = startWork(h, harness);
     h.channel.send({ type: 'kill', id: 'r1' });
     h.frame({ type: 'exit', id: 'r1', exitCode: 0 });
     expect(exited).toHaveBeenCalledExactlyOnceWith(0);

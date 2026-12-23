@@ -438,20 +438,22 @@ describe('createRemoteAcpSession — running', () => {
     expect(s.sent.at(-1)).toEqual({ type: 'acp-cancel', id: 'racp1' });
   });
 
-  it.each(['fatal', 'lost', 'kill'])('releases cancel and readiness waiters on %s', async (reason) => {
+  it.each([
+    ['fatal', (s: ReturnType<typeof makeSession>) => { s.listener().onError('gone', true); }],
+    ['lost', (s: ReturnType<typeof makeSession>) => { s.listener().onTransportLost?.(); }],
+    ['kill', (s: ReturnType<typeof makeSession>) => { s.session.kill(); }],
+  ] as const)('releases cancel and readiness waiters on %s', async (_reason, end) => {
     const s = makeSession();
     const events = runEvents();
     s.session.run('held', snapshot, vi.fn(), events);
     const pending = s.session.cancel();
     const listener = s.listener();
-    if (reason === 'fatal') listener.onError('gone', true);
-    else if (reason === 'lost') listener.onTransportLost?.();
-    else s.session.kill();
+    end(s);
     await pending;
     await expect(s.session.ready).rejects.toThrow();
     listener.onChunk('late');
     expect(events.chunk).not.toHaveBeenCalled();
-    if (reason === 'kill') listener.onClosed(true);
+    listener.onClosed(true);
   });
 
   it('clears a nonfatal terminal before a handler starts its successor', () => {
@@ -634,9 +636,12 @@ describe('createRemoteAcpSession — running', () => {
 // The split the design rests on: killing a session over a rate limit would throw away the whole
 // accumulated conversation, and keeping a dead one means the next prompt writes into a corpse.
 describe('createRemoteAcpSession — errors', () => {
-  it.each([false, true])('fails a cancellation write without stranding an active turn (active: %s)', async (active) => {
+  it.each([
+    [false, () => {}],
+    [true, (s: ReturnType<typeof makeSession>) => { s.session.run('held', snapshot, vi.fn(), runEvents()); }],
+  ] as const)('fails a cancellation write without stranding an active turn (active: %s)', async (_active, begin) => {
     const s = makeSession();
-    if (active) s.session.run('held', snapshot, vi.fn(), runEvents());
+    begin(s);
     s.channel.send = () => { throw new Error('write failed'); };
     await expect(s.session.cancel()).rejects.toThrow('ACP: cancellation failed: write failed');
     await expect(s.session.ready).rejects.toThrow('write failed');

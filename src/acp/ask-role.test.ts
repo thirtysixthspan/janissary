@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { assert, afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -337,8 +337,7 @@ describe('knownRoleSettings', () => {
     const { home, root } = directories();
 
     const first = knownRoleSettings(root, 'ask', home);
-    expect(first).toBeDefined();
-    if (!first) return;
+    assert(first, 'expected the ask role settings');
     first.entries.push(CODEX);
     first.commands.push('extra command');
     first.entries[0].model = 'mutated';

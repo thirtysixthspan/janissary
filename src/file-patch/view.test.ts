@@ -157,7 +157,7 @@ describe('patch view', () => {
 
   it('unifies case-only file and link spellings on a case-insensitive volume', (context) => {
     write('CaseProbe');
-    if (!existsSync(path.join(root, 'caseprobe'))) context.skip();
+    context.skip(!existsSync(path.join(root, 'caseprobe')), 'needs a case-insensitive volume');
     write('A.txt');
     symlinkSync('A.txt', path.join(root, 'Link'));
     expect(resolve('A.txt')).toBe(resolve('a.txt'));
@@ -165,7 +165,7 @@ describe('patch view', () => {
   });
 
   it('shares one pending place between case-only add spellings on a case-insensitive volume', (context) => {
-    if (!caseInsensitiveVolume()) context.skip();
+    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
     const added = resolve('a.txt');
     view.setExists(added, true);
     expect(resolve('A.txt')).toBe(added);
@@ -174,7 +174,7 @@ describe('patch view', () => {
   });
 
   it('applies an update through the other case of a pending path on a case-insensitive volume', (context) => {
-    if (!caseInsensitiveVolume()) context.skip();
+    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
     const added = resolve('notes/Todo.md');
     view.setExists(added, true);
     added.content.current = 'first\n';
@@ -186,7 +186,7 @@ describe('patch view', () => {
   });
 
   it('applies a delete through the other case of a pending path on a case-insensitive volume', (context) => {
-    if (!caseInsensitiveVolume()) context.skip();
+    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
     const added = resolve('a.txt');
     view.setExists(added, true);
     const removed = resolve('A.TXT');
@@ -198,7 +198,7 @@ describe('patch view', () => {
   });
 
   it('shares one nested pending place and its planned folders across case-only spellings', (context) => {
-    if (!caseInsensitiveVolume()) context.skip();
+    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
     const added = resolve('a/b/file');
     view.setExists(added, true);
     expect(resolve('A/B/FILE')).toBe(added);
@@ -258,7 +258,7 @@ describe('patch view', () => {
   });
 
   it('probes ancestor entries for an empty root name with no ASCII letter on a case-insensitive volume', (context) => {
-    if (!caseInsensitiveVolume()) context.skip();
+    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
     rmSync(path.join(root, 'CaseProbe'));
     const empty = path.join(root, '日本語');
     mkdirSync(empty);

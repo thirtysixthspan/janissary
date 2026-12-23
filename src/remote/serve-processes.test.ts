@@ -625,8 +625,18 @@ describe('RemoteProcesses harness detection', () => {
     expect(send).not.toHaveBeenCalledWith(idleFrame('r1', true));
   });
 
-  it.each(['unknown', 'removed', 'replaced', 'disposed'])('ignores a wake-up for a %s detection', async (state) => {
-    const { processes, feed, handlers } = spawnClaude(false);
+  type Spawned = ReturnType<typeof spawnClaude>;
+  it.each([
+    ['unknown', 'unknown', () => {}],
+    ['removed', 'r1', ({ handlers }: Spawned) => { handlers.onExit('pty1', 0); }],
+    ['replaced', 'r1', ({ processes, handlers }: Spawned) => {
+      handlers.onExit('pty1', 0);
+      return vi.spyOn(spawnHarness('claude', false, false, processes).processes.detectionFor('r1')!, 'recheck');
+    }],
+    ['disposed', 'r1', ({ processes }: Spawned) => { processes.killAll(); }],
+  ] as const)('ignores a wake-up for a %s detection', async (_state, changedId, change) => {
+    const spawned = spawnClaude(false);
+    const { processes, feed } = spawned;
     const outstanding = attachOutstandingReader(processes);
     await feed(READY_TEXT);
     await vi.advanceTimersByTimeAsync(CAPTURE_MS);
@@ -635,12 +645,8 @@ describe('RemoteProcesses harness detection', () => {
     assert(original !== undefined, 'expected the caller detection');
     const recheck = vi.spyOn(original, 'recheck');
     outstanding.delete('r1');
-    outstandingChanged(state === 'unknown' ? 'unknown' : 'r1');
-    if (state === 'removed' || state === 'replaced') handlers.onExit('pty1', 0);
-    const replacement = state === 'replaced'
-      ? vi.spyOn(spawnHarness('claude', false, false, processes).processes.detectionFor('r1')!, 'recheck')
-      : undefined;
-    if (state === 'disposed') processes.killAll();
+    outstandingChanged(changedId);
+    const replacement = change(spawned);
     await Promise.resolve();
 
     expect(recheck).not.toHaveBeenCalled();
@@ -665,7 +671,13 @@ describe('RemoteProcesses harness detection', () => {
     expect(send).toHaveBeenCalledWith(idleFrame('r1', true));
   });
 
-  it.each([false, true])('reports one fresh idle decision after delivery (snapshot during debounce: %s)', async (reattach) => {
+  // A reattaching near side reads the busy states, and the next report has to allow for that read.
+  const reattachments = [
+    [false, []],
+    [true, [[{ id: 'r1', busy: false, unread: false }]]],
+  ] as const;
+
+  it.each(reattachments)('reports one fresh idle decision after delivery (snapshot during debounce: %s)', async (reattach, snapshots) => {
     const { processes, feed } = spawnClaude(false);
     await feed(READY_TEXT);
     await vi.advanceTimersByTimeAsync(CAPTURE_MS);
@@ -678,7 +690,7 @@ describe('RemoteProcesses harness detection', () => {
     await feed(READY_TEXT);
     const status = expect.objectContaining({ type: 'busy-transition' });
     expect(send).not.toHaveBeenCalledWith(status);
-    if (reattach) expect(processes.busyStates()).toEqual([{ id: 'r1', busy: false, unread: false }]);
+    expect(reattach ? [processes.busyStates()] : []).toEqual(snapshots);
     await vi.advanceTimersByTimeAsync(CAPTURE_MS);
 
     expect(send).toHaveBeenCalledWith(idleFrame('r1', reattach, true));
@@ -687,7 +699,7 @@ describe('RemoteProcesses harness detection', () => {
     expect(send).not.toHaveBeenCalledWith(status);
   });
 
-  it.each([false, true])('reports a distinct post-delivery permission prompt after quiet redraws (snapshot: %s)', async (reattach) => {
+  it.each(reattachments)('reports a distinct post-delivery permission prompt after quiet redraws (snapshot: %s)', async (reattach, snapshots) => {
     const { processes, feed } = spawnClaude(false);
     const prompt = (file: string) => `Bash command\n\n  cat ${file}\n\n${GATE_TEXT}\n\nEsc to cancel`;
     await feed(prompt('first.txt'));
@@ -697,7 +709,7 @@ describe('RemoteProcesses harness detection', () => {
 
     outstandingChanged('r1', undefined, true);
     await Promise.resolve();
-    if (reattach) expect(processes.busyStates()).toEqual([{ id: 'r1', busy: false, unread: false }]);
+    expect(reattach ? [processes.busyStates()] : []).toEqual(snapshots);
     const status = expect.objectContaining({ type: 'busy-transition' });
     await feed(prompt('first.txt') + '\n  9 tasks (8 done)');
     expect(send).not.toHaveBeenCalledWith(status);
@@ -1283,7 +1295,11 @@ describe('RemoteProcesses run-host leases', () => {
     expect(f.send).toHaveBeenCalledWith(idleFrame('r1', true, true));
   });
 
-  it.each(['thrown paste', 'rejected paste', 'rejected Enter'])('rechecks an idle caller when its last event write fails (%s)', async (failure) => {
+  it.each([
+    ['thrown paste', [expect.stringContaining('event terminal')]],
+    ['rejected paste', [expect.stringContaining('event terminal')]],
+    ['rejected Enter', [expect.stringContaining('event terminal'), '\r']],
+  ])('rechecks an idle caller when its last event write fails (%s)', async (failure, writesTried) => {
     const f = await running(true);
     await feedAt(0, READY_TEXT);
     await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS + ENTER_DELAY_MS);
@@ -1299,9 +1315,7 @@ describe('RemoteProcesses run-host leases', () => {
 
     await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS + ENTER_DELAY_MS);
 
-    expect(f.callerWrite.mock.calls.map(([data]) => data)).toEqual(failure === 'rejected Enter'
-      ? [expect.stringContaining('event terminal'), '\r']
-      : [expect.stringContaining('event terminal')]);
+    expect(f.callerWrite.mock.calls.map(([data]) => data)).toEqual(writesTried);
     expect(f.send).toHaveBeenCalledWith(idleFrame('r1', true));
   });
 
@@ -1334,7 +1348,10 @@ describe('RemoteProcesses run-host leases', () => {
     }
   });
 
-  it.each(['paste', 'Enter'])('releases an events-off question without badging after far-host %s failure', async (stage) => {
+  it.each([
+    ['paste', [expect.stringContaining('Which port?')]],
+    ['Enter', [expect.stringContaining('Which port?'), '\r']],
+  ])('releases an events-off question without badging after far-host %s failure', async (stage, writesTried) => {
     const f = await running(false);
     f.processes.linkChanged(performance.now());
     const controller = new AbortController();
@@ -1358,9 +1375,7 @@ describe('RemoteProcesses run-host leases', () => {
       f.processes.linkChanged(undefined);
       await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
 
-      expect(f.callerWrite.mock.calls.map(([data]) => data)).toEqual(stage === 'paste'
-        ? [expect.stringContaining('Which port?')]
-        : [expect.stringContaining('Which port?'), '\r']);
+      expect(f.callerWrite.mock.calls.map(([data]) => data)).toEqual(writesTried);
       expect(reads.length).toBeGreaterThan(0);
       for (const read of reads) expect(read).toEqual({ outstanding: true, delivered: undefined });
       const status = await f.delegation.harness('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);

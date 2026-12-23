@@ -144,18 +144,16 @@ describe('SaveChangesDialog', () => {
   });
 
   it.each([
-    { key: 'ArrowRight', expected: 'discard' },
-    { key: 'ArrowRight', steps: 2, expected: 'cancel' },
-    { key: 'ArrowRight', steps: 3, expected: 'save' },
-    { key: 'ArrowLeft', expected: 'cancel' },
-    { key: 'ArrowLeft', steps: 2, expected: 'discard' },
+    { key: 'ArrowRight', expected: "Don't Save (n)" },
+    { key: 'ArrowRight', steps: 2, expected: 'Cancel (Esc)' },
+    { key: 'ArrowRight', steps: 3, expected: 'Save (y)' },
+    { key: 'ArrowLeft', expected: 'Cancel (Esc)' },
+    { key: 'ArrowLeft', steps: 2, expected: "Don't Save (n)" },
   ])('Arrow keys cycle selection', ({ key, steps, expected }) => {
     render(<SaveChangesDialog onSave={vi.fn()} onDiscard={vi.fn()} onCancel={vi.fn()} />);
     const count = steps ?? 1;
     for (let i = 0; i < count; i++) fireEvent.keyDown(document, { key });
-    if (expected === 'save') expect(screen.getByRole('button', { name: 'Save (y)' })).toHaveClass('selected');
-    else if (expected === 'discard') expect(screen.getByRole('button', { name: "Don't Save (n)" })).toHaveClass('selected');
-    else expect(screen.getByRole('button', { name: 'Cancel (Esc)' })).toHaveClass('selected');
+    expect(screen.getByRole('button', { name: expected })).toHaveClass('selected');
   });
 
   it('swallows every other key without acting', () => {

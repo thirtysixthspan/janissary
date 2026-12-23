@@ -13,7 +13,10 @@ const project = createControllerTestProject();
 afterEach(async () => { await project.dispose(); vi.clearAllMocks(); });
 
 describe('plugin-owned core record teardown', () => {
-  it.each(['failure', 'shutdown'])('closes active and idle records on %s', async (reason) => {
+  it.each([
+    ['failure', (controller: ReturnType<typeof project.create>, label: string) => controller.managers.plugins.intent(label, 'fail', null), 'rejected'],
+    ['shutdown', (controller: ReturnType<typeof project.create>) => controller.shutdown(), 'fulfilled'],
+  ] as const)('closes active and idle records on %s', async (_reason, end, status) => {
     const controller = project.create();
     const { managers } = controller;
     seedRootTab(managers.tab);
@@ -47,8 +50,8 @@ describe('plugin-owned core record teardown', () => {
     pending[1].onEnd('end_turn');
     await idle;
     const ids = tabs.map((tab) => tab.runtime!.acpRoles!.ask!.recordId!);
-    if (reason === 'failure') await expect(managers.plugins.intent(tabs[0].label, 'fail', null)).rejects.toThrow();
-    else await controller.shutdown();
+    const [ended] = await Promise.allSettled([end(controller, tabs[0].label)]);
+    expect(ended.status).toBe(status);
     await expect(active).resolves.toBe('ACP session closed.');
     expect(ids.map((id) => managers.acpRecords.window(id)?.status)).toEqual(['Closed', 'Closed']);
     pending[0].onChunk('late');

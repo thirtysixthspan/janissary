@@ -1429,7 +1429,10 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
     }
   });
 
-  it.each(['pipe', 'pty'] as const)('keeps a real %s shell and workspace through terminal hangup and a fresh remote-serve process', async (mode) => {
+  it.each([
+    ['pipe', []],
+    ['pty', ['before']],
+  ] as const)('keeps a real %s shell and workspace through terminal hangup and a fresh remote-serve process', async (mode, replayed) => {
     const script = `
       import { RemoteServer } from ${JSON.stringify(new URL('serve.ts', import.meta.url).href)};
       import { wireShutdown } from ${JSON.stringify(new URL('serve-start.ts', import.meta.url).href)};
@@ -1484,7 +1487,7 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
       await vi.waitFor(() => expect(restored.lines[0]).toContain('__JANUS_REMOTE__'), { timeout: 10_000 });
       restored.send({ type: 'attach', session: handshake.session, restore: true });
       await vi.waitFor(() => expect(restored.lines.join('\n')).toContain('"accepted":true'));
-      if (mode === 'pty') await vi.waitFor(() => expect(outputs(restored.lines)).toContain(`before:${shellPid}`));
+      for (const marker of replayed) await vi.waitFor(() => expect(outputs(restored.lines)).toContain(`${marker}:${shellPid}`));
       restored.send({ type: 'input', id: 'shell', data: 'printf "after:%s\\n" "$$"\n' });
       await vi.waitFor(() => expect(outputs(restored.lines)).toContain(`after:${shellPid}`));
       expect(() => process.kill(peer.child.pid, 0)).not.toThrow();
@@ -1821,8 +1824,8 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
       const record = JSON.parse(readFileSync(recordPathOf(peer.session), 'utf8'));
       try {
         writeFileSync(recordPathOf(peer.session), JSON.stringify({ pid: record.pid, socket: record.socket, ...(version !== undefined && { version }) }));
-        if (version !== REMOTE_PROTOCOL_VERSION) {
-          const refused = vi.fn();
+        const refusals = version === REMOTE_PROTOCOL_VERSION ? [] : [vi.fn()];
+        for (const refused of refusals) {
           expect(relayPeer(repoDir, peer.session, vi.fn(), refused)).toBeUndefined();
           expect(refused).toHaveBeenCalledExactlyOnceWith(false);
         }
