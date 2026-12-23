@@ -2,15 +2,6 @@
 
 # pull-request
 
-* The pull request description says instructions fall back to the Janissary installation whenever `master` has no copy, which is no longer true for guidelines that describe the project.
-
-Severity: 3/10, Risk: 2/10
-
-The "What" section of the description says "Instructions come from `master`, or from the Janissary installation when `master` has no copy." A later repair on this branch narrowed that rule. "Where instructions come from" in `ai/shared/analysis.md` now says "Only the review's own rules come from the installation, never a guideline that describes a project", and tells a reviewer to go on without such a guideline when `master` lacks it. `ai/tasks/analysis/technical-debt.md`, the "Instructions come from `master`" paragraph and the brief in `ai/tasks/feature/review-pull-request.md`, and "Separate reviewers" in `product/specs/pull-request-review.md` all follow the narrower rule. The completed plan `judge-debt-by-the-projects-own-guidelines.md` records the change as intended, so the description is what is wrong and not the tasks.
-
-A reader who relies on the description believes that a project without guidelines is held to Janissary's file-size limit, structure, and test placement, which is the behavior the repair removed. They may reject the change for it, or later restore the wider fallback as the documented intent.
-
-
 * The pull request description never mentions the twelve-minute limit on harness-child reviewers or the new rule that a delegated review reads its task from `master`.
 
 Severity: 2/10, Risk: 2/10
