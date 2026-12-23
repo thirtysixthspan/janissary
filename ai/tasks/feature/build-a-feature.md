@@ -160,6 +160,8 @@ Review the PR you just opened and resolve every finding at or above the risk bar
 3. If rework was required, after the backlog drains, decide whether another full review runs. Re-review only when the repairs changed production code. List the repair range's changed files with `git diff --name-only <recorded head SHA>..<current PR head SHA>`. Every listed file outside `./product/` (plans, specs, and backlogs, including `./product/backlog/pull-request.md`), `help/`, and `documentation/` is production code; the PR description is not a file and never counts. If no listed file is production code, the repairs touched only the PR description, documentation, or plans: go to item 4 without another review. Otherwise review the full PR again and handle its findings as in item 2 and this item, recording a new head SHA for each round. Continue until a review records no new findings and the backlog is empty (or contains only the required empty-file skeleton), or until a drained round changed no production code. If deduplication means every finding was already present, drain the existing entries and apply the same production-code check.
 4. Confirm all commits are pushed, the PR is still open on the recorded branch, and the working tree is clean.
 
+**A review can leave a dimension unreviewed.** Its report's `Findings:` line then shows `not reviewed` in place of that dimension's count, and its `Recorded:` line may read `nothing recorded — review incomplete`. Handle that review exactly as you handle a complete one, including when it recorded nothing: it isn't blocked, and it isn't run again for the gap. Note each unreviewed dimension and which review left it, such as "security in full review 2", for the Step 10 report.
+
 If a review or repair is blocked, preserve the PR and outstanding backlog, report the blocker, and stop without running Step 9.
 
 ---
@@ -190,4 +192,4 @@ Memory records created: <n>
 Status:         open | blocked — <reason>
 ```
 
-Include a `Feature map: <concrete reason>` line when a map operation was skipped or failed. Keep it brief. Done.
+Include an `Unreviewed: <dimension> in <which review>` line only when a review left a dimension unreviewed, naming every one. Include a `Feature map: <concrete reason>` line when a map operation was skipped or failed. Keep it brief. Done.

@@ -136,6 +136,8 @@ After every subplan implementation commit is published, complete this cycle befo
 5. If the resolution review records findings, repeat items 2 through 4 with the new entries and a new recorded head SHA. Continue until a resolution review records no new findings and the backlog is empty, or until item 4 finds a drained round changed no production code.
 6. Finish only when the reviewed implementation and all its repairs are published and the backlog is empty (or contains only the required empty-file skeleton). Confirm all commits are pushed, the PR is still open on the recorded branch, and the working tree is clean before proceeding to the next subplan.
 
+**A review can leave a dimension unreviewed.** Its report's `Findings:` line then shows `not reviewed` in place of that dimension's count, and its `Recorded:` line may read `nothing recorded — review incomplete`. Handle that review exactly as you handle a complete one, including when it recorded nothing: it isn't blocked, and it isn't run again for the gap. Its `Scope:` line is still confirmed as items 1 and 4 say. Note each unreviewed dimension and which review left it, such as "security in the focused review of subplan 2", for the Step 10 report.
+
 If a review or repair is blocked, preserve the PR and outstanding backlog, report the blocker, and stop rather than starting the next subplan.
 
 ## Step 7 — Continue through all subplans
@@ -160,6 +162,8 @@ After Step 8's update has made the canonical plan and PR description match the c
 2. Resynchronize your checkout with the PR head under [Resynchronize your checkout](../../guidelines/harness-delegation.md#resynchronize-your-checkout), then read `./product/backlog/pull-request.md`. Apply the risk bar from the orchestration rules first: remove every entry whose `Risk` score is below this review's run number, counting the first full review as run 1 and each follow-up full review as the next number. If you removed any, record each one's summary bullet as "below risk <run number>" for the Step 10 report, then commit only `./product/backlog/pull-request.md` with a Conventional Commit subject and push it to the PR head under Step 5's push rules, restoring the empty-file skeleton when none remain. When no entries remain, skip to item 4. Before the first repair, record the PR head SHA and note each entry that requests a pull request description correction. Then resolve every entry in file order, one at a time, using `work-pull-request-issue.md` as described in Step 6. Do not start another review while any entry remains.
 3. After the backlog drains, decide whether another full review runs. List the files changed from the recorded head SHA to the current PR head, as the orchestration rules describe. If none is production code and `gh pr view <number> --json body` shows each description correction noted in item 2, go to item 4 without another full review. Otherwise repeat the full-PR review and handle its findings as in item 2 and this item. Continue until a full review records no new findings and the backlog remains empty, or until a drained round changed no production code and this item's description check passes. If deduplication means every finding was already present, drain the existing entries and apply the same check.
 4. Confirm all commits are pushed, the PR is still open on the recorded branch, and the working tree is clean.
+
+Handle a full review that reports a dimension as `not reviewed` like any other, as Step 6 describes, and note the dimension and the review for the Step 10 report.
 
 If a review or repair is blocked, preserve the PR and outstanding backlog, report the blocker, and do not claim completion.
 
@@ -202,5 +206,7 @@ PR:         <url> (#<number>), open
 Updated:    <what update-pull-request changed> | already in sync
 Status:     complete | blocked — <reason>
 ```
+
+Include an `Unreviewed: <dimension> in <which review>` line only when a focused, resolution, or full review left a dimension unreviewed, naming every one.
 
 For each work unit, give its completed plan path and report `Builder memory records created: <n>` from Step 4 and `Deferred feature-map records created: <n>` from Step 5, including zero. Include the builder's initial `Feature map export: <usable|unavailable|failed>` when the handoff provides one valid outcome. Place each `Feature map: <concrete reason>` for that work unit with these fields. Include a `Feature map: <concrete reason>` line for each step with skipped or failed map operations outside a work unit.
