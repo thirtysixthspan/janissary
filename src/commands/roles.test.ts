@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Os from 'node:os';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -154,9 +154,9 @@ describe('resolveRoleForLaunch', () => {
       ],
     });
     expect(reload).toHaveBeenCalledTimes(1);
-    if ('error' in resolved) throw new Error('Expected a role snapshot.');
+    assert(!('error' in resolved), 'Expected a role snapshot.');
     const again = resolveRoleForLaunch(managers, 'planning');
-    if ('error' in again) throw new Error('Expected a role snapshot.');
+    assert(!('error' in again), 'Expected a role snapshot.');
     expect(again.entries).toEqual(resolved.entries);
     expect(again.entries).not.toBe(resolved.entries);
     expect(again.entries[0]).not.toBe(resolved.entries[0]);

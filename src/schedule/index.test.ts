@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { assert, describe, it, expect } from 'vitest';
 import { formatLateDuration, formatSchedule } from './display.js';
 import { parseTimeOfDay, parseInterval, parseMonthDay } from './parsing.js';
 import { nextOccurrenceOfTime, nextWeekday, computeNextRun, nextFutureRun } from './time.js';
@@ -117,50 +117,50 @@ describe('parseScheduleCommand', () => {
   it('parses one-shot times', () => {
     const r = parseScheduleCommand('t at 3:35pm echo hi', NOW);
     expect(r).toMatchObject({ action: 'add' });
-    if (r.action !== 'add') throw new Error('expected add');
+    assert(r.action === 'add', 'expected add');
     expect(r.entry).toMatchObject({ command: 'echo hi', spec: 'at 3:35pm', recurring: false });
     expect(r.entry.nextRun).toBe(new Date(2026, 5, 23, 15, 35, 0, 0).getTime());
   });
 
   it('parses one-shot dates with a default time', () => {
     const r = parseScheduleCommand('t on august 12th echo hi', NOW);
-    if (r.action !== 'add') throw new Error('expected add');
+    assert(r.action === 'add', 'expected add');
     expect(r.entry.spec).toBe('on aug 12 at 9:00am');
     expect(r.entry.recurring).toBe(false);
   });
 
   it('parses interval recurrences', () => {
     const r = parseScheduleCommand('t every 5m echo hi', NOW);
-    if (r.action !== 'add') throw new Error('expected add');
+    assert(r.action === 'add', 'expected add');
     expect(r.entry).toMatchObject({ command: 'echo hi', spec: 'every 5m', recurring: true, intervalMs: 300_000 });
     expect(r.entry.nextRun).toBe(NOW.getTime() + 300_000);
   });
 
   it('parses daily and weekday clock-time recurrences', () => {
     const daily = parseScheduleCommand('t every day at 9am echo hi', NOW);
-    if (daily.action !== 'add') throw new Error('expected add');
+    assert(daily.action === 'add', 'expected add');
     expect(daily.entry).toMatchObject({ spec: 'every day at 9:00am', recurring: true, timeOfDay: { hour: 9, minute: 0 } });
     expect(daily.entry.weekday).toBeUndefined();
 
     const monday = parseScheduleCommand('t every monday at 9am echo hi', NOW);
-    if (monday.action !== 'add') throw new Error('expected add');
+    assert(monday.action === 'add', 'expected add');
     expect(monday.entry).toMatchObject({ spec: 'every monday at 9:00am', weekday: 1 });
   });
 
   it('takes the first token as the timer name', () => {
     const r = parseScheduleCommand('deploy at 3pm npm run deploy', NOW);
-    if (r.action !== 'add') throw new Error('expected add');
+    assert(r.action === 'add', 'expected add');
     expect(r.name).toBe('deploy');
     expect(r.entry.command).toBe('npm run deploy');
 
     const fetch = parseScheduleCommand('fetch every 5m shell git fetch', NOW);
-    if (fetch.action !== 'add') throw new Error('expected add');
+    assert(fetch.action === 'add', 'expected add');
     expect(fetch.name).toBe('fetch');
   });
 
   it('parses an `in <tab>` clause on add', () => {
     const r = parseScheduleCommand('standup in claude every day at 9am /standup', NOW);
-    if (r.action !== 'add') throw new Error('expected add');
+    assert(r.action === 'add', 'expected add');
     expect(r.name).toBe('standup');
     expect(r.target).toBe('claude');
     expect(r.entry).toMatchObject({ command: '/standup', spec: 'every day at 9:00am' });
@@ -181,7 +181,7 @@ describe('parseScheduleCommand', () => {
 
   it('leaves `in` inside the scheduled command untouched', () => {
     const r = parseScheduleCommand('t every 5m echo built in five', NOW);
-    if (r.action !== 'add') throw new Error('expected add');
+    assert(r.action === 'add', 'expected add');
     expect(r.target).toBeUndefined();
     expect(r.entry.command).toBe('echo built in five');
   });

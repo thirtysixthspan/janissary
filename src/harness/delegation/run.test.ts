@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageBus } from '../../bus.js';
 import type { Managers } from '../../managers.js';
 import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
@@ -240,7 +240,7 @@ describe('run records and settlement', () => {
     const { service } = launchService({ now });
     const offOutcome = service.launch(caller, { harness: 'claude', command: 'off', events: false });
     const onOutcome = service.launch(caller, { harness: 'claude', command: 'on' });
-    if (!('receipt' in offOutcome) || !('receipt' in onOutcome)) throw new Error('Expected receipts.');
+    assert('receipt' in offOutcome && 'receipt' in onOutcome, 'Expected receipts.');
     const offRecord = service.get(offOutcome.receipt.runId)!;
     const onRecord = service.get(onOutcome.receipt.runId)!;
     const pending = { progress: 'writing tests', questionId: 'q-1', question: 'Which file?' };
@@ -587,7 +587,7 @@ describe('clarification answers', () => {
     expect(record.pendingClarification).toBeUndefined();
     expect(answers).toHaveLength(1);
     const settled = answers[0];
-    if (typeof settled === 'string' || Array.isArray(settled)) throw new Error('Expected a batch answer object.');
+    assert(typeof settled !== 'string' && !Array.isArray(settled), 'Expected a batch answer object.');
     expect(Object.hasOwn(settled, '__proto__')).toBe(true);
     expect(settled['__proto__']).toBe('value');
   });
@@ -607,7 +607,7 @@ describe('launch admission', () => {
   it('admits a command with no context and omits every absent optional field', () => {
     const admitted = admitLaunch({ harness: 'claude', command: 'fix it' });
     expect(admitted).toEqual({ launch: { harness: 'claude', command: 'fix it' } });
-    if (!('launch' in admitted)) throw new Error('Expected an admitted launch.');
+    assert('launch' in admitted, 'Expected an admitted launch.');
     expect(Object.keys(admitted.launch)).toEqual(['harness', 'command']);
   });
 
@@ -616,7 +616,7 @@ describe('launch admission', () => {
       .toEqual({ launch: { harness: 'codex', command: 'go', context: '' } });
     const multiline = '  first line\n\nsecond\tline  \n';
     const admitted = admitLaunch({ harness: 'codex', command: 'go', context: multiline });
-    if (!('launch' in admitted)) throw new Error('Expected an admitted launch.');
+    assert('launch' in admitted, 'Expected an admitted launch.');
     expect(admitted.launch.context).toBe(multiline);
   });
 
@@ -793,7 +793,7 @@ describe('launch admission', () => {
       expect(refused.refusal.reason).not.toContain(model);
     }
     const memory = admitLaunch({ harness: 'claude', command: 'go', memoryId: '/Users/me/secret' });
-    if (!('refusal' in memory)) throw new Error('Expected a refusal.');
+    assert('refusal' in memory, 'Expected a refusal.');
     expect(memory.refusal.reason).not.toContain('/Users/me/secret');
   });
 });
@@ -844,7 +844,7 @@ describe('run service launch and retries', () => {
     const { service, workspaceRequests } = launchService();
     const outcome = service.launch(caller, { harness: 'claude', command: 'go' });
     expect(workspaceRequests).toHaveLength(0);
-    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    assert('receipt' in outcome, 'Expected a receipt.');
     expect(outcome.receipt).toEqual({ runId: 'run-1', status: 'provisioning' });
     expect(service.get('run-1')?.status).toBe('provisioning');
     await Promise.resolve();
@@ -1006,7 +1006,7 @@ describe('run service launch and retries', () => {
     });
     const request: LaunchRequest = { role: 'planning', command: 'go', requestId: 'req-role' };
     const first = service.launch(caller, request);
-    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    assert('receipt' in first, 'Expected a receipt.');
     await Promise.resolve();
     expect(starts).toEqual([
       { launch: { role: 'planning', command: 'go', requestId: 'req-role' }, snapshot: firstSnapshot },
@@ -1041,7 +1041,7 @@ describe('run service launch and retries', () => {
     });
     const request: LaunchRequest = { role: ' planning ', command: 'go', requestId: 'req-role-projection' };
     const roleOutcome = service.launch(caller, request);
-    if (!('receipt' in roleOutcome)) throw new Error('Expected a receipt.');
+    assert('receipt' in roleOutcome, 'Expected a receipt.');
     const record = service.get(roleOutcome.receipt.runId)!;
     expect(record.roleWalk).toBeDefined();
     expect(record.attempts).toBe(record.roleWalk!.attempts);
@@ -1061,7 +1061,7 @@ describe('run service launch and retries', () => {
     expect(resourceBefore.structuredContent).toMatchObject({ attempts: runningAttempts });
     expect(resourceBefore.structuredContent).not.toHaveProperty('servedBy');
     const resultBefore = await service.result(record.runId);
-    if (resultBefore === undefined || !('result' in resultBefore)) throw new Error('Expected a result.');
+    assert(resultBefore !== undefined && 'result' in resultBefore, 'Expected a result.');
     expect(resultBefore.result.attempts).toEqual(runningAttempts);
     expect(resultBefore.result).not.toHaveProperty('servedBy');
 
@@ -1079,11 +1079,11 @@ describe('run service launch and retries', () => {
     expect(runResourceResult(service, caller, record.runId).structuredContent)
       .toMatchObject({ attempts: servedAttempts, servedBy });
     const resultAfter = await service.result(record.runId);
-    if (resultAfter === undefined || !('result' in resultAfter)) throw new Error('Expected a result.');
+    assert(resultAfter !== undefined && 'result' in resultAfter, 'Expected a result.');
     expect(resultAfter.result).toMatchObject({ attempts: servedAttempts, servedBy });
 
     const explicitOutcome = service.launch(caller, { harness: 'claude', command: 'go' });
-    if (!('receipt' in explicitOutcome)) throw new Error('Expected a receipt.');
+    assert('receipt' in explicitOutcome, 'Expected a receipt.');
     const explicit = service.get(explicitOutcome.receipt.runId)!;
     expect(explicit.roleWalk).toBeUndefined();
     expect(explicit).not.toHaveProperty('attempts');
@@ -1098,7 +1098,7 @@ describe('run service launch and retries', () => {
     expect(explicitResource.structuredContent).not.toHaveProperty('attempts');
     expect(explicitResource.structuredContent).not.toHaveProperty('servedBy');
     const explicitResult = await service.result(explicit.runId);
-    if (explicitResult === undefined || !('result' in explicitResult)) throw new Error('Expected a result.');
+    assert(explicitResult !== undefined && 'result' in explicitResult, 'Expected a result.');
     expect(explicitResult.result).not.toHaveProperty('attempts');
     expect(explicitResult.result).not.toHaveProperty('servedBy');
     service.dispose();
@@ -1108,7 +1108,7 @@ describe('run service launch and retries', () => {
     const { service } = launchService();
     const first = service.launch(caller, { harness: 'claude', command: 'go' });
     const second = service.launch(caller, { harness: 'claude', command: 'go' });
-    if (!('receipt' in first) || !('receipt' in second)) throw new Error('Expected receipts.');
+    assert('receipt' in first && 'receipt' in second, 'Expected receipts.');
     expect(first.receipt.runId).not.toBe(second.receipt.runId);
     expect(service.list(caller).runs.map((run) => run.runId))
       .toEqual([first.receipt.runId, second.receipt.runId]);
@@ -1118,7 +1118,7 @@ describe('run service launch and retries', () => {
     const { service } = launchService();
     const request: LaunchRequest = { harness: 'claude', command: 'go', context: 'why', requestId: 'req-1' };
     const first = service.launch(caller, request);
-    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    assert('receipt' in first, 'Expected a receipt.');
     transitionRun(service.get(first.receipt.runId)!, { status: 'running', now: 'later' });
     expect(service.launch(caller, { ...request })).toEqual(first);
     expect(service.list(caller).runs).toHaveLength(1);
@@ -1128,7 +1128,7 @@ describe('run service launch and retries', () => {
     const { service } = launchService();
     const request: LaunchRequest = { harness: 'claude', command: 'go', requestId: 'req-2' };
     const first = service.launch(caller, request);
-    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    assert('receipt' in first, 'Expected a receipt.');
     expect(service.launch(caller, { ...request, events: true })).toEqual(first);
     expect(service.launch(caller, { ...request, events: false })).toMatchObject({
       refusal: {
@@ -1144,12 +1144,12 @@ describe('run service launch and retries', () => {
     const { service } = launchService();
     const request: LaunchRequest = { harness: 'claude', command: 'go', requestId: 'req-1' };
     const first = service.launch(caller, request);
-    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    assert('receipt' in first, 'Expected a receipt.');
     const retry = service.launch(caller, request);
-    if (!('receipt' in retry)) throw new Error('Expected a receipt.');
+    assert('receipt' in retry, 'Expected a receipt.');
     Object.assign(retry.receipt, { runId: 'run-mutated', status: 'completed' });
     const again = service.launch(caller, request);
-    if (!('receipt' in again)) throw new Error('Expected a receipt.');
+    assert('receipt' in again, 'Expected a receipt.');
     expect(again.receipt).toEqual(first.receipt);
   });
 
@@ -1172,7 +1172,7 @@ describe('run service launch and retries', () => {
     const first = service.launch(caller, { harness: 'claude', command: 'go', requestId: 'req-1' });
     const other = { label: caller.label, incarnation: 'caller-two' };
     const second = service.launch(other, { harness: 'claude', command: 'go', requestId: 'req-1' });
-    if (!('receipt' in first) || !('receipt' in second)) throw new Error('Expected receipts.');
+    assert('receipt' in first && 'receipt' in second, 'Expected receipts.');
     expect(second.receipt.runId).not.toBe(first.receipt.runId);
     expect(service.list(caller).runs).toHaveLength(1);
     expect(service.list(other).runs).toHaveLength(1);
@@ -1182,11 +1182,11 @@ describe('run service launch and retries', () => {
     const { service } = launchService();
     const request: LaunchRequest = { harness: 'claude', command: 'go', requestId: 'req-1' };
     const first = service.launch(caller, request);
-    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    assert('receipt' in first, 'Expected a receipt.');
     service.discardCallerSession(caller);
     expect(service.get(first.receipt.runId)).toBeUndefined();
     const again = service.launch(caller, request);
-    if (!('receipt' in again)) throw new Error('Expected a receipt.');
+    assert('receipt' in again, 'Expected a receipt.');
     expect(again.receipt.runId).not.toBe(first.receipt.runId);
     expect(service.list(caller).runs).toHaveLength(1);
   });
@@ -1398,7 +1398,7 @@ describe('run cancellation lifecycle', () => {
   it('ending the caller session cancels its runs before discarding them', () => {
     const { service } = launchService();
     const outcome = service.launch(caller, { harness: 'claude', command: 'go' });
-    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    assert('receipt' in outcome, 'Expected a receipt.');
     const record = service.get(outcome.receipt.runId)!;
     const observed: string[] = [];
     record.stopChild = () => {
@@ -1413,7 +1413,7 @@ describe('run cancellation lifecycle', () => {
     const { service } = launchService();
     const first = service.launch(caller, { harness: 'claude', command: 'one' });
     const second = service.launch(caller, { harness: 'claude', command: 'two' });
-    if (!('receipt' in first) || !('receipt' in second)) throw new Error('Expected receipts.');
+    assert('receipt' in first && 'receipt' in second, 'Expected receipts.');
     const records = [service.get(first.receipt.runId)!, service.get(second.receipt.runId)!];
     const stopped: string[] = [];
     for (const record of records) record.stopChild = () => { stopped.push(record.runId); };
@@ -1454,7 +1454,7 @@ describe('run cancellation lifecycle', () => {
   it('keeps the direct caller link on nested launches and cancels the whole branch', () => {
     const { service } = launchService();
     const parent = service.launch(caller, { harness: 'claude', command: 'parent' });
-    if (!('receipt' in parent)) throw new Error('Expected a receipt.');
+    assert('receipt' in parent, 'Expected a receipt.');
     const childCaller = { label: 'child-tab', incarnation: 'child-one' };
     const grandchildCaller = { label: 'grandchild-tab', incarnation: 'grandchild-one' };
     const child = service.launch(
@@ -1462,13 +1462,13 @@ describe('run cancellation lifecycle', () => {
       { harness: 'claude', command: 'child' },
       { callerRunId: parent.receipt.runId },
     );
-    if (!('receipt' in child)) throw new Error('Expected a receipt.');
+    assert('receipt' in child, 'Expected a receipt.');
     const grandchild = service.launch(
       grandchildCaller,
       { harness: 'claude', command: 'grandchild' },
       { callerRunId: child.receipt.runId },
     );
-    if (!('receipt' in grandchild)) throw new Error('Expected a receipt.');
+    assert('receipt' in grandchild, 'Expected a receipt.');
     expect(service.get(child.receipt.runId)?.callerRunId).toBe(parent.receipt.runId);
     expect(service.get(grandchild.receipt.runId)?.callerRunId).toBe(child.receipt.runId);
     service.cancel(parent.receipt.runId);
@@ -1480,7 +1480,7 @@ describe('run cancellation lifecycle', () => {
   it('links a nested launch to the caller tab run and cancels it as a descendant without a tab close', async () => {
     const { service } = launchService();
     const parentOutcome = service.launch(caller, { harness: 'claude', command: 'parent', events: false });
-    if (!('receipt' in parentOutcome)) throw new Error('Expected a receipt.');
+    assert('receipt' in parentOutcome, 'Expected a receipt.');
     const parent = service.get(parentOutcome.receipt.runId)!;
     attachRunChild(
       parent,
@@ -1527,7 +1527,7 @@ describe('run cancellation lifecycle', () => {
   it('does not link a launch from a new incarnation that reuses a child tab label', async () => {
     const { service } = launchService();
     const parentOutcome = service.launch(caller, { harness: 'claude', command: 'parent' });
-    if (!('receipt' in parentOutcome)) throw new Error('Expected a receipt.');
+    assert('receipt' in parentOutcome, 'Expected a receipt.');
     const parent = service.get(parentOutcome.receipt.runId)!;
     attachRunChild(
       parent,
@@ -1836,13 +1836,13 @@ describe('run deadlines and result waits', () => {
       { harness: 'claude', command: 'child' },
       { callerRunId: parent.runId },
     );
-    if (!('receipt' in nested)) throw new Error('Expected a receipt.');
+    assert('receipt' in nested, 'Expected a receipt.');
     const deeper = service.launch(
       { label: 'grandchild-tab', incarnation: 'grandchild-one' },
       { harness: 'claude', command: 'grandchild' },
       { callerRunId: nested.receipt.runId },
     );
-    if (!('receipt' in deeper)) throw new Error('Expected a receipt.');
+    assert('receipt' in deeper, 'Expected a receipt.');
     const descendants = [service.get(nested.receipt.runId)!, service.get(deeper.receipt.runId)!];
     vi.advanceTimersByTime(5000);
     expect(parent.status).toBe('timed_out');
@@ -1888,7 +1888,7 @@ describe('run deadlines and result waits', () => {
     expect(vi.getTimerCount()).toBe(2);
     vi.advanceTimersByTime(1000);
     const outcome = await pending;
-    if (outcome === undefined || !('result' in outcome)) throw new Error('Expected a result.');
+    assert(outcome !== undefined && 'result' in outcome, 'Expected a result.');
     expect(outcome.result).toMatchObject({ runId: record.runId, status: 'running' });
     expect(outcome.result).not.toHaveProperty('runLink');
     expect(record.terminalStatus).toBeUndefined();
@@ -2013,7 +2013,7 @@ describe('run resource', () => {
   it('refuses an existing run when no caller identity resolves', () => {
     const { service } = launchService();
     const outcome = service.launch(caller, { harness: 'claude', command: 'go' });
-    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    assert('receipt' in outcome, 'Expected a receipt.');
     const runId = outcome.receipt.runId;
 
     expect(runResourceResult(service, caller, runId)).toMatchObject({
@@ -2952,7 +2952,7 @@ describe('local role walk', () => {
       capabilities: { ...launchCapabilities(), resolveRole: () => snapshot },
     });
     const outcome = service.launch(caller, { role: ' planning ', command: 'go' });
-    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    assert('receipt' in outcome, 'Expected a receipt.');
     const record = service.get(outcome.receipt.runId)!;
     attachRunChild(record, { ...child, incarnation: 'child-incarnation' }, '2026-01-01T00:00:01.000Z');
     transitionRun(record, { status: 'running', now: '2026-01-01T00:00:02.000Z' });
@@ -2985,7 +2985,7 @@ describe('local role walk', () => {
       capabilities: { ...launchCapabilities(), resolveRole: () => snapshot },
     });
     const outcome = service.launch(caller, { role: ' planning ', command: 'go' });
-    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    assert('receipt' in outcome, 'Expected a receipt.');
     const record = service.get(outcome.receipt.runId)!;
     attachRunChild(record, { ...child, incarnation: 'child-incarnation' }, '2026-01-01T00:00:01.000Z');
     transitionRun(record, { status: 'running', now: '2026-01-01T00:00:02.000Z' });

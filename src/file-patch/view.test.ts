@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FILE_POLICY_MAX_BYTES } from '../file-read/policy.js';
 import { createPatchView } from './view.js';
 import { volumeIgnoresCase } from './volume-case.js';
@@ -124,7 +124,7 @@ describe('patch view', () => {
     symlinkSync('target', path.join(root, 'link'));
     const link = resolve('link');
     const followed = view.resolveLink(link);
-    if (!followed.ok) throw new Error(followed.reason);
+    assert(followed.ok, JSON.stringify(followed));
     expect(link.firstNamed).toBe(0);
     expect(followed.value.firstNamed).toBeUndefined();
     const named = resolve('target');

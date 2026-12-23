@@ -204,8 +204,7 @@ describe('useShellReplyWriters settling', () => {
     result.current.displayReply(LINE, 'Done', { id: 'r1', record: RECORD });
 
     expect(addMarker).toHaveBeenCalledTimes(1);
-    expect(handles[0]?.show).toHaveBeenCalledOnce();
-    expect(handles[0]?.show).toHaveBeenCalledWith(expect.objectContaining({ kind: 'link', name: 'ask-model' }));
+    expect(handles[0]?.show).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'link', name: 'ask-model' }));
     expect(handles[0]?.remove).not.toHaveBeenCalled();
     expect(fake.writes.slice(1)).toEqual([{ data: BODY, args: 1 }]);
 

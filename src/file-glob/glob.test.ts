@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { assert, describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -177,7 +177,7 @@ describe('globWorkspace', () => {
 
       it('kills the lookup and prints the timeout line when the signal aborts before the deadline', async () => {
         const parsed = parseFileGlob('file glob **/*.ts');
-        if ('error' in parsed) throw new Error(parsed.error);
+        assert(!('error' in parsed), JSON.stringify(parsed));
         const started = Date.now();
         expect(await globWorkspace(root, parsed, started + 60_000, AbortSignal.timeout(100))).toBe(`(no matches)\n${TIMEOUT_LINE}`);
         expect(Date.now() - started).toBeLessThan(3000);
@@ -291,7 +291,7 @@ describe('globWorkspace', () => {
       write(root, 'a');
       write(root, 'b/x');
       const parsed = parseFileGlob('file glob **/* --hidden');
-      if ('error' in parsed) throw new Error(parsed.error);
+      assert(!('error' in parsed), JSON.stringify(parsed));
       vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValue(2);
       expect(await globWorkspace(root, parsed, 1)).toBe(`a\n${TIMEOUT_LINE}`);
     });
@@ -305,7 +305,7 @@ describe('globWorkspace', () => {
 
     it('stops the walk without a timeout line when the signal is already aborted', async () => {
       const parsed = parseFileGlob('file glob ** --hidden');
-      if ('error' in parsed) throw new Error(parsed.error);
+      assert(!('error' in parsed), JSON.stringify(parsed));
       expect(await globWorkspace(root, parsed, Date.now() + 60_000)).toBe('a.ts\nsrc/b.ts');
       expect(await globWorkspace(root, parsed, Date.now() + 60_000, AbortSignal.abort())).toBe('(no matches)');
     });

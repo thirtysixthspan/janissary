@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import { FILE_POLICY_MAX_BYTES } from '../file-read/policy.js';
 import {
   describePatchCommand, FILE_PATCH_PRIMER, isFilePatchCommandLine, parseFilePatchCommand,
@@ -70,7 +70,7 @@ describe('FILE_PATCH_PRIMER', () => {
     const lines = FILE_PATCH_PRIMER.split('\n');
     const command = lines[lines.indexOf('```janissary') + 1]!;
     const parsedCommand = parseFilePatchCommand(command);
-    if ('error' in parsedCommand) throw new Error('expected the example to parse');
+    assert(!('error' in parsedCommand), 'expected the example to parse');
     expect(parsePatchText(parsedCommand.patchText)).toMatchObject({
       sections: [
         { kind: 'update', path: 'src/a.ts' },

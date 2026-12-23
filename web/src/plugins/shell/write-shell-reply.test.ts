@@ -124,8 +124,7 @@ describe('writeShellEcho', () => {
     fake.release();
 
     expect(fake.offsets).toEqual([-1]);
-    expect(onMarker).toHaveBeenCalledOnce();
-    expect(onMarker).toHaveBeenCalledWith({ line: 1 });
+    expect(onMarker).toHaveBeenCalledExactlyOnceWith({ line: 1 });
   });
 
   it.each(OFFSET_CASES)('places the marker on the first row of the line for $name', ({ buffer, offset, reads }) => {
@@ -225,8 +224,7 @@ describe('writeShellReply', () => {
     expect(fake.writes[0]?.callback).toBeTypeOf('function');
     expect(seen).toEqual([{ head: undefined, writes: 1 }]);
     expect(fake.offsets).toEqual([-2]);
-    expect(onHeadMarker).toHaveBeenCalledOnce();
-    expect(onHeadMarker).toHaveBeenCalledWith({ line: 0 });
+    expect(onHeadMarker).toHaveBeenCalledExactlyOnceWith({ line: 0 });
   });
 
   it('writes the line once and the styled body after it when the block declines', () => {

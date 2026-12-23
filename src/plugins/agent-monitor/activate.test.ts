@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { assert, afterEach, describe, expect, it } from 'vitest';
 import { createControllerTestProject } from '../../controller/test-project.js';
 import type { AgentSnapshot } from '../../agent/types.js';
 import { seedRootTab } from '../../tab/root-tab-test-fixture.js';
@@ -22,7 +22,7 @@ describe('agent monitor plugin', () => {
       title: 'Agent: task.md', payload: { runId: first.id },
     }));
     const monitor = managers.tab.pluginTabByInstanceKey('agent-monitor', first.id);
-    if (!monitor) throw new Error('monitor tab missing');
+    assert(monitor, 'monitor tab missing');
     monitor.plugin.agentRunId = first.id;
     managers.agent.attachMonitor(first.id, monitor.label);
 
@@ -43,7 +43,7 @@ describe('agent monitor plugin', () => {
       title: 'Agent: task.md', payload: { runId: run.id },
     }));
     const monitor = managers.tab.pluginTabByInstanceKey('agent-monitor', run.id);
-    if (!monitor) throw new Error('monitor tab missing');
+    assert(monitor, 'monitor tab missing');
     monitor.plugin.agentRunId = run.id;
     managers.agent.attachMonitor(run.id, monitor.label);
 

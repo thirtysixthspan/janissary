@@ -17,8 +17,7 @@ describe('server-log directory', () => {
     initServerLogDirectory('/test/project');
     const launchedAt = Date.UTC(2026, 6, 10, 18, 30, 5, 123);
     await reapServerLogs(launchedAt, 7);
-    expect(reapFilesOlderThan).toHaveBeenCalledOnce();
-    expect(reapFilesOlderThan).toHaveBeenCalledWith(
+    expect(reapFilesOlderThan).toHaveBeenCalledExactlyOnceWith(
       path.join('/test/project', '.janissary', 'logs', 'server'),
       '.log',
       launchedAt - 7 * 86_400_000,

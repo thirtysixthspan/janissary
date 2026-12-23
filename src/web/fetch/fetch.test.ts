@@ -283,8 +283,7 @@ describe('runWebFetch', () => {
     const text = await fetchText(registryWith(first, second), createFetchCache(), command(), deps(undefined, reportDisabled));
 
     expect(text).toBe(`Fetched ${ANSWER_URL} (tinyfish).\n\nhello`);
-    expect(reportDisabled).toHaveBeenCalledOnce();
-    expect(reportDisabled).toHaveBeenCalledWith('tavily', 'provider failed: boom');
+    expect(reportDisabled).toHaveBeenCalledExactlyOnceWith('tavily', 'provider failed: boom');
 
     const silentFirst = fakeFetchProvider('tavily', pluginError('boom.'));
     const silentSecond = fakeFetchProvider('tinyfish');

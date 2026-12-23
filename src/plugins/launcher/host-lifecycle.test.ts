@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../../managers.js';
 import { NotificationQueue } from '../../notifications/queue.js';
 import { TabManager } from '../../tab/manager.js';
@@ -44,7 +44,7 @@ describe('launcher singleton tab lifecycle', () => {
   it('clears summary state when the real tab is closed and its singleton is created again', async () => {
     const managers = managersWithTabLifecycle();
     const rootTab = managers.tab.tabs[0];
-    if (!rootTab) throw new Error('root tab was not seeded');
+    assert(rootTab, 'root tab was not seeded');
     managers.tab.tabs.push({
       ...rootTab,
       label: 'shell',
@@ -60,10 +60,10 @@ describe('launcher singleton tab lifecycle', () => {
 
     await host.runCommand('launcher', 'launcher', origin);
     let launcherTab = managers.tab.tabs.find((tab) => tab.plugin?.instanceKey === 'launcher');
-    if (!launcherTab) throw new Error('launcher tab was not opened');
+    assert(launcherTab, 'launcher tab was not opened');
     await host.intent(launcherTab.label, 'summarize', {});
     const firstPayload = launcherTab.plugin?.payload;
-    if (!isLauncherPayload(firstPayload)) throw new Error('launcher payload was rejected');
+    assert(isLauncherPayload(firstPayload), 'launcher payload was rejected');
     expect(firstPayload.summaries.shell).toBe('Running the lifecycle test.');
 
     const launcherIndex = managers.tab.tabs.findIndex((tab) => tab.label === launcherTab.label);
@@ -76,9 +76,9 @@ describe('launcher singleton tab lifecycle', () => {
     await host.runCommand('launcher', 'launcher', origin);
 
     launcherTab = managers.tab.tabs.find((tab) => tab.plugin?.instanceKey === 'launcher');
-    if (!launcherTab) throw new Error('launcher tab was not recreated');
+    assert(launcherTab, 'launcher tab was not recreated');
     const reopenedPayload = launcherTab.plugin?.payload;
-    if (!isLauncherPayload(reopenedPayload)) throw new Error('reopened launcher payload was rejected');
+    assert(isLauncherPayload(reopenedPayload), 'reopened launcher payload was rejected');
     expect(reopenedPayload.summaries).toEqual({});
 
     host.dispose();

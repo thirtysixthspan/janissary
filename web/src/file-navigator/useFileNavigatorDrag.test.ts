@@ -520,8 +520,7 @@ describe('useFileNavigatorDrag', () => {
       act(() => { globalThis.dispatchEvent(new MouseEvent('mousemove', { clientX: 20, clientY: 0 })); });
       act(() => { result.current.drop(); });
 
-      expect(harness.insertAtCaret).toHaveBeenCalledOnce();
-      expect(harness.insertAtCaret).toHaveBeenCalledWith('tree/notes.txt tree/src/a.ts');
+      expect(harness.insertAtCaret).toHaveBeenCalledExactlyOnceWith('tree/notes.txt tree/src/a.ts');
       expect(client.send).not.toHaveBeenCalled();
     });
 
@@ -663,8 +662,7 @@ describe('useFileNavigatorDrag', () => {
     act(() => { globalThis.dispatchEvent(new MouseEvent('mousemove', { clientX: 20, clientY: 0 })); });
     act(() => { result.current.drop(); });
 
-    expect(commandHandle.insertAtCaret).toHaveBeenCalledOnce();
-    expect(commandHandle.insertAtCaret).toHaveBeenCalledWith('notes.txt a.ts');
+    expect(commandHandle.insertAtCaret).toHaveBeenCalledExactlyOnceWith('notes.txt a.ts');
     expect(client.send).not.toHaveBeenCalled();
   });
 
@@ -686,8 +684,7 @@ describe('useFileNavigatorDrag', () => {
     act(() => { globalThis.dispatchEvent(new MouseEvent('mousemove', { clientX: 20, clientY: 0 })); });
     act(() => { result.current.drop(); });
 
-    expect(editor.insertAtCaret).toHaveBeenCalledOnce();
-    expect(editor.insertAtCaret).toHaveBeenCalledWith('notes.txt\na.ts');
+    expect(editor.insertAtCaret).toHaveBeenCalledExactlyOnceWith('notes.txt\na.ts');
     expect(client.send).not.toHaveBeenCalled();
   });
 

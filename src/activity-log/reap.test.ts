@@ -36,8 +36,7 @@ describe('reapActivityLogs', () => {
     const activityDir = setDirectory();
     const launchedAt = Date.UTC(2026, 6, 10, 18, 30, 5, 123);
     await reapActivityLogs(launchedAt, 7);
-    expect(reapFilesOlderThan).toHaveBeenCalledOnce();
-    expect(reapFilesOlderThan).toHaveBeenCalledWith(
+    expect(reapFilesOlderThan).toHaveBeenCalledExactlyOnceWith(
       activityDir,
       '.json',
       launchedAt - 7 * 86_400_000,

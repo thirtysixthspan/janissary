@@ -500,8 +500,7 @@ describe('runWebSearch', () => {
       reportDisabled,
     });
     expect(text).toBe('- [Fallback](https://fallback.example/)');
-    expect(reportDisabled).toHaveBeenCalledOnce();
-    expect(reportDisabled).toHaveBeenCalledWith('tavily', 'provider failed: boom');
+    expect(reportDisabled).toHaveBeenCalledExactlyOnceWith('tavily', 'provider failed: boom');
 
     const silentFirst = fakeProvider('tavily', async () => {
       throw new Error('boom.');

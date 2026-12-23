@@ -176,7 +176,7 @@ describe('PluginBody failure isolation', () => {
     );
     const rendered = render(element);
     await waitFor(() => { expect(fixture.send).toHaveBeenCalledOnce(); });
-    expect(fixture.send).toHaveBeenCalledWith({
+    expect(fixture.send).toHaveBeenCalledExactlyOnceWith({
       method: 'pluginFailed',
       params: { tab: 'fixture', reason: 'payload schema 2 is not supported; expected 1' },
     });

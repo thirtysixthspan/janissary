@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chmodSync, fchmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type * as Fs from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -156,7 +156,7 @@ describe.skipIf(!canReachLoopback)('McpManager', () => {
     await first.ready;
     const status = first.status();
     expect(status.status).toBe('running');
-    if (status.status !== 'running') throw new Error('expected a running server');
+    assert(status.status === 'running', 'expected a running server');
 
     const file = path.join(root, '.janissary', 'mcp.json');
     const savedText = readFileSync(file, 'utf8');
@@ -197,7 +197,7 @@ describe.skipIf(!canReachLoopback)('McpManager', () => {
 
     const status = manager.status();
     expect(status.status).toBe('running');
-    if (status.status !== 'running') throw new Error('expected a running server');
+    assert(status.status === 'running', 'expected a running server');
     expect(status.port).toBe(override);
     expect(status.url).toBe(`http://127.0.0.1:${override}/mcp`);
     expect(manager.localLaunch()?.token).toBe(saved.token);
@@ -213,7 +213,7 @@ describe.skipIf(!canReachLoopback)('McpManager', () => {
     await first.ready;
     const firstStatus = first.status();
     expect(firstStatus.status).toBe('running');
-    if (firstStatus.status !== 'running') throw new Error('expected a running server');
+    assert(firstStatus.status === 'running', 'expected a running server');
     expect(firstStatus.port).toBe(override);
     const token = first.localLaunch()?.token;
     const file = path.join(root, '.janissary', 'mcp.json');
@@ -287,7 +287,7 @@ describe.skipIf(!canReachLoopback)('McpManager', () => {
     const blocker = createServer();
     await new Promise<void>((resolve) => { blocker.listen(0, '127.0.0.1', resolve); });
     const address = blocker.address();
-    if (address === null || typeof address === 'string') throw new Error('no blocker address');
+    assert(address !== null && typeof address !== 'string', 'no blocker address');
     mkdirSync(path.join(root, '.janissary'), { recursive: true });
     writeFileSync(path.join(root, '.janissary', 'mcp.json'), JSON.stringify({
       port: address.port, token: 'saved-token',
@@ -318,7 +318,7 @@ describe.skipIf(!canReachLoopback)('McpManager', () => {
     const manager = new McpManager(managers, root);
     await manager.ready;
     const launch = manager.localLaunch();
-    if (!launch) throw new Error('expected a running server');
+    assert(launch, 'expected a running server');
     try {
       const response = await fetch(launch.url, {
         method: 'POST',
@@ -359,7 +359,7 @@ describe.skipIf(!canReachLoopback)('McpManager scoped bearer lifecycle', () => {
     const manager = new McpManager(fixtureManagers(), root);
     await manager.ready;
     const launch = manager.localLaunch();
-    if (!launch) throw new Error('expected a running server');
+    assert(launch, 'expected a running server');
     try {
       manager.registerScope('build', 'build-scoped');
       manager.registerScope('review', 'review-scoped');
@@ -379,7 +379,7 @@ describe.skipIf(!canReachLoopback)('McpManager scoped bearer lifecycle', () => {
     const manager = new McpManager(fixtureManagers(), root);
     await manager.ready;
     const launch = manager.localLaunch();
-    if (!launch) throw new Error('expected a running server');
+    assert(launch, 'expected a running server');
     try {
       manager.registerScope('review', 'review-scoped');
       manager.closeTab('unknown');

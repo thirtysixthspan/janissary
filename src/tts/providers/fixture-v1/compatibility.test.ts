@@ -60,8 +60,7 @@ describe('TTS provider API v1 compatibility', () => {
 
     expect(outcome).toEqual({ kind: 'plugin-failed', reason: 'requires provider API 2' });
     expect(activate).not.toHaveBeenCalled();
-    expect(report).toHaveBeenCalledOnce();
-    expect(report).toHaveBeenCalledWith('fixture-v1', 'requires provider API 2');
+    expect(report).toHaveBeenCalledExactlyOnceWith('fixture-v1', 'requires provider API 2');
   });
 
   it('contains an activation failure', async () => {

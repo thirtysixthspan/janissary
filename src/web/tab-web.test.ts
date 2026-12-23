@@ -19,8 +19,7 @@ describe('runWebInTab', () => {
   it('passes a search line, its input, and the signal to the search adapter', async () => {
     const controller = new AbortController();
     await expect(runWebInTab(managers, 'janus', 'web search x', controller.signal)).resolves.toBe('search results');
-    expect(mocks.searchWebInTab).toHaveBeenCalledOnce();
-    expect(mocks.searchWebInTab).toHaveBeenCalledWith(managers, 'janus', 'web search x', controller.signal);
+    expect(mocks.searchWebInTab).toHaveBeenCalledExactlyOnceWith(managers, 'janus', 'web search x', controller.signal);
   });
 
   it('passes undefined as the fourth argument when no signal is given', async () => {
@@ -41,8 +40,7 @@ describe('runWebInTab', () => {
   it('passes a fetch line, its input, and the signal to the fetch adapter', async () => {
     const controller = new AbortController();
     await expect(runWebInTab(managers, 'janus', 'web fetch https://example.com', controller.signal)).resolves.toBe('fetched page');
-    expect(mocks.fetchWebInTab).toHaveBeenCalledOnce();
-    expect(mocks.fetchWebInTab).toHaveBeenCalledWith(managers, 'janus', 'web fetch https://example.com', controller.signal);
+    expect(mocks.fetchWebInTab).toHaveBeenCalledExactlyOnceWith(managers, 'janus', 'web fetch https://example.com', controller.signal);
     expect(mocks.searchWebInTab).not.toHaveBeenCalled();
   });
 

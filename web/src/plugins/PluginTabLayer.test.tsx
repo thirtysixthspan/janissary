@@ -147,7 +147,7 @@ describe('PluginTabLayer lazy lifecycle', () => {
     const view = tab('fixture', 2);
     const rendered = render(<PluginTabLayer {...properties(view, fixture.value)} />);
     await waitFor(() => { expect(fixture.send).toHaveBeenCalledOnce(); });
-    expect(fixture.send).toHaveBeenCalledWith({
+    expect(fixture.send).toHaveBeenCalledExactlyOnceWith({
       method: 'pluginFailed',
       params: { tab: 'fixture', reason: 'payload schema 2 is not supported; expected 1' },
     });
@@ -161,7 +161,7 @@ describe('PluginTabLayer lazy lifecycle', () => {
     const view = tab('unknown');
     const rendered = render(<PluginTabLayer {...properties(view, fixture.value)} />);
     await waitFor(() => { expect(fixture.send).toHaveBeenCalledOnce(); });
-    expect(fixture.send).toHaveBeenCalledWith({
+    expect(fixture.send).toHaveBeenCalledExactlyOnceWith({
       method: 'pluginFailed', params: { tab: 'unknown', reason: 'unknown client plugin "unknown"' },
     });
     rendered.rerender(<PluginTabLayer {...properties(view, fixture.value)} />);
@@ -229,7 +229,7 @@ describe('PluginTabLayer lazy lifecycle', () => {
     const rendered = render(<PluginTabLayer {...properties(view, fixture.value)} />);
 
     await waitFor(() => { expect(fixture.send).toHaveBeenCalledOnce(); });
-    expect(fixture.send).toHaveBeenCalledWith({
+    expect(fixture.send).toHaveBeenCalledExactlyOnceWith({
       method: 'pluginFailed', params: { tab: 'fixture', reason: 'invalid plugin payload' },
     });
     expect(Plugin).not.toHaveBeenCalled();
@@ -417,8 +417,7 @@ describe('PluginTabLayer lazy lifecycle', () => {
       <PluginTabLayer {...properties(good, fixture.value)} />
     </>);
     await waitFor(() => { expect(screen.getByText('good plugin')).toBeInTheDocument(); });
-    expect(fixture.send).toHaveBeenCalledOnce();
-    expect(fixture.send).toHaveBeenCalledWith(expect.objectContaining({
+    expect(fixture.send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       params: { tab: 'bad', reason: 'unknown client plugin "bad"' },
     }));
   });

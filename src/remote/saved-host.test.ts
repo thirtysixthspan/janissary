@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -83,7 +83,7 @@ describe('resolveRemoteLaunchAddress', () => {
   it('returns a qualified literal untouched without consulting the catalog', () => {
     const { root } = directories();
     const parsed = parseRemoteAddress('admin@devbox:/srv/proj');
-    if ('error' in parsed) throw new Error(parsed.error);
+    assert(!('error' in parsed), JSON.stringify(parsed));
 
     expect(resolveRemoteLaunchAddress(managersFor(root), 'janus', parsed)).toBe(parsed);
     expect(notify).not.toHaveBeenCalled();

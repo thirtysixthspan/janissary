@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import type * as Http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { allocateBrowserPorts, reserveReachablePort } from '../browser/e2e-ports.js';
 import { messageBus } from '../bus.js';
 import type { OpenCodeApiResult, OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
@@ -211,7 +211,7 @@ describe('the far-side MCP endpoint', () => {
   it('relays a question as mcp-call and settles it when mcp-result arrives', async () => {
     const processes = spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
 
     const answer = executor('question', ARGS, new AbortController().signal);
     await vi.advanceTimersByTimeAsync(0);
@@ -219,7 +219,7 @@ describe('the far-side MCP endpoint', () => {
     const frame = relayedCall();
     expect(frame.tool).toBe('question');
     const wire = decodeFrame(encodeFrame(frame));
-    if (wire.type !== 'mcp-call') throw new Error('expected an mcp-call');
+    assert(wire.type === 'mcp-call', 'expected an mcp-call');
     expect(JSON.parse(wire.args)).toEqual(ARGS);
     expect(httpMock.server.listen).toHaveBeenCalledWith(expect.any(Number), '127.0.0.1');
     expect(processes.mcpPendingCalls()).toEqual([frame.call]);
@@ -236,7 +236,7 @@ describe('the far-side MCP endpoint', () => {
   ])('relays a $tool call with the matched launch identity', async ({ tool, args }) => {
     const processes = spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     await vi.advanceTimersByTimeAsync(0);
 
     const answered = executor(tool, args, new AbortController().signal, { sourceId: 'r1' });
@@ -247,7 +247,7 @@ describe('the far-side MCP endpoint', () => {
     expect(frame.sourceId).toBe('r1');
     expect(frame.fileTool).toBe(true);
     const wire = decodeFrame(encodeFrame(frame));
-    if (wire.type !== 'mcp-call') throw new Error('expected an mcp-call');
+    assert(wire.type === 'mcp-call', 'expected an mcp-call');
     expect(JSON.parse(wire.args)).toEqual(args);
     expect(processes.mcpPendingCalls()).toEqual([frame.call]);
 
@@ -261,7 +261,7 @@ describe('the far-side MCP endpoint', () => {
   ])('refuses a file call made with %s without relaying it', async (_label, identity) => {
     spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     await vi.advanceTimersByTimeAsync(0);
 
     await expect(executor(OPEN_TOOL, { path: 'notes.md' }, new AbortController().signal, identity))
@@ -287,15 +287,15 @@ describe('the far-side MCP endpoint', () => {
   ])('relays a validated $kind question in the tool argument shape the local side accepts', async (example) => {
     spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     const validated = validateQuestionArgs(example);
-    if ('error' in validated) throw new Error(validated.error);
+    assert(!('error' in validated), JSON.stringify(validated));
 
     void executor('question', example, new AbortController().signal);
     await vi.advanceTimersByTimeAsync(0);
 
     const wire = decodeFrame(encodeFrame(relayedCall()));
-    if (wire.type !== 'mcp-call') throw new Error('expected an mcp-call');
+    assert(wire.type === 'mcp-call', 'expected an mcp-call');
     const relayed = JSON.parse(wire.args) as Record<string, unknown>;
     expect(relayed).toEqual(example);
     expect(validateQuestionArgs(relayed)).toEqual(validated);
@@ -486,7 +486,7 @@ describe('the far-side MCP endpoint', () => {
     it('answers a filtered export from the far-side store and sends no frame', async () => {
       spawnHarness(true);
       const execute = mcpMock.executor;
-      if (execute === undefined) throw new Error('expected a local memory executor');
+      assert(execute !== undefined, 'expected a local memory executor');
       await execute('memory', RECORD, new AbortController().signal);
 
       const result = await execute('memory', { memory: STORE, action: 'export', query: 'handlers' }, new AbortController().signal);
@@ -502,7 +502,7 @@ describe('the far-side MCP endpoint', () => {
       const processes = spawnHarness(true);
       processes.linkChanged(performance.now());
       const execute = mcpMock.executor;
-      if (execute === undefined) throw new Error('expected a local memory executor');
+      assert(execute !== undefined, 'expected a local memory executor');
       await execute('memory', RECORD, new AbortController().signal);
 
       const result = await execute('memory', { memory: STORE, action: 'export' }, new AbortController().signal);
@@ -525,7 +525,7 @@ describe('the far-side MCP endpoint', () => {
   it('acknowledges a late result without restoring an aborted call', async () => {
     const processes = spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     const controller = new AbortController();
 
     const answer = executor('question', ARGS, controller.signal);
@@ -546,7 +546,7 @@ describe('the far-side MCP endpoint', () => {
   it('sends a cancel frame for a call the caller aborts', async () => {
     spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     const controller = new AbortController();
 
     const answer = executor('question', ARGS, controller.signal);
@@ -720,7 +720,7 @@ describe('the far-side MCP endpoint', () => {
   it('holds in-flight and new calls through a link loss and re-sends them when it returns', async () => {
     const processes = spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     processes.linkChanged(performance.now());
     const first = executor('question', ARGS, new AbortController().signal);
     const second = executor('question', ARGS, new AbortController().signal);
@@ -770,7 +770,7 @@ describe('the far-side MCP endpoint', () => {
     const failing = roles.read(new AbortController().signal);
     await vi.advanceTimersByTimeAsync(0);
     const frame = relayedCalls()[1];
-    if (frame === undefined) throw new Error('expected a relayed roles call');
+    assert(frame !== undefined, 'expected a relayed roles call');
     processes.mcpResult({ type: 'mcp-result', call: frame.call, text: 'local roles unavailable', isError: true });
 
     await expect(failing).rejects.toThrow('local roles unavailable');
@@ -804,7 +804,7 @@ describe('the far-side MCP endpoint', () => {
   it('fails every held call with the detach error when the grace window expires', async () => {
     const processes = spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     processes.linkChanged(performance.now());
     const first = executor('question', ARGS, new AbortController().signal);
     const second = executor('question', ARGS, new AbortController().signal);
@@ -825,7 +825,7 @@ describe('the far-side MCP endpoint', () => {
   it('fails a call made while detached at once with the detach error', async () => {
     const processes = spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     processes.linkChanged(performance.now());
     const held = executor('question', ARGS, new AbortController().signal);
     void held.catch(() => {});
@@ -844,7 +844,7 @@ describe('the far-side MCP endpoint', () => {
   it('allows a first call late in an idle outage only the remaining grace time', async () => {
     const processes = spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     processes.linkChanged(performance.now());
     await vi.advanceTimersByTimeAsync(59_000);
 
@@ -876,7 +876,7 @@ describe('the far-side MCP endpoint', () => {
   it('starts a new window after an idle recovery from an expired outage', async () => {
     const processes = spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     processes.linkChanged(performance.now());
     await vi.advanceTimersByTimeAsync(60_000);
     processes.linkChanged(undefined);
@@ -896,7 +896,7 @@ describe('the far-side MCP endpoint', () => {
   it('relays a new call normally once the link is back', async () => {
     const processes = spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     processes.linkChanged(performance.now());
     const held = executor('question', ARGS, new AbortController().signal);
     void held.catch(() => {});
@@ -920,7 +920,7 @@ describe('the far-side MCP endpoint', () => {
       harness: 'opencode', cols: 80, rows: 24, mcp: true,
     });
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     processes.linkChanged(performance.now());
     const first = executor('question', ARGS, new AbortController().signal);
     const second = executor('question', ARGS, new AbortController().signal);
@@ -950,7 +950,7 @@ describe('the far-side MCP endpoint', () => {
   it('starts the grace window for a call already in flight when the link drops', async () => {
     const processes = spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     const answer = executor('question', ARGS, new AbortController().signal);
     await vi.advanceTimersByTimeAsync(0);
     const original = relayedCall();
@@ -970,7 +970,7 @@ describe('the far-side MCP endpoint', () => {
   it('re-sends an in-flight call once with its original id when the link returns inside the window', async () => {
     const processes = spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     const answer = executor('question', ARGS, new AbortController().signal);
     await vi.advanceTimersByTimeAsync(0);
     const original = relayedCall();
@@ -990,7 +990,7 @@ describe('the far-side MCP endpoint', () => {
   it('fails a held call when the link drops a second time after an in-window re-send', async () => {
     const processes = spawnHarness(true);
     const executor = mcpMock.executor;
-    if (executor === undefined) throw new Error('expected a relaying executor');
+    assert(executor !== undefined, 'expected a relaying executor');
     const answer = executor('question', ARGS, new AbortController().signal);
     await vi.advanceTimersByTimeAsync(0);
     const original = relayedCall();
@@ -1658,7 +1658,7 @@ describe('delegation on the far host', () => {
     const f = fixture(catalog);
     await spawnCaller(f.processes);
     const readCatalog = mcpMock.readCatalog;
-    if (readCatalog === undefined) throw new Error('expected the far-side catalog reader');
+    assert(readCatalog !== undefined, 'expected the far-side catalog reader');
     const executor = farSideExecutor();
     const actual = await vi.importActual<typeof HandlerModule>('../mcp/handler.js');
     const handler = actual.createHandler(executor, undefined, mcpMock.readRun, readCatalog);
@@ -1805,7 +1805,7 @@ describe('delegation on the far host', () => {
     await vi.advanceTimersByTimeAsync(1000);
     const prompt = writes.mock.calls.map(([text]) => text as string).find((text) => text.includes('Delegated question'));
     const questionId = /Delegated question (question-\d+)/.exec(prompt ?? '')?.[1];
-    if (questionId === undefined) throw new Error('expected the question prompt in the caller terminal');
+    assert(questionId !== undefined, 'expected the question prompt in the caller terminal');
 
     const answered = await execute('harness', { action: 'answer', runId: 'run-1', questionId, answer: '3000' }, signal(), CALLER);
     expect(answered.isError).toBe(false);
@@ -1882,7 +1882,7 @@ describe('delegation on the far host', () => {
     const second = execute('question', ARGS, signal(), CHILD);
     await vi.advanceTimersByTimeAsync(0);
     const [firstFrame, secondFrame] = relayedCalls();
-    if (firstFrame === undefined || secondFrame === undefined) throw new Error('expected two relayed questions');
+    assert(firstFrame !== undefined && secondFrame !== undefined, 'expected two relayed questions');
 
     await execute('harness', { action: 'send', runId: 'run-1', message: 'follow-up' }, signal(), CALLER);
     await vi.advanceTimersByTimeAsync(1000);
@@ -1926,7 +1926,7 @@ describe('delegation on the far host', () => {
 
     const prompt = writes.mock.calls.map(([text]) => text as string).find((text) => text.includes('Delegated question'));
     const questionId = /Delegated question (question-\d+)/.exec(prompt ?? '')?.[1];
-    if (questionId === undefined) throw new Error('expected the question prompt in the caller terminal');
+    assert(questionId !== undefined, 'expected the question prompt in the caller terminal');
     const late = await execute('harness', { action: 'answer', runId: 'run-1', questionId, answer: '3000' }, signal(), CALLER);
     expect(late.isError).toBe(true);
     f.processes.killAll();
@@ -1960,7 +1960,7 @@ describe('delegation on the far host', () => {
     const f = fixture();
     await launched(f);
     const readRun = mcpMock.readRun;
-    if (readRun === undefined) throw new Error('expected the run resource reader');
+    assert(readRun !== undefined, 'expected the run resource reader');
 
     const snapshot = readRun('run-1', CALLER);
     expect(snapshot.isError).toBe(false);
@@ -1977,7 +1977,7 @@ describe('delegation on the far host', () => {
     const f = fixture();
     await launched(f);
     const readRun = mcpMock.readRun;
-    if (readRun === undefined) throw new Error('expected the run resource reader');
+    assert(readRun !== undefined, 'expected the run resource reader');
 
     await farSideExecutor()('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CHILD);
     const snapshot = readRun('run-1', CALLER);
@@ -2122,7 +2122,7 @@ describe('delegation on the far host', () => {
     await vi.advanceTimersByTimeAsync(1000);
     const prompt = callerWrite.mock.calls.map(([text]) => text as string).find((text) => text.includes('Delegated question'));
     const questionId = /Delegated question (question-\d+)/.exec(prompt ?? '')?.[1];
-    if (questionId === undefined) throw new Error('expected the question prompt in the caller terminal');
+    assert(questionId !== undefined, 'expected the question prompt in the caller terminal');
 
     f.processes.linkChanged(performance.now());
     const status = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);

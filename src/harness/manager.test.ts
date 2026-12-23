@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { assert, describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -1591,7 +1591,7 @@ describe('HarnessManager delegated launch', () => {
     Object.assign(managers, { harness });
     const service = localDelegationService(managers);
     const outcome = service.launch({ label: 'janus', incarnation: 'janus-incarnation' }, { harness: 'claude', command: 'go' });
-    if (!('receipt' in outcome)) throw new Error('launch refused');
+    assert('receipt' in outcome, 'launch refused');
     const record = service.get(outcome.receipt.runId)!;
     await vi.advanceTimersByTimeAsync(0);
     expect(record.status).toBe('provisioning');

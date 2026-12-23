@@ -403,8 +403,8 @@ describe('completeCommandLine — disabled command guard', () => {
       const result = completeCommandLine(
         line, line.length, noFiles, labels, [], undefined, scripts, undefined, undefined, policyWith([name]),
       );
-      expect(result.newInput, name).toBe(line);
-      expect(result.matches, name).toEqual([]);
+      expect(result.newInput, `input with ${name} disabled`).toBe(line);
+      expect(result.matches, `matches with ${name} disabled`).toEqual([]);
     }
   });
 

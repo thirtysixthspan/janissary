@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -110,9 +110,9 @@ describe('createManagers question-pending wiring', () => {
     const launch = service.launch({ label: caller.label, incarnation: tabIncarnation(caller) }, {
       harness: 'claude', command: 'task', events: false,
     });
-    if (!('receipt' in launch)) throw new Error('Expected a run receipt');
+    assert('receipt' in launch, 'Expected a run receipt');
     const run = service.get(launch.receipt.runId);
-    if (!run) throw new Error('Expected a run record');
+    assert(run, 'Expected a run record');
     const now = new Date().toISOString();
     attachRunChild(run, { label: child.label, incarnation: tabIncarnation(child), processId: 'child-pty' }, now);
     transitionRun(run, { status: 'running', now });
@@ -344,7 +344,7 @@ describe('createManagers native command settings wiring', () => {
 
     expect(emitState).toHaveBeenCalledOnce();
     const state = c.stateEvent();
-    if (state.t !== 'state') throw new Error('expected a state event');
+    assert(state.t === 'state', 'expected a state event');
     expect(state.disabledApplicationCommands).toContainEqual(expect.objectContaining({ name: 'hist' }));
   });
 });

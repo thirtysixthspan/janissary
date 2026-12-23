@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initWorkspaceDir, workspacePath } from '../workspace/index.js';
 import type { WorkspaceManager } from '../workspace/manager.js';
 import { harnessSpawnEnv } from '../harness/scratch-dir.js';
@@ -632,7 +632,7 @@ describe('RemoteProcesses harness detection', () => {
     await vi.advanceTimersByTimeAsync(CAPTURE_MS);
     send.mockClear();
     const original = processes.detectionFor('r1');
-    if (original === undefined) throw new Error('expected the caller detection');
+    assert(original !== undefined, 'expected the caller detection');
     const recheck = vi.spyOn(original, 'recheck');
     outstanding.delete('r1');
     outstandingChanged(state === 'unknown' ? 'unknown' : 'r1');
@@ -1386,7 +1386,7 @@ describe('RemoteProcesses run-host leases', () => {
     f.workspace.settle();
     await vi.waitFor(() => expect(vi.mocked(spawnPty)).toHaveBeenCalledTimes(2));
     const child = handlers.at(-1);
-    if (child === undefined) throw new Error('expected the child PTY handlers');
+    assert(child !== undefined, 'expected the child PTY handlers');
 
     child.onExit('run-1', 0);
     await vi.waitFor(() => expect(f.workspace.workspaces.remove).toHaveBeenCalledWith(workspacePath('run-1')));

@@ -537,8 +537,7 @@ describe('the schedules topic source', () => {
       topic: 'schedules', action: 'cancel', tab: 'system', id: 'build',
     });
 
-    expect(fixture.cancelByKey).toHaveBeenCalledOnce();
-    expect(fixture.cancelByKey).toHaveBeenCalledWith('key-a');
+    expect(fixture.cancelByKey).toHaveBeenCalledExactlyOnceWith('key-a');
   });
 
   it('returns a failed keyed-cancel save without changing the owner', () => {
@@ -569,10 +568,8 @@ describe('the schedules topic source', () => {
     expect(runTopicAction(fixture.managers, {
       topic: 'schedules', action: 'resume', tab: 'system', id: 'build', owner: 'system', key: 'key-a',
     })).toBeUndefined();
-    expect(fixture.pauseByKey).toHaveBeenCalledOnce();
-    expect(fixture.pauseByKey).toHaveBeenCalledWith('key-a');
-    expect(fixture.resumeByKey).toHaveBeenCalledOnce();
-    expect(fixture.resumeByKey).toHaveBeenCalledWith('key-a');
+    expect(fixture.pauseByKey).toHaveBeenCalledExactlyOnceWith('key-a');
+    expect(fixture.resumeByKey).toHaveBeenCalledExactlyOnceWith('key-a');
   });
 
   it('refuses pause and resume for a stale key or a one-shot row without calling the owner', () => {

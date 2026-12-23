@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import xterm from '@xterm/headless';
 import { ReplayHistory, REPLAY_HISTORY_CHARS } from './replay-history.js';
 
@@ -8,7 +8,7 @@ describe('ReplayHistory', () => {
     history.record({ type: 'output', id: 'pty', data: 'previous turn\r\nworking' });
     history.record({ type: 'output', id: 'pty', data: '\r\u{1B}[2Kready' });
     const frame = history.frames(true)[0];
-    if (frame.type !== 'output') throw new Error('Missing terminal replay');
+    assert(frame.type === 'output', 'Missing terminal replay');
     const terminal = new xterm.Terminal({ cols: 40, rows: 4, allowProposedApi: true });
     try {
       for (let cycle = 0; cycle < 2; cycle++) {
@@ -61,7 +61,7 @@ describe('ReplayHistory', () => {
     const history = new ReplayHistory();
     history.record({ type: 'output', id: 'pty', data: 'old'.repeat(REPLAY_HISTORY_CHARS) + 'latest' });
     const frame = history.frames(true)[0];
-    if (frame.type !== 'output') throw new Error('Missing terminal replay');
+    assert(frame.type === 'output', 'Missing terminal replay');
     expect(history.truncated).toBe(true);
     expect(frame.data).toContain('[earlier remote history trimmed]');
     expect(frame.data.endsWith('latest')).toBe(true);
@@ -117,7 +117,7 @@ describe('ReplayHistory', () => {
     history.recordInput('agent', 'x'.repeat(REPLAY_HISTORY_CHARS));
     history.record({ type: 'output', id: 'agent', data: 'latest' });
     const frame = history.frames(true)[0];
-    if (frame.type !== 'shell-history') throw new Error('Missing shell history replay');
+    assert(frame.type === 'shell-history', 'Missing shell history replay');
     expect(history.truncated).toBe(true);
     expect(frame.runs[0]).toEqual({ source: 'output', text: '\r\n[earlier remote history trimmed]\r\n' });
     expect(frame.runs.at(-1)).toEqual({ source: 'output', text: 'latest' });

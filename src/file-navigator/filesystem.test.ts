@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, describe, expect, it, vi } from 'vitest';
 import type * as NodeFs from 'node:fs';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import * as fs from 'node:fs';
@@ -175,7 +175,7 @@ describe('copyItem', () => {
 
     const result = copyItem(source, destination, true);
     expect(result).toMatchObject({ ok: false, reason: expect.stringContaining('preserved at') });
-    if (result.ok) throw new Error('expected copy failure');
+    assert(!result.ok, 'expected copy failure');
     const backup = result.reason.split('preserved at ', 2)[1];
     expect(readFileSync(backup, 'utf8')).toBe('old');
     expect(existsSync(destination)).toBe(false);

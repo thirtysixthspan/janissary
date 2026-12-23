@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import type { ConversationsView } from '../../protocol.js';
 import {
   TabPluginRejection,
@@ -99,7 +99,7 @@ describe('conversations plugin command', () => {
     activate().command?.('What changed?', value.capabilities, 'conversation');
     const created = value.actions[0];
     expect(created).toMatchObject({ topic: 'conversations', action: 'create' });
-    if (created?.topic !== 'conversations' || created.action !== 'create') throw new Error('conversation was not created');
+    assert(created?.topic === 'conversations' && created.action === 'create', 'conversation was not created');
     expect(value.actions[1]).toEqual({
       topic: 'conversations', action: 'send', id: created.id, query: 'What changed?',
     });

@@ -2306,8 +2306,8 @@ describe('ShellTab', () => {
       fireEvent.change(bar(), { target: { value: line } });
       fireEvent.keyDown(bar(), { key: 'Enter' });
 
-      expect(made.openQuitConfirm, line).toHaveBeenCalledTimes(1);
-      expect(made.capabilities.intent, line).not.toHaveBeenCalledWith('dispatch', expect.anything());
+      expect(made.openQuitConfirm, `quit prompt for "${line}"`).toHaveBeenCalledTimes(1);
+      expect(made.capabilities.intent, `dispatch for "${line}"`).not.toHaveBeenCalledWith('dispatch', expect.anything());
       made.unmount();
     }
   });
@@ -2329,7 +2329,7 @@ describe('ShellTab', () => {
       fireEvent.change(bar(), { target: { value: line } });
       fireEvent.keyDown(bar(), { key: 'Enter' });
 
-      expect(made.openQuitConfirm, line).toHaveBeenCalledTimes(1);
+      expect(made.openQuitConfirm, `quit prompt for "${line}"`).toHaveBeenCalledTimes(1);
       made.unmount();
     }
   });

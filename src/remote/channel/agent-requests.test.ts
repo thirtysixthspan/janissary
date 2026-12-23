@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, describe, expect, it, vi } from 'vitest';
 import { RemoteAgentRequests } from './agent-requests.js';
 import type { ClientFrame } from '../protocol-frames.js';
 
@@ -24,7 +24,7 @@ describe('RemoteAgentRequests — agent resolution', () => {
     const pending = tracker.request('fix.md', ['review'], send);
     const request = send.mock.calls[0]?.[0];
     expect(request).toMatchObject({ type: 'agent-resolve', task: 'fix.md', skills: ['review'] });
-    if (request?.type !== 'agent-resolve') throw new Error('Expected agent resolution request.');
+    assert(request?.type === 'agent-resolve', 'Expected agent resolution request.');
 
     tracker.resolve({ type: 'agent-resolve-result', id: request.id, snapshot });
 

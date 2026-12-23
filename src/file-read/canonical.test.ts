@@ -1,7 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createPatchView } from '../file-patch/view.js';
 import { resolveMutationTarget } from '../file-write/target.js';
 import { canonicalPath, foldCase } from './canonical.js';
@@ -37,11 +37,11 @@ describe('canonical file keys', () => {
     expect(readWorkspaceCommand(root, 'file read MixedCase.txt')).toBe('1\tone\n2\ttwo');
 
     const target = resolveMutationTarget(root, 'MixedCase.txt');
-    if (!target.ok) throw new Error(target.reason);
+    assert(target.ok, JSON.stringify(target));
     expect(target.value.realPath).toBe(onDisk);
 
     const place = createPatchView(root).resolve('MixedCase.txt');
-    if (!place.ok) throw new Error(place.reason);
+    assert(place.ok, JSON.stringify(place));
     expect(place.value.location).toBe(onDisk);
     expect(place.value.content.realPath).toBe(onDisk);
   });

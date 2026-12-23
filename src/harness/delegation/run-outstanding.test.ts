@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageBus, type BusChannels, type Subscription } from '../../bus.js';
 import { ENTER_DELAY_MS } from '../input.js';
 import { WriteBoundary } from '../write-boundary.js';
@@ -245,7 +245,7 @@ describe('run host outstanding delegation', () => {
     expect(service.isOutstanding(replacement.incarnation)).toBe(false);
     expect(service.isOutstanding(child.incarnation)).toBe(true);
     await Promise.resolve();
-    if (retireChild === undefined) throw new Error('Expected a child retirement callback.');
+    assert(retireChild !== undefined, 'Expected a child retirement callback.');
     retireChild();
     expect(service.isOutstanding(child.incarnation)).toBe(false);
     service.discardCallerSession(caller);
@@ -386,7 +386,7 @@ describe('run host outstanding delegation', () => {
     const next = { ...child, incarnation: 'child-two', processId: 'child-two-pty' };
     attachRunChild(record, child, NOW);
     await Promise.resolve();
-    if (retireChild === undefined) throw new Error('Expected a child retirement callback.');
+    assert(retireChild !== undefined, 'Expected a child retirement callback.');
 
     retireChild();
     attachRunChild(record, next, NOW);

@@ -58,8 +58,7 @@ describe('queued command adapter', () => {
     await adapter.dispose();
     await expect(adapter.dequeue()).resolves.toBeNull();
 
-    expect(discard).toHaveBeenCalledOnce();
-    expect(discard).toHaveBeenCalledWith('pending');
+    expect(discard).toHaveBeenCalledExactlyOnceWith('pending');
   });
 
   it('reattaches cleanly after a development lifecycle cleanup', async () => {

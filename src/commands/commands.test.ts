@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { assert, describe, it, expect } from 'vitest';
 import { getOutput } from '../commands.js';
 import { resolveCommand } from '../resolve.js';
 
@@ -30,7 +30,7 @@ describe('getOutput', () => {
 
   it('separates the global key bindings from the shell tab\'s own', () => {
     const result = getOutput('help keys');
-    if (result.kind !== 'output') throw new Error('help produced no output');
+    assert(result.kind === 'output', 'help produced no output');
     const global = result.text.indexOf('**Global key bindings**');
     const shell = result.text.indexOf('**Shell tab controls**');
 

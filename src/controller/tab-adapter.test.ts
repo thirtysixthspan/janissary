@@ -112,8 +112,7 @@ describe('tab adapter focus', () => {
     const adapter = createTabControllerAdapter(managers);
     adapter.closeTab('system');
     adapter.closeTab('missing');
-    expect(managers.tab.userCloseTab).toHaveBeenCalledOnce();
-    expect(managers.tab.userCloseTab).toHaveBeenCalledWith(1);
+    expect(managers.tab.userCloseTab).toHaveBeenCalledExactlyOnceWith(1);
   });
 
   it('accepts an exited shell generation and closes an ordinary shell directly', () => {
@@ -213,8 +212,7 @@ describe('tab adapter focus', () => {
   it('reorderTabToSibling forwards the three identities to the tab manager', () => {
     const { managers, reorderTabTo } = makeManagers();
     createTabControllerAdapter(managers).reorderTabToSibling('parent-identity', 'source-identity', 'destination-identity');
-    expect(reorderTabTo).toHaveBeenCalledOnce();
-    expect(reorderTabTo).toHaveBeenCalledWith('parent-identity', 'source-identity', 'destination-identity');
+    expect(reorderTabTo).toHaveBeenCalledExactlyOnceWith('parent-identity', 'source-identity', 'destination-identity');
   });
 });
 

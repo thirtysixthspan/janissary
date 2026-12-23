@@ -14,13 +14,13 @@ describe('pdf payload guard', () => {
     for (const field of Object.keys(payload)) {
       const incomplete: Record<string, unknown> = { ...payload };
       delete incomplete[field];
-      expect(isPdfPayload(incomplete), field).toBe(false);
+      expect(isPdfPayload(incomplete), `payload without ${field}`).toBe(false);
     }
   });
 
   it('rejects a payload whose fields are the wrong type', () => {
     for (const field of Object.keys(payload)) {
-      expect(isPdfPayload({ ...payload, [field]: 7 }), field).toBe(false);
+      expect(isPdfPayload({ ...payload, [field]: 7 }), `payload with a numeric ${field}`).toBe(false);
     }
   });
 
@@ -34,8 +34,8 @@ describe('pdf payload guard', () => {
 describe('pdf failure guards', () => {
   it('accepts exactly the three failure kinds', () => {
     for (const reason of ['password-protected', 'unreadable', 'other']) {
-      expect(isPdfLoadFailure(reason), reason).toBe(true);
-      expect(isLoadFailedPayload({ reason }), reason).toBe(true);
+      expect(isPdfLoadFailure(reason), `failure kind ${reason}`).toBe(true);
+      expect(isLoadFailedPayload({ reason }), `payload for failure kind ${reason}`).toBe(true);
     }
   });
 

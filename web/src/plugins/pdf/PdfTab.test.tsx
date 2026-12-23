@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { PdfPayload } from '@shared/plugins/pdf/shared';
 import type { TabPluginClientCapabilities } from '../api';
 import { createPluginChordRegistry, PluginChordProvider, type PluginChordRegistry } from '../PluginChords';
@@ -702,7 +702,7 @@ describe('PdfTab find marks', () => {
     expect(markRanges(highlights, PDF_FIND_CURRENT)[0]?.startContainer).toBe(layer.querySelector('span')?.firstChild);
 
     const second = findRows().find((row) => row.textContent?.includes('needle second'));
-    if (!second) throw new Error('missing second row');
+    assert(second, 'missing second row');
     await userEvent.click(second);
 
     await waitFor(() => { expect(markRanges(highlights, PDF_FIND_CURRENT)).toHaveLength(1); });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import {
@@ -346,7 +346,7 @@ describe('the tabs topic', () => {
     }, entry.capabilities);
 
     const payload = entry.updated.at(-1)?.value.payload;
-    if (!isLauncherPayload(payload)) throw new Error('payload rejected');
+    assert(isLauncherPayload(payload), 'payload rejected');
     expect(payload.tabs.map((row) => row.label)).toEqual(['shell', 'agent']);
   });
 
@@ -373,7 +373,7 @@ describe('the tabs topic', () => {
     const entry = openLauncher(undocked);
 
     const payload = entry.opened[0].value.payload;
-    if (!isLauncherPayload(payload)) throw new Error('payload rejected');
+    assert(isLauncherPayload(payload), 'payload rejected');
     expect(payload.tabs.map((row) => row.label)).toEqual(['shell', 'agent']);
   });
 
@@ -388,7 +388,7 @@ describe('the tabs topic', () => {
     const entry = openLauncher(collided);
 
     const payload = entry.opened[0].value.payload;
-    if (!isLauncherPayload(payload)) throw new Error('payload rejected');
+    assert(isLauncherPayload(payload), 'payload rejected');
     expect(payload.tabs.map((row) => row.label)).toEqual(['shell', 'agent', 'launcher']);
   });
 
@@ -406,7 +406,7 @@ describe('the tabs topic', () => {
     entry.answerWith('[[tab:other-launcher]] A plugin-owned tab.');
 
     const payload = entry.opened[0].value.payload;
-    if (!isLauncherPayload(payload)) throw new Error('payload rejected');
+    assert(isLauncherPayload(payload), 'payload rejected');
     expect(payload.tabs.map((row) => row.label)).toContain('other-launcher');
     expect(payload.tabs.map((row) => row.label)).not.toContain('launcher-2');
 
@@ -731,7 +731,7 @@ describe('summarizing', () => {
     await summarize(entry, activation);
 
     const payload = entry.updated.at(-1)?.value.payload;
-    if (!isLauncherPayload(payload)) throw new Error('payload rejected');
+    assert(isLauncherPayload(payload), 'payload rejected');
     expect(payload.summaries).toEqual({ shell: 'Running the test suite; four suites left.' });
   });
 
@@ -742,7 +742,7 @@ describe('summarizing', () => {
     await summarize(entry, activation);
 
     const initial = entry.updated.at(-1)?.value.payload;
-    if (!isLauncherPayload(initial)) throw new Error('payload rejected');
+    assert(isLauncherPayload(initial), 'payload rejected');
     expect(initial.summaries).toEqual({ shell: 'Shell work.', agent: 'Harness work.' });
 
     entry.changeType('agent', 'editor');
@@ -750,7 +750,7 @@ describe('summarizing', () => {
     await summarize(entry, activation);
 
     const updated = entry.updated.at(-1)?.value.payload;
-    if (!isLauncherPayload(updated)) throw new Error('payload rejected');
+    assert(isLauncherPayload(updated), 'payload rejected');
     expect(updated.summaries).toEqual({ shell: 'Shell work.' });
   });
 
@@ -788,7 +788,7 @@ describe('summarizing', () => {
     await summarize(entry, activation);
 
     const payload = entry.updated.at(-1)?.value.payload;
-    if (!isLauncherPayload(payload)) throw new Error('payload rejected');
+    assert(isLauncherPayload(payload), 'payload rejected');
     expect(payload.summaries).not.toHaveProperty('agent');
     expect(payload.summaries.shell).toBe('Second.');
   });
@@ -839,7 +839,7 @@ describe('summarizing', () => {
     await summarize(entry, activation);
 
     const payload = entry.updated.at(-1)?.value.payload;
-    if (!isLauncherPayload(payload)) throw new Error('payload rejected');
+    assert(isLauncherPayload(payload), 'payload rejected');
     expect(payload.summaries).toEqual({
       shell: 'Four suites left.',
       agent: 'Waiting on the deploy.',
@@ -862,7 +862,7 @@ describe('summarizing', () => {
     await summarize(entry, activation);
 
     const payload = entry.updated.at(-1)?.value.payload;
-    if (!isLauncherPayload(payload)) throw new Error('payload rejected');
+    assert(isLauncherPayload(payload), 'payload rejected');
     expect(payload.summaries).toEqual({
       shell: 'Running the suite.',
       agent: 'Deploying now.',
@@ -885,7 +885,7 @@ describe('summarizing', () => {
     await summarize(entry, activation);
 
     const payload = entry.updated.at(-1)?.value.payload;
-    if (!isLauncherPayload(payload)) throw new Error('payload rejected');
+    assert(isLauncherPayload(payload), 'payload rejected');
     expect(payload.summaries).toEqual({ shell: 'Running the suite.' });
   });
 
@@ -915,7 +915,7 @@ describe('summarizing', () => {
 
     expect(entry.prompted.join('\n')).toContain(TRANSCRIPT);
     const payload = entry.updated.at(-1)?.value.payload;
-    if (!isLauncherPayload(payload)) throw new Error('payload rejected');
+    assert(isLauncherPayload(payload), 'payload rejected');
     expect(JSON.stringify(payload)).not.toContain(TRANSCRIPT);
   });
 
@@ -950,7 +950,7 @@ describe('summarizing', () => {
     }, entry.capabilities);
 
     const payload = entry.updated.at(-1)?.value.payload;
-    if (!isLauncherPayload(payload)) throw new Error('payload rejected');
+    assert(isLauncherPayload(payload), 'payload rejected');
     expect(payload.summaries.shell).toBeUndefined();
   });
 
@@ -962,7 +962,7 @@ describe('summarizing', () => {
     await summarize(entry, activation);
 
     const first = entry.updated.at(-1)?.value.payload;
-    if (!isLauncherPayload(first)) throw new Error('payload rejected');
+    assert(isLauncherPayload(first), 'payload rejected');
     expect(Object.hasOwn(first.summaries, '__proto__')).toBe(true);
     expect(first.summaries['__proto__']).toBe('First tab.');
 
@@ -973,7 +973,7 @@ describe('summarizing', () => {
     }, entry.capabilities);
 
     const replaced = entry.updated.at(-1)?.value.payload;
-    if (!isLauncherPayload(replaced)) throw new Error('payload rejected');
+    assert(isLauncherPayload(replaced), 'payload rejected');
     expect(Object.hasOwn(replaced.summaries, '__proto__')).toBe(false);
   });
 });

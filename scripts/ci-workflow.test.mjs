@@ -54,7 +54,7 @@ describe('pull request CI workflow', () => {
     let previous = -1;
     for (const line of ordered) {
       const index = steps.indexOf(line);
-      expect(index, line).toBeGreaterThan(previous);
+      expect(index, `position of "${line}"`).toBeGreaterThan(previous);
       previous = index;
     }
     const forbidden = [
@@ -66,7 +66,7 @@ describe('pull request CI workflow', () => {
     ];
     for (const step of steps) {
       for (const pattern of forbidden) {
-        expect(pattern.test(step), step).toBe(false);
+        expect(pattern.test(step), `forbidden step "${step}"`).toBe(false);
       }
     }
   });
@@ -78,8 +78,8 @@ describe('pull request CI workflow', () => {
   it('keeps agent-lint out of the root build, lint, test, check and check:full scripts', () => {
     const scripts = rootScripts();
     for (const name of ['build', 'lint', 'test', 'check', 'check:full']) {
-      expect(scripts[name], name).not.toContain('agent-lint');
-      expect(scripts[name], name).not.toContain('lint:agents');
+      expect(scripts[name], `root script "${name}"`).not.toContain('agent-lint');
+      expect(scripts[name], `root script "${name}"`).not.toContain('lint:agents');
     }
   });
 });

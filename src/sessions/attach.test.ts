@@ -182,9 +182,8 @@ describe('startSessionAttach', () => {
     };
 
     await expect(startSessionAttach(h.managers, shellRecord)).resolves.toMatchObject({ kind: 'attached', label: 'claude' });
-    expect(restoreSessionTabs).toHaveBeenCalledOnce();
     expect(startSshBridge).toHaveBeenCalledWith(h.managers, expect.objectContaining({ resolved: 'claude-attach' }));
-    expect(restoreSessionTabs).toHaveBeenCalledWith(h.managers, shellRecord, 'claude-attach', expect.arrayContaining([
+    expect(restoreSessionTabs).toHaveBeenCalledExactlyOnceWith(h.managers, shellRecord, 'claude-attach', expect.arrayContaining([
       expect.objectContaining({ id: 'rpty1', agentName: 'claude', shell: { nonce: 'a'.repeat(32) } }),
       expect.objectContaining({ id: 'rpty2', agentName: 'scratch', shell: { nonce: 'b'.repeat(32) } }),
     ]));

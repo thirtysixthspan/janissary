@@ -55,8 +55,7 @@ describe('invokePlugin call forwarding', () => {
 
     const failure = new Error('late failure');
     optionsAt(1).deferred?.disable(failure);
-    expect(disable).toHaveBeenCalledOnce();
-    expect(disable).toHaveBeenCalledWith(failure, origin);
+    expect(disable).toHaveBeenCalledExactlyOnceWith(failure, origin);
   });
 
   it('builds no deferred call without a disable callback', async () => {

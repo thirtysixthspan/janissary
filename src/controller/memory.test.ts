@@ -118,8 +118,7 @@ describe('openMemoryFor', () => {
     expect(first.memoryReady).toBe(false);
     expect(sibling.memoryReady).toBe(false);
     expect(second.memoryReady).toBe(true);
-    expect(dirty).toHaveBeenCalledOnce();
-    expect(dirty).toHaveBeenCalledWith({ type: 'dirty' });
+    expect(dirty).toHaveBeenCalledExactlyOnceWith({ type: 'dirty' });
     expect(notify).toHaveBeenCalledWith(managers, 'manual', 'claude-1', 'No memory store "store-1".');
     expect(executeCommand).not.toHaveBeenCalled();
   });

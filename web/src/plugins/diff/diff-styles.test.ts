@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { assert, afterEach, describe, expect, it } from 'vitest';
 import styles from './diff.css?raw';
 import appStyles from '../../theme.css?raw';
 
@@ -64,7 +64,7 @@ describe('diff styles', () => {
     const rules = [...document.styleSheets[0].cssRules];
     const hover = rules.find((rule) => rule instanceof CSSStyleRule
       && rule.selectorText === '.diff-inert .diff-line:hover, .diff-inert .diff-cell:not(.diff-empty):hover');
-    if (!(hover instanceof CSSStyleRule)) throw new Error('Missing inert hover rule');
+    assert(hover instanceof CSSStyleRule, 'Missing inert hover rule');
     expect(hover.style.getPropertyValue('box-shadow')).toBe('none');
     expect(inert.matches(hover.selectorText.replaceAll(':hover', ''))).toBe(true);
   });
@@ -75,7 +75,7 @@ describe('diff styles', () => {
     const hover = rules.find((rule) => rule instanceof CSSStyleRule
       && rule.selectorText === '.diff-line:not(.diff-removed):hover, .diff-cell:not(.diff-empty):not(.diff-removed):hover');
     expect(hover).toBeInstanceOf(CSSStyleRule);
-    if (!(hover instanceof CSSStyleRule)) throw new Error('Missing code-row hover rule');
+    assert(hover instanceof CSSStyleRule, 'Missing code-row hover rule');
     expect(hover.style.getPropertyValue('box-shadow'))
       .toBe('inset 0 0 0 100vmax color-mix(in srgb, var(--accent) 12%, transparent)');
     expect(hover.style.getPropertyValue('background')).toBe('');

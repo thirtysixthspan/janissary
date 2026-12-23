@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -34,7 +34,7 @@ describe('full-file context', () => {
     change();
     const compact = await readChangeSet(root);
     const expanded = await readChangeSet(root, new Set(['a.ts']));
-    if (compact.kind !== 'files' || expanded.kind !== 'files') throw new Error('Missing fixture diff');
+    assert(compact.kind === 'files' && expanded.kind === 'files', 'Missing fixture diff');
     expect(compact.files[0].hunks).toHaveLength(2);
     expect(expanded.files[0].hunks).toHaveLength(1);
     const lines = expanded.files[0].hunks.flatMap((hunk) => hunk.lines).filter((line) => line.kind !== 'removed');
@@ -47,18 +47,18 @@ describe('full-file context', () => {
   it('uses literal paths and supports renamed files', async () => {
     change('a[1].ts');
     const literal = await readChangeSet(root, new Set(['a[1].ts']));
-    if (literal.kind !== 'files') throw new Error('Missing literal-path diff');
+    assert(literal.kind === 'files', 'Missing literal-path diff');
     expect(literal.files[0]).toMatchObject({ path: 'a[1].ts', contextLines: 1_000_000 });
     git('mv', 'a[1].ts', 'renamed.ts');
     const renamed = await readChangeSet(root, new Set(['renamed.ts']));
-    if (renamed.kind !== 'files') throw new Error('Missing renamed diff');
+    assert(renamed.kind === 'files', 'Missing renamed diff');
     expect(renamed.files[0]).toMatchObject({ path: 'renamed.ts', oldPath: 'a[1].ts', contextLines: 1_000_000 });
   });
 
   it('keeps a failed expansion recoverable with its compact lines intact', async () => {
     change();
     const compact = await readChangeSet(root);
-    if (compact.kind !== 'files') throw new Error('Missing fixture diff');
+    assert(compact.kind === 'files', 'Missing fixture diff');
     git('update-ref', '-d', 'HEAD');
     const [failed] = await expandFullFileContext(root, compact.files, '', new Set(['a.ts']));
     expect(failed.hunks).toEqual(compact.files[0].hunks);

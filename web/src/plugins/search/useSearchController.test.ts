@@ -68,7 +68,6 @@ describe('useSearchController', () => {
     act(() => result.current.onOpen(0));
     act(() => result.current.onOpen(1));
 
-    expect(sendIntent).toHaveBeenCalledOnce();
-    expect(sendIntent).toHaveBeenCalledWith('open', { path: 'src/a.ts', line: 38 });
+    expect(sendIntent).toHaveBeenCalledExactlyOnceWith('open', { path: 'src/a.ts', line: 38 });
   });
 });

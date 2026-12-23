@@ -23,7 +23,7 @@ describe('the shipped registry', () => {
   it('loads every plugin entry with a callable handler behind it', async () => {
     for (const [id, load] of Object.entries(editorPluginLoaders)) {
       const module = await load();
-      expect(module.default, id).toBeTypeOf('function');
+      expect(module.default, `handler of the ${id} plugin`).toBeTypeOf('function');
     }
   });
 
@@ -35,7 +35,7 @@ describe('the shipped registry', () => {
 
   it('declares only chords the core editor table does not keep for itself', () => {
     for (const entry of editorPluginDeclarations) {
-      for (const binding of entry.bindings) expect(claimedByCore(binding.chord), binding.command).toBe(false);
+      for (const binding of entry.bindings) expect(claimedByCore(binding.chord), `chord for ${binding.command}`).toBe(false);
     }
   });
 
@@ -81,7 +81,7 @@ describe('the developer documentation', () => {
   it('documents every field a declaration requires', () => {
     const shipped = editorPluginDeclarations[0];
     const fields = [...Object.keys(shipped), ...Object.keys(shipped.bindings[0])];
-    for (const field of fields) expect(documentation, field).toContain(`| \`${field}\` |`);
+    for (const field of fields) expect(documentation, `documentation of ${field}`).toContain(`| \`${field}\` |`);
   });
 
   it('records the trust level rather than overclaiming a sandbox', () => {

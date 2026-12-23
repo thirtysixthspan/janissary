@@ -464,8 +464,7 @@ describe('TabStrip', () => {
     fireEvent.mouseDown(screen.getByText('source'), { clientX: 40 });
     fireEvent.mouseMove(document, { clientX: 140 });
     fireEvent.mouseUp(screen.getByText('target'));
-    expect(onCrossStripDrop).toHaveBeenCalledOnce();
-    expect(onCrossStripDrop).toHaveBeenCalledWith(0);
+    expect(onCrossStripDrop).toHaveBeenCalledExactlyOnceWith(0);
     expect(onReorder).not.toHaveBeenCalled();
   });
 

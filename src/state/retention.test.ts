@@ -21,8 +21,7 @@ describe('reapFilesOlderThanDays', () => {
 
   it('reaps the directory and extension with a cutoff whole days before launch', async () => {
     await reapFilesOlderThanDays('/test/recordings', '.cast', LAUNCHED_AT, 7);
-    expect(reapFilesOlderThan).toHaveBeenCalledOnce();
-    expect(reapFilesOlderThan).toHaveBeenCalledWith('/test/recordings', '.cast', LAUNCHED_AT - 7 * 86_400_000);
+    expect(reapFilesOlderThan).toHaveBeenCalledExactlyOnceWith('/test/recordings', '.cast', LAUNCHED_AT - 7 * 86_400_000);
   });
 
   it('uses launch as the cutoff when retention is zero', async () => {

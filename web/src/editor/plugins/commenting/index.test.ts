@@ -17,16 +17,16 @@ describe('syntaxForFile', () => {
   it('resolves every shipped extension to its marker', () => {
     const slashes = ['js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'mts', 'cts', 'json'];
     for (const extension of slashes) {
-      expect(syntaxForFile(`a.${extension}`), extension).toEqual({ kind: 'line', marker: '//' });
+      expect(syntaxForFile(`a.${extension}`), `syntax for .${extension}`).toEqual({ kind: 'line', marker: '//' });
     }
 
     const hashes = ['rb', 'sh', 'bash', 'zsh', 'txt', 'py', 'yml', 'yaml'];
     for (const extension of hashes) {
-      expect(syntaxForFile(`a.${extension}`), extension).toEqual({ kind: 'line', marker: '#' });
+      expect(syntaxForFile(`a.${extension}`), `syntax for .${extension}`).toEqual({ kind: 'line', marker: '#' });
     }
 
     for (const extension of ['md', 'markdown', 'html']) {
-      expect(syntaxForFile(`a.${extension}`), extension)
+      expect(syntaxForFile(`a.${extension}`), `syntax for .${extension}`)
         .toEqual({ kind: 'block', open: '<!--', close: '-->' });
     }
 

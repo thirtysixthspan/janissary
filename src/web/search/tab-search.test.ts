@@ -82,8 +82,7 @@ describe('searchWebInTab', () => {
   ] as const)('searches locally for a local tab with %s', async (_case, tab) => {
     const { managers } = localManagers(tab);
     await expect(searchWebInTab(managers, 'janus', 'web search node.js')).resolves.toBe('search results');
-    expect(mocks.webSearch).toHaveBeenCalledOnce();
-    expect(mocks.webSearch).toHaveBeenCalledWith(PARSED, expect.anything());
+    expect(mocks.webSearch).toHaveBeenCalledExactlyOnceWith(PARSED, expect.anything());
     expect(depsOf(0).tokens).toBe(TOKENS);
     expect(depsOf(0).fetch).toBe(globalThis.fetch);
     expect(depsOf(0).signal).toBeUndefined();
@@ -101,8 +100,7 @@ describe('searchWebInTab', () => {
     const { managers } = localManagers();
     await searchWebInTab(managers, 'janus', 'web search node.js');
     depsOf(0).reportDisabled?.('tavily', 'provider failed: boom');
-    expect(mocks.notify).toHaveBeenCalledOnce();
-    expect(mocks.notify).toHaveBeenCalledWith(
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(
       managers,
       'plugin-failure',
       'janus',

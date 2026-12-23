@@ -18,7 +18,7 @@ function run(repo, ...args) {
 
 function blob(repo, bytes) {
   const result = spawnSync('git', ['hash-object', '--no-filters', '--stdin'], { cwd: repo, env: gitEnv, encoding: 'utf8', input: bytes });
-  expect(result.status, result.stderr).toBe(0);
+  expect(result.status, `command failed: ${result.stderr}`).toBe(0);
   return result.stdout.trim();
 }
 
@@ -122,13 +122,13 @@ describe('pr-commit guarded research publication', () => {
 
   it('commits and publishes the exact report and backlog together', () => {
     const committed = commitResearch();
-    expect(committed.status, committed.stderr).toBe(0);
+    expect(committed.status, `commit failed: ${committed.stderr}`).toBe(0);
     expect(committed.stdout).toContain(`Verified research commit: ${localHead()}`);
     expect(git(repo, ['status', '--porcelain'])).toBe('');
     expect(publishedHead()).toBe(base);
     const pushed = publishResearch();
 
-    expect(pushed.status, pushed.stderr).toBe(0);
+    expect(pushed.status, `push failed: ${pushed.stderr}`).toBe(0);
     expect(pushed.stdout).toContain('Push: pushed');
     expect(publishedHead()).toBe(localHead());
     expect(git(remote, ['rev-parse', 'master^']).trim()).toBe(base);
@@ -142,7 +142,7 @@ describe('pr-commit guarded research publication', () => {
     writeFile(remote, 'hooks/pre-receive', '#!/bin/sh\nexit 1\n');
     chmodSync(hook, 0o755);
     const committed = commitResearch();
-    expect(committed.status, committed.stderr).toBe(0);
+    expect(committed.status, `commit failed: ${committed.stderr}`).toBe(0);
     const commit = localHead();
 
     const rejected = publishResearch(commit);
@@ -152,7 +152,7 @@ describe('pr-commit guarded research publication', () => {
 
     rmSync(hook);
     const pushed = publishResearch(commit);
-    expect(pushed.status, pushed.stderr).toBe(0);
+    expect(pushed.status, `push failed: ${pushed.stderr}`).toBe(0);
     expect(pushed.stdout).toContain('Push: pushed');
     expect(publishedHead()).toBe(commit);
     expect(git(remote, ['rev-parse', 'master^']).trim()).toBe(base);
@@ -165,10 +165,10 @@ describe('pr-commit guarded research publication', () => {
     writeFile(repo, backlog, git(repo, ['show', `HEAD:${backlog}`]));
     approvals[3] = '-';
     const committed = commitResearch();
-    expect(committed.status, committed.stderr).toBe(0);
+    expect(committed.status, `commit failed: ${committed.stderr}`).toBe(0);
     const pushed = publishResearch();
 
-    expect(pushed.status, pushed.stderr).toBe(0);
+    expect(pushed.status, `push failed: ${pushed.stderr}`).toBe(0);
     expect(git(remote, ['diff', '--name-only', base, 'master']).trim()).toBe(report);
   });
 
@@ -179,10 +179,10 @@ describe('pr-commit guarded research publication', () => {
     base = localHead();
     approvals[0] = base;
     const committed = commitResearch();
-    expect(committed.status, committed.stderr).toBe(0);
+    expect(committed.status, `commit failed: ${committed.stderr}`).toBe(0);
     const pushed = publishResearch();
 
-    expect(pushed.status, pushed.stderr).toBe(0);
+    expect(pushed.status, `push failed: ${pushed.stderr}`).toBe(0);
     expect(git(remote, ['diff', '--name-only', base, 'master']).trim()).toBe(backlog);
     expect(git(remote, ['show', `master:${report}`])).toBe(reportText);
   });
@@ -192,7 +192,7 @@ describe('pr-commit guarded research publication', () => {
     git(repo, ['config', 'core.hooksPath', '.git/hooks']);
     chmodSync(path.join(repo, '.git/hooks/pre-commit'), 0o755);
     const committed = commitResearch();
-    expect(committed.status, committed.stderr).toBe(0);
+    expect(committed.status, `commit failed: ${committed.stderr}`).toBe(0);
     const commit = localHead();
     expect(git(repo, ['diff', '--name-only', base, commit]).trim().split('\n')).toEqual([backlog, report]);
 
@@ -215,11 +215,11 @@ describe('pr-commit guarded research publication', () => {
 
   it('rebases over unrelated remote work and verifies the single outgoing commit', () => {
     const committed = commitResearch();
-    expect(committed.status, committed.stderr).toBe(0);
+    expect(committed.status, `commit failed: ${committed.stderr}`).toBe(0);
     const upstream = advanceRemote('upstream.md', 'remote work\n');
     const pushed = publishResearch();
 
-    expect(pushed.status, pushed.stderr).toBe(0);
+    expect(pushed.status, `push failed: ${pushed.stderr}`).toBe(0);
     expect(pushed.stdout).toContain('Push: rebased onto origin then pushed');
     expect(git(remote, ['rev-parse', 'master^']).trim()).toBe(upstream);
     expect(git(remote, ['diff', '--name-only', upstream, 'master']).trim().split('\n')).toEqual([backlog, report]);
@@ -228,7 +228,7 @@ describe('pr-commit guarded research publication', () => {
 
   it('aborts a guarded rebase stopped by a failing hook', () => {
     const committed = commitResearch();
-    expect(committed.status, committed.stderr).toBe(0);
+    expect(committed.status, `commit failed: ${committed.stderr}`).toBe(0);
     const commit = localHead();
     const upstream = advanceRemote('upstream.md', 'remote work\n');
     writeFile(repo, '.git/hooks/prepare-commit-msg', '#!/bin/sh\necho "rebase blocked by hook" >&2\nexit 1\n');
@@ -243,7 +243,7 @@ describe('pr-commit guarded research publication', () => {
 
   it('refuses to rebase over a remote change to an approved path', () => {
     const committed = commitResearch();
-    expect(committed.status, committed.stderr).toBe(0);
+    expect(committed.status, `commit failed: ${committed.stderr}`).toBe(0);
     const commit = localHead();
     const upstream = advanceRemote(report, 'other research report\n');
 
@@ -255,7 +255,7 @@ describe('pr-commit guarded research publication', () => {
     writeFile(repo, 'extra.md', 'ordinary change\n');
     const result = run(repo, 'docs: update project notes', 'Update all local notes.');
 
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, `command failed: ${result.stderr}`).toBe(0);
     expect(git(repo, ['diff', '--name-only', base, 'HEAD']).trim().split('\n')).toEqual(['extra.md', backlog, report]);
     expect(git(repo, ['log', '-1', '--format=%s%n%b']).trim()).toBe('docs: update project notes\nUpdate all local notes.');
   });

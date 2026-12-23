@@ -168,8 +168,7 @@ describe('GitSync', () => {
     const results = await Promise.all([sync.openSync(), sync.openSync()]);
     expect(results).toEqual([{ error: 'worktree failed' }, { error: 'worktree failed' }]);
     expect(createWorktree).toHaveBeenCalledTimes(1);
-    expect(remove).toHaveBeenCalledOnce();
-    expect(remove).toHaveBeenCalledWith(dir);
+    expect(remove).toHaveBeenCalledExactlyOnceWith(dir);
     expect(await sync.openSync()).toEqual({ dir });
     expect(createWorktree).toHaveBeenCalledTimes(2);
   });
