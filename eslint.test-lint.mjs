@@ -1,9 +1,8 @@
 // Lint rules for test files: the Vitest plugin's recommended preset, a few of its opt-in rules, and
 // the repository's own determinism rules (no real sleeps, no unseeded randomness, no real network).
 //
-// Every rule is an `error`, because only errors can be held in `eslint-suppressions.json`, the
-// baseline of the violations that predate this layer. `src/eslint-test-lint.test.ts` covers the
-// rules and options set here and the removal of fixes, but only some of the preset's rules.
+// Every rule is an `error`. `src/eslint-test-lint.test.ts` covers the rules and options set here and
+// the removal of fixes, but only some of the preset's rules.
 import vitest from '@vitest/eslint-plugin';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -56,9 +55,8 @@ const restrictedMatchers = Object.fromEntries(
 const AT_LEAST_THREE_WORDS = String.raw`^\s*\S+(?:\s+\S+){2,}`;
 const LEADING_SHOULD = String.raw`^\s*[Ss]hould\b`;
 
-// ESLint applies fixes before the baseline, so `--fix` would also rewrite the recorded violations,
-// and several of the plugin's fixes change what a test checks: `toHaveBeenCalled()` becomes a claim
-// that there were no arguments. The rules therefore report without offering a fix.
+// Several of the plugin's fixes change what a test checks: `toHaveBeenCalled()` becomes a claim that
+// there were no arguments. The rules therefore report without offering a fix.
 const withoutFix = (rule, isReported = () => true) => ({
   ...rule,
   create: (context) => rule.create(Object.create(context, {

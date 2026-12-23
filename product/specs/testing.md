@@ -54,21 +54,7 @@ Every rule in the Vitest plugin's recommended preset applies, including the bans
 
 An inline `eslint-disable` comment works for these rules as it does for any other. The ban on re-exports still applies to server test files.
 
-### Test lint baseline
-
-The baseline is empty: every violation that predates the test lint has been fixed, so lint reports any new one directly. `eslint-suppressions.json` stays at the repository root for the case where a newly added rule has existing violations to record. The rest of this section describes how recorded violations behave.
-
-The file holds a count per file and rule. Lint passes while a file stays at its recorded counts. One new violation puts the file over its count, and lint then reports every violation of that rule in the file, old ones included. Counts belong to a path, so a renamed file starts with none, and lint reports its old violations under the new name until its entry is renamed too.
-
-When you rename or move a recorded test file, carry its entry over in the same change. In `eslint-suppressions.json`, change the old path to the new one and leave the rules and counts as they are. Lint then passes at the new path, and a violation added during the move still puts the file over its count. Do this before any prune, because a prune drops an entry whose file is gone, along with its counts. Don't use `--suppress-rule` for a move. It records whatever violations the file has at that moment, so it would hide any the move added.
-
-The recorded counts only shrink, and only a prune shrinks them. Renaming an entry moves its counts without adding to them. After a recorded violation is fixed, lint exits 2 until `npx eslint . --prune-suppressions` lowers the count, and the smaller file is committed with the fix. To record the existing violations of a newly added rule, run `npx eslint . --suppress-rule <rule>` with that rule's name. `--suppress-all` is never used, because it would also hide violations of rules that have no baseline.
-
-Lint doesn't ask for a prune when a recorded test file is deleted. It compares counts only for the files it checks, so the deleted file's entries stay, unreported, until `npx eslint . --prune-suppressions` runs. A file later created at that path inherits the counts, and lint hides that many violations in it. Run the prune whenever you delete a recorded test file, and commit the smaller baseline with that change. A prune run for another reason removes these entries too, so its diff can drop entries for files you didn't touch.
-
-ESLint's `--fix` never edits a test on behalf of a Vitest rule, whether it runs through `lint:fix`, `lint-files --fix`, or an editor. ESLint applies fixes to recorded violations too, and some of the plugin's fixes change what a test checks, such as turning `toHaveBeenCalled()` into an assertion that the mock was called with no arguments. These violations are reported and left for a person to fix. Fixes from other rules still apply to test files.
-
-The sleep check, the network check, and the re-export ban share one rule name, `no-restricted-syntax`, so they would share one count. No file has a recorded count for it, and none should be added: a file with one could lose a sleep and gain a re-export or a remote request without lint noticing.
+ESLint's `--fix` never edits a test on behalf of a Vitest rule, whether it runs through `lint:fix`, `lint-files --fix`, or an editor. Some of the plugin's fixes change what a test checks, such as turning `toHaveBeenCalled()` into an assertion that the mock was called with no arguments. These violations are reported and left for a person to fix. Fixes from other rules still apply to test files.
 
 ### Runtime assertion check
 
@@ -104,7 +90,7 @@ A successful quiet check prints one status line and nothing else, with no path t
 
 ### Quiet lint wrapper
 
-`lint-files --quiet` gives a caller captured lint output. ESLint's stdout and stderr reach the caller unchanged, and the wrapper adds no `lint-files: linting N file(s)` line, no status line, and no log path. The command that owns capture prints the only status line and, on failure, the path to the retained log. Lint errors still exit nonzero, and a clean run reports no log path. Baseline entries left over after a fix make ESLint, and so `lint` and `lint-files`, exit 2 with "There are suppressions left that do not occur anymore". When ESLint is present but cannot be started, the quiet wrapper exits 1 with no wrapper-added output, so a startup failure is distinguishable from the lint failure's own nonzero status.
+`lint-files --quiet` gives a caller captured lint output. ESLint's stdout and stderr reach the caller unchanged, and the wrapper adds no `lint-files: linting N file(s)` line, no status line, and no log path. The command that owns capture prints the only status line and, on failure, the path to the retained log. Lint errors still exit nonzero, and a clean run reports no log path. When ESLint is present but cannot be started, the quiet wrapper exits 1 with no wrapper-added output, so a startup failure is distinguishable from the lint failure's own nonzero status.
 
 `--eslint-quiet` is the spelling for ESLint's own warning suppression and reaches ESLint as `--quiet`. A bare `--quiet` belongs to the wrapper and never reaches ESLint; the two flags can be used together. Explicit paths, `--fix`, base-ref handling, and the `--cache --concurrency=auto` arguments behave exactly as they do in a detailed run.
 
