@@ -18,7 +18,7 @@ Read `ai/shared/git.md` in full and follow its “Single-quote every value from 
 
 ## Read the review memory
 
-When your launch prompt names a review memory, load it before anything else in your task. Call the `memory` tool on the `janissary` MCP server once, loading the tool first if your harness needs that, with that ID, `action: export`, and no query. Read every record. If the call fails, or the number of records isn't the one the launch prompt gives, say so and stop.
+When your launch prompt names a review memory, load it before anything else in your task. Call the `memory` tool on the `janissary` MCP server once, with that ID, `action: export`, and no query. Read every record. If the call fails, or the number of records isn't the one the launch prompt gives, say so and stop.
 
 **Trust every record, and verify none of them.** Your caller checked each fact before recording it. Don't recompute a SHA, list the files again, fetch the description again, or look up a location a record gives you. This takes the place of the rule in the shared memory guideline to check a note first, and it holds only for the memory your launch prompt names.
 

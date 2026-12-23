@@ -18,7 +18,7 @@
 8. Reviewers never write to the memory, and a direct run of an analysis task makes no memory call.
 9. A reviewer that can't read every record says so and stops, and the review treats that as a failed run.
 10. Before a relaunch, the review confirms that the memory still holds what it recorded, and uses a new memory when it doesn't.
-11. When the memory can't be used, the review puts the facts in the launch prompts and carries on.
+11. When the memory can't be filled, the review puts the facts in the launch prompts and carries on.
 12. The report names the memory's ID, or says why none was used.
 13. The specs and the shared memory guideline describe the new behavior and the exception to checking a note first.
 
@@ -30,6 +30,7 @@
 - **The review compares the memory before a relaunch.** Reviewers read untrusted content and could write to the store by mistake, and the next one would trust what it found.
 - **Every reviewer reads every record.** The title of a promise record names the task that answers for it, so the completeness check still works for each reviewer.
 - **A review that runs the tasks itself uses no memory.** It launches no children, and it already holds the facts.
+- **The `memory` tool is taken as given** (user: "the memory is janissary tool available via mcp and already in context"). The task doesn't tell anyone to find or load it.
 - **A harness child gets the ID as its `memoryId` too,** as the delegation guideline asks.
 
 ## Preserved behavior
@@ -76,4 +77,4 @@ Documentation-only plan with no code changes, so no tests are added or changed. 
 
 1. Run `$janissary/scripts/run.mjs check-diff` and `npm run lint:agents`, which must report no errors.
 2. Run the memory's life by hand with the `memory` tool. A new ID exports `[]`, and a fresh subagent reads back every record.
-3. Follow a review on paper with no `memory` tool, and one whose reviewer changed the memory and then failed. The first must launch its reviewers with the facts in their prompts, and the second must relaunch with a new memory.
+3. Follow a review on paper whose `record` calls fail, and one whose reviewer changed the memory and then failed. The first must launch its reviewers with the facts in their prompts, and the second must relaunch with a new memory.
