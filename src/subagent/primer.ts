@@ -24,13 +24,17 @@ export function isSubagentCommandLine(line: string): boolean {
 
 const ABSOLUTE_TASK_PATH_NOTE = 'The task path below is absolute, and your file commands accept only paths relative to your workspace, so you may not be able to open the other files that belong with this task. A project file that only shares a name with one of them is not a substitute. If the task tells you to follow an instruction file you cannot open, name that file in your final result, and do not report the work as complete without saying so.';
 
+export function taskSection(taskPath: string, taskText: string): string {
+  return `Task (${taskPath}):\n${taskText}`;
+}
+
 export function subagentTaskPrompt(task: Pick<AgentSnapshot, 'taskPath' | 'workspaceTaskPath' | 'taskText'>, context?: string): string {
   const inline = task.taskPath === SUBAGENT_INLINE_TASK_PATH;
   return [
     'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.',
     'Write only that final result between <final_result> and </final_result> tags. Keep reasoning, thoughts, and tool calls outside the tags, and write nothing after the closing tag. The tags and everything outside them are discarded; only the contents reach the caller.',
     ...(inline || task.workspaceTaskPath !== undefined ? [] : [ABSOLUTE_TASK_PATH_NOTE]),
-    inline ? task.taskText : `Task (${task.workspaceTaskPath ?? task.taskPath}):\n${task.taskText}`,
+    inline ? task.taskText : taskSection(task.workspaceTaskPath ?? task.taskPath, task.taskText),
     ...(context === undefined ? [] : [context]),
   ].join('\n\n');
 }
