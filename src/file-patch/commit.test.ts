@@ -10,10 +10,17 @@ import { createPatchView } from './view.js';
 
 let root: string;
 beforeEach(() => { root = realpathSync(mkdtempSync(path.join(tmpdir(), 'janus-commit-'))); });
-afterEach(() => {
+// A commit cleans up its temporary files however it ends.
+function expectNoTemporaryFiles(): void {
   const names = readdirSync(root, { recursive: true });
   expect(names.filter((name) => name.endsWith('.tmp'))).toEqual([]);
-  rmSync(root, { recursive: true, force: true });
+}
+afterEach(() => {
+  try {
+    expectNoTemporaryFiles();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 const file = (name: string) => path.join(root, name);
 function write(name: string, text: string, mode?: number): void {

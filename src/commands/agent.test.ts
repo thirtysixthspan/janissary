@@ -63,16 +63,24 @@ beforeEach(() => {
   execute.mockReset();
 });
 
-afterEach(async () => {
-  await controller.shutdown();
+// Shutdown leaves no run open: every record has an outcome, and its stored copy has the same one.
+function expectRecordsSettled(): void {
   const store = new AcpRecordStore({ projectDir: workspace });
   for (const row of managers.acpRecords.rows()) {
     expect(['Completed', 'Failed', 'Terminated']).toContain(row.status);
     expect(store.read(row.id)?.outcome).toBe(row.status);
   }
-  rmSync(workspace, { recursive: true, force: true });
-  rmSync(cloneWorkspace, { recursive: true, force: true });
-  vi.restoreAllMocks();
+}
+
+afterEach(async () => {
+  try {
+    await controller.shutdown();
+    expectRecordsSettled();
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+    rmSync(cloneWorkspace, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  }
 });
 
 async function run(line = 'agent execute task.md', context = invocation): Promise<AgentResult> {

@@ -23,9 +23,10 @@ describe('guardPluginCall', () => {
 
   it('rejects a call that runs past its deadline', async () => {
     const guarded = guardPluginCall(() => after(100, 'late'), 50);
-    const settled = expect(guarded).rejects.toThrow('handler timed out after 50 ms');
-    await vi.advanceTimersByTimeAsync(50);
-    await settled;
+    await Promise.all([
+      expect(guarded).rejects.toThrow('handler timed out after 50 ms'),
+      vi.advanceTimersByTimeAsync(50),
+    ]);
   });
 
   it('does not charge exempted host work to the call', async () => {
@@ -49,9 +50,10 @@ describe('guardPluginCall', () => {
       await deadline.exempt(() => after(500, null));
       return after(30, 'too slow');
     }, 50);
-    const settled = expect(guarded).rejects.toThrow('handler timed out after 50 ms');
-    await vi.advanceTimersByTimeAsync(30 + 500 + 20);
-    await settled;
+    await Promise.all([
+      expect(guarded).rejects.toThrow('handler timed out after 50 ms'),
+      vi.advanceTimersByTimeAsync(30 + 500 + 20),
+    ]);
   });
 });
 

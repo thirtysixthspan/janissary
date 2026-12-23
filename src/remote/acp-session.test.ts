@@ -170,9 +170,10 @@ describe('createRemoteAcpSession — opening', () => {
     vi.useFakeTimers();
     const s = makeSession();
     const release = s.session.release();
-    const expectation = expect(release).resolves.toBe(false);
-    await vi.advanceTimersByTimeAsync(5000);
-    await expectation;
+    await Promise.all([
+      expect(release).resolves.toBe(false),
+      vi.advanceTimersByTimeAsync(5000),
+    ]);
     expect(s.detached).toEqual(['racp1']);
   });
 });

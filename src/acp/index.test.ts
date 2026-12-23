@@ -356,9 +356,10 @@ describe('connectAcp', () => {
   it('releases a cancelling turn when initialization fails', async () => {
     const { session } = connect('fail-init');
     const pending = prompt(session, 'hi');
-    const failed = expect(pending).rejects.toThrow('initialization failed');
-    await session.cancel();
-    await failed;
+    await Promise.all([
+      expect(pending).rejects.toThrow('initialization failed'),
+      session.cancel(),
+    ]);
   });
 
   it('releases drain on an unexpected process exit during a held prompt', async () => {

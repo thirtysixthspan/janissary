@@ -6,6 +6,9 @@ import { FILE_POLICY_MAX_BYTES } from '../file-read/policy.js';
 import { createPatchView } from './view.js';
 import { volumeIgnoresCase } from './volume-case.js';
 import type { PatchView } from './view.js';
+import { temporaryVolumeIgnoresCase } from './volume-case-test-fixture.js';
+
+const caseInsensitiveVolume = temporaryVolumeIgnoresCase();
 
 let root: string;
 let outside: string;
@@ -31,10 +34,6 @@ function resolve(requested: string) {
   const result = view.resolve(requested);
   if (!result.ok) throw new Error(result.reason);
   return result.value;
-}
-function caseInsensitiveVolume(): boolean {
-  write('CaseProbe');
-  return existsSync(path.join(root, 'caseprobe'));
 }
 
 describe('patch view', () => {
@@ -155,17 +154,14 @@ describe('patch view', () => {
     expect(resolve('file/sub').exists).toBe(false);
   });
 
-  it('unifies case-only file and link spellings on a case-insensitive volume', (context) => {
-    write('CaseProbe');
-    context.skip(!existsSync(path.join(root, 'caseprobe')), 'needs a case-insensitive volume');
+  it.skipIf(!caseInsensitiveVolume)('unifies case-only file and link spellings on a case-insensitive volume', () => {
     write('A.txt');
     symlinkSync('A.txt', path.join(root, 'Link'));
     expect(resolve('A.txt')).toBe(resolve('a.txt'));
     expect(resolve('Link')).toBe(resolve('link'));
   });
 
-  it('shares one pending place between case-only add spellings on a case-insensitive volume', (context) => {
-    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
+  it.skipIf(!caseInsensitiveVolume)('shares one pending place between case-only add spellings on a case-insensitive volume', () => {
     const added = resolve('a.txt');
     view.setExists(added, true);
     expect(resolve('A.txt')).toBe(added);
@@ -173,8 +169,7 @@ describe('patch view', () => {
     expect(added).toMatchObject({ requested: 'a.txt', existed: false, exists: true });
   });
 
-  it('applies an update through the other case of a pending path on a case-insensitive volume', (context) => {
-    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
+  it.skipIf(!caseInsensitiveVolume)('applies an update through the other case of a pending path on a case-insensitive volume', () => {
     const added = resolve('notes/Todo.md');
     view.setExists(added, true);
     added.content.current = 'first\n';
@@ -185,8 +180,7 @@ describe('patch view', () => {
     expect(view.contents()).toEqual([added.content]);
   });
 
-  it('applies a delete through the other case of a pending path on a case-insensitive volume', (context) => {
-    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
+  it.skipIf(!caseInsensitiveVolume)('applies a delete through the other case of a pending path on a case-insensitive volume', () => {
     const added = resolve('a.txt');
     view.setExists(added, true);
     const removed = resolve('A.TXT');
@@ -197,8 +191,7 @@ describe('patch view', () => {
     expect(view.plannedFolders()).toEqual([]);
   });
 
-  it('shares one nested pending place and its planned folders across case-only spellings', (context) => {
-    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
+  it.skipIf(!caseInsensitiveVolume)('shares one nested pending place and its planned folders across case-only spellings', () => {
     const added = resolve('a/b/file');
     view.setExists(added, true);
     expect(resolve('A/B/FILE')).toBe(added);
@@ -257,9 +250,7 @@ describe('patch view', () => {
     expect(volumeIgnoresCase(root)).toBe(ignoresCase);
   });
 
-  it('probes ancestor entries for an empty root name with no ASCII letter on a case-insensitive volume', (context) => {
-    context.skip(!caseInsensitiveVolume(), 'needs a case-insensitive volume');
-    rmSync(path.join(root, 'CaseProbe'));
+  it.skipIf(!caseInsensitiveVolume)('probes ancestor entries for an empty root name with no ASCII letter on a case-insensitive volume', () => {
     const empty = path.join(root, '日本語');
     mkdirSync(empty);
     expect(volumeIgnoresCase(empty)).toBe(true);

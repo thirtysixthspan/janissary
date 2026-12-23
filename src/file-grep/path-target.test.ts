@@ -52,13 +52,21 @@ beforeEach(() => {
   vi.mocked(realpath).mockReset().mockImplementation(actualFs.realpath);
 });
 
-afterEach(() => {
+// Resolving a target only looks paths up. It never opens a file, lists a folder, or starts a search.
+function expectOnlyPathLookups(): void {
   expect(vi.mocked(readFile)).not.toHaveBeenCalled();
   expect(vi.mocked(readdir)).not.toHaveBeenCalled();
   expect(vi.mocked(listProjectFiles)).not.toHaveBeenCalled();
   expect(vi.mocked(createMatcherWorker)).not.toHaveBeenCalled();
-  vi.clearAllMocks();
-  rmSync(base, { recursive: true, force: true });
+}
+
+afterEach(() => {
+  try {
+    expectOnlyPathLookups();
+  } finally {
+    vi.clearAllMocks();
+    rmSync(base, { recursive: true, force: true });
+  }
 });
 
 function writeAt(location: string, relative: string, content = 'text\n'): string {

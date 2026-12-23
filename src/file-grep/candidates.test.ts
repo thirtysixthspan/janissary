@@ -73,12 +73,20 @@ beforeEach(() => {
   workers.urls = [];
 });
 
-afterEach(() => {
+// Discovery only lists files. Reading and matching them belong to the scan that follows it.
+function expectNoScanStarted(): void {
   expect(vi.mocked(createCandidateReader)).not.toHaveBeenCalled();
   expect(vi.mocked(createMatcherWorker)).not.toHaveBeenCalled();
-  restoreEnv();
-  vi.clearAllMocks();
-  rmSync(base, { recursive: true, force: true });
+}
+
+afterEach(() => {
+  try {
+    expectNoScanStarted();
+  } finally {
+    restoreEnv();
+    vi.clearAllMocks();
+    rmSync(base, { recursive: true, force: true });
+  }
 });
 
 function writeFile(relative: string, content = 'text\n'): string {

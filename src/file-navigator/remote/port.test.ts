@@ -919,9 +919,8 @@ describe('RemoteFileSystemPort.grepFiles', () => {
     const pending = h.port.grepFiles('/remote/ws', args({ path: '../x' }));
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     expect(h.sent).toEqual([{ type: 'filesystem-open', session: 'files-1' }, frame({ ...defaults, path: '../x' })]);
-    const assertion = expect(pending).rejects.toThrow(new Error(OUTSIDE_ROOT_REASON));
     h.reply(undefined, OUTSIDE_ROOT_REASON);
-    await assertion;
+    await expect(pending).rejects.toThrow(new Error(OUTSIDE_ROOT_REASON));
   });
 
   it('rejects with a generic far-side error', async () => {
@@ -929,9 +928,8 @@ describe('RemoteFileSystemPort.grepFiles', () => {
     const pending = h.port.grepFiles('/remote/ws', args());
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     expect(h.sent).toEqual([{ type: 'filesystem-open', session: 'files-1' }, frame(defaults)]);
-    const assertion = expect(pending).rejects.toThrow('boom');
     h.reply(undefined, 'boom');
-    await assertion;
+    await expect(pending).rejects.toThrow('boom');
   });
 
   it('rejects in-flight work when the channel closes', async () => {
@@ -939,9 +937,8 @@ describe('RemoteFileSystemPort.grepFiles', () => {
     const pending = h.port.grepFiles('/remote/ws', args());
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     expect(h.sent).toEqual([{ type: 'filesystem-open', session: 'files-1' }, frame(defaults)]);
-    const assertion = expect(pending).rejects.toThrow('connection ended');
     h.listener()?.onClose?.();
-    await assertion;
+    await expect(pending).rejects.toThrow('connection ended');
   });
 
   it('rejects after the ordinary 60-second request deadline', async () => {
@@ -951,9 +948,10 @@ describe('RemoteFileSystemPort.grepFiles', () => {
       const pending = h.port.grepFiles('/remote/ws', args());
       await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
       expect(h.sent).toEqual([{ type: 'filesystem-open', session: 'files-1' }, frame(defaults)]);
-      const assertion = expect(pending).rejects.toThrow(TIMED_OUT_REASON);
-      await vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS + 1);
-      await assertion;
+      await Promise.all([
+        expect(pending).rejects.toThrow(TIMED_OUT_REASON),
+        vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS + 1),
+      ]);
     } finally {
       vi.useRealTimers();
     }
@@ -964,9 +962,8 @@ describe('RemoteFileSystemPort.grepFiles', () => {
     const pending = h.port.grepFiles('/remote/ws', args());
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
     expect(h.sent).toEqual([{ type: 'filesystem-open', session: 'files-1' }, frame(defaults)]);
-    const assertion = expect(pending).rejects.toThrow('Invalid remote filesystem operation result.');
     h.reply({ text: 7 });
-    await assertion;
+    await expect(pending).rejects.toThrow('Invalid remote filesystem operation result.');
   });
 
   it('rejects when the workspace readiness rejects while mapping the path', async () => {
@@ -974,10 +971,9 @@ describe('RemoteFileSystemPort.grepFiles', () => {
     const h = harness(promise);
     const pending = h.port.grepFiles('/remote/ws', args({ path: 'src' }));
     const failure = new Error('The remote workspace is unavailable.');
-    const assertion = expect(pending).rejects.toBe(failure);
     reject(failure);
     h.port.dispose();
-    await assertion;
+    await expect(pending).rejects.toBe(failure);
     expect(h.sent).toEqual([]);
   });
 });
@@ -1074,9 +1070,10 @@ describe('RemoteFileSystemPort.webFetch', () => {
       await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
       await vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS + 1);
       expect(settled).toBe(false);
-      const rejection = expect(pending).rejects.toThrow(TIMED_OUT_REASON);
-      await vi.advanceTimersByTimeAsync(LONG_REQUEST_DEADLINE_MS - REQUEST_DEADLINE_MS);
-      await rejection;
+      await Promise.all([
+        expect(pending).rejects.toThrow(TIMED_OUT_REASON),
+        vi.advanceTimersByTimeAsync(LONG_REQUEST_DEADLINE_MS - REQUEST_DEADLINE_MS),
+      ]);
       await observe;
       expect(settled).toBe(true);
     } finally {
@@ -1088,9 +1085,8 @@ describe('RemoteFileSystemPort.webFetch', () => {
     const h = harness();
     const pending = h.port.pathFree().webFetch(command);
     await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
-    const assertion = expect(pending).rejects.toThrow(new Error('Web fetch: boom.'));
     h.reply(undefined, 'Web fetch: boom.');
-    await assertion;
+    await expect(pending).rejects.toThrow(new Error('Web fetch: boom.'));
   });
 });
 
@@ -1205,13 +1201,14 @@ describe('RemoteFileSystemPort.applyPatch', () => {
       const h = harness();
       const pending = h.port.applyPatch('/remote/ws', patchText);
       await vi.waitFor(() => expect(lastRequest(h.sent)).toBeDefined());
-      const assertion = expect(pending).rejects.toThrow(TIMED_OUT_REASON);
       let settled = false;
       void pending.catch(() => { settled = true; });
       await vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS + 1);
       expect(settled).toBe(false);
-      await vi.advanceTimersByTimeAsync(LONG_REQUEST_DEADLINE_MS - REQUEST_DEADLINE_MS);
-      await assertion;
+      await Promise.all([
+        expect(pending).rejects.toThrow(TIMED_OUT_REASON),
+        vi.advanceTimersByTimeAsync(LONG_REQUEST_DEADLINE_MS - REQUEST_DEADLINE_MS),
+      ]);
     } finally {
       vi.useRealTimers();
     }

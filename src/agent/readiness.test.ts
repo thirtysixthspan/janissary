@@ -13,9 +13,10 @@ describe('awaitReady', () => {
 
   it('rejects with the timeout message once the deadline passes', async () => {
     const waiting = awaitReady(new Promise<string>(() => {}), new AbortController().signal, 15_000, 'Agent: readiness timed out.');
-    const outcome = expect(waiting).rejects.toThrow('Agent: readiness timed out.');
-    await vi.advanceTimersByTimeAsync(15_000);
-    await outcome;
+    await Promise.all([
+      expect(waiting).rejects.toThrow('Agent: readiness timed out.'),
+      vi.advanceTimersByTimeAsync(15_000),
+    ]);
   });
 
   it('rejects as terminated when the run is aborted while waiting, and stops listening', async () => {

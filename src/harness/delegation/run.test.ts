@@ -1789,9 +1789,17 @@ describe('run completion lifecycle', () => {
 describe('run deadlines and result waits', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => {
-    expect(vi.getTimerCount()).toBe(0);
-    vi.useRealTimers();
+    try {
+      expectNoTimersLeft();
+    } finally {
+      vi.useRealTimers();
+    }
   });
+
+  // A settled run cancels its deadline, and a finished wait its timeout.
+  function expectNoTimersLeft(): void {
+    expect(vi.getTimerCount()).toBe(0);
+  }
 
   function launched(timeoutMs?: number): { service: RunService; record: RunRecord; receivedAt: string } {
     const service = new RunService({ newRunId: idSequence(), capabilities: launchCapabilities() });

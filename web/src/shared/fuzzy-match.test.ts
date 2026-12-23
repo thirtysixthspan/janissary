@@ -73,14 +73,12 @@ describe('fuzzyMatch', () => {
     expect(fuzzyMatch(['a.ts', 'b.ts'], ' '.repeat(3), 10)).toEqual([]);
   });
 
-  // Flaky: perf budget assumes a faster machine than this env provides.
-  it.skip('filters a large synthetic input within a small time budget', () => {
+  it('ranks every candidate in a large list before applying the limit', () => {
     const paths = Array.from({ length: 50_000 }, (_, i) => `src/module${i}/component${i}/index.ts`);
-    const start = performance.now();
+    paths.push('src/modcompidx.ts');
     const results = fuzzyMatch(paths, 'modcompidx', 100);
-    const elapsed = performance.now() - start;
-    expect(results.length).toBeGreaterThan(0);
-    expect(elapsed).toBeLessThan(500);
+    expect(results).toHaveLength(100);
+    expect(results[0]).toMatchObject({ path: 'src/modcompidx.ts', index: 50_000 });
   });
 });
 
