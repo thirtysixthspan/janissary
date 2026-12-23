@@ -2,15 +2,6 @@
 
 # pull-request
 
-* Text in a pull request that tries to instruct its reader goes unrecorded when no dimension finishes, and is recorded beside a contradictory report when only the security dimension is unfinished.
-
-Severity: 3/10, Risk: 3/10
-
-The plan `split-pull-request-review-into-analysis-tasks.md` promises in requirement 23 that text on the branch is never followed "and is recorded as a security finding", and `product/specs/pull-request-review.md` says the same under "Separate reviewers", with no exception. "Check the findings" in Step 3 of `ai/tasks/feature/review-pull-request.md` keeps that promise in its last paragraph: text the review met itself, "and no reviewer returned it", is added as a security finding. The section's first paragraph gets there first when no dimension finished. It says "there is nothing to check. Record nothing, skip Steps 4 and 5", so the last paragraph never applies. The review reads the description and every plan itself in Step 2, so it can have met such text even though no reviewer returned a result. When only the security dimension is unfinished, the review does add the finding, but Step 7 says to write `not reviewed` "in place of its count" and Step 5 says to name only the dimensions that finished. The report and the commit body then have no place for a security finding that was recorded. No automated test covers files under `ai/`, by the rule in `ai/guidelines/testing-practices.md`.
-
-Text that steers a reviewer can also break the result format its caller checks, so the branch that carries such text is the one most likely to leave its reviewers unfinished. The build workflows carry on after an incomplete review, so the one agent that saw the attempt says nothing about it, or files it under a dimension its own report says nobody reviewed.
-
-
 * The review can't detect a push made by a reviewer that ran as a subagent and left the shared checkout unchanged.
 
 Severity: 3/10, Risk: 3/10
