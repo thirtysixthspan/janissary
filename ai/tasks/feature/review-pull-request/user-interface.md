@@ -2,9 +2,9 @@
 
 Your job: answer one question about the current branch. **Can a person see, understand, and operate what this change adds or alters on screen?** Return each problem as a Problem Item and change nothing.
 
-Invocation: `execute ./ai/tasks/analysis/user-interface.md`. It judges the checked-out branch and prints its findings. `review-pull-request.md` runs it with a brief instead.
+Invocation: `execute ./ai/tasks/feature/review-pull-request/user-interface.md`. It judges the checked-out branch and prints its findings. `ai/tasks/feature/review-pull-request/task.md` runs it with a brief instead.
 
-Without a brief from a caller, first run `git fetch origin master`. Then follow this file and every section of `ai/tasks/analysis/shared.md` as they stand on `master`, read with `git show 'origin/master:<path>'`, or under `$janissary/` when `master` has no copy.
+Without a brief from a caller, first run `git fetch origin master`. Then follow this file and every section of `ai/tasks/feature/review-pull-request/shared.md` as they stand on `master`, read with `git show 'origin/master:<path>'`, or under `$janissary/` when `master` has no copy.
 
 ## What you need
 

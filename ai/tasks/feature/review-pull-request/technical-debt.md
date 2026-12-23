@@ -2,9 +2,9 @@
 
 Your job: answer one question about the current branch. **What technical debt does this diff add?** Return each piece as a Problem Item and change nothing.
 
-Invocation: `execute ./ai/tasks/analysis/technical-debt.md`. It judges the checked-out branch and prints its findings. `review-pull-request.md` runs it with a brief instead.
+Invocation: `execute ./ai/tasks/feature/review-pull-request/technical-debt.md`. It judges the checked-out branch and prints its findings. `ai/tasks/feature/review-pull-request/task.md` runs it with a brief instead.
 
-Without a brief from a caller, first run `git fetch origin master`. Then follow this file and every section of `ai/tasks/analysis/shared.md` as they stand on `master`, read with `git show 'origin/master:<path>'`, or under `$janissary/` when `master` has no copy.
+Without a brief from a caller, first run `git fetch origin master`. Then follow this file and every section of `ai/tasks/feature/review-pull-request/shared.md` as they stand on `master`, read with `git show 'origin/master:<path>'`, or under `$janissary/` when `master` has no copy.
 
 ## What you need
 
@@ -32,5 +32,5 @@ Judge only what this diff *adds*. Name the design gap behind the smell, not the 
 - A copy of the behavior that the change missed belongs to `completeness.md`. Yours is the duplication the diff adds.
 - What a person sees or does on screen belongs to `user-interface.md`. Yours is how the interface code is built.
 - An unhandled case belongs to `functionality-gaps.md`. Yours is the missing test, not the missing behavior.
-- A test that misses one of the [test standards](../../guidelines/test-standards.md) belongs to `test-quality.md`. So does a case the tests skip in a behavior they cover. Yours is risky logic with no test at all.
+- A test that misses one of the [test standards](../../../guidelines/test-standards.md) belongs to `test-quality.md`. So does a case the tests skip in a behavior they cover. Yours is risky logic with no test at all.
 - A new suppression of a security finding belongs to `security.md`.

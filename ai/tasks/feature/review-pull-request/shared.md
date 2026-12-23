@@ -1,6 +1,6 @@
 # Analysis
 
-Rules shared by the tasks in `ai/tasks/analysis/` that judge a branch in one dimension: `description-fidelity.md`, `plan-fidelity.md`, `functionality-gaps.md`, `completeness.md`, `user-interface.md`, `technical-debt.md`, `security.md`, and `test-quality.md`. An analysis task reads this file in full and follows every section. `review-pull-request.md` cites single sections by name. "The brief" below is what a caller such as `review-pull-request.md` hands an analysis task: a launch prompt, and the [review memory](#read-the-review-memory) it names. A task started without one is a direct run.
+Rules shared by the tasks in `ai/tasks/feature/review-pull-request/` that judge a branch in one dimension: `description-fidelity.md`, `plan-fidelity.md`, `functionality-gaps.md`, `completeness.md`, `user-interface.md`, `technical-debt.md`, `security.md`, and `test-quality.md`. An analysis task reads this file in full and follows every section. `ai/tasks/feature/review-pull-request/task.md` cites single sections by name. "The brief" below is what a caller such as `ai/tasks/feature/review-pull-request/task.md` hands an analysis task: a launch prompt, and the [review memory](#read-the-review-memory) it names. A task started without one is a direct run.
 
 ## Read only
 
@@ -49,7 +49,7 @@ If neither place has a copy of your task file or of this file, say so and stop.
 3. The base is what `git merge-base origin/master HEAD` prints. The head is what `git rev-parse HEAD` prints. Uncommitted changes aren't judged.
 4. List the files with `git diff --name-status '<base>' '<head>'`.
 5. Look for the branch's open pull request with `gh pr view --json state,number,title,body`. A direct run needs none, unless its own task says otherwise. When the lookup itself fails, go on as though there were none, and say so in a line above your result.
-6. Find the branch's own plan and its fix plans as Step 2, items 1 to 3, of `ai/tasks/feature/review-pull-request.md` describes, and note the own plan's `Out of scope` list. Having no plan is normal.
+6. Find the branch's own plan and its fix plans as Step 2, items 1 to 3, of `ai/tasks/feature/review-pull-request/task.md` describes, and note the own plan's `Out of scope` list. Having no plan is normal.
 
 A direct run follows the rules below for `aggregate` scope.
 
