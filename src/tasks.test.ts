@@ -233,11 +233,13 @@ describe('listTasks', () => {
   it('sorts a module by its directory name among the task files, above the folders', () => {
     writeTask(root, 'alpha.md');
     writeTask(root, 'zebra.md');
+    writeTask(root, 'scan.md');
     writeTask(root, 'review/task.md');
     writeTask(root, 'aardvark/tidy.md');
     expect(listTasks(root, janissary)).toEqual([
       { path: 'alpha.md', name: 'alpha.md', depth: 0, dir: false, source: 'project' },
       { path: 'review/task.md', name: 'review', depth: 0, dir: false, source: 'project' },
+      { path: 'scan.md', name: 'scan.md', depth: 0, dir: false, source: 'project' },
       { path: 'zebra.md', name: 'zebra.md', depth: 0, dir: false, source: 'project' },
       { path: 'aardvark', name: 'aardvark', depth: 0, dir: true, source: 'project' },
       { path: 'aardvark/tidy.md', name: 'tidy.md', depth: 1, dir: false, source: 'project' },
