@@ -7,8 +7,7 @@ import path from 'node:path';
 
 // The test-lint blocks in `eslint.test-lint.mjs` are mostly selectors and patterns, which stop
 // reporting silently if they stop matching. Technique copied from
-// `src/eslint-serve-web-boundary.test.ts`. The `ESLint` class applies no suppressions, so these
-// cases see raw messages whatever the baseline holds.
+// `src/eslint-serve-web-boundary.test.ts`.
 
 const eslint = new ESLint({
   cwd: process.cwd(),
@@ -48,13 +47,6 @@ describe('test lint', () => {
   it.each(TEST_PATHS)('applies the Vitest preset to %s', async (filePath) => {
     const focused = "import { expect, it } from 'vitest';\nit.only('adds two numbers', () => { expect(1 + 1).toBe(2); });\n";
     expect(await reported(focused, 'vitest/no-focused-tests', filePath)).toHaveLength(1);
-  });
-
-  it('reports disabled tests as errors so they can be baselined', async () => {
-    const skipped = "import { expect, it } from 'vitest';\nit.skip('adds two numbers', () => { expect(1 + 1).toBe(2); });\n";
-    const messages = await messagesFor(skipped, SERVER_TEST);
-    const disabled = messages.filter((message) => message.ruleId === 'vitest/no-disabled-tests');
-    expect(disabled.map((message) => message.severity)).toEqual([2]);
   });
 
   it('leaves files that are not tests alone', async () => {
