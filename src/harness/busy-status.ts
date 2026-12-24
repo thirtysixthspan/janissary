@@ -12,8 +12,11 @@ import { isHarnessTab } from '../tab/view-guards.js';
 import { subscribeBusyDelegation } from './busy-delegation.js';
 import { delegationServiceFor } from './delegation/local-service.js';
 
-export type BusyTransition = { busy: boolean; unread: boolean; unreadIfClear?: true };
-type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean; delegating?: boolean; hasUnread?: boolean | 'remote' };
+export type BusyTransition = { busy: boolean; unread: boolean; unreadIfClear?: true; keepUnread?: true };
+type BusyObservation = {
+  gate?: boolean; stuck: boolean; parked?: boolean; delegating?: boolean;
+  hasUnread?: boolean | 'remote'; keepAliveTurn?: boolean;
+};
 
 // The busy/ready/unread decision for one harness's capture stream, decoupled from `Managers` so it
 // can run identically wherever the capture stream lives — locally against a client's own tab state,
@@ -35,6 +38,7 @@ export class BusyTracker {
   private awaitingReadyAfterDelivery = false;
   private previousUnansweredPrompt: string | undefined;
   private readyRecapExempt: boolean | undefined;
+  private keepAliveBaseline: { readyRecapExempt: boolean | undefined; reportedUnread: boolean | undefined } | undefined;
   private busy = true;
   private reported: BusyTransition | undefined;
 
@@ -47,8 +51,12 @@ export class BusyTracker {
   // dedupe in sync with what the far side actually told the client, so a later observe() decision
   // equal to a pre-attach one is not wrongly suppressed as a repeat the client was never sent.
   snapshot(): BusyTransition {
-    const transition: BusyTransition = { busy: this.busy, unread: false };
+    const transition: BusyTransition = {
+      busy: this.busy, unread: false,
+      ...(this.keepAliveBaseline !== undefined && this.busy && { keepUnread: true as const }),
+    };
     this.reported = transition;
+    if (this.keepAliveBaseline !== undefined) this.keepAliveBaseline.reportedUnread = false;
     return transition;
   }
 
@@ -56,14 +64,23 @@ export class BusyTracker {
   // ready capture that only started the debounce window).
   observe(
     capture: ScreenCapture, harnessName: string,
-    { gate, stuck, parked = false, delegating = false, hasUnread }: BusyObservation,
+    { gate, stuck, parked = false, delegating = false, hasUnread, keepAliveTurn = false }: BusyObservation,
   ): BusyTransition | undefined {
     const permissionGate = !parked && (gate ?? detectPermissionGate(capture.text, harnessName));
     const unansweredGate = permissionGate && stuck;
     const continuingGate = this.observeUnansweredPrompt(capture.text, harnessName, unansweredGate);
+    if (parked || permissionGate || !keepAliveTurn) this.keepAliveBaseline = undefined;
+    else if (this.keepAliveBaseline === undefined) {
+      const reported = this.reported;
+      this.keepAliveBaseline = {
+        readyRecapExempt: this.readyRecapExempt,
+        reportedUnread: this.readyRecapExempt !== undefined && reported?.busy === false ? reported.unread : undefined,
+      };
+    }
 
     let decision: BusyTransition | undefined;
     let afterDelivery = false;
+    let quietCommit = false;
     if (parked || permissionGate) {
       if (unansweredGate && !continuingGate) afterDelivery = this.reconcileUnreadAfterDelivery(hasUnread);
       this.resetReady(continuingGate && this.awaitingReadyAfterDelivery);
@@ -73,19 +90,29 @@ export class BusyTracker {
     } else if (classifyBusy(capture, harnessName) === 'busy') {
       this.resetReady();
       this.busy = true;
-      decision = { busy: true, unread: false };
+      decision = { busy: true, unread: false, ...(keepAliveTurn && { keepUnread: true as const }) };
     } else if (this.pendingReady) {
       this.busy = false;
       afterDelivery = this.reconcileUnreadAfterDelivery(hasUnread);
       this.awaitingReadyAfterDelivery = false;
       const recapExempt = harnessName === 'claude' && endsWithRecap(capture.text);
-      if (delegating && !recapExempt && this.readyRecapExempt === false && this.reported?.unread) {
+      if (!keepAliveTurn && delegating && !recapExempt && this.readyRecapExempt === false && this.reported?.unread) {
         return undefined;
       }
       this.readyRecapExempt = recapExempt;
-      decision = this.readyDecision(delegating);
+      decision = keepAliveTurn ? { busy: false, unread: false } : this.readyDecision(delegating);
+      quietCommit = keepAliveTurn;
     } else this.pendingReady = true;
-    return decision && this.report(decision, afterDelivery);
+    const emitted = decision ? this.report(decision, afterDelivery) : undefined;
+    if (quietCommit && this.keepAliveBaseline !== undefined) {
+      const baseline = this.keepAliveBaseline;
+      this.readyRecapExempt = baseline.readyRecapExempt;
+      if (baseline.reportedUnread !== undefined && this.reported !== undefined) {
+        this.reported = { ...this.reported, unread: baseline.reportedUnread };
+      }
+      this.keepAliveBaseline = undefined;
+    }
+    return emitted;
   }
 
   recheck(delegating: boolean, delivered: boolean): BusyTransition | undefined {
@@ -119,7 +146,8 @@ export class BusyTracker {
   }
 
   private report(decision: BusyTransition, afterDelivery = false): BusyTransition | undefined {
-    const unchanged = this.reported?.busy === decision.busy && this.reported.unread === decision.unread;
+    const unchanged = this.reported?.busy === decision.busy && this.reported.unread === decision.unread
+      && (this.reported.keepUnread === true) === (decision.keepUnread === true);
     const unreadIfClear = afterDelivery && decision.unread;
     if (unchanged && !unreadIfClear) return undefined;
     this.reported = decision;
@@ -153,7 +181,7 @@ function dotSnapshot(managers: Managers, label: string): string {
 export function applyBusyTransition(managers: Managers, label: string, transition: BusyTransition): void {
   if (transition.busy) {
     managers.tab.addBusy(label);
-    managers.tab.clearUnread(label);
+    if (!transition.keepUnread) managers.tab.clearUnread(label);
   } else {
     managers.tab.deleteBusy(label);
     const unread = transition.unreadIfClear ? managers.tab.byLabel(label)?.hasUnread !== true : transition.unread;

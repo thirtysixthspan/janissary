@@ -1137,7 +1137,8 @@ Once a hidden (backgrounded, undocked) harness tab's working→idle transition c
 marked with the unread badge to call attention to it — the harness has either finished its current
 run or is otherwise waiting, and the badge is what surfaces that without switching to the tab
 first. Only a hidden tab gets a new badge at this point. A Claude `recap:` summary just above its
-prompt stops the dot and leaves the badge clear. Outstanding delegated work can also suppress
+prompt stops the dot and leaves the badge clear. A keep-alive turn plainly finishing at its prompt
+likewise raises no badge. Outstanding delegated work can also suppress
 the badge at an idle commit, as described below.
 
 If an ordinary idle prompt has already been reported as unread, seeing the same prompt during
@@ -1152,7 +1153,8 @@ delegation ends and the prompt is eligible.
 
 The badge means the harness is waiting, so it clears as soon as busy tracking sees the harness
 working again (`applyBusyTransition` in `src/harness/busy-status.ts`, shared by the local handler
-and a remote harness's reported transitions). A permission prompt that badged a hidden tab and was
+and a remote harness's reported transitions) — unless the busy stretch is a keep-alive turn, whose
+marked busy transition leaves the badge in place. A permission prompt that badged a hidden tab and was
 then answered, for example by auto-approve landing after it had stood down, leaves no badge on a
 harness that has gone back to work. If it stops again, the next committed idle transition or
 unanswered prompt badges it afresh.
@@ -1238,7 +1240,9 @@ repeated turns stays quiet and says something once, thirty seconds after it fina
 
 The badge is the escalation's whole lifetime, so **clearing the badge cancels it**: the user dwells
 on the tab and reads it, the harness goes back to work, the tab becomes the visible selection in the
-other pane, or the tab is closed. Reordering tabs, or undocking another tab so that it becomes
+other pane, or the tab is closed. A keep-alive busy stretch is the working-again exception here too:
+because it does not clear the badge, it neither cancels a pending escalation nor re-arms one, so a
+countdown already running keeps its original deadline. Reordering tabs, or undocking another tab so that it becomes
 active, leaves a hidden harness tab's badge — and its escalation — where they are. When the interval does run out, the harness's tab is
 re-checked before anything is said. A tab that has since been docked into a sidebar is **not**
 announced — it is on screen for good and no dwell is coming. A tab that is on screen at that moment
