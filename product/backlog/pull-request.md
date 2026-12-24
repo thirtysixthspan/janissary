@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The new keep-alive state machine has no comments explaining its invariants, unlike the neighboring harness state machines that document theirs.
-Severity: 2/10, Risk: 2/10
-src/harness/keep-alive.ts contains no comment lines at all, while the neighboring stateful harness modules document their invariants in place — the class rationale in src/harness/busy-status.ts, the lease and generation rules in src/harness/write-boundary.ts, and the header and field comments throughout src/harness/keep-alive-keys.ts and src/harness/keep-alive-setting.ts in the same addition. Nothing in the module states why a send attempt tracks ownEventConsumed and superseded separately from the submitted callback, why awaitingSentAt is cleared when a busy stretch starts, what the never-cleared ready latch licenses a bare Enter to count as, or why committedBusy starts true and turnKind starts real. src/harness/keep-alive.test.ts pins the resulting sequences extensively, but no test or comment states the rationale a maintainer needs to change tick, endTurn, or finishAttempt safely.
-The next change to this module must reverse-engineer each invariant from the test sequences; a plausible simplification that drops the own-event check, clears the ready latch, or reorders the drop window breaks turn classification or suppression silently, with the failure surfacing only as a wrong keep-alive send or badge.
-
-
 * The draft parser's string-escape branch is never exercised by any case.
 Severity: 5/10, Risk: 3/10
 This misses *Rejects a wrong implementation* and *Covers error and empty cases*. In `src/harness/keep-alive.test.ts`, "changes nothing for complete escape sequences, including one split across chunks" covers CSI, SS3, focus, and mouse sequences, and other cases cover split CSI paste markers and a lone trailing escape, but no case sends a DCS/SOS/PM/APC string escape (ESC P, ESC X, ESC ^, or ESC _). In `src/harness/keep-alive-keys.ts`, `parseEscape` dispatches those four second bytes to `parseStringEscape`, which consumes through a BEL or ESC-backslash terminator and carries an unterminated sequence in `pendingEscape`; treating them as generic two-character escapes instead would draft the payload characters, and every case in the file would still pass.
