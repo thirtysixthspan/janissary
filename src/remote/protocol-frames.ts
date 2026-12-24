@@ -19,6 +19,7 @@ import type { RemoteRunCloneAction, RemoteRunCloneResult } from './run-clone-fra
 import type { RemoteSpawnFrame } from './protocol-spawn-frame.js';
 import type { ModelCatalog } from '../models/catalog-file.js';
 import type { BusyTransition } from '../harness/busy-status.js';
+import type { KeepAliveSetting } from '../harness/keep-alive-setting.js';
 
 // The frame shapes of the remote protocol, split out of `protocol.ts` so the wire *codec* and the
 // wire *grammar* are two files: this one says what a frame may carry, `protocol.ts` says how one is
@@ -326,6 +327,7 @@ export type RemoteProcessState = {
   model?: string; effort?: string;
   autoApprove?: boolean;
   autoResume?: boolean;
+  keepAlive?: KeepAliveSetting;
   browser?: boolean;
   mcp?: boolean; mcpScope?: string;
   memory?: boolean;

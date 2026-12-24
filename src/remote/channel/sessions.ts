@@ -20,7 +20,7 @@ export type SessionListener = {
   // one — see `createRemotePtySession` in `./pty-session.js`.
   onGateEvent?: (message: string, capturedAt: number, replayed: boolean, capture?: string) => void;
   // The harness's current busy/ready state, and whether the transition should mark the tab unread.
-  onBusyTransition?: (busy: boolean, unread: boolean, unreadIfClear?: true) => void;
+  onBusyTransition?: (busy: boolean, unread: boolean, unreadIfClear?: true, keepUnread?: true) => void;
   // A recognized subscription limit and the reset clause it states. Only a remote harness's
   // `PtySession` takes one — see `createRemotePtySession` in `./pty-session.js`.
   onResumeEvent?: (reset: ResumeReset, capturedAt: number, replayed: boolean, capture?: string) => void;
@@ -63,7 +63,7 @@ const DELIVERY: Delivery = {
   'output': (listener, frame) => { listener.onOutput(frame.data); },
   'shell-history': (listener, frame) => { listener.onHistory?.(frame.runs); },
   'gate-event': (listener, frame, replayed) => { listener.onGateEvent?.(frame.message, frame.capturedAt, replayed, frame.capture); },
-  'busy-transition': (listener, frame) => { listener.onBusyTransition?.(frame.busy, frame.unread, frame.unreadIfClear); },
+  'busy-transition': (listener, frame) => { listener.onBusyTransition?.(frame.busy, frame.unread, frame.unreadIfClear, frame.keepUnread); },
   'resume-event': (listener, frame, replayed) => { listener.onResumeEvent?.(frame.reset, frame.capturedAt, replayed, frame.capture); },
   'resume-cancel': (listener) => { listener.onResumeCancel?.(); },
 };

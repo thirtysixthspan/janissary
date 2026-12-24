@@ -1,3 +1,5 @@
+import type { KeepAliveSetting } from '../harness/keep-alive-setting.js';
+
 // The `spawn` client frame: one process the far side starts, whether a tab's harness, a PTY
 // takeover, an inline terminal card, or a shell tab's persistent shell.
 export type RemoteSpawnFrame = {
@@ -30,6 +32,9 @@ export type RemoteSpawnFrame = {
   // Whether the far side should recognize a subscription-limit screen on this harness and report
   // it as a `resume-event`. Same shape and same scoping as `autoApprove` above.
   autoResume?: boolean;
+  // The harness's keep-alive setting, when launched with one: an interval in whole minutes and an
+  // optional limit. The far side keeps the harness's prompt cache warm on its own host.
+  keepAlive?: KeepAliveSetting;
   // An interactive zsh for a shell tab. The nonce authenticates its status markers.
   shell?: { nonce: string };
   // Requested working directory for a shell spawn, confined by the remote workspace. A delegated

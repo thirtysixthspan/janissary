@@ -135,7 +135,7 @@ export class RemoteProcesses {
 
   // Every harness process's current busy/ready state, for `DetachedPeer.accept()` to send as a
   // one-shot `busy-transition` on attach (decision 20 of the auto-accept-while-detached plan).
-  busyStates(): Array<{ id: string; busy: boolean; unread: boolean }> { return busyStatesOf(this.entries); }
+  busyStates(): Array<{ id: string; busy: boolean; unread: boolean; keepUnread?: true }> { return busyStatesOf(this.entries); }
 
   // The client's answer to a `resume-event` it has already acted on: the scheduled resume left that
   // process's tab schedule, delivered or cancelled, so this side's detector may report a fresh limit.

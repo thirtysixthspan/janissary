@@ -28,7 +28,7 @@ export function latestCaptureOf(entries: Map<string, Entry>, id: string): Screen
   return entries.get(id)?.detection?.latestCapture();
 }
 
-export function busyStatesOf(entries: Map<string, Entry>): Array<{ id: string; busy: boolean; unread: boolean }> {
+export function busyStatesOf(entries: Map<string, Entry>): Array<{ id: string; busy: boolean; unread: boolean; keepUnread?: true }> {
   return [...entries].flatMap(([id, entry]) => entry.detection === undefined ? [] : [{ id, ...entry.detection.snapshot() }]);
 }
 

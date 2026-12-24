@@ -186,6 +186,7 @@ export class HarnessTabSpawn {
         ? this.managers.pty.registerRemotePty(label, channel, {
           program, command, harness: name, offline, browser, autoApprove, autoResume, mcp: mcp.enabled,
           ...optionalModelAndEffort(model, effort),
+          ...(keepAlive !== undefined && { keepAlive }),
           ...(mcp.memory && { memory: true }),
           ...(mcp.launch?.scope !== undefined && { mcpScope: mcp.launch.scope }),
         }, options.resumePtyId)

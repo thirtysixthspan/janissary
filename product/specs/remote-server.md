@@ -371,6 +371,8 @@ Protocol version 55 changes no frame's shape. A web server started from a remote
 
 Protocol version 56 adds the `elevenlabs` name to the provisioning token map. A version-55 remote refuses any name outside its own credential list, so forwarding an ElevenLabs key to one would fail the whole provisioning request as malformed rather than provisioning a workspace without the key. The same version adds `tts`, the path-free filesystem mutation behind `tts` on a remote tab. It carries the parsed command: `kind` (`text` with a non-empty `text`, or `file` with a non-empty `path`), `provider`, an optional `model`, an optional `voice` given by exactly one of `id` or `name`, an optional `format` (`wav` or `mp3`), an optional `output`, and `play`, which is always false because playback never runs on the far side; any other argument shape, including `play` true, is an invalid request. It answers `{ text, ok }` holding the finished line, with `ok` true only for the `Wrote <path> (<seconds> s).` line. The far side runs it in the workspace it serves with the merged token set, forwarded tokens winning over the remote's own files, so the `tts file` path, `--output`, and the default output resolve against the remote workspace and the printed path is the remote one; a path outside that workspace is answered with the same refusal line the local command prints. It posts no notification, and a provider it disables stays disabled in the remote process until that process restarts. It names no refusal shape, so a connection that ends, closes, or never answers rejects the request with that reason, and an unexpected error on the far side comes back as the request's error. A version-55 peer would refuse the unknown operation only after connecting, so the handshake refuses it first.
 
+Protocol version 57 carries a harness's keep-alive setting — its interval in whole minutes and its optional limit — on the spawn frame and on each process in a session-state reply, and as an optional field on a `child-created` frame, and adds an optional `keepUnread: true` marker to `busy-transition` for a quiet keep-alive turn (see [[harness]]). A malformed setting makes the whole frame malformed, never partially accepted. A version-56 peer would drop the setting and run the harness with no keep-alive while looking healthy, and would ignore the marker and clear the local unread badge and its pending idle escalation for a turn that should leave both alone, so the handshake refuses that pairing first.
+
 The local channel admits `mcp-call` only while a locally recorded online harness in that session has MCP enabled. On Attach, the saved launch record supports replay before the harness tab finishes rebuilding. An attached channel without an eligible harness replies with `MCP is not enabled for this remote session.` using the call's correlation id. An `mcp-cancel` still reaches a call accepted earlier, even after the last eligible harness exits or is stopped.
 
 Version 47 is one version for the whole feature set, not one bump per frame; version 48 has since taken the next bump, so 47 is no longer unreleased. The run-clone request and its answer, and the optional workspace selectors on `acp-open` and `agent-resolve`, belong to this same version and do not move the constant: a peer that speaks 47 already refuses any older one at the handshake, and bumping again would split peers that support the same frames. The comment above the protocol version records these frames and fields as extensions of 47 and the five new file operations as version 48.
@@ -426,7 +428,7 @@ newlines, which JSON escaping keeps from being read as the end of a frame. A ses
 must carry an array of process entries, each with a nonempty spawn id and program and a declared
 mode, and an auto-approve setting that is either absent or a boolean — a valid setting is kept, not
 dropped on the way in. `autoResume` follows the same rule, and so does `mcp`, the MCP decision a
-harness process was launched with, which an attach uses to show the rebuilt tab's MCP flag. `memory` follows the same rule as the memory decision a harness process was launched with. The far side settles the memory store id at spawn only when the frame carries both `mcp` and `memory`: it uses the caller-supplied id for a delegated child that was given one and mints the id otherwise (see Delegated runs on the far side), and it answers memory calls on its own host (see [[agent-memory]]). A shell process carries a `shell` object
+harness process was launched with, which an attach uses to show the rebuilt tab's MCP flag. `memory` follows the same rule as the memory decision a harness process was launched with. A `keepAlive` setting, present on a spawn, a session-state process, or a `child-created` frame, must hold a whole-number interval of at least 1 minute and, when a limit is present, a whole-number limit at least the interval; any other shape refuses the whole frame. The setting is kept on an offline spawn rather than dropped. The far side settles the memory store id at spawn only when the frame carries both `mcp` and `memory`: it uses the caller-supplied id for a delegated child that was given one and mints the id otherwise (see Delegated runs on the far side), and it answers memory calls on its own host (see [[agent-memory]]). A shell process carries a `shell` object
 with a 32-character lowercase hexadecimal nonce, an optional offline flag, and an optional working
 directory; the decoder preserves these fields and refuses malformed shell metadata. One malformed
 entry makes the whole reply malformed rather than shortening the list, because a
@@ -734,6 +736,10 @@ The near side checks the tab's current badge when it applies the report. If the 
 the tab is eligible, it raises a fresh badge and starts idle escalation. If the tab is already
 unread, the badge and any existing escalation deadline stay in place. See [[harness]].
 
+A busy report for a quiet keep-alive turn carries the optional `keepUnread: true` marker instead. The
+near side still shows the busy dot, but leaves any existing unread badge and its pending idle
+escalation exactly as they are. A marker value other than `true` makes the frame malformed.
+
 Readers that understand the optional field use `unread` when it is absent. Older readers ignore
 `unreadIfClear` and use the required `unread` boolean. Each live report updates the far side's
 duplicate-suppression baseline with the classifier's `busy` and `unread` decision. A conditional
@@ -744,8 +750,9 @@ An older reader therefore misses a fresh badge request when the decision repeats
 The far side discards live reports while detached. A successful attach sends one
 `busy-transition` snapshot per running harness process. It carries the current `busy` value and
 always carries `unread: false`, including when an unanswered permission prompt is on screen. The
-snapshot omits `unreadIfClear`. A ready snapshot leaves an existing near-side badge in place. A busy
-snapshot clears it.
+snapshot omits `unreadIfClear`. When the harness is partway through a keep-alive turn, the snapshot
+also carries `keepUnread: true`, and that busy snapshot leaves an existing badge in place like a
+ready one; any other busy snapshot clears it. A ready snapshot leaves an existing near-side badge in place.
 If a busy snapshot is followed by a live idle report during reattach, the tab reflects the later
 idle status and any unread badge and escalation the live report raises.
 The snapshot resets the far side's duplicate-suppression baseline to its `busy` value and

@@ -133,6 +133,26 @@ describe('createRemotePtySession', () => {
     expect(Object.hasOwn(frames[2], 'memory')).toBe(false);
   });
 
+  it('sends the keep-alive setting on the spawn frame when given', () => {
+    const { channel, sent } = attachedChannel();
+    createRemotePtySession(channel, makeManagers([]), {
+      id: 'r1', program: 'claude', command: 'claude', harness: 'claude', cols: 80, rows: 24,
+      keepAlive: { minutes: 50, limitMinutes: 240 },
+    }, vi.fn());
+    expect(sent).toEqual([{
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude',
+      mode: 'pty', harness: 'claude', cols: 80, rows: 24, keepAlive: { minutes: 50, limitMinutes: 240 },
+    }]);
+  });
+
+  it('sends no keepAlive field on the spawn frame when no setting is given', () => {
+    const { channel, sent } = attachedChannel();
+    createRemotePtySession(channel, makeManagers([]), {
+      id: 'r1', program: 'claude', command: 'claude', harness: 'claude', cols: 80, rows: 24,
+    }, vi.fn());
+    expect(Object.hasOwn(sent[0], 'keepAlive')).toBe(false);
+  });
+
   it('sends plugin shell launch options and environment in the spawn frame', () => {
     const { channel, sent } = attachedChannel();
     createRemotePtySession(channel, makeManagers([]), {
@@ -500,6 +520,37 @@ describe('createRemotePtySession', () => {
 
       vi.advanceTimersByTime(1);
       expect(notify).toHaveBeenCalledWith(managers, 'harness-idle', 'claude', undefined, { openTab: 'claude' });
+    } finally {
+      disposeHarnessIdleEscalations(managers);
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves an existing unread badge and its pending idle escalation alone on a quiet busy frame', () => {
+    vi.useFakeTimers();
+    const tab = makeTab('claude', 'red');
+    const managers = escalateManagers([makeTab('janus', 'blue'), tab]);
+    try {
+      const { channel } = attachedChannel();
+      createRemotePtySession(channel, managers, {
+        id: 'r1', program: 'claude', command: 'claude', harness: 'claude', cols: 80, rows: 24, agentName: 'claude',
+      }, vi.fn());
+
+      channel.receive(`${encodeFrame({ type: 'busy-transition', id: 'r1', busy: false, unread: true })}\n`);
+      expect(tab.hasUnread).toBe(true);
+      const original = tab.runtime?.idleEscalation;
+      expect(original).toBeDefined();
+
+      const elapsed = 1000;
+      vi.advanceTimersByTime(elapsed);
+      channel.receive(`${encodeFrame({ type: 'busy-transition', id: 'r1', busy: true, unread: false, keepUnread: true })}\n`);
+
+      expect(tab.hasUnread).toBe(true);
+      expect(tab.runtime?.idleEscalation).toBe(original);
+      vi.advanceTimersByTime(HARNESS_IDLE_ESCALATION_MS - elapsed - 1);
+      expect(notify).not.toHaveBeenCalledWith(managers, 'harness-idle', 'claude', undefined, { openTab: 'claude' });
+      vi.advanceTimersByTime(1);
+      expect(notify).toHaveBeenCalledExactlyOnceWith(managers, 'harness-idle', 'claude', undefined, { openTab: 'claude' });
     } finally {
       disposeHarnessIdleEscalations(managers);
       vi.useRealTimers();

@@ -4,6 +4,7 @@ import {
 } from './decode-shared.js';
 import { isShellMarkerNonce } from '../../value-guards.js';
 import { optionalModelAndEffort } from '../../harness/identity-env.js';
+import { isKeepAliveSetting, type KeepAliveSetting } from '../../harness/keep-alive-setting.js';
 
 // The decoders for the frames that run and end one remote session's process — attach, spawn, the
 // addressed data and resize in between, the two ways it stops, and the workspace outcome it reports.
@@ -29,6 +30,15 @@ function decodeLaunch(value: unknown): undefined | false | { shell?: string; arg
     launch.args = args;
   }
   return launch;
+}
+
+function decodeKeepAliveSetting(value: unknown): KeepAliveSetting | undefined | false {
+  if (value === undefined) return undefined;
+  if (!isKeepAliveSetting(value)) return false;
+  return {
+    minutes: value.minutes,
+    ...(value.limitMinutes !== undefined && { limitMinutes: value.limitMinutes }),
+  };
 }
 
 function decodeEnv(value: unknown): Record<string, string> | undefined | false {
@@ -92,6 +102,7 @@ function ptyOnlyFieldsValid(mode: unknown, shell: unknown, shellNonce: unknown, 
 
 export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
   const { id, program, command, mode, harness, model, effort, cols, rows, offline, agentName, browser, autoApprove, autoResume, mcp, mcpScope, memory, shell, cwd } = record;
+  const keepAlive = decodeKeepAliveSetting(record.keepAlive);
   const launch = decodeLaunch(record.launch);
   const env = decodeEnv(record.env);
   const shellNonce = shellNonceOf(shell);
@@ -100,6 +111,7 @@ export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
     || !optionalNonEmptyString(model) || !optionalNonEmptyString(effort)
     || !positiveInteger(cols) || !positiveInteger(rows)
     || !optionalBooleansValid(offline, browser, autoApprove, autoResume)
+    || keepAlive === false
     || !mcpFieldsValid(mcp, mcpScope)
     || !(memory === undefined || typeof memory === 'boolean')
     || !optionalNonEmptyString(cwd) || launch === false || env === false
@@ -113,6 +125,7 @@ export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
     ...(browser !== undefined && { browser: browser as boolean }),
     ...(autoApprove !== undefined && { autoApprove: autoApprove as boolean }),
     ...(autoResume !== undefined && { autoResume: autoResume as boolean }),
+    ...(keepAlive !== undefined && { keepAlive }),
     ...(mcp !== undefined && { mcp: mcp as boolean }),
     ...(mcpScope !== undefined && { mcpScope: mcpScope as string }),
     ...(memory !== undefined && { memory }),

@@ -915,6 +915,19 @@ describe('RemoteProcesses harness detection', () => {
     expect(processes.busyStates()).toEqual([{ id: 'r1', busy: true, unread: false }]);
   });
 
+  it('carries the keepUnread marker from a detection snapshot through busyStates()', async () => {
+    const { processes, feed } = spawnClaude(false);
+    await feed(BUSY_TEXT);
+    const detection = processes.detectionFor('r1');
+    assert(detection !== undefined, 'expected a detection for the spawned harness');
+    const snapshot = vi.spyOn(detection, 'snapshot').mockReturnValue({ busy: true, unread: false, keepUnread: true });
+    try {
+      expect(processes.busyStates()).toEqual([{ id: 'r1', busy: true, unread: false, keepUnread: true }]);
+    } finally {
+      snapshot.mockRestore();
+    }
+  });
+
   it('disposes detection when killAll runs before a process exit callback', async () => {
     const { processes, handlers } = spawnClaude(false);
     processes.killAll();

@@ -1970,7 +1970,7 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
       const peer = new DetachedPeer(repoDir, randomUUID(), vi.fn(), vi.fn());
       await peer.start(vi.fn());
       peer.detach();
-      peer.emit({ type: 'busy-transition', id: 'r1', busy: false, unread: false, unreadIfClear: true });
+      peer.emit({ type: 'busy-transition', id: 'r1', busy: true, unread: false, keepUnread: true });
       const output: string[] = [];
       const socket = relayPeer(repoDir, peer.session, (data) => { output.push(data); }, vi.fn())!;
       try {
@@ -1998,6 +1998,24 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
         const frames = output.join('').trim().split('\n').map((line) => decodeFrame(line));
         expect(frames.filter((frame) => 'type' in frame && frame.type === 'busy-transition')).toEqual([
           { type: 'busy-transition', id: 'r1', busy: false, unread: false },
+        ]);
+      } finally { socket.destroy(); peer.dispose(); }
+    });
+
+    it('carries the keepUnread marker on the attach snapshot, still with unread false', async () => {
+      const peer = new DetachedPeer(
+        repoDir, randomUUID(), vi.fn(), vi.fn(), () => { /* no capture pipeline needed for this test */ },
+        () => [{ id: 'r1', busy: true, unread: false, keepUnread: true }],
+      );
+      await peer.start(vi.fn());
+      peer.detach();
+      const output: string[] = [];
+      const socket = relayPeer(repoDir, peer.session, (data) => { output.push(data); }, vi.fn())!;
+      try {
+        await vi.waitFor(() => expect(output.join('')).toContain('busy-transition'));
+        const frames = output.join('').trim().split('\n').map((line) => decodeFrame(line));
+        expect(frames.filter((frame) => 'type' in frame && frame.type === 'busy-transition')).toEqual([
+          { type: 'busy-transition', id: 'r1', busy: true, unread: false, keepUnread: true },
         ]);
       } finally { socket.destroy(); peer.dispose(); }
     });
