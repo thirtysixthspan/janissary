@@ -244,6 +244,12 @@ export function busyStatusHandler(
     const { gate, stuck, parked } = observation;
     const needsUser = gate && !parked && stuck;
     const hasUnread = managers.tab.byLabel(label)?.hasUnread ?? false;
+    // A busy capture is when the module classifies the stretch it opens, so feed
+    // that flip before asking and observing: the first busy capture then carries
+    // the marker instead of the plain decision that would clear the badge.
+    if (keepAlive !== undefined && !parked && !gate && classifyBusy(capture, name) === 'busy') {
+      keepAlive.onCommittedBusy(true);
+    }
     const keepAliveTurn = keepAlive?.isKeepAliveTurn();
     const transition = tracker.observe(capture, name, {
       ...observation, delegating: isDelegating(), hasUnread,

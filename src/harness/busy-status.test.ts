@@ -24,7 +24,7 @@ import { pauseForUsageLimit } from './delegation/run-pause.js';
 import { attachRunChild, settleRun, transitionRun } from './delegation/run-settlement.js';
 import { ENTER_DELAY_MS } from './input.js';
 import { UNSCHEDULED_LIMITS } from './usage-limit-test-fixture.js';
-import type { KeepAliveHandle } from './keep-alive.js';
+import { createKeepAlive, type KeepAliveHandle } from './keep-alive.js';
 
 // Title fixtures from the live spot-checks (claude 2.1.210, codex-cli 0.144.4).
 const CLAUDE_BUSY_TITLE = '⠂ Write a haiku about the sea';
@@ -774,29 +774,33 @@ describe('busyStatusHandler with a keep-alive module', () => {
     return { tab, handler, keepAlive, busyAtFeed };
   }
 
-  it('passes a keep-alive turn into observe and feeds committed busy after reporting, including an undefined transition', () => {
+  it('classifies a keep-alive turn from its first busy capture and feeds committed busy around reporting, including an undefined transition', () => {
     const { tab, handler, keepAlive, busyAtFeed } = makeWithKeepAlive(() => true);
 
     handler(capture('anything', CLAUDE_BUSY_TITLE));
-    // The keepUnread busy decision: the dot shows, and the badge is left alone.
+    // The keepUnread busy decision: the dot shows, and the badge is left alone. The busy flip reaches
+    // the module before reporting (the tab is not busy yet) and again after it, so the classification
+    // the ask reads is the one this capture opens.
     expect(tab.addBusy).toHaveBeenCalledOnce();
     expect(tab.clearUnread).not.toHaveBeenCalled();
     expect(keepAlive.isKeepAliveTurn).toHaveBeenCalledWith();
-    expect(keepAlive.onCommittedBusy).toHaveBeenCalledExactlyOnceWith(true);
-    expect(busyAtFeed).toEqual([true]);
+    expect(keepAlive.onCommittedBusy).toHaveBeenCalledTimes(2);
+    expect(keepAlive.onCommittedBusy).toHaveBeenNthCalledWith(1, true);
+    expect(keepAlive.onCommittedBusy).toHaveBeenNthCalledWith(2, true);
+    expect(busyAtFeed).toEqual([false, true]);
 
     // The first ready capture only starts the debounce, so its transition is undefined — the committed
-    // busy feed still reaches the module, still reporting busy.
+    // busy feed still reaches the module after reporting, still reporting busy.
     handler(capture('anything', CLAUDE_IDLE_TITLE));
     expect(tab.deleteBusy).not.toHaveBeenCalled();
-    expect(keepAlive.onCommittedBusy).toHaveBeenCalledTimes(2);
+    expect(keepAlive.onCommittedBusy).toHaveBeenCalledTimes(3);
     expect(keepAlive.onCommittedBusy).toHaveBeenLastCalledWith(true);
 
     handler(capture('anything', CLAUDE_IDLE_TITLE));
     expect(tab.deleteBusy).toHaveBeenCalledTimes(1);
     expect(tab.markUnread).not.toHaveBeenCalled();
     expect(keepAlive.onCommittedBusy).toHaveBeenLastCalledWith(false);
-    expect(busyAtFeed).toEqual([true, true, false]);
+    expect(busyAtFeed).toEqual([false, true, true, false]);
   });
 
   it('passes a real (non-keep-alive) turn into observe unchanged', () => {
@@ -808,6 +812,66 @@ describe('busyStatusHandler with a keep-alive module', () => {
     handler(capture('anything', CLAUDE_IDLE_TITLE));
     expect(tab.markUnread).toHaveBeenCalledTimes(1);
     expect(keepAlive.onCommittedBusy).toHaveBeenLastCalledWith(false);
+  });
+
+  it('leaves a badged tab badged from the first busy capture of a real module keep-alive turn', () => {
+    vi.useFakeTimers();
+    const record = { label: 'claude', hasUnread: false };
+    const busy = new Set<string>();
+    const tab = {
+      tabs: [record],
+      byLabel: () => record,
+      isBusy: (label: string) => busy.has(label),
+      addBusy: vi.fn((label: string) => { busy.add(label); }),
+      deleteBusy: vi.fn((label: string) => { busy.delete(label); }),
+      markUnread: vi.fn(() => { record.hasUnread = true; }),
+      clearUnread: vi.fn(() => { record.hasUnread = false; }),
+    };
+    const input = vi.fn((id: string, data: string) => { void id; void data; });
+    const keepAlive = createKeepAlive({
+      setting: { minutes: 1 },
+      harnessName: 'claude',
+      ptyId: 'p1',
+      pty: { input },
+      hasQuestion: () => false,
+      onState: vi.fn(),
+    });
+    try {
+      const busyHandler = busyStatusHandler('claude', 'claude', { tab } as unknown as Managers, undefined, keepAlive);
+      if (!busyHandler) throw new Error('no busy entry for claude');
+      const handler = (next: ScreenCapture) => { busyHandler(next, detectCapture(next, 'claude', undefined, undefined)); };
+
+      // A counted submission, then a real turn ending at the prompt badges the tab and arms the
+      // countdown. The ping lands one interval later, after its delayed Enter arms the classification.
+      messageBus.emit('pty', { type: 'human-input', id: 'p1', data: 'x\r' });
+      handler(capture('anything', CLAUDE_BUSY_TITLE));
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      expect(record.hasUnread).toBe(true);
+      expect(tab.markUnread).toHaveBeenCalledTimes(1);
+      expect(keepAlive.state()).toBe('active');
+      vi.advanceTimersByTime(60_000);
+      vi.advanceTimersByTime(50);
+      expect(keepAlive.isKeepAliveTurn()).toBe(false);
+      tab.clearUnread.mockClear();
+
+      // The first busy capture of the ping's stretch already classifies keep-alive: the badge is
+      // left in place, and the plain finish raises no second one.
+      handler(capture('anything', CLAUDE_BUSY_TITLE));
+      expect(tab.clearUnread).not.toHaveBeenCalled();
+      expect(record.hasUnread).toBe(true);
+      expect(keepAlive.isKeepAliveTurn()).toBe(true);
+      handler(capture('anything', CLAUDE_BUSY_TITLE));
+      expect(record.hasUnread).toBe(true);
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      expect(record.hasUnread).toBe(true);
+      expect(tab.markUnread).toHaveBeenCalledTimes(1);
+      expect(keepAlive.isKeepAliveTurn()).toBe(false);
+    } finally {
+      keepAlive.dispose();
+      vi.useRealTimers();
+    }
   });
 });
 
