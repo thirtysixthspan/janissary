@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useDialogKeyboard } from './useDialogKeyboard';
 
 // Shared dialog keyboard wiring, an optional key-yield predicate, and remembered-submit focus behavior.
@@ -21,7 +21,9 @@ export function useLaunchDialog(
     else if (e.key === 'Enter') { e.preventDefault(); if (canSubmit) create(); }
   });
 
-  useEffect(() => {
+  // A layout effect, so that a late focus never pulls the user out of a field they have already moved
+  // to. It stays below `useDialogKeyboard`, whose own layout effect focuses the dialog element first.
+  useLayoutEffect(() => {
     if (hadRemembered) submitButtonRef.current?.focus();
   }, [hadRemembered]);
 

@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import React, { useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { useLaunchDialog } from './use-launch-dialog';
 
@@ -25,9 +25,23 @@ function Dialog({
   );
   return (
     <div ref={dialogRef} tabIndex={-1}>
+      <input aria-label="Label" />
       <button ref={submitButtonRef}>Create</button>
     </div>
   );
+}
+
+// Opens a remembered dialog from a timer, the way a server message does. React runs a passive effect
+// together with the commit only for an update made inside an input event, so this is the case that can lag.
+// `onSettled` runs in the parent's passive effect, which React runs after every one the dialog left.
+function LateDialog({ onSettled }: { onSettled?: () => void }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => { setOpen(true); }, 0);
+    return () => { clearTimeout(timer); };
+  }, []);
+  useEffect(() => { if (open) onSettled?.(); }, [open, onSettled]);
+  return open ? <Dialog {...makeCallbacks()} hadRemembered /> : null;
 }
 
 function makeCallbacks() {
@@ -97,6 +111,28 @@ describe('useLaunchDialog', () => {
     render(<Dialog {...makeCallbacks()} hadRemembered />);
 
     expect(screen.getByRole('button', { name: 'Create' })).toHaveFocus();
+  });
+
+  it('holds focus on the submit button from the moment a remembered dialog appears', async () => {
+    render(<LateDialog />);
+
+    // `waitFor` checks again as soon as the page changes, so this reads the state at the commit.
+    const focusedOnArrival = await waitFor(() => {
+      const submit = screen.getByRole('button', { name: 'Create' });
+      return document.activeElement === submit;
+    });
+
+    expect(focusedOnArrival).toBe(true);
+  });
+
+  it('leaves focus in a field the user moves to the moment a remembered dialog appears', async () => {
+    const onSettled = vi.fn();
+    render(<LateDialog onSettled={onSettled} />);
+
+    await waitFor(() => { screen.getByLabelText('Label').focus(); });
+    await waitFor(() => { expect(onSettled).toHaveBeenCalledOnce(); });
+
+    expect(screen.getByLabelText('Label')).toHaveFocus();
   });
 
   it('leaves the submit button unfocused when nothing was remembered', () => {
