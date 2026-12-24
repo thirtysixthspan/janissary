@@ -7,7 +7,7 @@ import type { JanusClient } from '../shared/ws/ws';
 import { useLaunchDialog } from '../shared/use-launch-dialog';
 import type { HarnessLaunchFields } from './harness-launch-command';
 import {
-  autoApproveSupported, autoResumeSupported, effortSupported, initialFields, modelValid, nextFields, roleValid,
+  autoApproveSupported, autoResumeSupported, effortSupported, initialFields, keepAliveValid, modelValid, nextFields, roleValid,
 } from './harness-launch-selection';
 import { useHarnessLaunchActions } from './useHarnessLaunchActions';
 
@@ -37,6 +37,7 @@ export function HarnessLaunchDialog({ view, client, remembered, onRemember }: Pr
   const autoResumeNames = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(view.autoResume);
   const mcpEnabled = !fields.offline;
   const effortEnabled = effortSupported(fields.name, fields.model);
+  const keepAliveLimitEnabled = fields.keepAlive.trim() !== '';
 
   const listState = useRef<ModelSearchListState>({ open: false, highlighted: false });
   const onListChange = useCallback((state: ModelSearchListState) => { listState.current = state; }, []);
@@ -52,7 +53,8 @@ export function HarnessLaunchDialog({ view, client, remembered, onRemember }: Pr
   }
 
   const modelText = fields.model.trim();
-  const canCreate = modelValid(view, fields.name, modelText) && roleValid(view, fields.role);
+  const canCreate = modelValid(view, fields.name, modelText) && roleValid(view, fields.role)
+    && keepAliveValid(fields.keepAlive, fields.keepAliveLimit);
 
   const { cancel, create } = useHarnessLaunchActions(client, { ...fields, model: modelText });
   const { dialogRef, submitButtonRef } = useLaunchDialog(cancel, create, canCreate, hadRemembered, yieldsKey);
@@ -127,6 +129,25 @@ export function HarnessLaunchDialog({ view, client, remembered, onRemember }: Pr
               onChange={(e) => update({ autoResume: e.target.checked })}
             />
             Auto-resume (--auto-resume){roleChosen ? '' : ` — ${autoResumeNames} only`}
+          </label>
+          <label>Keep-alive (minutes)
+            <input
+              type="text"
+              inputMode="numeric"
+              value={fields.keepAlive}
+              placeholder="(off)"
+              onChange={(e) => update({ keepAlive: e.target.value })}
+            />
+          </label>
+          <label>Keep-alive limit (minutes)
+            <input
+              type="text"
+              inputMode="numeric"
+              value={fields.keepAliveLimit}
+              placeholder="(unlimited)"
+              disabled={!keepAliveLimitEnabled}
+              onChange={(e) => update({ keepAliveLimit: e.target.value })}
+            />
           </label>
           <label>Model
             <ModelSearchInput

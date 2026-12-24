@@ -11,6 +11,8 @@ export type HarnessLaunchFields = {
   // Scheduling a resume for a recognized subscription-limit screen, on by default for a harness
   // whose limit screen is recognized; unchecked submits the opt-out.
   autoResume: boolean;
+  keepAlive: string;
+  keepAliveLimit: string;
   // The e2e browser, on by default (`--no-browser` opts out): a headless browser for the tab and the
   // endpoint the harness drives it through. Every harness accepts it, so unlike auto-approve there
   // is no per-harness disabling.
@@ -41,8 +43,16 @@ export function buildHarnessLaunchCommand(fields: HarnessLaunchFields): string {
   if (fields.mcp && !fields.offline && !fields.memory) parts.push('--no-memory');
   if (!fields.autoApprove) parts.push('--no-auto-approve');
   if (!fields.autoResume) parts.push('--no-auto-resume');
+  appendKeepAlive(parts, fields);
   if (!fields.role && fields.model) parts.push('--model', fields.model);
   const effort = fields.effort.trim();
   if (!fields.role && effort) parts.push('--effort', effort);
   return parts.join(' ');
+}
+
+function appendKeepAlive(parts: string[], fields: HarnessLaunchFields): void {
+  const keepAlive = fields.keepAlive.trim();
+  if (keepAlive) parts.push('--keep-alive', keepAlive);
+  const keepAliveLimit = fields.keepAliveLimit.trim();
+  if (keepAliveLimit) parts.push('--keep-alive-limit', keepAliveLimit);
 }

@@ -106,7 +106,7 @@ choosing the harness and its launch flags with controls rather than typing the c
 offers: a **Role** selector as its first row, a harness selector (claude, opencode, codex), a **Label** field (the `as <label>` name), a
 **Workspace** toggle (`-w`), an **Offline** toggle (`--offline`), an **E2E browser** toggle (`-b`),
 an **MCP server** toggle (`--no-mcp` to opt out), a **Memory** toggle (`--no-memory` to opt out), an **Auto-approve** toggle (`-y`), an **Auto-resume**
-toggle (`--auto-resume`), a **Model** search field, and an **Effort** dropdown.
+toggle (`--auto-resume`), a **Keep-alive (minutes)** field, a **Keep-alive limit (minutes)** field, a **Model** search field, and an **Effort** dropdown.
 
 The **Role** row is the dialog's first row. It defaults to `(none)`, so the dialog as it exists
 today is unchanged, and it offers only roles with at least one catalog-enabled entry, in file
@@ -134,6 +134,15 @@ re-enables it. **Memory** sits directly after **MCP server** and starts checked;
 disables **Memory**, the built command then carries no `--no-memory`, and turning MCP back on
 (checking **MCP server** or unchecking **Offline**) checks **Memory** again. Like every other
 selection, an unchecked **Memory** is remembered when the dialog is reopened during the same app run.
+The **Keep-alive (minutes)** and **Keep-alive limit (minutes)** fields sit after **Auto-resume** and
+before **Model**, as text fields with a numeric keypad hint. Blank fields add no keep-alive flag.
+The limit field is disabled until the interval field has nonblank text, and clearing the interval
+to blank clears the limit. Both fields stay enabled and keep their values when a role is chosen
+or left, and both values are remembered when the dialog is reopened during the same app run.
+While either field holds a value the `harness` command would refuse — zero, a negative, a
+fraction, text such as `5m`, a bad limit, or a limit shorter than the interval — **Create** is
+disabled with no message beside the fields and Return does not submit; a limit equal to the
+interval leaves **Create** enabled.
 The **Model** field is a search input:
 you type to filter the selected harness's enabled models, `Tab` completes a single match, or fills
 the longest common prefix when several match, and the matching models appear in a dropdown whose
