@@ -157,6 +157,7 @@ describe('typeIntoHarness', () => {
     expect(() => { vi.advanceTimersByTime(ENTER_DELAY_MS); }).not.toThrow();
 
     expect(input).toHaveBeenCalledWith('p1', '\r');
+    expect(submitted).toEqual([{ type: 'prompt-submitted', id: 'p1' }]);
     expect(boundary.hold('p1', 'later')).toBe(false);
   });
 
