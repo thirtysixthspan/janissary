@@ -6,6 +6,8 @@ import { initWorkspaceDir, workspacePath } from '../workspace/index.js';
 import type { WorkspaceManager } from '../workspace/manager.js';
 import { harnessSpawnEnv } from '../harness/scratch-dir.js';
 import { ENTER_DELAY_MS, typeIntoHarness } from '../harness/input.js';
+import { KEEP_ALIVE_PROMPT } from '../harness/keep-alive.js';
+import type { KeepAliveSetting } from '../harness/keep-alive-setting.js';
 import { DELIVERY_RETRY_MS } from '../harness/delegation/delivery.js';
 import { buildHarnessCommand } from '../harness/index.js';
 import { RESUME_PROMPT } from '../harness/auto-resume.js';
@@ -578,10 +580,12 @@ describe('RemoteProcesses harness detection', () => {
   function spawnHarness(
     name: string, autoApprove: boolean, autoResume = false,
     processes = new RemoteProcesses(send, '/remote/workspace', name), id = 'r1',
+    keepAlive?: KeepAliveSetting,
   ) {
     processes.spawn({
       type: 'spawn', id, program: name, command: name, mode: 'pty', cols: 80, rows: 24,
       harness: name, autoApprove, autoResume,
+      ...(keepAlive !== undefined && { keepAlive }),
     });
     const handlers = vi.mocked(spawnPty).mock.calls.at(-1)?.[3] as {
       onData: (id: string, data: string) => void; onExit: (id: string, code: number) => void;
@@ -613,6 +617,24 @@ describe('RemoteProcesses harness detection', () => {
         await vi.advanceTimersByTimeAsync(1500);
       },
     };
+  }
+
+  // A counted submission and one real busy-to-ready turn: the countdown is armed and the
+  // frame/write recorders are cleared so each case starts from the due time it drives itself.
+  async function withActiveKeepAlive(keepAliveSetting?: KeepAliveSetting) {
+    const keepAlive = keepAliveSetting ?? { minutes: 1 };
+    const spawned = withFeed(spawnHarness('claude', false, false, undefined, 'r1', keepAlive));
+    spawned.processes.humanInput('r1', 'x\r');
+    await spawned.feed(BUSY_TEXT);
+    await spawned.feed(READY_TEXT);
+    await spawned.feed(READY_TEXT);
+    // The ready commit lands on the settled re-read, which the last feed's advance stops short of.
+    for (let attempt = 0; attempt < 20 && spawned.processes.detectionFor('r1')?.keepAliveState() !== 'active'; attempt++) {
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    write.mockClear();
+    send.mockClear();
+    return spawned;
   }
 
   function attachOutstandingReader(processes: RemoteProcesses) {
@@ -936,6 +958,146 @@ describe('RemoteProcesses harness detection', () => {
     await vi.advanceTimersByTimeAsync(1500);
 
     expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'busy-transition' }));
+  });
+
+  it('sends the initial waiting keep-alive-state frame at spawn with a setting and none without one', () => {
+    withFeed(spawnHarness('claude', false, false, undefined, 'r1', { minutes: 1 }));
+    expect(send).toHaveBeenCalledWith({ type: 'keep-alive-state', id: 'r1', state: 'waiting' });
+
+    send.mockClear();
+    spawnClaude(false);
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'keep-alive-state' }));
+  });
+
+  it('writes no keep-alive prompt before the first real turn ends', async () => {
+    const { processes } = withFeed(spawnHarness('claude', false, false, undefined, 'r1', { minutes: 1 }));
+    await vi.advanceTimersByTimeAsync(125_000);
+
+    expect(write).not.toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    expect(processes.detectionFor('r1')?.keepAliveState()).toBe('waiting');
+  });
+
+  it('sends its own keep-alive prompt at the interval after a real turn ends, with no client attached', async () => {
+    const { processes } = await withActiveKeepAlive();
+    expect(processes.detectionFor('r1')?.keepAliveState()).toBe('active');
+
+    await vi.advanceTimersByTimeAsync(62_000);
+    expect(write).toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    expect(write).toHaveBeenCalledWith('\r');
+  });
+
+  it('marks the keep-alive turn quiet and badges the next real turn', async () => {
+    const { processes, feed } = await withActiveKeepAlive();
+    await vi.advanceTimersByTimeAsync(62_000);
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    send.mockClear();
+
+    await feed(BUSY_TEXT);
+    expect(send).toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: true, unread: false, keepUnread: true });
+    await feed(READY_TEXT);
+    await feed(READY_TEXT);
+    expect(send).toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: false, unread: false });
+    expect(send).not.toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: false, unread: true });
+    send.mockClear();
+
+    processes.humanInput('r1', 'again\r');
+    await feed(BUSY_TEXT);
+    expect(send).toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: true, unread: false });
+    await feed(READY_TEXT);
+    await feed(READY_TEXT);
+    expect(send).toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: false, unread: true });
+  });
+
+  it('still alerts a permission gate reached during a keep-alive turn', async () => {
+    const { feed } = await withActiveKeepAlive();
+    await vi.advanceTimersByTimeAsync(62_000);
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    await feed(BUSY_TEXT);
+    send.mockClear();
+
+    await feed(GATE_TEXT);
+    expect(send).toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: false, unread: true });
+  });
+
+  it('holds a due prompt for an unsent far-side draft and drops it to paused after its window', async () => {
+    const { processes } = await withActiveKeepAlive();
+    processes.humanInput('r1', 'draft');
+    write.mockClear();
+    send.mockClear();
+
+    await vi.advanceTimersByTimeAsync(62_000);
+    expect(write).not.toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(send).toHaveBeenCalledWith({ type: 'keep-alive-state', id: 'r1', state: 'paused' });
+    expect(write).not.toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+  });
+
+  it('holds a due prompt while a far-side question is pending and sends it after the question releases', async () => {
+    const { processes } = await withActiveKeepAlive();
+    processes.questions.mark('r1');
+
+    await vi.advanceTimersByTimeAsync(62_000);
+    expect(write).not.toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    processes.questions.release('r1');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(write).toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    expect(write).toHaveBeenCalledWith('\r');
+  });
+
+  it('ends keep-alive at its limit counted from the far-side start and sends no further prompt', async () => {
+    await withActiveKeepAlive({ minutes: 1, limitMinutes: 2 });
+    await vi.advanceTimersByTimeAsync(62_000);
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    expect(write.mock.calls.filter(([data]) => data === KEEP_ALIVE_PROMPT)).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(send).toHaveBeenCalledWith({ type: 'keep-alive-state', id: 'r1', state: 'ended' });
+    send.mockClear();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(write.mock.calls.filter(([data]) => data === KEEP_ALIVE_PROMPT)).toHaveLength(1);
+    expect(send).not.toHaveBeenCalledWith({ type: 'keep-alive-state', id: 'r1', state: 'ended' });
+  });
+
+  it('writes nothing and sends no state frame after the process exits', async () => {
+    const { handlers } = await withActiveKeepAlive();
+    handlers.onExit('pty1', 0);
+    write.mockClear();
+    send.mockClear();
+
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(write).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'keep-alive-state' }));
+  });
+
+  it('never sends for a harness outside BUSY_TABLE, holding waiting until its limit tick ends it', async () => {
+    const spawned = withFeed(spawnHarness('mystery', false, false, undefined, 'r1', { minutes: 1, limitMinutes: 3 }));
+    spawned.processes.humanInput('r1', 'x\r');
+    await spawned.feed(BUSY_TEXT);
+    await spawned.feed(READY_TEXT);
+    await spawned.feed(READY_TEXT);
+    write.mockClear();
+
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(write).not.toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    expect(spawned.processes.detectionFor('r1')?.keepAliveState()).toBe('waiting');
+    expect(spawned.processes.busyStates()).toEqual([{ id: 'r1', busy: true, unread: false, keepAliveState: 'waiting' }]);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(send).toHaveBeenCalledWith({ type: 'keep-alive-state', id: 'r1', state: 'ended' });
+    expect(write).not.toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+  });
+
+  it('includes keepAliveState in busyStates() only for a process with a setting', () => {
+    const { processes } = withFeed(spawnHarness('claude', false, false, undefined, 'r1', { minutes: 1 }));
+    expect(processes.busyStates()).toEqual([{ id: 'r1', busy: true, unread: false, keepAliveState: 'waiting' }]);
+    expect(Object.hasOwn(processes.busyStates()[0]!, 'keepAliveState')).toBe(true);
+
+    const plain = spawnClaude(false);
+    expect(plain.processes.busyStates()).toEqual([{ id: 'r1', busy: true, unread: false }]);
+    expect(Object.hasOwn(plain.processes.busyStates()[0]!, 'keepAliveState')).toBe(false);
+    expect(plain.processes.detectionFor('r1')?.keepAliveState()).toBeUndefined();
   });
 });
 

@@ -2,8 +2,11 @@ import { HarnessScreenReader, type ScreenCapture } from '../harness/screen.js';
 import { HarnessAutoApprover } from '../harness/auto-approve.js';
 import { HarnessAutoResumer, RESUME_ENTRY_ID } from '../harness/auto-resume.js';
 import { BusyTracker, type BusyTransition } from '../harness/busy-status.js';
-import { BUSY_TABLE } from '../harness/busy-classify.js';
+import { BUSY_TABLE, classifyBusy } from '../harness/busy-classify.js';
 import { detectCapture } from '../harness/capture/detect.js';
+import type { HarnessPty } from '../harness/input.js';
+import { createKeepAlive, type KeepAliveHandle } from '../harness/keep-alive.js';
+import type { KeepAliveSetting, KeepAliveState } from '../harness/keep-alive-setting.js';
 import type { ServerFrame } from './protocol-frames.js';
 
 export type HarnessDetection = {
@@ -17,6 +20,7 @@ export type HarnessDetection = {
   // (the delegated run's continuation), and whether the limit resumer is parked on a resume.
   observe: (observer: (capture: ScreenCapture) => void) => () => void;
   parked: () => boolean;
+  keepAliveState: () => KeepAliveState | undefined;
 };
 
 // Where a delegated child's resume goes when the run host owns the run: the far-side continuation
@@ -51,15 +55,15 @@ export type ResumeHandlers = Readonly<{
  */
 export function buildHarnessDetection(
   id: string, harnessName: string, cols: number, rows: number, autoApprove: boolean, autoResume: boolean,
-  approve: (keystroke: string) => void, send: (frame: ServerFrame) => void,
-  isOutstanding: () => boolean, resume?: ResumeHandlers,
+  pty: HarnessPty, hasQuestion: () => boolean, keepAliveSetting: KeepAliveSetting | undefined,
+  send: (frame: ServerFrame) => void, isOutstanding: () => boolean, resume?: ResumeHandlers,
 ): HarnessDetection {
   const tracker = Object.hasOwn(BUSY_TABLE, harnessName) ? new BusyTracker() : undefined;
   let approver: HarnessAutoApprover | undefined;
   if (autoApprove) {
     approver = new HarnessAutoApprover({
       harnessName,
-      approve,
+      approve: (keystroke) => { pty.input(id, keystroke); },
       notify: (message, capture) => send({
         type: 'gate-event', id, message, capturedAt: capture.capturedAt, capture: capture.text,
       }),
@@ -83,11 +87,31 @@ export function buildHarnessDetection(
   const report = (transition: BusyTransition | undefined): void => {
     if (transition) send({ type: 'busy-transition', id, ...transition });
   };
+  const keepAliveHandle: KeepAliveHandle | undefined = keepAliveSetting === undefined ? undefined : createKeepAlive({
+    setting: keepAliveSetting,
+    harnessName,
+    ptyId: id,
+    pty,
+    hasQuestion,
+    onState: (state) => { send({ type: 'keep-alive-state', id, state }); },
+  });
   // The same detection step `captureWiring()` runs locally decides what each capture means; only the
   // reporting differs, as a frame here instead of a tab write.
   const reader = new HarnessScreenReader(id, cols, rows, (capture) => {
     const observation = detectCapture(capture, harnessName, approver, resumer);
-    report(tracker?.observe(capture, harnessName, { ...observation, delegating: isOutstanding(), hasUnread: 'remote' }));
+    keepAliveHandle?.onCapture({
+      gate: observation.gate, parked: observation.parked, usageLimit: observation.usageLimit,
+    });
+    if (tracker !== undefined) {
+      if (keepAliveHandle !== undefined && !observation.parked && !observation.gate
+        && classifyBusy(capture, harnessName) === 'busy') keepAliveHandle.onCommittedBusy(true);
+      const keepAliveTurn = keepAliveHandle?.isKeepAliveTurn();
+      report(tracker.observe(capture, harnessName, {
+        ...observation, delegating: isOutstanding(), hasUnread: 'remote',
+        ...(keepAliveTurn !== undefined && { keepAliveTurn }),
+      }));
+      keepAliveHandle?.onCommittedBusy(tracker.current());
+    }
   });
   return {
     latestCapture: () => reader.latestCapture(),
@@ -95,8 +119,9 @@ export function buildHarnessDetection(
     currentBusy: () => tracker?.current() ?? true,
     recheck: (delivered) => report(tracker?.recheck(isOutstanding(), delivered)),
     delivered: () => resumer?.onSettled(),
-    dispose: () => reader.dispose(),
+    dispose: () => { keepAliveHandle?.dispose(); reader.dispose(); },
     observe: (observer) => reader.observe(observer),
     parked: () => resumer?.isParked ?? false,
+    keepAliveState: () => keepAliveHandle?.state(),
   };
 }

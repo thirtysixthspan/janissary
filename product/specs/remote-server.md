@@ -671,12 +671,15 @@ These lines go to the notifications feed only, attributed to the tab the launch 
 ### What is computed where
 
 A remote harness tab's permission-gate detection, auto-approve keystroke injection, busy/ready
-status, and subscription-limit detection are computed **server-side**, inside `janus remote-serve` —
+status, subscription-limit detection, and keep-alive prompt sending are computed **server-side**, inside `janus remote-serve` —
 not locally from the streamed
 terminal bytes. This is what lets all of them keep working while the tab is detached (see [[harness]]
 and "Detached-session auto-accept, notifications, and captures" below); the local
 side is a consumer of what the remote reports, live while attached and replayed on the next attach
-when it wasn't. For an ordinary remote harness tab the resume itself is **not** done far side: a
+when it wasn't. A remote harness launched with a keep-alive setting is sent its keep-alive prompts
+by the remote host itself, at its interval, whether or not a client is attached — including while
+detached or the connection is down — counted from its last turn's end and never before its first
+real turn ends. For an ordinary remote harness tab the resume itself is **not** done far side: a
 detected limit is reported with the reset the harness stated, and the client turns that into a
 scheduled entry in its own scheduler and acknowledges when the entry fires or is cancelled — because
 only the client owns the clock the reset is stated in and the schedule the entry belongs to. Only
@@ -766,7 +769,10 @@ polling leaves the duplicate-suppression baseline in place.
 A live keep-alive state report likewise carries the harness's current keep-alive state and updates
 the tab's keep-alive indicator on the near side when it changes. The far side discards a keep-alive
 state report raised while detached rather than queuing it, just as it discards live busy reports; a
-report for a tab with no keep-alive setting, or already holding that state, changes nothing. A
+report for a tab with no keep-alive setting, or already holding that state, changes nothing. On
+attach, beside each running harness process's busy snapshot the far side sends exactly one
+keep-alive state report carrying that process's current state, for a process launched with a
+keep-alive setting; a process with no setting sends none. A
 missing, empty, or non-string process id, or a missing, unknown, or non-string state, makes the
 report malformed.
 

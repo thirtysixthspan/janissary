@@ -2,6 +2,7 @@ import { createServer, createConnection, type Server, type Socket } from 'node:n
 import { chmodSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { KeepAliveState } from '../harness/keep-alive-setting.js';
 import { isPidAlive } from '../instance-lock.js';
 import { encodeFrame, REMOTE_PROTOCOL_VERSION } from './protocol.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
@@ -34,7 +35,7 @@ export class DetachedPeer {
     // pipeline, still running while parked, is what actually has the capture — this peer only routes
     // the query to it. Defaulted so every existing caller (including every test) needs no change.
     private getCapture: (id: string) => { text: string; capturedAt: number } | undefined = () => { /* no detection pipeline wired */ },
-    private currentBusyStates: () => Iterable<{ id: string; busy: boolean; unread: boolean; keepUnread?: true }> = () => [],
+    private currentBusyStates: () => Iterable<{ id: string; busy: boolean; unread: boolean; keepUnread?: true; keepAliveState?: KeepAliveState }> = () => [],
     private linkChanged: (linked: boolean) => void = () => {},
     private mcpPendingCalls?: () => string[] | undefined,
   ) {
