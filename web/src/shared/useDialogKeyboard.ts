@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { useLatestRef } from './useLatestRef';
 import { openModal } from './modal-open';
 
@@ -21,6 +21,10 @@ function dispatchByKey(keys: DialogKeyMap): (e: KeyboardEvent) => void {
 // registered with the app-wide modal signal (see modal-open), which the window-level shortcuts
 // consult because this listener cannot stop theirs.
 //
+// This is a layout effect so that the dialog has focus and its listeners by the time it is on
+// screen. A passive effect can run later than that, after the user has already answered: the answer
+// hands focus back, the late effect takes it again, and closing the dialog drops it on the body.
+//
 // Each dialog supplies either a raw keydown handler (it decides what to swallow) or a key→handler
 // map (every key is swallowed, mapped ones dispatch). Either way it is held in a ref refreshed on
 // every render, so the mount-once listener always runs the latest one — a map rebuilt inline from
@@ -31,7 +35,7 @@ export function useDialogKeyboard(
 ): void {
   const onKeyDownRef = useLatestRef(typeof onKeyDown === 'function' ? onKeyDown : dispatchByKey(onKeyDown));
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     dialogRef.current?.focus();
     const releaseModal = openModal();
 

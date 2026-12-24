@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import React, { useRef, useState } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import React, { useEffect, useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { isModalOpen } from './modal-open';
 import { useDialogKeyboard, type DialogKeyMap } from './useDialogKeyboard';
@@ -29,11 +29,38 @@ function CountingDialog({ onEnter }: { onEnter: (count: number) => void }) {
   return <div ref={dialogRef} tabIndex={-1} />;
 }
 
+// Opens its dialog from a timer, the way a server reply does. React runs a passive effect together with
+// the commit only for an update made inside an input event, so this is the case that can lag.
+function LateDialog({ keys }: { keys: DialogKeyMap }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => { setOpen(true); }, 0);
+    return () => { clearTimeout(timer); };
+  }, []);
+  return open ? <Dialog keys={keys} /> : null;
+}
+
 describe('useDialogKeyboard', () => {
   it('focuses the dialog element on mount', () => {
     render(<Dialog keys={vi.fn<(e: KeyboardEvent) => void>()} />);
 
     expect(screen.getByTestId('dialog')).toHaveFocus();
+  });
+
+  it('holds focus and takes keys from the moment it appears', async () => {
+    const onY = vi.fn();
+    render(<LateDialog keys={{ y: onY }} />);
+
+    // `waitFor` checks again as soon as the page changes, so this reads the state at the commit.
+    const focusedOnArrival = await waitFor(() => {
+      const dialog = screen.getByTestId('dialog');
+      const focused = document.activeElement === dialog;
+      fireEvent.keyDown(document, { key: 'y' });
+      return focused;
+    });
+
+    expect(focusedOnArrival).toBe(true);
+    expect(onY).toHaveBeenCalledTimes(1);
   });
 
   it('passes the raw event through in function form without swallowing it', () => {
