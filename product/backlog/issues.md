@@ -4,6 +4,8 @@
 
 ## ready
 
+* allow heredocs in the sandbox
+
 ## deferred
 
 ## declined
