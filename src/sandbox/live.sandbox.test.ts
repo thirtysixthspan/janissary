@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir, homedir } from 'node:os';
 import path from 'node:path';
@@ -42,6 +42,14 @@ describe.skipIf(!sandboxAvailable())('sandboxSpawn — live sandbox-exec integra
     expect(result.status).toBe(0);
     expect(existsSync(path.join(workspaceDir, 'ok.txt'))).toBe(true);
     expect(existsSync(path.join(tmpDir, 'ok.txt'))).toBe(true);
+  });
+
+  it('runs a zsh heredoc', () => {
+    const output = path.join(workspaceDir, 'heredoc.txt');
+    const zshScript = path.join(workspaceDir, 'heredoc.zsh');
+    writeFileSync(zshScript, `cat > "${output}" <<EOF\nfrom a heredoc\nEOF\n`);
+    expect(runSandboxed(`/bin/zsh -f "${zshScript}"`)).toEqual({ status: 0, stderr: '' });
+    expect(readFileSync(output, 'utf8')).toBe('from a heredoc\n');
   });
 
   it('denies writing outside the workspace', () => {

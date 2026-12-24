@@ -159,6 +159,8 @@ export function confinedHarnessSpawn(
   const darwinCacheDir = darwinUserCacheDir();
   const scrubbed = withJanissaryHome(scrubEnv(env));
   scrubbed.TMPDIR = tmpDir;
+  // zsh ignores TMPDIR for heredoc temp files: it uses this prefix, whose /tmp/zsh default is denied.
+  scrubbed.TMPPREFIX = path.join(tmpDir, 'zsh');
 
   const gitObjects = parentGitObjectsDir(dir);
   const executable = executableAccess(options.selfBinaryHint ?? command, scrubbed.PATH);

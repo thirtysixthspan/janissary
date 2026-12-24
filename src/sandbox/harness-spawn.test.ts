@@ -384,11 +384,18 @@ describe('confinedHarnessSpawn', () => {
     expect(build().env.TMPDIR).toContain(`${path.basename(workspaceDir)}.tmp`);
   });
 
+  it('keeps zsh temp files in the workspace-adjacent temp dir despite an inherited prefix', () => {
+    mkdirSync(`${workspaceDir}.tmp`);
+    const { env } = build({}, { PATH: '/usr/bin', TMPPREFIX: '/tmp/zsh' });
+    expect(env.TMPPREFIX).toBe(`${realpathSync(workspaceDir)}.tmp/zsh`);
+  });
+
   it('uses an explicit in-project scratch directory for ACP', () => {
     const tmpDir = path.join(workspaceDir, '.janissary', 'acp-private');
     mkdirSync(tmpDir, { recursive: true });
     const result = build({ tmpDir });
     expect(result.env.TMPDIR).toBe(realpathSync(tmpDir));
+    expect(result.env.TMPPREFIX).toBe(path.join(realpathSync(tmpDir), 'zsh'));
     expect(result.args).toContain(`TMPDIR=${realpathSync(tmpDir)}`);
   });
 

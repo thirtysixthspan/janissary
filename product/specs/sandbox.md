@@ -296,7 +296,11 @@ attribute an agent's commits to that account — or fail outright where it has n
 The four are not on the scrub list: they carry a name and an email address, not a credential, and
 scrubbing them is precisely what this exists to avoid. See [[remote-server]] for how the identity
 reaches a remote machine. `TMPDIR` is overridden to the workspace's private temp dir
-(`<workspace>.tmp`) regardless of what the caller passed in. `JANISSARY_NODE` is added, set to
+(`<workspace>.tmp`) regardless of what the caller passed in. `TMPPREFIX` is overridden on the same
+terms, to a `zsh` prefix inside that directory: zsh ignores `TMPDIR` for the temp files behind
+heredocs, here-strings, and `=(...)` substitutions, and its default prefix, `/tmp/zsh`, is not
+writable from inside, so without the override every zsh heredoc in a workspace would fail.
+`JANISSARY_NODE` is added, set to
 `process.execPath` — the absolute path of the Node binary running the janissary server itself —
 so a script inside the sandbox (e.g. a project's own `.claude/settings.json` hook) can invoke a
 known-good `node` directly instead of relying on a bare `node` resolving correctly via `PATH` in
