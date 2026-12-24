@@ -59,7 +59,7 @@ describe('scaffoldProject', () => {
   it.each([
     ['new', []],
     ['existing', ['[shell_environment_policy.filters]\nPATH = "include"\n']],
-  ])('includes spawn paths, shared memory, and tab labels in %s Codex shell configuration', (_state, existing) => {
+  ])('includes spawn paths, the zsh temp prefix, shared memory, and tab labels in %s Codex shell configuration', (_state, existing) => {
     const configPath = path.join(projectDir, '.codex', 'config.toml');
     for (const text of existing) {
       mkdirSync(path.dirname(configPath), { recursive: true });
@@ -71,7 +71,7 @@ describe('scaffoldProject', () => {
     const config = readFileSync(configPath, 'utf8');
     const filters = config.split('[shell_environment_policy.filters]', 2)[1].split('[features]', 1)[0];
     const filterLines = filters.split('\n');
-    for (const variable of ['janissary', 'root', 'workspace', 'JANISSARY_MEMORY', 'JANISSARY_TAB', 'JANISSARY_HARNESS', 'JANISSARY_MODEL', 'JANISSARY_EFFORT']) {
+    for (const variable of ['TMPPREFIX', 'janissary', 'root', 'workspace', 'JANISSARY_MEMORY', 'JANISSARY_TAB', 'JANISSARY_HARNESS', 'JANISSARY_MODEL', 'JANISSARY_EFFORT']) {
       expect(filterLines).toContain(`${variable} = "include"`);
     }
   });

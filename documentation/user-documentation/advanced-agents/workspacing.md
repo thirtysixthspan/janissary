@@ -39,7 +39,7 @@ Isolation is a list of what's denied, so it's just as useful to know what still 
 - **The app's own files stay readable.** The installation's `ai/`, `scripts/`, and `security/` directories are open even under your home directory, which is what lets a [task and the `$janissary/scripts/run.mjs` commands it runs](/user-documentation/command-bar/tasks) work from inside a workspace. The app's Playwright client and the Node binary it runs on are readable too. Those directories are never writable from inside.
 - **A few system paths are writable.** The real macOS per-user cache directory, its cache subtree but not its temp sibling, and the harness CLI's own scratch directory under `/private/tmp` are writable so Keychain lookups and harness tool calls don't fail at a housekeeping step.
 - **`/tmp` is readable but not runnable.** You can read `/tmp` and `/private/tmp`, but you cannot write there, and you cannot execute a script you put there. Copy it into the workspace and run it there. The one writable exception is the harness CLI's own scratch directory under `/private/tmp`, covered above.
-- **`TMPDIR` points somewhere new.** It is redirected to a private `<workspace>.tmp` directory beside your workspace, not your real temporary directory, so two workspaces don't tread on each other's scratch files.
+- **`TMPDIR` points somewhere new.** It is redirected to a private `<workspace>.tmp` directory beside your workspace, not your real temporary directory, so two workspaces don't tread on each other's scratch files. `TMPPREFIX` points into the same directory, because zsh uses it instead of `TMPDIR` for heredocs.
 
 Three things are denied that surprise people, because each is something a normal shell can do:
 
