@@ -25,6 +25,7 @@ export class ProcessWrites {
   // Client keystrokes: held while an automated write owns the process, so they replay after its
   // submit instead of landing inside the paste; written straight through otherwise.
   input(id: string, data: string): void {
+    messageBus.emit('pty', { type: 'human-input', id, data });
     if (!this.boundary.hold(id, data)) this.write(id, data);
   }
 

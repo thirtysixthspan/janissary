@@ -1,13 +1,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { messageBus, type Subscription } from '../bus.js';
 import { ENTER_DELAY_MS, typeIntoHarness } from './input.js';
 import { WriteBoundary } from './write-boundary.js';
 
 describe('typeIntoHarness', () => {
+  let submitted: Array<{ type: 'prompt-submitted'; id: string }>;
+  let subscription: Subscription;
+
   beforeEach(() => {
     vi.useFakeTimers();
+    submitted = [];
+    subscription = messageBus.on('pty', 'prompt-submitted', (event) => {
+      if (event.type === 'prompt-submitted') submitted.push(event);
+    });
   });
 
   afterEach(() => {
+    subscription.unsubscribe();
     vi.useRealTimers();
   });
 
@@ -149,5 +158,131 @@ describe('typeIntoHarness', () => {
 
     expect(input).toHaveBeenCalledWith('p1', '\r');
     expect(boundary.hold('p1', 'later')).toBe(false);
+  });
+
+  it('raises prompt-submitted exactly once after the timer when a boundary-backed Enter is written', () => {
+    const { input } = fakePty();
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+    const finished = vi.fn(() => {
+      expect(submitted).toEqual([{ type: 'prompt-submitted', id: 'p1' }]);
+    });
+
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task', finished);
+    expect(submitted).toEqual([]);
+    expect(finished).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+
+    expect(submitted).toEqual([{ type: 'prompt-submitted', id: 'p1' }]);
+    expect(finished).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('raises prompt-submitted exactly once for a boundary-less writer whose Enter is written', () => {
+    const { input } = fakePty();
+    const finished = vi.fn();
+
+    typeIntoHarness({ input }, 'p1', 'claude', 'task', finished);
+    expect(submitted).toEqual([]);
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+
+    expect(submitted).toEqual([{ type: 'prompt-submitted', id: 'p1' }]);
+    expect(finished).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('raises no prompt-submitted when the paste returns false with rejection detection on', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === 'task') return false;
+    });
+    const finished = vi.fn();
+
+    typeIntoHarness({ input }, 'p1', 'claude', 'task', finished, true);
+
+    expect(submitted).toEqual([]);
+    expect(finished).toHaveBeenCalledExactlyOnceWith(false);
+    expect(input).toHaveBeenCalledTimes(1);
+  });
+
+  it('raises no prompt-submitted for either write when invalidation drops the generation before the timer', () => {
+    const { input } = fakePty();
+    const boundary = new WriteBoundary(input);
+    const active = vi.fn();
+    const waiting = vi.fn();
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'first', active);
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'second', waiting);
+    boundary.invalidate('p1');
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+
+    expect(submitted).toEqual([]);
+    expect(active).toHaveBeenCalledExactlyOnceWith(false);
+    expect(waiting).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('raises no prompt-submitted when the delayed Enter throws', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === '\r') throw new Error('submit failed');
+    });
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+    const finished = vi.fn();
+
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task', finished);
+    expect(() => { vi.advanceTimersByTime(ENTER_DELAY_MS); }).not.toThrow();
+
+    expect(submitted).toEqual([]);
+    expect(finished).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('raises no prompt-submitted when the delayed Enter returns false with rejection detection off', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === '\r') return false;
+    });
+    const finished = vi.fn();
+
+    typeIntoHarness({ input }, 'p1', 'claude', 'task', finished);
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+
+    expect(submitted).toEqual([]);
+    expect(finished).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('raises no prompt-submitted when the paste write throws', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === 'task') throw new Error('paste failed');
+    });
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+
+    expect(() => typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task')).toThrow('paste failed');
+
+    expect(submitted).toEqual([]);
+    expect(boundary.hold('p1', 'later')).toBe(false);
+  });
+
+  it('raises no second prompt-submitted when a waiting write paste throws', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === 'second') throw new Error('paste failed');
+    });
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+    const first = vi.fn();
+    const second = vi.fn();
+
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'first', first);
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'second', second);
+    expect(() => { vi.advanceTimersByTime(ENTER_DELAY_MS); }).not.toThrow();
+
+    expect(submitted).toEqual([{ type: 'prompt-submitted', id: 'p1' }]);
+    expect(first).toHaveBeenCalledExactlyOnceWith(true);
+    expect(second).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('raises prompt-submitted before a throwing onFinished can swallow it', () => {
+    const { input } = fakePty();
+    const finished = vi.fn(() => { throw new Error('callback failed'); });
+
+    typeIntoHarness({ input }, 'p1', 'claude', 'task', finished);
+
+    expect(() => { vi.advanceTimersByTime(ENTER_DELAY_MS); }).toThrow('callback failed');
+    expect(submitted).toEqual([{ type: 'prompt-submitted', id: 'p1' }]);
   });
 });

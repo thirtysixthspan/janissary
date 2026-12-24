@@ -137,6 +137,7 @@ export class PseudoterminalManager {
   // Client keystrokes: held while an automated prompt write owns this PTY, so they replay after
   // its submit instead of landing inside the paste. Any other PTY writes straight through.
   humanInput(id: string, data: string): void {
+    messageBus.emit('pty', { type: 'human-input', id, data });
     if (!this.boundary.hold(id, data)) this.input(id, data);
   }
 

@@ -184,4 +184,103 @@ describe('WriteBoundary', () => {
     expect(writes).toEqual(['typed']);
     expect(ran).toEqual(['second']);
   });
+
+  it('hasWriter is false for an unknown id and creates no entry for it', () => {
+    const boundary = new WriteBoundary(() => {});
+
+    expect(boundary.hasWriter('pty-1')).toBe(false);
+
+    boundary.invalidate('pty-1');
+    let lease: WriteLease | undefined;
+    boundary.acquire('pty-1', (held) => { lease = held; });
+    expect(lease!.generation).toBe(0);
+    lease!.release();
+    expect(boundary.hasWriter('pty-1')).toBe(false);
+  });
+
+  it('hasWriter is true while a live-generation writer holds and false after it releases', () => {
+    const boundary = new WriteBoundary(() => {});
+    let lease: WriteLease | undefined;
+
+    boundary.acquire('pty-1', (held) => { lease = held; });
+
+    expect(boundary.hasWriter('pty-1')).toBe(true);
+
+    lease!.release();
+
+    expect(boundary.hasWriter('pty-1')).toBe(false);
+  });
+
+  it('hasWriter is true while a live-generation writer waits behind a holder', () => {
+    const boundary = new WriteBoundary(() => {});
+    let first: WriteLease | undefined;
+    let second: WriteLease | undefined;
+
+    boundary.acquire('pty-1', (held) => { first = held; });
+    boundary.acquire('pty-1', (held) => { second = held; });
+
+    expect(boundary.hasWriter('pty-1')).toBe(true);
+
+    first!.release();
+    expect(second).toBeDefined();
+    expect(boundary.hasWriter('pty-1')).toBe(true);
+
+    second!.release();
+
+    expect(boundary.hasWriter('pty-1')).toBe(false);
+  });
+
+  it('hasWriter counts held human input not at all once the holder releases', () => {
+    const writes: string[] = [];
+    const boundary = new WriteBoundary((_id, data) => { writes.push(data); });
+    let lease: WriteLease | undefined;
+
+    boundary.acquire('pty-1', (held) => { lease = held; });
+    expect(boundary.hold('pty-1', 'typed')).toBe(true);
+
+    lease!.release();
+
+    expect(writes).toEqual(['typed']);
+    expect(boundary.hasWriter('pty-1')).toBe(false);
+  });
+
+  it('hasWriter is false when invalidation leaves only a stale holder and a stale waiter', () => {
+    const boundary = new WriteBoundary(() => {});
+    const dropped = vi.fn();
+    let lease: WriteLease | undefined;
+
+    boundary.acquire('pty-1', (held) => { lease = held; });
+    boundary.acquire('pty-1', () => {}, dropped);
+    boundary.invalidate('pty-1');
+
+    expect(boundary.hasWriter('pty-1')).toBe(false);
+    expect(dropped).not.toHaveBeenCalled();
+
+    lease!.release();
+
+    expect(dropped).toHaveBeenCalledOnce();
+    expect(boundary.hasWriter('pty-1')).toBe(false);
+  });
+
+  it('hasWriter is true for a fresh writer waiting behind a stale holder after invalidation', () => {
+    const boundary = new WriteBoundary(() => {});
+    let stale: WriteLease | undefined;
+    let fresh: WriteLease | undefined;
+
+    boundary.acquire('pty-1', (held) => { stale = held; });
+    boundary.invalidate('pty-1');
+    expect(boundary.hasWriter('pty-1')).toBe(false);
+
+    boundary.acquire('pty-1', (held) => { fresh = held; });
+
+    expect(boundary.hasWriter('pty-1')).toBe(true);
+
+    stale!.release();
+    expect(fresh).toBeDefined();
+    expect(boundary.hasWriter('pty-1')).toBe(true);
+
+    fresh!.release();
+
+    expect(boundary.hasWriter('pty-1')).toBe(false);
+  });
 });

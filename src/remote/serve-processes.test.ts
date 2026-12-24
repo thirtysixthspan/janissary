@@ -410,6 +410,50 @@ describe('RemoteProcesses serialized writes', () => {
     expect(write.mock.calls).toEqual([['prompt'], ['\r'], ['typed']]);
   });
 
+  it('raises human-input for held typing and does not raise again on replay or for the automated write', () => {
+    const write = vi.fn();
+    const processes = spawnProcess(write);
+    const seen: Array<{ type: 'human-input'; id: string; data: string }> = [];
+    const subscription = messageBus.on('pty', 'human-input', (event) => {
+      if (event.type === 'human-input') seen.push(event);
+    });
+
+    try {
+      typeIntoHarness(remotePty(processes), 'r1', 'claude', 'prompt');
+      expect(seen).toEqual([]);
+
+      processes.humanInput('r1', 'typed');
+
+      expect(seen).toEqual([{ type: 'human-input', id: 'r1', data: 'typed' }]);
+      expect(write.mock.calls).toEqual([['prompt']]);
+
+      vi.advanceTimersByTime(ENTER_DELAY_MS);
+
+      expect(write.mock.calls).toEqual([['prompt'], ['\r'], ['typed']]);
+      expect(seen).toEqual([{ type: 'human-input', id: 'r1', data: 'typed' }]);
+    } finally {
+      subscription.unsubscribe();
+    }
+  });
+
+  it('raises human-input exactly once for unheld typing through the far-side human entry', () => {
+    const write = vi.fn();
+    const processes = spawnProcess(write);
+    const seen: Array<{ type: 'human-input'; id: string; data: string }> = [];
+    const subscription = messageBus.on('pty', 'human-input', (event) => {
+      if (event.type === 'human-input') seen.push(event);
+    });
+
+    try {
+      processes.humanInput('r1', 'typed');
+
+      expect(write.mock.calls).toEqual([['typed']]);
+      expect(seen).toEqual([{ type: 'human-input', id: 'r1', data: 'typed' }]);
+    } finally {
+      subscription.unsubscribe();
+    }
+  });
+
   it('drops held typing when the process finishes before the submit', () => {
     const write = vi.fn();
     const processes = spawnProcess(write);

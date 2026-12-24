@@ -9,6 +9,7 @@
 // window stretching further the longer the command is. Harnesses without that behavior, and
 // anything else that can live behind the harness view (an ssh tab runs programs that never asked
 // for paste framing), are written plain.
+import { messageBus } from '../bus.js';
 import type { WriteBoundary, WriteLease } from './write-boundary.js';
 
 const PASTE_FRAME_NAMES = new Set(['codex']);
@@ -35,12 +36,13 @@ export function typeIntoHarness(
   const payload = PASTE_FRAME_NAMES.has(name) ? `${PASTE_START}${text}${PASTE_END}` : text;
   const boundary = pty.boundary;
   const write = (lease?: WriteLease): void => {
-    const finish = (submitted: boolean): void => {
+    const finish = (submitted: boolean, enterWritten = false): void => {
       try {
         lease?.release();
       } catch {
         // A held-input replay failure must not prevent the write's completion.
       }
+      if (enterWritten) messageBus.emit('pty', { type: 'prompt-submitted', id: ptyId });
       onFinished?.(submitted);
     };
     if (pty.input(ptyId, payload) === false && detectRejection) {
@@ -49,15 +51,17 @@ export function typeIntoHarness(
     }
     setTimeout(() => {
       let submitted = false;
+      let enterWritten = false;
       try {
         // A PTY closed or replaced under the lease must not receive the submit meant for the old one.
         if (lease === undefined || boundary?.owns(lease)) {
-          submitted = pty.input(ptyId, '\r') !== false || !detectRejection;
+          enterWritten = pty.input(ptyId, '\r') !== false;
+          submitted = enterWritten || !detectRejection;
         }
       } catch {
         // A failed delayed submit has no synchronous caller to receive the error.
       } finally {
-        finish(submitted);
+        finish(submitted, enterWritten);
       }
     }, ENTER_DELAY_MS);
   };
