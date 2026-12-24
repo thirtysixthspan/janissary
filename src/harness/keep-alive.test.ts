@@ -186,6 +186,23 @@ describe('advanceKeepAliveDraft', () => {
     expect(entered.state.hasDraft).toBe(false);
   });
 
+  it('drafts typed text and releases it on a bare line-feed, reporting the content before that line-feed', () => {
+    const typed = advanceKeepAliveDraft(draftState(), 'hello', false);
+    expect(typed.state.hasDraft).toBe(true);
+    expect(typed.enterOccurred).toBe(false);
+    const entered = advanceKeepAliveDraft(typed.state, '\n', false);
+    expect(entered.enterOccurred).toBe(true);
+    expect(entered.contentBeforeEnter).toBe(true);
+    expect(entered.state.hasDraft).toBe(false);
+  });
+
+  it('reports no content before a bare line-feed', () => {
+    const entered = advanceKeepAliveDraft(draftState(), '\n', false);
+    expect(entered.enterOccurred).toBe(true);
+    expect(entered.contentBeforeEnter).toBe(false);
+    expect(entered.state.hasDraft).toBe(false);
+  });
+
   it('returns the whole state unchanged at a permission prompt, with no Enter reported', () => {
     const before = draftState({ hasDraft: true, inPaste: true, pendingEscape: '\u{1B}[' });
     const result = advanceKeepAliveDraft(before, 'x\r\u{1B}[A', true);

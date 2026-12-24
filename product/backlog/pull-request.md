@@ -2,12 +2,6 @@
 
 # pull-request
 
-* A bare line-feed is never tested as an Enter by the draft parser.
-Severity: 4/10, Risk: 3/10
-This misses *Covers boundaries* and *Rejects a wrong implementation*. In `src/harness/keep-alive.test.ts`, the Enter cases use a carriage return ("reports no content before a bare Enter" and "drafts typed text and releases it on Enter, reporting the content before that Enter"), a line-feed inside a paste is content, and "counts a same-chunk carriage-return/line-feed pair as one Enter and ends the draft" consumes the line-feed through the pair-skip, so no case sends a bare line-feed outside a paste. In `src/harness/keep-alive-keys.ts`, `advancePlainCharacter` enters on carriage return or line-feed; an implementation entering only on carriage return passes every case today, yet typed text followed by a bare line-feed alone should report Enter with content before it and clear the draft.
-A submission whose Enter arrives as a bare line-feed would never be counted, so the countdown would not start from that turn even though the user sent content.
-
-
 * The ready latch is pinned only for parked facts, never isolatedly for gate or usage-limit facts.
 Severity: 4/10, Risk: 2/10
 This misses *Covers error and empty cases* and *Rejects a wrong implementation*. In `src/harness/keep-alive.test.ts`, "does not start on a parked fact alone, and a parked fact sets the ready latch for a bare Enter" isolates the parked disjunct of the latch in `src/harness/keep-alive.ts` (`facts.gate || facts.parked || facts.usageLimit` in `onCapture`), but the gate and usage-limit cases ("starts the countdown from waiting on a gate or usage-limit fact after a counted submission while not busy") first feed `onCommittedBusy(false)`, which sets the latch itself, before the bare Enter that gets counted. A gate fact followed by cleared facts and a bare Enter, and a usage-limit fact followed by a bare Enter, should each latch readiness so the Enter counts and the following not-busy feed activates the countdown; dropping either disjunct passes every case today.
