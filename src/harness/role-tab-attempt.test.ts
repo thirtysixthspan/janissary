@@ -3,7 +3,7 @@ import { supportsHarnessAutoApprove } from './auto-approve.js';
 import { supportsHarnessAutoResume } from './auto-resume.js';
 import type * as AutoApprove from './auto-approve.js';
 import type * as AutoResume from './auto-resume.js';
-import type { HarnessRoleLaunch } from './command-parse.js';
+import { parseHarnessCommand, type HarnessParsed, type HarnessRoleLaunch } from './command-parse.js';
 import type { RemoteAddress } from '../remote/address.js';
 import {
   buildRoleAttemptLaunch,
@@ -32,6 +32,10 @@ afterEach(() => {
 const variant = (overrides: Partial<HarnessRoleLaunch> = {}): HarnessRoleLaunch => ({
   role: 'planning', tokens: [], remote: undefined, ...overrides,
 });
+const roleLaunchOf = (parsed: HarnessParsed): HarnessRoleLaunch => {
+  if (!('tokens' in parsed)) throw new Error('expected a role launch carrying tokens');
+  return parsed;
+};
 const remote: RemoteAddress = { address: 'devbox', destination: 'devbox', host: 'devbox' };
 
 const SIGN_IN = 'Welcome to Codex\n> 1. Sign in with ChatGPT\nPress enter to continue';
@@ -157,6 +161,20 @@ describe('buildRoleAttemptLaunch', () => {
       { harness: 'codex', model: 'gpt' },
       undefined, 'planning',
     )).toMatchObject({ keepAlive: { minutes: 5 } });
+  });
+
+  it('carries the keep-alive setting from a typed role command through to its attempt launch', () => {
+    const parsed = parseHarnessCommand('harness --role planning --keep-alive 5 --keep-alive-limit 30');
+    expect(parsed).toMatchObject({
+      role: 'planning',
+      tokens: ['--keep-alive', '5', '--keep-alive-limit', '30'],
+    });
+    const roleLaunch = roleLaunchOf(parsed);
+    expect(buildRoleAttemptLaunch(
+      roleLaunch,
+      { harness: 'claude', model: 'opus' },
+      undefined, roleLaunch.role,
+    )).toMatchObject({ keepAlive: { minutes: 5, limitMinutes: 30 }, model: 'opus', role: 'planning' });
   });
 
   it('carries an opencode entry effort beside its model', () => {

@@ -574,6 +574,7 @@ describe('parseHarnessCommand — --keep-alive flags', () => {
     });
     expect(parseHarnessCommand('harness --role planning --keep-alive 5 --keep-alive-limit 30')).toMatchObject({
       role: 'planning',
+      tokens: ['--keep-alive', '5', '--keep-alive-limit', '30'],
     });
   });
 
