@@ -33,7 +33,7 @@ Your result still lists every file in the diff. A file with no case in scope rea
 **In a direct run or `aggregate` scope, read the requirements first.** A reader who has seen a test or the code tends to accept whatever it says as the expected result.
 
 1. Pick out the test files from the file list by name. Don't open them, the implementation, or their diffs yet.
-2. Read the plans, the description, and every spec that may cover the behavior under test, all as they stand at `<head>`. Pick the specs from the paths of the test files and the code beside them, the plans, and the description. For each behavior, note the results, limits, failures, and empty cases the requirements promise.
+2. Read the plans, the description, and the sections of every spec that may cover the behavior under test, all as they stand at `<head>`. Pick the specs from the paths of the test files and the code beside them, the plans, and the description. For each behavior, note the results, limits, failures, and empty cases the requirements promise.
 3. Read the test diffs and list the cases in scope. Judge each one against your notes, and write down every candidate before you open any implementation. When no source says what a test should expect, judge that test by its title, and don't apply *Expected value from the requirement* to it.
 4. Open the implementation and confirm or drop each candidate.
 

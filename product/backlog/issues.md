@@ -4,9 +4,6 @@
 
 ## ready
 
-* pull request review sub agents should try to avoid reading entire files when not necessary.
-
-
 ## deferred
 
 ## declined
