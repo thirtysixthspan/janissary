@@ -804,7 +804,7 @@ describe('HarnessLaunchDialog', () => {
     const interval = () => getByLabelText('Keep-alive (minutes)');
     const limit = () => getByLabelText('Keep-alive limit (minutes)');
     const createDisabled = () => (getByText('Create') as HTMLButtonElement).disabled;
-    for (const value of ['0', '-5', '2.5', '5m']) {
+    for (const value of ['0', '-5', '2.5', '5m', '1e2', '+5', '5.0']) {
       fireEvent.change(interval(), { target: { value } });
       expect(createDisabled()).toBe(true);
     }
