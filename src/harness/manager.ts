@@ -139,7 +139,7 @@ export class HarnessManager extends HarnessTabSpawn {
     roleRefused?: (message: string) => void,
   ): string | undefined {
     const {
-      name, workspace, offline, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, prompt, remote, role,
+      name, workspace, offline, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, keepAlive, prompt, remote, role,
     } = launch;
     const creator = retry?.creator ?? (invocation === undefined
       ? this.managers.tab.cur()
@@ -168,7 +168,7 @@ export class HarnessManager extends HarnessTabSpawn {
       : undefined;
     this.spawnTab({
       name, label, cwd, workspaceDir, offline, group: group.id, groupName: group.name, groupColor: group.color,
-      dotColor, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, role, ready, workspaceCancel, remote,
+      dotColor, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, keepAlive, role, ready, workspaceCancel, remote,
       ...(nameRetry && { nameRetry }),
       ...(background !== undefined && { background }),
       ...(parentIncarnation !== undefined && { parentIncarnation }),

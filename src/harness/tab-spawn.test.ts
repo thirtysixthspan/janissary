@@ -703,6 +703,66 @@ describe('HarnessTabSpawn harness identity', () => {
   });
 });
 
+describe('keep-alive view state at tab creation', () => {
+  it('carries a launched keep-alive setting onto the harness view at waiting', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+
+    expect(new HarnessManager(managers).run('harness claude --no-workspace --no-browser --keep-alive 5 --keep-alive-limit 20')).toBeUndefined();
+
+    expect(tabs.at(-1)!.harness?.keepAlive).toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
+  });
+
+  it('leaves no keepAlive property on a harness view launched without the setting', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+
+    expect(new HarnessManager(managers).run('harness claude --no-workspace --no-browser')).toBeUndefined();
+
+    const harness = tabs.at(-1)!.harness;
+    expect(harness && 'keepAlive' in harness).toBe(false);
+  });
+
+  it('carries the setting at waiting for a remote launch through the same open', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+    remoteManagers(managers);
+
+    expect(new HarnessManager(managers).run('harness claude on devbox --no-browser --keep-alive 5 --keep-alive-limit 20')).toBeUndefined();
+
+    expect(tabs.at(-1)!.harness?.keepAlive).toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
+  });
+
+  it('carries the setting at waiting for a role attempt under its returned label', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+
+    const result = new HarnessManager(managers).openRoleAttempt({
+      name: 'claude', workspace: true, offline: false, autoApprove: true, autoResume: true,
+      browser: true, mcp: true, memory: true, keepAlive: { minutes: 5, limitMinutes: 20 },
+    });
+
+    expect(result).toEqual({ label: 'claude' });
+    expect(tabs.find((tab) => tab.label === 'claude')?.harness?.keepAlive)
+      .toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
+  });
+
+  it('keeps its own copy of an attachRemote setting when the caller mutates theirs', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+    remoteManagers(managers);
+    const setting = { minutes: 5, limitMinutes: 20 };
+
+    new HarnessManager(managers).attachRemote({ ...attachOptions(true), keepAlive: setting });
+    setting.minutes = 99;
+    setting.limitMinutes = 100;
+
+    const stored = tabs.at(-1)!.harness?.keepAlive;
+    expect(stored).toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
+    expect(stored?.setting).not.toBe(setting);
+  });
+});
+
 describe('memoryOn', () => {
   it.each([
     [true, undefined, true],
@@ -731,7 +791,7 @@ describe('HarnessTabSpawn background launch', () => {
 
   function openBackground(
     managers: Managers,
-    options: Pick<SpawnTabOptions, 'memoryId' | 'model' | 'effort'> & { name?: string; callerLabel?: string; incarnation?: string } = {},
+    options: Pick<SpawnTabOptions, 'memoryId' | 'model' | 'effort' | 'keepAlive'> & { name?: string; callerLabel?: string; incarnation?: string } = {},
   ): void {
     const { callerLabel, incarnation, ...launchOptions } = options;
     const error = new HarnessManager(managers).openDelegated(
@@ -769,6 +829,14 @@ describe('HarnessTabSpawn background launch', () => {
     openBackground(managers, { model: 'claude-opus-5-5', effort: 'high' });
 
     expect(tabs.at(-1)!.harness).toMatchObject({ model: 'claude-opus-5-5', effort: 'high' });
+  });
+
+  it('carries a delegated launch\'s keep-alive setting onto the child tab at waiting', () => {
+    const { managers, tabs } = backgroundManagers();
+    openBackground(managers, { keepAlive: { minutes: 7 } });
+
+    expect(tabs.at(-1)!.harness?.keepAlive).toEqual({ setting: { minutes: 7 }, state: 'waiting' });
+    expect(tabs.at(-1)!.harness?.keepAlive?.setting).not.toHaveProperty('limitMinutes');
   });
 
   it('creates the session before spawning a delegated OpenCode child that names a model', async () => {

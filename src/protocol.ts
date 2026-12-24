@@ -15,7 +15,8 @@ import type { PluginRpcCall, DefaultMenuEntry } from './protocol/plugin.js';
 import type { RemoteSessionRpcCall } from './protocol/sessions.js';
 import type { ConversationHarness as HostConversationHarness } from './shared/conversation-harnesses.js';
 
-export type { BufferLine, HarnessView, EditorView, RemoteTarget, TerminalEntry, FileNavigatorView, FileNavigatorDetail, FileNavigatorRestoreHint, FileNavigatorPullStatus, FileNavigatorCommitStatus, FileNavigatorRow, TaskRow } from './tab/types.js';
+export type { BufferLine, EditorView, RemoteTarget, TerminalEntry, FileNavigatorView, FileNavigatorDetail, FileNavigatorRestoreHint, FileNavigatorPullStatus, FileNavigatorCommitStatus, FileNavigatorRow, TaskRow } from './tab/types.js';
+export type { HarnessView } from './tab/harness-view.js';
 export type { DisabledApplicationCommand } from './shared/application-commands.js';
 export type { AgentRunView } from './agent/types.js';
 export { isAgentTerminalStatus, type AgentTerminalStatus } from './agent/outcome.js';

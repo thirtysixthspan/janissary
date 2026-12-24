@@ -1,5 +1,6 @@
 // Tab-presentation wire types, composed into the shared contract by ../protocol.ts.
-import type { BufferLine, HarnessView, EditorView, FileNavigatorView, RemoteTarget } from '../tab/types.js';
+import type { BufferLine, EditorView, FileNavigatorView, RemoteTarget } from '../tab/types.js';
+import type { HarnessView } from '../tab/harness-view.js';
 import type { PluginTabView } from './plugin.js';
 import type { ScheduleView } from './schedule.js';
 import type { SuggestionView } from './monitor.js';

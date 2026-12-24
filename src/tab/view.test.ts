@@ -296,6 +296,18 @@ describe('buildTabView', () => {
     expect(view.harness?.sessionTerminated).toBe(ended);
   });
 
+  it('projects a harness keepAlive field intact, including through the spread branch', () => {
+    const tab = makeTab('claude', '#fff');
+    const keepAlive = { setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' as const };
+    tab.view = 'harness';
+    tab.harness = { name: 'claude', program: 'claude', ptyId: 'pty1', status: 'running', keepAlive };
+
+    expect(buildTabView(tab, defaultContext).harness?.keepAlive).toEqual(keepAlive);
+    const spread = buildTabView(tab, { ...defaultContext, memoryOpenable: true });
+    expect(spread.harness?.memoryOpenable).toBe(true);
+    expect(spread.harness?.keepAlive).toEqual(keepAlive);
+  });
+
   // The metadata row's attach control exists to be offered while a transport is being retried, and
   // the only thing that knows a transport is being retried is the channel. Resolved at view time so
   // there is no copy of it on the tab to outlive the recovery.

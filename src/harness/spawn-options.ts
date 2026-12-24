@@ -3,6 +3,7 @@ import type { RemoteChannel } from '../remote/channel/index.js';
 import type { RemoteResume } from '../remote/resume.js';
 import type { RemoteNameRetry } from '../launch-name/fail-remote.js';
 import type { CenterPane } from '../tab/types.js';
+import type { KeepAliveSetting } from './keep-alive-setting.js';
 
 // The full set of decisions a harness tab is created from, grouped into one object so
 // `HarnessManager`'s launch paths (`open` and `attachRemote`) name every field instead of
@@ -41,6 +42,7 @@ export interface SpawnTabOptions {
   memoryId?: string;
   model?: string;
   effort?: string;
+  keepAlive?: KeepAliveSetting;
   // The role named at launch, when this tab came from a role launch. Display only: the metadata
   // row's leading chip reads it ahead of model and effort.
   role?: string;
