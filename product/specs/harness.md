@@ -10,8 +10,8 @@ row, and the one place its behavior differs (the connections panel is shown, not
 
 ```
 harness
-harness <claude|opencode|codex> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [--model <name>] [--effort <level>] [with <prompt>]
-harness --role <name> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [with <prompt>]
+harness <claude|opencode|codex> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [--model <name>] [--effort <level>] [--keep-alive <minutes>] [--keep-alive-limit <minutes>] [with <prompt>]
+harness --role <name> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [--keep-alive <minutes>] [--keep-alive-limit <minutes>] [with <prompt>]
 harness capture <name>
 harness transcript <name>
 ```
@@ -33,12 +33,13 @@ profile; other harness types are unchanged.
 - `harness --role` (no role name) — error: `Usage: harness --role <name> [options].`
 - a harness name beside `--role`, as in `harness claude --role <name>` — error: `Usage: harness --role <name> [options].`
 - `--model` or `--effort` beside `--role`, as in `harness --role <name> --model <model>` — error: `Usage: harness --role <name> [options].`
+- `--keep-alive <minutes>` in either form gives the keep-alive interval in whole minutes, 1 or more, read digits-only; `--keep-alive-limit <minutes>` gives its limit the same way, and with no limit keep-alive is unlimited. A bad interval — zero, a negative number, a fraction, or text such as `5m` — is refused with `--keep-alive must be a whole number of minutes, 1 or more.`, and a bad limit likewise with `--keep-alive-limit must be a whole number of minutes, 1 or more.`, before any harness opens. `--keep-alive` or `--keep-alive-limit` with nothing after it gets `Usage: harness <claude|opencode|codex> --keep-alive <value>.` or the same line naming `--keep-alive-limit`, in the `--role` form too. A limit with no interval is refused with `--keep-alive-limit requires --keep-alive.`, and a limit shorter than the interval with `--keep-alive-limit must be at least the --keep-alive interval.`; a limit equal to the interval is accepted.
 
 ### Launching by role
 
 `harness --role <name>` combines with the existing launch clauses — `as <label>`,
 `-w`/`--no-workspace`, `on <address>`, `-y`, `-b`, `--no-mcp`, `--no-memory`, `--auto-resume`,
-`in group`, and `with <prompt>` — in any order before `with`. The role's catalog-enabled entries
+`--keep-alive`, `--keep-alive-limit`, `in group`, and `with <prompt>` — in any order before `with`. The role's catalog-enabled entries
 are snapshotted in file order and tried in that order, each entry built as an ordinary launch for
 its harness with the clauses above and its harness, model, and effort taken from the entry. The
 name resolves against only the role names in the file in effect, matched trimmed and

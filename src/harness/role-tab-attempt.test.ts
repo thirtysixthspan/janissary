@@ -141,6 +141,24 @@ describe('buildRoleAttemptLaunch', () => {
       .toMatchObject({ autoApprove: false, autoResume: false });
   });
 
+  it('carries the keep-alive setting from its tokens, alongside the entry model, effort, and group', () => {
+    const launch = buildRoleAttemptLaunch(
+      variant({ tokens: ['--keep-alive', '5', '--keep-alive-limit', '30'], prompt: 'do it', group: 'Review' }),
+      { harness: 'claude', model: 'opus', effort: 'high' },
+      undefined, 'planning',
+    );
+    expect(launch).toMatchObject({
+      keepAlive: { minutes: 5, limitMinutes: 30 }, model: 'opus', effort: 'high', role: 'planning', group: 'Review',
+    });
+    expect(launch).not.toHaveProperty('prompt');
+
+    expect(buildRoleAttemptLaunch(
+      variant({ tokens: ['--keep-alive', '5'] }),
+      { harness: 'codex', model: 'gpt' },
+      undefined, 'planning',
+    )).toMatchObject({ keepAlive: { minutes: 5 } });
+  });
+
   it('carries an opencode entry effort beside its model', () => {
     expect(buildRoleAttemptLaunch(variant(), { harness: 'opencode', model: 'glm', effort: 'high' }, undefined, 'planning'))
       .toMatchObject({ name: 'opencode', model: 'glm', effort: 'high' });

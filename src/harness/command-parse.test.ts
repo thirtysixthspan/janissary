@@ -479,6 +479,122 @@ describe('parseHarnessCommand — error paths', () => {
   });
 });
 
+describe('parseHarnessCommand — --keep-alive flags', () => {
+  it('parses both flags in any clause order and either letter case', () => {
+    expect(parseHarnessCommand('harness claude --keep-alive 5 --keep-alive-limit 30')).toMatchObject({
+      keepAlive: { minutes: 5, limitMinutes: 30 },
+    });
+    expect(parseHarnessCommand('harness codex --KEEP-ALIVE-LIMIT 30 --model gpt-5 --Keep-Alive 5 as bot')).toMatchObject({
+      name: 'codex', model: 'gpt-5', label: 'bot', keepAlive: { minutes: 5, limitMinutes: 30 },
+    });
+    expect(parseHarnessCommand('harness opencode --keep-alive 007')).toMatchObject({
+      keepAlive: { minutes: 7 },
+    });
+  });
+
+  it('leaves keepAlive unset when neither flag is given, and unlimited with no limit', () => {
+    expect(parseHarnessCommand('harness claude')).toMatchObject({ keepAlive: undefined });
+    expect(parseHarnessCommand('harness claude --keep-alive 5'))
+      .toEqual(expect.objectContaining({ keepAlive: { minutes: 5 } }));
+  });
+
+  it('accepts a limit equal to the interval', () => {
+    expect(parseHarnessCommand('harness claude --keep-alive 5 --keep-alive-limit 5')).toMatchObject({
+      keepAlive: { minutes: 5, limitMinutes: 5 },
+    });
+  });
+
+  it('refuses a bad interval with its sentence, reading values digits-only', () => {
+    const refusal = { error: '--keep-alive must be a whole number of minutes, 1 or more.' };
+    for (const value of ['0', '-5', '5.0', '5m', '1e2', '+5', '9007199254740992']) {
+      expect(parseHarnessCommand(`harness claude --keep-alive ${value}`)).toEqual(refusal);
+    }
+  });
+
+  it('refuses a bad limit with its sentence, including a bad limit given alone', () => {
+    const refusal = { error: '--keep-alive-limit must be a whole number of minutes, 1 or more.' };
+    expect(parseHarnessCommand('harness claude --keep-alive 5 --keep-alive-limit 0')).toEqual(refusal);
+    expect(parseHarnessCommand('harness claude --keep-alive-limit 0')).toEqual(refusal);
+    expect(parseHarnessCommand('harness claude --keep-alive-limit 5m')).toEqual(refusal);
+  });
+
+  it('refuses a limit with no interval, and a limit shorter than the interval', () => {
+    expect(parseHarnessCommand('harness claude --keep-alive-limit 5')).toEqual({
+      error: '--keep-alive-limit requires --keep-alive.',
+    });
+    expect(parseHarnessCommand('harness claude --keep-alive 10 --keep-alive-limit 5')).toEqual({
+      error: '--keep-alive-limit must be at least the --keep-alive interval.',
+    });
+  });
+
+  it('gets the missing-value usage line naming the flag when a value is absent', () => {
+    expect(parseHarnessCommand('harness claude --keep-alive')).toEqual({
+      error: String.raw`Usage: harness \<claude|opencode|codex\> --keep-alive \<value\>.`,
+    });
+    expect(parseHarnessCommand('harness claude --keep-alive 5 --keep-alive-limit')).toEqual({
+      error: String.raw`Usage: harness \<claude|opencode|codex\> --keep-alive-limit \<value\>.`,
+    });
+    expect(parseHarnessCommand('harness claude --keep-alive-limit')).toEqual({
+      error: String.raw`Usage: harness \<claude|opencode|codex\> --keep-alive-limit \<value\>.`,
+    });
+  });
+
+  it('refuses a flag-like value as a bad interval, not as a missing value', () => {
+    expect(parseHarnessCommand('harness claude --keep-alive --offline')).toEqual({
+      error: '--keep-alive must be a whole number of minutes, 1 or more.',
+    });
+  });
+
+  it('keeps the first value when a flag is repeated', () => {
+    expect(parseHarnessCommand('harness claude --keep-alive 5 --keep-alive 9 --keep-alive-limit 30 --keep-alive-limit 60'))
+      .toMatchObject({ keepAlive: { minutes: 5, limitMinutes: 30 } });
+  });
+
+  it('is not scanned inside a with <prompt> clause', () => {
+    expect(parseHarnessCommand('harness claude with try --keep-alive 5 now')).toMatchObject({
+      keepAlive: undefined, prompt: 'try --keep-alive 5 now',
+    });
+    expect(parseHarnessCommand('harness claude --keep-alive 5 with try --keep-alive 9 now')).toMatchObject({
+      keepAlive: { minutes: 5 }, prompt: 'try --keep-alive 9 now',
+    });
+  });
+
+  it('refuses a role launch for a bad value before any attempt opens, with the same sentences', () => {
+    expect(parseHarnessCommand('harness --role planning --keep-alive 0')).toEqual({
+      error: '--keep-alive must be a whole number of minutes, 1 or more.',
+    });
+    expect(parseHarnessCommand('harness --role planning --keep-alive-limit 0')).toEqual({
+      error: '--keep-alive-limit must be a whole number of minutes, 1 or more.',
+    });
+    expect(parseHarnessCommand('harness --role planning --keep-alive-limit 5')).toEqual({
+      error: '--keep-alive-limit requires --keep-alive.',
+    });
+    expect(parseHarnessCommand('harness --role planning --keep-alive 10 --keep-alive-limit 5')).toEqual({
+      error: '--keep-alive-limit must be at least the --keep-alive interval.',
+    });
+    expect(parseHarnessCommand('harness --role planning --keep-alive 5 --keep-alive-limit 30')).toMatchObject({
+      role: 'planning',
+    });
+  });
+
+  it('gets the keep-alive usage line, not the role line, for a missing role-form value', () => {
+    expect(parseHarnessCommand('harness --role planning --keep-alive')).toEqual({
+      error: String.raw`Usage: harness \<claude|opencode|codex\> --keep-alive \<value\>.`,
+    });
+    expect(parseHarnessCommand('harness --role planning --keep-alive 5 --keep-alive-limit')).toEqual({
+      error: String.raw`Usage: harness \<claude|opencode|codex\> --keep-alive-limit \<value\>.`,
+    });
+  });
+
+  it('keeps the existing role errors ahead of a keep-alive refusal', () => {
+    const roleUsage = String.raw`Usage: harness --role \<name\> [options].`;
+    expect(parseHarnessCommand('harness claude --role planning --keep-alive 0')).toEqual({ error: roleUsage });
+    expect(parseHarnessCommand('harness --role planning codex --keep-alive 0')).toEqual({ error: roleUsage });
+    expect(parseHarnessCommand('harness --role planning --model gpt --keep-alive 0')).toEqual({ error: roleUsage });
+    expect(parseHarnessCommand('harness --role planning --keep-alive as')).toEqual({ error: roleUsage });
+  });
+});
+
 describe('parseHarnessCommand — --role form', () => {
   const roleUsage = String.raw`Usage: harness --role \<name\> [options].`;
 
