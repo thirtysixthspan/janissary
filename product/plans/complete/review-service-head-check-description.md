@@ -25,13 +25,13 @@ None found
 
 ## Assumptions
 
-1. The check runs before every request, at `ai/guidelines/harness-delegation.md:129` "Before every request, the first one and a repeat included".
+1. The check runs before every request, at `ai/guidelines/harness-delegation.md:129` "before every request, the first one and a repeat included".
 2. A dead service's new head is accepted on a condition, at `ai/guidelines/harness-delegation.md:139` "changes `product/backlog/pull-request.md` and nothing else".
-3. The spec describes both rules, at `product/specs/pull-request-review.md:83` "Any other new commit ends the build as unexplained."
+3. The spec describes both rules, at `product/specs/pull-request-review.md:41` "Any other new commit ends the build as unexplained."
 
 ## Existing functionality
 
-1. The description's paragraph on blocked reviews, which already introduces "a push the build can't account for", and its verification step 7, "A service that dies".
+1. The description's paragraph on blocked reviews, which already introduces "a push the build can't account for", and its verification step 7, "A service that dies". The description is on GitHub and has no path, so the anchors are the rules it describes, at `ai/guidelines/harness-delegation.md:133` "**A blocked answer** leaves the service running." and `:135` "**A dead service** is one whose terminal event arrives before you stopped it".
 
 ## Implementation steps
 

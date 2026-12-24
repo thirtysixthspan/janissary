@@ -23,12 +23,12 @@ None found
 
 ## Assumptions
 
-1. A failed push is reported and doesn't stop the review, at Step 5 of `ai/tasks/feature/review-pull-request/task.md` "leave the local commit intact and report the failure".
-2. The next request drops the local commit, at `ai/tasks/feature/review-pull-request/service.md:32` "`git reset --hard '<head>'`".
+1. A failed push is reported and doesn't stop the review, at `ai/tasks/feature/review-pull-request/task.md:323` "leave the local commit intact and report the failure".
+2. The next request drops the local commit, at `ai/tasks/feature/review-pull-request/service.md:30` "`git reset --hard '<head>'`".
 
 ## Existing functionality
 
-1. The blocked answer to extend, at `ai/tasks/feature/review-pull-request/service.md:114` "### A blocked request".
+1. The blocked answer to extend, at `ai/tasks/feature/review-pull-request/service.md:89` "### A blocked request".
 2. The caller's repeat and its limit, at `ai/guidelines/harness-delegation.md:133` "**A blocked answer** leaves the service running."
 
 ## Implementation steps

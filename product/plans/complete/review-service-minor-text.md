@@ -29,13 +29,13 @@ None found
 
 ## Assumptions
 
-1. The service file already states the route, deadline, checkout, and attempt limit in full, at `ai/tasks/feature/review-pull-request/service.md` "**Every reviewer is a harness child, whatever your own harness can start.**", "`timeoutMs: 86400000`, in place of the twelve minutes", "Run `git checkout --detach '<head>'`", and "A reviewer has three attempts for each request."
-2. A one-time review keeps its own shorter deadline, at `ai/tasks/feature/review-pull-request/task.md` "Set `timeoutMs: 720000`, twelve minutes".
+1. The review module already states the route, deadline, attempt limit, and checkout in full, at `ai/tasks/feature/review-pull-request/service.md:47` "**Every reviewer is a harness child, whatever your own harness can start.**", `:57` "`timeoutMs: 86400000`, in place of the twelve minutes", and `:71` "A reviewer has three attempts for each request", and at `ai/tasks/feature/review-pull-request/shared.md:36` "Run `git checkout --detach '<head>'`".
+2. A one-time review keeps its own shorter deadline, at `ai/tasks/feature/review-pull-request/task.md:205` "Set `timeoutMs: 720000`, twelve minutes".
 
 ## Existing functionality
 
-1. The full reviewer rules, in `ai/tasks/feature/review-pull-request/service.md` "## Run the reviewers".
-2. The blocked and unexplained-push rules, in `ai/guidelines/harness-delegation.md` "**A blocked answer** leaves the service running."
+1. The full reviewer rules, at `ai/tasks/feature/review-pull-request/service.md:45` "## Run the reviewers".
+2. The blocked and unexplained-push rules, at `ai/guidelines/harness-delegation.md:133` "**A blocked answer** leaves the service running."
 
 ## Implementation steps
 

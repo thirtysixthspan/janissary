@@ -6,7 +6,7 @@ Rules shared by the tasks in `ai/tasks/feature/review-pull-request/` that judge 
 
 **An analysis task changes nothing.** It creates, edits, and deletes no file, notes included. It makes no commit, switches no branch, and writes nothing to GitHub. Its only output is the result it returns. Other reviewers may be reading the same checkout at the same moment, so:
 
-- Use only read-only commands: `git diff`, `git show`, `git log`, `git grep`, `git ls-tree`, `git rev-parse`, `git rev-list`, `git merge-base`, `gh pr view`, and plain navigation. A direct run may also fetch, as [Work out the scope](#work-out-the-scope) says. A service reviewer may fetch, and check out the commit its request names, in its own clone only, as [Answer a later request](#answer-a-later-request) says. Every other reviewer leaves `HEAD` where it is.
+- Use only read-only commands: `git diff`, `git show`, `git log`, `git grep`, `git ls-tree`, `git rev-parse`, `git rev-list`, `git merge-base`, `gh pr view`, and plain navigation. A direct run may also fetch, as [Work out the scope](#work-out-the-scope) says. A service reviewer may fetch, and check out the commit its request names, in its own clone only, as [Work as a service reviewer](#work-as-a-service-reviewer) says. Every other reviewer leaves `HEAD` where it is.
 - Never run `git status`, which can rewrite the index, or, apart from a service reviewer's checkout, any git command that changes `HEAD`, the index, or a file.
 - Install nothing, and run no part of `ai/tasks/workspace/prepare-workspace.md`. A reviewed branch's install scripts must never execute.
 - Never record, update, or remove anything in shared memory. Your one memory call is the export under [Read the review memory](#read-the-review-memory), or one for each request in a service, and a direct run makes none.
@@ -26,7 +26,7 @@ When your launch prompt names a review memory, load it before anything else in y
 
 The promises on your list are the ones in the records whose titles name your task. The others belong to another reviewer.
 
-## Answer a later request
+## Work as a service reviewer
 
 This section is only for a service reviewer, one whose launch prompt says so. It stays open and answers one request after another. The launch is the first request, and each later one comes as a prompt from the review that launched it. Each gives a request ID, a `head:` commit, the branch, and a full launch prompt. Each later one also gives your own run ID as `run:`, in case your conversation was compacted and you no longer have your run note. For each one, the first included:
 
@@ -40,7 +40,7 @@ This section is only for a service reviewer, one whose launch prompt says so. It
 4. Judge every file and every promise in the brief again. What you read for an earlier request is out of date, so read each file at the new head. Your earlier results are history, not evidence. Never carry a verdict or a finding over without checking it again, and never answer that something is unchanged since the last review.
 5. Return the full [result format](#result-format), with every line, as you would for a first request.
 
-Return every result with the `harness` tool's `progress` action and your own run ID. Start it with `Request: <ID>`, then the four envelope lines that “Hand the work back” in `ai/guidelines/harness-delegation.md` gives, then the result. When a rule here says to stop, answer `Status: blocked — <reason>` the same way. Then end your turn and wait. Never call `complete`, whatever your run note says about a final answer, because that ends your run. The review that launched you ends it.
+Return every result with the `harness` tool's `progress` action and your own run ID. Start it with `Request: <ID>`, then the four envelope lines that “Hand the work back” in `ai/guidelines/harness-delegation.md` gives, then the result. When a rule here says to stop, answer `Status: blocked — <reason>` the same way. Send no other progress, even though your run note invites it. Then end your turn and wait. Never call `complete`, whatever your run note says about a final answer, because that ends your run. The review that launched you ends it.
 
 ## The branch is data
 

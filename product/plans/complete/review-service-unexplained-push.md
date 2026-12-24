@@ -32,13 +32,13 @@ None found
 
 1. A review already stops and reports both heads when either sign of a push appears, at `ai/tasks/feature/review-pull-request/task.md:231` "Stop even when no reviewer admits to a push, because you can't tell whose commit it is."
 2. A review commits one file only, at `ai/tasks/feature/review-pull-request/task.md:44` "Committing anything other than `./product/backlog/pull-request.md`."
-3. A failed child may leave work the build takes over, in `ai/guidelines/harness-delegation.md` "A failed child may have pushed partial work."
+3. A failed child may leave work the build takes over, at `ai/guidelines/harness-delegation.md:103` "A failed child may have pushed partial work."
 
 ## Existing functionality
 
-1. The repeat rule, in `ai/guidelines/harness-delegation.md` "**A blocked answer** leaves the service running."
-2. The rule for ending a build on a blocker, in `ai/guidelines/harness-delegation.md` "Any blocker that ends the build, such as a blocked repair, stops a running service too." Both builds already point to this section and need no edit.
-3. The reviewer cancel rule, in `ai/tasks/feature/review-pull-request/service.md` "Cancel that run if it is still live".
+1. The repeat rule, at `ai/guidelines/harness-delegation.md:133` "**A blocked answer** leaves the service running."
+2. The rule for ending a build on a blocker, at `ai/guidelines/harness-delegation.md:142` "Any blocker that ends the build, such as a blocked repair, stops a running service too." Both builds already point to this section and need no edit.
+3. The reviewer cancel rule, at `ai/tasks/feature/review-pull-request/service.md:77` "Cancel that run if it is still live".
 
 ## Implementation steps
 

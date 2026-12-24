@@ -26,14 +26,14 @@ None found
 ## Assumptions
 
 1. Step 5 takes its retry from a shared section, at `ai/tasks/feature/review-pull-request/task.md:323` "follow the “Retry a rejected push” section".
-2. The push script retries a failed push by itself and never pulls, at `scripts/pr-push-branch.sh` "for attempt in 1 2 3".
-3. `Head SHA:` in a service's answer is the service's own push, at `ai/tasks/feature/review-pull-request/service.md:112` "describe this request's own push".
+2. The push script retries a failed push by itself and never pulls, at `scripts/pr-push-branch.sh:19` "for attempt in 1 2 3".
+3. `Head SHA:` in a service's answer is the service's own push, at `ai/tasks/feature/review-pull-request/service.md:87` "describe this request's own push".
 
 ## Existing functionality
 
-1. The fixed reason, at `ai/tasks/feature/review-pull-request/service.md:118` "**An unexplained push has a fixed reason.**"
-2. The failed push rule, at `ai/tasks/feature/review-pull-request/service.md:120` "give the Step 7 report, then every backlog entry you couldn't push, in full".
-3. The caller's side, at "Run a review service" in `ai/guidelines/harness-delegation.md` "that is an unexplained push too, even if the head now looks right".
+1. The fixed reason, at `ai/tasks/feature/review-pull-request/service.md:93` "**An unexplained push has a fixed reason.**"
+2. The failed push rule, at `ai/tasks/feature/review-pull-request/service.md:97` "give the Step 7 report, then every backlog entry you couldn't push, in full".
+3. The caller's side, at `ai/guidelines/harness-delegation.md:133` "that is an unexplained push too, even if the head now looks right".
 
 ## Implementation steps
 
