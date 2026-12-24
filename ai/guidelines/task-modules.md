@@ -16,5 +16,6 @@ A directory beneath `ai/tasks/` that directly holds a file named exactly `task.m
 ## How the files refer to each other
 
 - **Give the full project path in backticks wherever a file is opened,** such as `ai/tasks/<folder>/<module>/task.md`, even when the file is in the same directory. Agents work from the project root, not from the module.
+- **A module that ships with Janissary carries its own fallback,** because it can run in a project that has neither its files nor these guidelines. Its text says to use `$janissary/ai/tasks/<path>` when the project has no copy, as [Shortcuts](shortcuts.md#janissary) describes, and what to do when neither place has the file. The review does both. A Janissary subagent running an installed task [gets only the text of `task.md`](../../product/specs/subagent.md#task-prompt) and can't open the module's other files at all.
 - **A mention that only names a sibling can stay a bare name,** as in “belongs to `security.md`”. Always give `task.md` its full path, because the bare name doesn't say which task you mean.
 - **A Markdown link to a file outside the module,** such as a guideline, keeps a destination relative to the linking file. Moving a task into a module puts it one folder deeper, so update its relative links.
