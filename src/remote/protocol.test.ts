@@ -1314,6 +1314,18 @@ describe('session-state frames', () => {
     expect(process.keepAlive).not.toBe(frame.processes[0].keepAlive);
   });
 
+  it('round-trips a process carrying a keep-alive setting with no limit', () => {
+    const frame = {
+      type: 'session-state-result',
+      processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', keepAlive: { minutes: 50 } }],
+    } as const;
+    const decoded = roundTrip(frame);
+    expect(decoded).toEqual(frame);
+    const process = (decoded as typeof frame).processes[0];
+    expect(Object.hasOwn(process.keepAlive, 'limitMinutes')).toBe(false);
+    expect(process.keepAlive).not.toBe(frame.processes[0].keepAlive);
+  });
+
   it('refuses the whole answer when one entry carries a malformed keep-alive setting', () => {
     expect(decodeFrame(JSON.stringify({
       type: 'session-state-result',
