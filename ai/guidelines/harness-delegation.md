@@ -12,7 +12,7 @@ A playbook that doesn't adopt this guideline keeps the delegation its own text p
 
 ### Use this guideline as a fallback
 
-A playbook may link this guideline for a named fallback only, and it says so where it links it. `ai/tasks/feature/review-pull-request/task.md`, for example, runs its analysis tasks in native subagents and launches harness children only when its harness can't start any. That link doesn't adopt the guideline. While the fallback runs, the rules here for launch fields, setup, handing work back, waiting, and judging the result apply to its children. Two rules never apply to such a playbook: running a Janissary task as a harness child and never a native subagent, and [stopping when the tool is unavailable](#stop-when-the-tool-is-unavailable). An unset `JANISSARY_HARNESS` counts as the tool being unavailable, and the playbook says what it does then. It also sets its own limit on relaunches, and it may set a shorter `timeoutMs` than the hour under [Launch fields](#launch-fields). It must set one when it can itself run as a delegated child. Its own hour started before its children's did, so every attempt it allows has to end inside that hour, with time left to finish its work.
+A playbook may link this guideline for a named fallback only, and it says so where it links it. `ai/tasks/feature/review-pull-request/task.md`, for example, runs its analysis tasks in native subagents and launches harness children only when its harness can't start any or it runs as a [review service](#run-a-review-service). That link doesn't adopt the guideline. While the fallback runs, the rules here for launch fields, setup, handing work back, waiting, and judging the result apply to its children. Two rules never apply to such a playbook: running a Janissary task as a harness child and never a native subagent, and [stopping when the tool is unavailable](#stop-when-the-tool-is-unavailable). An unset `JANISSARY_HARNESS` counts as the tool being unavailable, and the playbook says what it does then. It also sets its own limit on relaunches, and it may set a shorter `timeoutMs` than the hour under [Launch fields](#launch-fields). It must set one when it can itself run as a delegated child, except as a review service. A review service always launches its reviewers as harness children, whatever its harness can start, and gives each the 24-hour maximum, `timeoutMs: 86400000`. Its own hour started before its children's did, so every attempt it allows has to end inside that hour, with time left to finish its work.
 
 ## Stop when the tool is unavailable
 
@@ -37,7 +37,7 @@ Every delegated launch uses the `launch` action with these fields:
 - `command`: the task invocation, `execute ./ai/tasks/<path> <arguments>`.
 - `context`: a self-contained brief. It carries every handoff fact the playbook lists for the step, plus the branch name and its full remote head SHA, the workspace setup below, the instruction to commit and push work the answer doesn't carry, the completion envelope, and the instruction to ask questions with `audience: "caller"`.
 - `events: true`.
-- `timeoutMs: 3600000`, a one-hour deadline, unless a playbook that uses this guideline [as a fallback](#use-this-guideline-as-a-fallback) sets a shorter one. A run that reaches its deadline settles `timed_out`.
+- `timeoutMs: 3600000`, a one-hour deadline, unless a playbook that uses this guideline [as a fallback](#use-this-guideline-as-a-fallback) sets a shorter one or the launch [runs a review service](#run-a-review-service). A run that reaches its deadline settles `timed_out`.
 - `memoryId`: the shared memory store ID, when you have one. Put the same ID in `context` too, as the trusted handoff the playbook describes.
 
 ## Tell the child how to set up
@@ -50,13 +50,15 @@ Unless the child gets the no-install setup below, its `context` tells it to do t
 4. When `git rev-parse --is-shallow-repository` prints `true`, run `git fetch --unshallow origin`. `ai/tasks/feature/review-pull-request/task.md` Step 2 and `update-pull-request.md` Step 3 find the pull request's own plan from the first commit of `git log --reverse origin/master..HEAD`, and an aggregate review diffs `origin/master...HEAD`, so on a branch longer than ten commits a depth-ten clone gives the wrong first commit and no merge base.
 5. Unless the named branch is `master`, rerun Steps 2 and 3 of `prepare-workspace.md` on the checked-out branch.
 
-**The no-install setup.** When the child's own task forbids installing anything outside its own named preparation steps, that rule wins over this setup. Today's examples are `ai/tasks/feature/review-pull-request/task.md` Forbidden 8, which forbids installing at all, the tasks in `ai/tasks/feature/review-pull-request/`, which install nothing either, and `test-pull-request.md` Forbidden 6, which allows only its Step 2 preparation of `master` and its Step 3 gated package update. Its `context` tells it to skip items 1 and 5 and run only items 2 through 4, then follow its own task's steps unchanged, its own preparation steps included. The setup doesn't stand in for those steps. Its fresh clone already has the default branch checked out, and item 3 still catches a checkout that isn't at the named head. The setup itself never runs `npm install`, `npm rebuild`, or any step of `prepare-workspace.md`, so nothing installs the branch's dependencies outside the task's own gated steps. A reviewed branch's install scripts never execute. A test child's Step 2 prepares `master`, and its Step 3 installs only the audited difference, with no install script run. The child task's rule decides this, so a new task with the same rule gets the same setup.
+**The no-install setup.** When the child's own task forbids installing anything outside its own named preparation steps, that rule wins over this setup. Today's examples are `ai/tasks/feature/review-pull-request/task.md` Forbidden 8, which forbids installing at all, the tasks in `ai/tasks/feature/review-pull-request/`, which install nothing either, and `test-pull-request.md` Forbidden 6, which allows only its Step 2 preparation of `master` and its Step 3 gated package update. Its `context` tells it to skip items 1 and 5 and run only items 2 through 4, then follow its own task's steps unchanged, its own preparation steps included. The setup doesn't stand in for those steps. Its fresh clone already has the default branch checked out, and item 3 still catches a checkout that isn't at the named head. The setup itself never runs `npm install`, `npm rebuild`, or any step of `prepare-workspace.md`, so nothing installs the branch's dependencies outside the task's own gated steps. A review service's reviewers are the one exception to items 2 through 4. Each checks out the commit under review by its full SHA instead, as the review task tells it, and installs nothing either. A reviewed branch's install scripts never execute. A test child's Step 2 prepares `master`, and its Step 3 installs only the audited difference, with no install script run. The child task's rule decides this, so a new task with the same rule gets the same setup.
 
 **A review child reads its task from `master`.** Item 2 puts the pull request's own copy of `ai/tasks/feature/review-pull-request/task.md` in the child's checkout, and the `./ai/` path in its `command` opens that copy. The copy could have dropped the task's own rule to switch to `master`, so the `context` carries the switch as well. It tells the child to do this after item 4 and before it opens the task: run `git fetch origin master`, read `ai/tasks/feature/review-pull-request/task.md` with `git show 'origin/master:<path>'`, or from `$janissary/ai/tasks/feature/review-pull-request/task.md` when `master` has no copy, and follow that text in place of the checked-out copy, with the arguments in its `command`. This is part of the no-install setup for that task, so a playbook that gives a review child that setup gives it this too.
 
 ## Hand the work back
 
 The child's `context` tells it to commit and push to the named branch any work product its `complete` answer doesn't carry, before it calls `complete`. It never pushes to another branch, amends a pushed commit, or force-pushes, except through a rewrite its own task sanctions. Today that is `resolve-conflicts.md`'s rebase onto `master`, pushed through `$janissary/scripts/run.mjs pr-rebase` with `--force-with-lease`, which `update-pull-request.md` Step 2 also reaches through its conflict subagent. A child that rewrote the branch reports the rewritten head as its `Head SHA`, and its caller resynchronizes as [Resynchronize your checkout](#resynchronize-your-checkout) directs. A child workspace is released when the run completes, so anything left unpushed is lost.
+
+A [review service](#run-a-review-service) is the one exception to calling `complete` for a result. It hands each review back while its run stays open.
 
 The child hands its result in with the `harness` tool's `complete` action and the run ID from its run note. The answer starts with these four lines, followed by the report its own task requires:
 
@@ -71,13 +73,13 @@ Pushed: yes | no
 
 ## Wait for the terminal event
 
-After a launch, end your turn. Run events are written into your terminal as prompts once your harness is ready, so ending the turn is how you wait. Never call `status` or `result`, or read `harness://runs/<runId>`, to wait for a delegated run. Started, progress, and resumed events need no action, and neither does a blocked event for a usage-limit pause. Act when the run's terminal event arrives.
+After a launch, end your turn. Run events are written into your terminal as prompts once your harness is ready, so ending the turn is how you wait. Never call `status` or `result`, or read `harness://runs/<runId>`, to wait for a delegated run. Started, progress, and resumed events need no action, except a progress event that carries a [review service's](#run-a-review-service) answer, and neither does a blocked event for a usage-limit pause. Act when the run's terminal event arrives.
 
 When a child asks you a question, the question arrives as its own prompt beside a blocked event. Answer it from the plan, the repository instructions, the specs, and existing behavior, with the `harness` tool's `answer` action, the run ID, and the question ID. Never forward a child's question to the user.
 
 ## Judge the result
 
-The terminal event's run status decides success, never the answer's wording. A delegation failed when any of these holds:
+The terminal event's run status decides success, never the answer's wording. The one exception is an answer from a [review service](#run-a-review-service). A delegation failed when any of these holds:
 
 - The status is `failed`, `cancelled`, or `timed_out`.
 - The answer is missing or empty.
@@ -103,3 +105,35 @@ A failed child may have pushed partial work. So read the branch's remote head fi
 The head the step's first run was launched from is the step's first launch head. It stays the base for every check the playbook makes on the step's result, across all relaunches, so work a failed run published is checked and reviewed with the relaunch's work rather than skipped. Each run's own launch head serves only the resynchronization after that run.
 
 A `launch` the tool refuses outright, such as `invalid_request` with no run ID, isn't relaunched, because the same arguments would be refused again. The step is blocked at once, and the report carries the refusal text.
+
+## Run a review service
+
+A playbook that reviews one pull request several times can keep one review running for all of them, because `ai/tasks/feature/review-pull-request/task.md` accepts `service: start`. This section owns every exception to the rules above that such a service needs. They apply to a review service and to no other delegated step, so every other step still launches a fresh child with the one-hour deadline.
+
+**Start it with the first review.** Launch it as any review child, with these differences:
+
+- The `command` ends with `service: start`, after the scope if there is one.
+- `timeoutMs: 86400000`, the 24-hour maximum. No timer limits a single request.
+- The `context` also carries the first request's ID and head, as `request: review-1 head: <full SHA>`. It says that the no-install setup runs once, that each answer goes back through `progress` as the review task describes, and that only `service: stop` ends the run.
+
+Keep the run ID. Number the requests `review-1`, `review-2`, and so on for the whole build. Every request takes the next number, including a repeated one and one that starts a new service.
+
+**Send each later review as one line** with the `harness` tool's `send` action. Never repeat the `execute` invocation:
+
+```text
+review 232 scope: range 1a2b3c4..5d6e7f8 request: review-2 head: <full SHA of the branch's remote head>
+```
+
+Leave the scope out for a full review. Publish everything first and read the head as [Publish before the launch](#publish-before-the-launch) says. Send one request at a time, and never send another before the last one is answered.
+
+**Wait for the answer.** End your turn, as after a launch. The answer arrives as a progress event whose text starts with `Request: <ID>`, followed by the four envelope lines and the review's report. It counts only when that ID is the one you're waiting for. Ignore any other progress event. Judge the answer by its ID and its envelope instead of a terminal event. A head SHA it reports must still be on the remote branch, as [Judge the result](#judge-the-result) checks. Then [resynchronize your checkout](#resynchronize-your-checkout) if it pushed.
+
+**A blocked answer** leaves the service running. Send the same review once more, with a new ID and the branch's current remote head. If that is blocked too, stop the service, preserve the pull request and its backlog, and report the blocker.
+
+**A dead service** is one whose terminal event arrives before you stopped it, whatever the run's status.
+
+- **It completed with a full review report.** It has answered the request you're waiting for, even without a `Request:` line. This happens when `master` or the installation still holds a review task that doesn't know `service:`. Use that report, judged as any one-time review, and launch again with `service: start` at the next review.
+- **A request is unanswered.** Follow [Recover from a failed delegation](#recover-from-a-failed-delegation), and start a new service with that review as its first request, under the next ID. The limit of three relaunches counts for that review, not for the whole service.
+- **Nothing is unanswered.** Start a new service at the next review.
+
+**Stop it when no review is left.** Send `service: stop` and wait for the run's terminal event. If that event shows the run failed or timed out instead, it needs no recovery, because every answer already arrived. Any blocker that ends the build stops a running service too, before you report it.
