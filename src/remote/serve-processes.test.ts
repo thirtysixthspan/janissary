@@ -621,13 +621,18 @@ describe('RemoteProcesses harness detection', () => {
 
   // A counted submission and one real busy-to-ready turn: the countdown is armed and the
   // frame/write recorders are cleared so each case starts from the due time it drives itself.
-  async function withActiveKeepAlive(keepAliveSetting?: KeepAliveSetting) {
+  async function withActiveKeepAlive(
+    keepAliveSetting?: KeepAliveSetting,
+    variant?: { harnessName: string; autoResume: boolean; busyText: string; readyText: string },
+  ) {
     const keepAlive = keepAliveSetting ?? { minutes: 1 };
-    const spawned = withFeed(spawnHarness('claude', false, false, undefined, 'r1', keepAlive));
+    const spawned = withFeed(spawnHarness(
+      variant?.harnessName ?? 'claude', false, variant?.autoResume ?? false, undefined, 'r1', keepAlive,
+    ));
     spawned.processes.humanInput('r1', 'x\r');
-    await spawned.feed(BUSY_TEXT);
-    await spawned.feed(READY_TEXT);
-    await spawned.feed(READY_TEXT);
+    await spawned.feed(variant?.busyText ?? BUSY_TEXT);
+    await spawned.feed(variant?.readyText ?? READY_TEXT);
+    await spawned.feed(variant?.readyText ?? READY_TEXT);
     // The ready commit lands on the settled re-read, which the last feed's advance stops short of.
     for (let attempt = 0; attempt < 20 && spawned.processes.detectionFor('r1')?.keepAliveState() !== 'active'; attempt++) {
       await vi.advanceTimersByTimeAsync(500);
@@ -1018,6 +1023,54 @@ describe('RemoteProcesses harness detection', () => {
 
     await feed(GATE_TEXT);
     expect(send).toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: false, unread: true });
+  });
+
+  it('does not consume a pending ping\'s classification on a gate capture arriving before its busy stretch', async () => {
+    const { feed } = await withActiveKeepAlive();
+    await vi.advanceTimersByTimeAsync(62_000);
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    send.mockClear();
+
+    // The gate capture classifies busy, so only the gate half of the pre-observe condition holds the
+    // feed back: the pending classification survives for the busy stretch, whose first capture then
+    // carries the marker instead of a plain busy decision. (No gate frame is asserted here: the
+    // tracker already reported this same not-busy unread decision for the real turn that armed the
+    // countdown, so the gate decision is a suppressed repeat either way.)
+    await feed(GATE_TEXT);
+
+    await feed(BUSY_TEXT);
+    expect(send).toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: true, unread: false, keepUnread: true });
+    await feed(READY_TEXT);
+    await feed(READY_TEXT);
+    expect(send).toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: false, unread: false });
+    expect(send).not.toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: false, unread: true });
+  });
+
+  it('does not consume a pending ping\'s classification on a parked capture arriving before its busy stretch', async () => {
+    // Codex classification rides the OSC title the reader retains: the spinner title classifies busy,
+    // the idle title ready. The parked capture carries both signals at once — the spinner title over
+    // the limit text the codex resumer recognizes in that same capture — so only the parked half of
+    // the pre-observe condition holds the feed back.
+    const busyTitle = '\u{1B}]0;⠹ scratchpad\u{7}';
+    const idleTitle = '\u{1B}]0;scratchpad\u{7}';
+    const { feed } = await withActiveKeepAlive(undefined, {
+      harnessName: 'codex', autoResume: true,
+      busyText: `${busyTitle}Working`, readyText: `${idleTitle}${READY_TEXT}`,
+    });
+    await vi.advanceTimersByTimeAsync(62_000);
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    send.mockClear();
+
+    await feed(`${busyTitle}${LIMIT_TEXT}`);
+    expect(send).toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: false, unread: false });
+    send.mockClear();
+
+    await feed(`${busyTitle}${BUSY_TEXT}`);
+    expect(send).toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: true, unread: false, keepUnread: true });
+    await feed(`${idleTitle}${READY_TEXT}`);
+    await feed(`${idleTitle}${READY_TEXT}`);
+    expect(send).toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: false, unread: false });
+    expect(send).not.toHaveBeenCalledWith({ type: 'busy-transition', id: 'r1', busy: false, unread: true });
   });
 
   it('holds a due prompt for an unsent far-side draft and drops it to paused after its window', async () => {
