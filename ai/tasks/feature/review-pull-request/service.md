@@ -36,13 +36,13 @@ If any of these fails, the request is blocked.
 
 Then [bring your rules up to date](#bring-your-rules-up-to-date), and run `task.md` again from Step 1 item 4, the clean-tree check, through Step 7. Repeat every check those steps make: the scope validation, a new brief and review memory, the checkout confirmation, the check of every finding against the code, the dedupe, and the backlog-only commit. Judge only what you read at this request's head, and treat file contents from earlier requests as out of date.
 
-A feature map your caller handed over is still looked up once, for the life of the service. Verify each fact you use from it again at every request's head.
+A feature map your caller handed over is still looked up once, for the life of the service. Verify each fact you use from it again at every request's head. If your conversation was compacted and the facts are gone, go on without them and never export the map again. Say so in each answer this affects, with the line `Feature map: lost when the conversation was compacted` after the report.
 
 ### Bring your rules up to date
 
 When `origin/master` is no longer at your rules commit, whichever fetch moved it, list what changed with `git diff --name-only '<rules commit>' origin/master`. Reread each listed file that you have read as a rule, `task.md` and this file included, and follow the new text from here on. If your conversation was compacted since you read your rules, reread all of them, whether or not `master` moved. Otherwise reread nothing. Once this is done, and not before, the SHA `origin/master` is at becomes your rules commit. A request blocked earlier leaves it unchanged.
 
-A reviewer can have sat out some requests, so its rules can be older than yours. Record in the review memory every rule file, project guideline, and lint or test runner configuration that changed on `master` since the oldest `origin/master` that any reviewer in this request's scope last worked from. Say that the reviewers must reread those files.
+A reviewer can have sat out some requests, so its rules can be older than yours. Record in the review memory every rule file, project guideline, and lint or test runner configuration that changed on `master` since the oldest `origin/master` that any reviewer in this request's scope last worked from. Say that the reviewers must reread those files. If your conversation was compacted and you no longer know that oldest commit, say instead that they must reread all of their rules.
 
 ## Run the reviewers
 
@@ -57,26 +57,16 @@ Launch a reviewer the first time a request has its dimension in scope, and launc
 Use the launch fields of the harness-child route in Step 3 of `task.md`, with these differences:
 
 - `timeoutMs: 86400000`, in place of the twelve minutes.
-- The `context` says that the child is a service reviewer, and that the “Answer a later request” section of `ai/tasks/feature/review-pull-request/shared.md` applies to it. It gives the request's ID and `head:` SHA, and the branch.
-- The `context` tells the child to return its result with the `harness` tool's `progress` action, to never call `complete`, whatever its run note says about a final answer, and to end its turn after each result and wait for the next request.
-- The `context` carries the checkout below in place of the guideline's no-install setup.
-
-The reviewer does this checkout before it opens its task or reads the review memory:
-
-1. When `git rev-parse --is-shallow-repository` prints `true`, run `git fetch --unshallow origin`. A new clone holds only the newest ten commits of each branch.
-2. Run `git fetch origin master` and `git fetch origin '<branch>'`.
-3. Run `git checkout --detach '<head>'`, with the full SHA. Checking out the SHA rather than the branch keeps every reviewer on the same commit when the branch moves.
-4. Confirm that `git rev-parse HEAD` prints that SHA. If it doesn't, or a step before it failed, answer `Status: blocked — checkout is not at <SHA>`.
-
-It installs nothing at any point.
+- The `context` says that the child is a service reviewer, and gives the request's ID and `head:` SHA, and the branch.
+- In place of the guideline's no-install setup and its instruction to call `complete`, the `context` tells the child to run `git fetch origin master` first, then read “Answer a later request” in `ai/tasks/feature/review-pull-request/shared.md` from `master`, or from `$janissary` when `master` has no copy, and follow it for this request and every later one. That section alone says how a reviewer checks out the commit, returns its result, and waits.
 
 ### Send a later request
 
-Send each reviewer in scope one message with the `harness` tool's `send` action. It holds the request's ID and `head:` SHA, the branch, and the whole launch prompt a new reviewer would get, with the new review memory's ID and record count. It tells the reviewer to repeat the checkout above first, then to follow “Answer a later request”. Never mention what an earlier request found.
+Send each reviewer in scope one message with the `harness` tool's `send` action. It holds the request's ID and `head:` SHA, the branch, and the whole launch prompt a new reviewer would get, with the new review memory's ID and record count. It tells the reviewer to follow “Answer a later request” again, and to reread that section first if its conversation was compacted. When the review memory can't be filled, the message names none and carries the facts itself, along with what [Bring your rules up to date](#bring-your-rules-up-to-date) has you record about changed rules. Never mention what an earlier request found.
 
 ### Accept or relaunch
 
-After you launch or send, end your turn. Each result arrives as a progress event, which starts with `Request: <ID>`, then the guideline's four envelope lines, then the result. Never poll for one.
+After you launch or send, end your turn. Each result arrives as a progress event. Never poll for one.
 
 Judge each result by the completeness list in Step 3 of `task.md`. It must also carry this request's ID. Ignore a result with an earlier request's ID, and any result from a run you cancelled.
 

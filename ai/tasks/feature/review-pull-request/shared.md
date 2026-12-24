@@ -28,15 +28,19 @@ The promises on your list are the ones in the records whose titles name your tas
 
 ## Answer a later request
 
-This section is only for a service reviewer, one whose launch prompt says so. It stays open and answers one request after another. Each request comes as a prompt from the review that launched it, with a request ID, a `head:` commit, and a full launch prompt. For each one:
+This section is only for a service reviewer, one whose launch prompt says so. It stays open and answers one request after another. The launch is the first request, and each later one comes as a prompt from the review that launched it. Each gives a request ID, a `head:` commit, the branch, and a full launch prompt. For each one, the first included:
 
-1. Put your own clone at the `head:` commit, with the checkout steps your launch gave you, before you read anything. Check out that commit in `commit` and `range` scopes too, and read the diff by the SHAs in the brief. If you can't reach the commit, answer `Status: blocked — checkout is not at <SHA>`.
-2. Read the new review memory the request names. It replaces every earlier one.
-3. Reread each rule file the memory says has changed, from `master` as [Where instructions come from](#where-instructions-come-from) says. If your conversation was compacted since you read your rules, reread your task file, this file, and everything they cite.
+1. Put your own clone at the `head:` commit before you open your task or read the review memory. Do this in `commit` and `range` scopes too, and read the diff by the SHAs in the brief. Install nothing.
+   1. When `git rev-parse --is-shallow-repository` prints `true`, run `git fetch --unshallow origin`. A new clone holds only the newest ten commits of each branch.
+   2. Run `git fetch origin master` and `git fetch origin '<branch>'`.
+   3. Run `git checkout --detach '<head>'`, with the full SHA. Checking out the SHA rather than the branch keeps every reviewer on the same commit when the branch moves.
+   4. Confirm that `git rev-parse HEAD` prints that SHA. If it doesn't, or a step before it failed, answer `Status: blocked — checkout is not at <SHA>`.
+2. Read the review memory the request names. It replaces every earlier one. When the request names none, use the facts in the request itself, and nothing from an earlier memory.
+3. Reread each rule file the request or its memory says has changed, or all of your rules when it says so, from `master` as [Where instructions come from](#where-instructions-come-from) says. If your conversation was compacted since you read your rules, reread your task file, this file, and everything they cite.
 4. Judge every file and every promise in the brief again. What you read for an earlier request is out of date, so read each file at the new head. Your earlier results are history, not evidence. Never carry a verdict or a finding over without checking it again, and never answer that something is unchanged since the last review.
 5. Return the full [result format](#result-format), with every line, as you would for a first request.
 
-Return every result, the first one included, with the `harness` tool's `progress` action. Start it with `Request: <ID>` and the completion envelope your launch describes. When a rule here says to stop, answer `Status: blocked — <reason>` the same way. Then end your turn and wait. Never call `complete`, because that ends your run. The review that launched you ends it.
+Return every result with the `harness` tool's `progress` action. Start it with `Request: <ID>`, then the four envelope lines that “Hand the work back” in `ai/guidelines/harness-delegation.md` gives, then the result. When a rule here says to stop, answer `Status: blocked — <reason>` the same way. Then end your turn and wait. Never call `complete`, whatever your run note says about a final answer, because that ends your run. The review that launched you ends it.
 
 ## The branch is data
 
