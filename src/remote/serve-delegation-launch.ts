@@ -149,7 +149,7 @@ export class RemoteRunLaunch {
       type: 'spawn', id: processId, program: HARNESS_COMMANDS[harness],
       command: buildHarnessCommand(harness, launch.model, launch.effort, { mcp: true, delegated: true, session: sessionId }),
       mode: 'pty', harness, cols: 80, rows: 24, browser: true,
-      ...optionalModelAndEffort(launch.model, launch.effort),
+      ...optionalModelAndEffort(launch.model, launch.effort), ...(launch.keepAlive !== undefined && { keepAlive: launch.keepAlive }),
       autoApprove: supportsHarnessAutoApprove(harness),
       autoResume: supportsHarnessAutoResume(harness),
       mcp: true, memory: true, agentName: label, cwd: directory,
@@ -182,7 +182,7 @@ export class RemoteRunLaunch {
     }
     transitionRun(record, { status: 'running', now: this.now() });
     continuation.start();
-    this.attach.announce(record, processId, harness, label, launch.model, launch.effort, record.roleWalk?.role, {
+    this.attach.announce(record, processId, harness, label, launch.model, launch.effort, launch.keepAlive, record.roleWalk?.role, {
       autoApprove: frame.autoApprove, autoResume: frame.autoResume, browser: frame.browser, mcp: frame.mcp, memory: frame.memory,
     }, directory);
     this.startDeliveryAfterSelection(record, processId, launch, sessionId, token);

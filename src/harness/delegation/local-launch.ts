@@ -2,6 +2,7 @@ import { errorText } from '../../error-text.js';
 import type { CommandInvocationContext } from '../../commands/types.js';
 import type { Managers } from '../../managers.js';
 import type { HarnessLaunch } from '../command-parse.js';
+import type { KeepAliveSetting } from '../keep-alive-setting.js';
 import type { CallerWrites } from './caller-writes.js';
 import { startEventDelivery } from './local-delivery.js';
 import type { RunRecord } from './run-record.js';
@@ -21,6 +22,7 @@ export type LocalLaunchOptions = Readonly<{
   // OpenCode takes the model on the command line and the effort as a session variant.
   model?: string;
   effort?: string;
+  keepAlive?: KeepAliveSetting;
   // The role named at launch, in its stored spelling, when this child came from a role launch.
   // Display only: it reaches the child's metadata row ahead of model and effort.
   role?: string;
@@ -46,6 +48,7 @@ function delegatedLaunch(options: LocalLaunchOptions): HarnessLaunch {
     ...(options.memoryId !== undefined && { memoryId: options.memoryId }),
     ...(options.model !== undefined && { model: options.model }),
     ...(options.effort !== undefined && { effort: options.effort }),
+    ...(options.keepAlive !== undefined && { keepAlive: options.keepAlive }),
     ...(options.role !== undefined && { role: options.role }),
   };
 }

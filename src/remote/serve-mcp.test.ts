@@ -1609,6 +1609,24 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
+  it('announces a delegated child launched with a keep-alive setting on its spawn state and child-created frame', async () => {
+    const f = fixture();
+    await spawnCaller(f.processes);
+    const admitted = await farSideExecutor()(
+      'harness', { action: 'launch', harness: 'claude', command: 'fix it', keepAlive: 5, keepAliveLimit: 20 }, signal(), CALLER,
+    );
+    expect(admitted.isError).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'child-created', id: 'run-1', runId: 'run-1', harness: 'claude', caller: 'r1',
+      keepAlive: { minutes: 5, limitMinutes: 20 },
+    }));
+    expect(f.processes.states()).toContainEqual(expect.objectContaining({
+      id: 'run-1', runId: 'run-1', keepAlive: { minutes: 5, limitMinutes: 20 },
+    }));
+    f.processes.killAll();
+  });
+
   it('announces a delegated child with its five launch flags', async () => {
     const f = fixture();
     await spawnCaller(f.processes);
@@ -1624,6 +1642,13 @@ describe('delegation on the far host', () => {
     expect(f.processes.states()).toContainEqual(expect.objectContaining({
       id: 'run-1', autoApprove: true, autoResume: false, browser: true, mcp: true, memory: true,
     }));
+    const created = vi.mocked(send).mock.calls.map(([frame]) => frame)
+      .find((frame) => frame.type === 'child-created');
+    expect(created).toBeDefined();
+    expect(Object.hasOwn(created!, 'keepAlive')).toBe(false);
+    const state = f.processes.states().find((process) => process.id === 'run-1');
+    expect(state).toBeDefined();
+    expect(Object.hasOwn(state!, 'keepAlive')).toBe(false);
     f.processes.killAll();
   });
 
@@ -1641,6 +1666,25 @@ describe('delegation on the far host', () => {
     }));
     expect(f.processes.states()).toContainEqual(expect.objectContaining({
       id: 'run-1', runId: 'run-1', model: 'claude-model', effort: 'high', role: 'Planning',
+    }));
+    f.processes.killAll();
+  });
+
+  it('spawns a role-launched delegated child with a keep-alive setting on both frames', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'claude', model: 'claude-model', effort: 'high' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    const admitted = await launchedRole(f, 'Planning', { keepAlive: 5, keepAliveLimit: 20 });
+    expect(admitted.isError).toBe(false);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'child-created', id: 'run-1', runId: 'run-1', harness: 'claude', caller: 'r1',
+      model: 'claude-model', effort: 'high', role: 'Planning', keepAlive: { minutes: 5, limitMinutes: 20 },
+    }));
+    expect(f.processes.states()).toContainEqual(expect.objectContaining({
+      id: 'run-1', runId: 'run-1', model: 'claude-model', effort: 'high', role: 'Planning',
+      keepAlive: { minutes: 5, limitMinutes: 20 },
     }));
     f.processes.killAll();
   });

@@ -53,6 +53,7 @@ import { createHarnessExecutor } from './tool.js';
 import { DELIVERY_RETRY_MS, READINESS_PROBE } from './delivery.js';
 import { localLaunchOptionsFor } from './local-service.js';
 import { RESUME_ENTRY_ID } from '../auto-resume.js';
+import type { KeepAliveSetting } from '../keep-alive-setting.js';
 
 const caller = { label: 'caller', incarnation: 'caller-one' };
 const child = { label: 'child', processId: 'pty-one' };
@@ -2724,7 +2725,7 @@ type RoleScript = {
 // child tabs and PTYs report synchronously, the close promise can be held open to expose the
 // release gap, and the continuation observer and schedule are captured per attempt.
 function roleWalkFixture(scripts: readonly RoleScript[], entries: RoleSnapshot['entries']) {
-  const launches: Array<{ name: string; model?: string; effort?: string; memoryId?: string }> = [];
+  const launches: Array<{ name: string; model?: string; effort?: string; memoryId?: string; keepAlive?: KeepAliveSetting }> = [];
   const input = vi.fn();
   const backgrounds: Array<{ report: (event: unknown) => void }> = [];
   const observers: Array<{ ptyId: string; cb: (capture: { text: string; capturedAt: number }) => void }> = [];
@@ -2803,7 +2804,7 @@ function roleWalkFixture(scripts: readonly RoleScript[], entries: RoleSnapshot['
     harness: {
       latestScreenText: () => ({ text: READINESS_PROBE, capturedAt: 1000 }),
       openDelegated: (
-        launch: { name: string; model?: string; effort?: string; memoryId?: string },
+        launch: { name: string; model?: string; effort?: string; memoryId?: string; keepAlive?: KeepAliveSetting },
         _invocation: unknown,
         report: { report: (event: unknown) => void },
       ) => {
@@ -2812,6 +2813,7 @@ function roleWalkFixture(scripts: readonly RoleScript[], entries: RoleSnapshot['
           ...(launch.model !== undefined && { model: launch.model }),
           ...(launch.effort !== undefined && { effort: launch.effort }),
           ...(launch.memoryId !== undefined && { memoryId: launch.memoryId }),
+          ...(launch.keepAlive !== undefined && { keepAlive: launch.keepAlive }),
         });
         const index = attempt++;
         const script = scripts[index] ?? {};
@@ -2924,6 +2926,26 @@ describe('local role walk', () => {
     expect(fx.writtenTo('pty-1')).toEqual([]);
     expect(fx.writtenTo('pty-2').filter((d) => d.includes('task\n\nwhy\n\nJanissary delegated run ID: run-role.'))).toHaveLength(1);
     expect(fx.closeTab).toHaveBeenCalledTimes(1);
+    fx.service.dispose();
+  });
+
+  it('opens every attempt of a role run with the caller keep-alive setting', async () => {
+    const fx = roleWalkFixture(
+      [{ open: 'refused', message: 'Harness refused.' }, {}],
+      [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    );
+    const record = fx.start({ keepAlive: 5, keepAliveLimit: 20 });
+    await fx.flush();
+    await fx.tick(1);
+
+    expect(fx.launches).toEqual([
+      { name: 'claude', model: 'claude-model', keepAlive: { minutes: 5, limitMinutes: 20 } },
+      { name: 'codex', model: 'codex-model', keepAlive: { minutes: 5, limitMinutes: 20 } },
+    ]);
+    expect(record.status).toBe('running');
     fx.service.dispose();
   });
 
