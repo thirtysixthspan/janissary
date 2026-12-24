@@ -232,9 +232,11 @@ reads "Auto-resuming"; once the resume has been typed into the harness it goes b
 "Auto-resume".
 
 The keep-alive flag draws its heart-with-a-pulse glyph right after the auto-resume flag, and has
-three looks: plain while `waiting` for the first real turn to end, green while `active` — counting
-down or being answered — and plain again while `paused` or once `ended` when the limit passes. Its
-tooltip carries the launch's own interval and, when the launch has one, its limit, in whole minutes:
+three looks: plain while `waiting` — before the countdown starts at the first real turn's end, or
+earlier at a permission prompt or usage limit after a counted submission while the harness is not
+working — green while `active` — counting down or being answered — and plain again while `paused` or
+once `ended` when the limit passes. Its tooltip carries the launch's own interval and, when the launch
+has one, its limit, in whole minutes:
 `Keep-alive: every 50 min, limit 240 min` while active, and while plain `Keep-alive (waiting for
 first turn): every 50 min, limit 240 min`, `Keep-alive (paused): every 50 min, limit 240 min`, or
 `Keep-alive (limit reached): every 50 min, limit 240 min`, each without the limit clause on a launch

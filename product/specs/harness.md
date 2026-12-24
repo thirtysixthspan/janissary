@@ -918,7 +918,10 @@ permission prompt or question a keep-alive prompt leads to is treated exactly as
 leads to.
 
 A tab launched with keep-alive shows the `waiting` state from launch, then `active` while counting down
-or being answered, `paused` after a dropped prompt, and `ended` once the limit passes. Closing the tab,
+or being answered, `paused` after a dropped prompt, and `ended` once the limit passes. `waiting` ends
+when the first real turn ends with a counted submission behind it, or earlier when a permission prompt
+or a usage limit stops the harness after a counted submission while it is not working; while that
+screen remains, a due prompt is held as above and drops to `paused` past its window. Closing the tab,
 its process exiting, or Janissary shutting down ends keep-alive with the tab: no timer, subscription, or
 later write survives it.
 
