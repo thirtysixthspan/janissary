@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The keep-alive setting decoder is copied verbatim into three remote frame decoder modules instead of living with the shared decoder helpers.
-Severity: 3/10, Risk: 3/10
-decodeKeepAliveSetting is defined identically in src/remote/frame/decode-child.ts, src/remote/frame/decode-lifecycle.ts, and src/remote/frame/decode-sessions.ts — guard with isKeepAliveSetting from src/harness/keep-alive-setting.ts, return false when malformed, otherwise rebuild a fresh { minutes, limitMinutes? } object — while src/remote/frame/decode-shared.ts exists, in its header's words, as the one place the value-shape predicates every frame decoder is built from, so each family module checks a field the same way. src/remote/protocol.test.ts pins each copy separately, with round-trip, fresh-object, no-limit-absence, and malformed-refusal cases for the spawn, session-state, and child-created frames.
-A change to the setting's accepted or rebuilt shape must be made in three places; missing one lets that frame family accept extra keys, rebuild a different shape, or refuse a setting the other families accept, and the divergence surfaces only when a peer sends that frame family.
-
-
 * No test drives a remote launch's keep-alive setting through tab-spawn onto the spawn frame.
 Severity: 6/10, Risk: 4/10
 This misses *Rejects a wrong implementation* and *Asserts the specific result*. In `src/remote/pty-session.test.ts`, "sends the keep-alive setting on the spawn frame when given" passes `keepAlive` straight into `createRemotePtySession` options, and in `src/harness/tab-spawn.test.ts`, "carries the setting at waiting for a remote launch through the same open" drives `run('harness claude on devbox ... --keep-alive 5 --keep-alive-limit 20')` but asserts only the tab view's `keepAlive`. The link between them—`HarnessTabSpawn.finishSpawn` in `src/harness/tab-spawn.ts` spreading `keepAlive` into the `registerRemotePty` options—is asserted nowhere, even though neighboring remote-launch cases in the same file assert `registerRemotePty` call options field by field; deleting that spread would lose the setting on every remote spawn frame while every case today still passes.

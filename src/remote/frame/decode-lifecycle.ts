@@ -1,10 +1,9 @@
 import { decodeCloned, decodeOrigin } from './decode-root.js';
 import {
-  malformed, nonEmptyString, optionalNonEmptyString, positiveInteger, type DecodeResult,
+  decodeKeepAliveSetting, malformed, nonEmptyString, optionalNonEmptyString, positiveInteger, type DecodeResult,
 } from './decode-shared.js';
 import { isShellMarkerNonce } from '../../value-guards.js';
 import { optionalModelAndEffort } from '../../harness/identity-env.js';
-import { isKeepAliveSetting, type KeepAliveSetting } from '../../harness/keep-alive-setting.js';
 
 // The decoders for the frames that run and end one remote session's process — attach, spawn, the
 // addressed data and resize in between, the two ways it stops, and the workspace outcome it reports.
@@ -30,15 +29,6 @@ function decodeLaunch(value: unknown): undefined | false | { shell?: string; arg
     launch.args = args;
   }
   return launch;
-}
-
-function decodeKeepAliveSetting(value: unknown): KeepAliveSetting | undefined | false {
-  if (value === undefined) return undefined;
-  if (!isKeepAliveSetting(value)) return false;
-  return {
-    minutes: value.minutes,
-    ...(value.limitMinutes !== undefined && { limitMinutes: value.limitMinutes }),
-  };
 }
 
 function decodeEnv(value: unknown): Record<string, string> | undefined | false {

@@ -1,5 +1,5 @@
-import { malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './decode-shared.js';
-import { isKeepAliveSetting, type KeepAliveSetting } from '../../harness/keep-alive-setting.js';
+import { decodeKeepAliveSetting, malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './decode-shared.js';
+import type { KeepAliveSetting } from '../../harness/keep-alive-setting.js';
 
 // The decoders for the delegated-child projection family. Three narrow frames carry a child's tab
 // from its execution host to the caller's side: the identity that creates it, one lifecycle edge at
@@ -41,15 +41,6 @@ function isChildState(value: unknown): value is RemoteChildState {
 
 function isTerminalStatus(value: unknown): value is RemoteChildTerminalStatus {
   return typeof value === 'string' && (CHILD_TERMINAL_STATUSES as readonly string[]).includes(value);
-}
-
-function decodeKeepAliveSetting(value: unknown): KeepAliveSetting | undefined | false {
-  if (value === undefined) return undefined;
-  if (!isKeepAliveSetting(value)) return false;
-  return {
-    minutes: value.minutes,
-    ...(value.limitMinutes !== undefined && { limitMinutes: value.limitMinutes }),
-  };
 }
 
 function optionalBooleansValid(...values: unknown[]): boolean {
