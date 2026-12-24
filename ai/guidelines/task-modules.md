@@ -1,0 +1,20 @@
+# Task modules
+
+A directory beneath `ai/tasks/` that directly holds a file named exactly `task.md` is a task module, one task made of several files. The [task picker spec](../../product/specs/task-picker.md#listing) says what the picker shows for it. The pull request review, `ai/tasks/feature/review-pull-request/task.md`, is the example to follow.
+
+## When to use a module
+
+- **Use a module for a task with files no other task needs,** such as the instructions for one of its parts, a script, or an asset. A task that fits in one file stays one file.
+- **Keep guidance that several tasks share out of a module.** It belongs in `ai/shared/`, or in a `shared.md` beside the ordinary tasks that use it. A `shared.md` inside a module, like the review's, serves only that module's files.
+
+## What `task.md` holds
+
+- **`task.md` holds the whole task.** An agent given only that file can finish the task. It may send the agent to other files in the module, as the review does for each dimension, and it says when to open each one.
+- **`task.md` is the only entry point, and the rest of the module is private to it.** No task or guideline outside the module tells an agent to open or run another file in it.
+- **A person can still run a part by its explicit path** when that part is written to allow it, as the review's dimension files are. The entry point rule is no reason to remove those direct runs.
+
+## How the files refer to each other
+
+- **Give the full project path in backticks wherever a file is opened,** such as `ai/tasks/<folder>/<module>/task.md`, even when the file is in the same directory. Agents work from the project root, not from the module.
+- **A mention that only names a sibling can stay a bare name,** as in “belongs to `security.md`”. Always give `task.md` its full path, because the bare name doesn't say which task you mean.
+- **A Markdown link to a file outside the module,** such as a guideline, keeps a destination relative to the linking file. Moving a task into a module puts it one folder deeper, so update its relative links.

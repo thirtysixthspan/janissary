@@ -21,6 +21,7 @@ Read each guideline below before starting work matching its trigger, and also be
 | [Conventional Commits](ai/guidelines/conventional-commits.md), [PR automation](ai/guidelines/pull-request-automation.md) | Committing, pushing, or opening, updating, reviewing, or merging a PR |
 | [Plan template](ai/guidelines/plan-template.md), [product management](ai/guidelines/product-management.md) | Writing, revising, or reviewing a plan, task, or backlog item, or touching `product/plans/` or `product/backlog/` |
 | [Backlog entries](ai/guidelines/backlog.md) | Writing, updating, reading, or integrating an entry in `product/backlog/` |
+| [Task modules](ai/guidelines/task-modules.md) | Creating, moving, or reorganizing a task file under `ai/tasks/` |
 | [Harness delegation](ai/guidelines/harness-delegation.md) | Delegating to a child agent, checking on one, or reviewing delegated work |
 | [Sandboxed browser](ai/guidelines/sandbox-e2e-browser.md) | Using, driving, or debugging the attached `-b` browser or browser tests |
 | [Shared memory](ai/guidelines/shared-memory.md) | Using, searching, recording, or considering a memory note |
