@@ -9,14 +9,14 @@ A directory beneath `ai/tasks/` that directly holds a file named exactly `task.m
 
 ## What `task.md` holds
 
-- **`task.md` holds the whole task.** An agent given only that file can finish the task. It may send the agent to other files in the module, as the review does for each dimension, and it says when to open each one.
+- **`task.md` holds the whole task.** An agent given only that file can finish the task if it can open the files it's sent to. `task.md` may send the agent to other files in the module, as the review does for each dimension, and it says when to open each one.
 - **`task.md` is the only entry point, and the rest of the module is private to it.** No task or guideline outside the module tells an agent to open or run another file in it.
 - **A person can still run a part by its explicit path** when that part is written to allow it, as the review's dimension files are. The entry point rule is no reason to remove those direct runs.
 
 ## How the files refer to each other
 
 - **Give the full project path in backticks wherever a file is opened,** such as `ai/tasks/<folder>/<module>/task.md`, even when the file is in the same directory. Agents work from the project root, not from the module.
-- **A module that ships with Janissary carries its own fallback.** For any file it opens under `ai/`, its own or shared, it says to use [`$janissary/<path>`](shortcuts.md#janissary) if the project has no copy, and what to do if neither has one. A guideline describing the project comes only from the project. The review's `shared.md` shows both. A Janissary subagent running an installed task [gets only the text of `task.md`](../../product/specs/subagent.md#task-prompt) and can't open the module's other files at all.
+- **A module that ships with Janissary carries its own fallback.** For any file it opens under `ai/`, its own or shared, it says to use [`$janissary/<path>`](shortcuts.md#janissary) if the project has no copy. A guideline describing the project comes only from the project. The review's `shared.md` shows both. `task.md` also says to stop and report when the agent can't open a file it needs. A Janissary subagent running an installed task [gets only the text of `task.md`](../../product/specs/subagent.md#task-prompt), so keep every required step there if the module should work for one.
 - **Give the exact command wherever a script is run,** with the script's full project path, such as `node ai/tasks/<folder>/<module>/<script>.mjs`. A module that ships with Janissary gives the same `$janissary/ai/tasks/<path>` fallback for a script as for its other files. Don't run the script through `$janissary/scripts/run.mjs`, even by passing it a path. That runner, and the trust and permissions that go with it, are [only for `scripts/`](running-scripts.md), so an agent may need approval to run a module's script. Put a script that other tasks could use in `scripts/` instead, and run it through the runner. The agent lint doesn't check script paths, so check them yourself.
 - **A mention that only names a sibling can stay a bare name,** as in “belongs to `security.md`”. Always give `task.md` its full path, because the bare name doesn't say which task you mean.
 - **A Markdown link to a file outside the module,** such as a guideline, keeps a destination relative to the linking file.
