@@ -18,4 +18,11 @@ A directory beneath `ai/tasks/` that directly holds a file named exactly `task.m
 - **Give the full project path in backticks wherever a file is opened,** such as `ai/tasks/<folder>/<module>/task.md`, even when the file is in the same directory. Agents work from the project root, not from the module.
 - **A module that ships with Janissary carries its own fallback,** because it can run in a project that has neither its files nor these guidelines. Its text says to use `$janissary/ai/tasks/<path>` when the project has no copy, as [Shortcuts](shortcuts.md#janissary) describes, and what to do when neither place has the file. The review does both. A Janissary subagent running an installed task [gets only the text of `task.md`](../../product/specs/subagent.md#task-prompt) and can't open the module's other files at all.
 - **A mention that only names a sibling can stay a bare name,** as in “belongs to `security.md`”. Always give `task.md` its full path, because the bare name doesn't say which task you mean.
-- **A Markdown link to a file outside the module,** such as a guideline, keeps a destination relative to the linking file. Moving a task into a module puts it one folder deeper, so update its relative links.
+- **A Markdown link to a file outside the module,** such as a guideline, keeps a destination relative to the linking file.
+
+## Moving a task into a module
+
+- **Update the moved file's own relative links.** The file now sits one folder deeper.
+- **Update what still uses the old path or name.** The path changes from `<name>.md` to `<name>/task.md`, and the bare name becomes the directory name, so `agent execute <name>.md` no longer finds the task. Search the whole repository for the old path and for the old file name on its own.
+- **Don't count on the agent lint to find every stale reference.** It reads only the Markdown files under `ai/` and `AGENTS.md`, so it misses one in `product/specs/` or `src/`. Even in the files it reads, it skips fenced code blocks and any bare file name that isn't a link's destination.
+- **Leave completed plans, research reports, and the changelog as they are.** They keep the old path as a record of their time. Pages under `documentation/` do need the new one, but `ai/tasks/update-documentation.md` owns that change.
