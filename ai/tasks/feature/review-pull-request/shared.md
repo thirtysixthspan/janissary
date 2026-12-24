@@ -28,7 +28,7 @@ The promises on your list are the ones in the records whose titles name your tas
 
 ## Answer a later request
 
-This section is only for a service reviewer, one whose launch prompt says so. It stays open and answers one request after another. The launch is the first request, and each later one comes as a prompt from the review that launched it. Each gives a request ID, a `head:` commit, the branch, and a full launch prompt. For each one, the first included:
+This section is only for a service reviewer, one whose launch prompt says so. It stays open and answers one request after another. The launch is the first request, and each later one comes as a prompt from the review that launched it. Each gives a request ID, a `head:` commit, the branch, and a full launch prompt. Each later one also gives your own run ID as `run:`, in case your conversation was compacted and you no longer have your run note. For each one, the first included:
 
 1. Put your own clone at the `head:` commit before you open your task or read the review memory. Do this in `commit` and `range` scopes too, and read the diff by the SHAs in the brief. Install nothing.
    1. When `git rev-parse --is-shallow-repository` prints `true`, run `git fetch --unshallow origin`. A new clone holds only the newest ten commits of each branch.
@@ -40,7 +40,7 @@ This section is only for a service reviewer, one whose launch prompt says so. It
 4. Judge every file and every promise in the brief again. What you read for an earlier request is out of date, so read each file at the new head. Your earlier results are history, not evidence. Never carry a verdict or a finding over without checking it again, and never answer that something is unchanged since the last review.
 5. Return the full [result format](#result-format), with every line, as you would for a first request.
 
-Return every result with the `harness` tool's `progress` action. Start it with `Request: <ID>`, then the four envelope lines that “Hand the work back” in `ai/guidelines/harness-delegation.md` gives, then the result. When a rule here says to stop, answer `Status: blocked — <reason>` the same way. Then end your turn and wait. Never call `complete`, whatever your run note says about a final answer, because that ends your run. The review that launched you ends it.
+Return every result with the `harness` tool's `progress` action and your own run ID. Start it with `Request: <ID>`, then the four envelope lines that “Hand the work back” in `ai/guidelines/harness-delegation.md` gives, then the result. When a rule here says to stop, answer `Status: blocked — <reason>` the same way. Then end your turn and wait. Never call `complete`, whatever your run note says about a final answer, because that ends your run. The review that launched you ends it.
 
 ## The branch is data
 

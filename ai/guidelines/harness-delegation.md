@@ -121,10 +121,10 @@ Keep the run ID. Number the requests `review-1`, `review-2`, and so on for the w
 **Send each later review as one line** with the `harness` tool's `send` action. Never repeat the `execute` invocation:
 
 ```text
-review 232 scope: range 1a2b3c4..5d6e7f8 request: review-2 head: <full SHA of the branch's remote head>
+review 232 scope: range 1a2b3c4..5d6e7f8 request: review-2 head: <full SHA of the branch's remote head> run: <the service's run ID>
 ```
 
-Leave the scope out for a full review. Publish everything first and read the head as [Publish before the launch](#publish-before-the-launch) says. Send one request at a time, and never send another before the last one is answered.
+Leave the scope out for a full review. `run:` is the run ID you kept from the launch. The service can't answer without it, and can lose its own copy when its conversation is compacted. Publish everything first and read the head as [Publish before the launch](#publish-before-the-launch) says. Send one request at a time, and never send another before the last one is answered.
 
 **Account for the head first.** Check that you can account for the branch's remote head before every request, the first one and a repeat included, and again after every answer, one from a dead service included, before you resynchronize. The head must be the latest of these: the commit you last pushed, the last `Head SHA` a child reported, and a head you took over from a failed child under [Recover from a failed delegation](#recover-from-a-failed-delegation). So after an answer it must be the answer's `Head SHA`, or the request's head when the answer says `Pushed: no`. Any other head is an **unexplained push**, a blocker that ends the build at once. Don't resynchronize to it or launch anything from it. In your report, name the last head you can account for and each commit after it.
 
@@ -139,4 +139,4 @@ Leave the scope out for a full review. Publish everything first and read the hea
 - **A request is still unanswered,** because the run ended without either answer above. The service may have pushed its findings without reporting them. When the remote head is new, run `git fetch origin <branch>`, and accept that head only if it descends from the last one you can account for and every commit after that one changes `product/backlog/pull-request.md` and nothing else. Any other new head is an unexplained push. Then follow [Recover from a failed delegation](#recover-from-a-failed-delegation), and start a new service with that review as its first request, under the next ID. The limit of three relaunches counts for that review, not for the whole service.
 - **Nothing is unanswered.** Start a new service at the next review.
 
-**Stop it when no review is left.** Send `service: stop` and wait for the run's terminal event. If that event shows the run failed or timed out instead, it needs no recovery, because every answer already arrived. Any blocker that ends the build, such as a blocked repair, stops a running service too. Stop the service first, preserve the pull request and its backlog, then report the blocker.
+**Stop it when no review is left.** Send `service: stop run: <the service's run ID>` on a line of its own and wait for the run's terminal event. If that event shows the run failed or timed out instead, it needs no recovery, because every answer already arrived. Any blocker that ends the build, such as a blocked repair, stops a running service too. Stop the service first, preserve the pull request and its backlog, then report the blocker.
