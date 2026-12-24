@@ -30,6 +30,7 @@ A directory beneath `ai/tasks/` that directly holds a file named exactly `task.m
 ## Moving a task into a module
 
 - **Update the moved file's own relative links.** The file now sits one folder deeper.
-- **Update what still uses the old path or name.** The path changes from `<name>.md` to `<name>/task.md`, and the bare name becomes the directory name, so `agent execute <name>.md` no longer finds the task. Search the whole repository for the old path and for the old file name on its own.
+- **Update what still uses the old path or name.** The path changes from `<name>.md` to `<name>/task.md`, and the bare name becomes the directory name, so `agent execute <name>.md` stops finding the task once the installation has the move too. Search the whole repository for the old path and for the old file name on its own.
 - **Don't count on the agent lint to find every stale reference.** It reads only the Markdown files under `ai/` and `AGENTS.md`, so it misses one in `product/specs/` or `src/`. Even in the files it reads, it skips fenced code blocks and any bare file name that isn't a link's destination.
+- **A working old name or a clean agent lint doesn't prove the move is complete.** Until the move merges and the installation updates, both `master` and the installation still hold the old file, so the old bare name can quietly run the installation's copy and a stale `$janissary/` path can pass the lint. Until the merge, launch a task that reads itself from `master`, as the review does, by its old path.
 - **Leave completed plans, research reports, and the changelog as they are.** They keep the old path as a record of their time. Pages under `documentation/` do need the new one, but `ai/tasks/update-documentation.md` owns that change.
