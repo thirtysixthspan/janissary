@@ -1,0 +1,81 @@
+# Keep-alive setting type and harness command flags
+
+**Complexity: 5/10** — ~120 added lines, 1 existing file, 7 requirements, 30 scenarios (p=5.70)
+
+Source plan: `product/plans/complete/harness-keep-alive.md`. This is subplan 1 of that plan and depends on no earlier subplan. It lands the shared setting value and the command-line surface only; nothing sends a prompt yet.
+
+## Goal
+
+Give every later layer one validated keep-alive setting — an interval in whole minutes and an optional limit in whole minutes — and let the `harness` command carry it at launch in both the harness-name form and the `--role` form, refusing a bad value before any tab opens.
+
+## Requirements
+
+1. The `harness` command accepts `--keep-alive <minutes>` among its launch clauses, before any `with <prompt>`, in both the harness-name form and the `--role` form. A launch without it has no keep-alive. (Source requirement 1.)
+2. The interval is a whole number of minutes, 1 or more, with no upper limit. Zero, a negative number, a fraction, or text is refused and no harness opens. The refusal reads `--keep-alive must be a whole number of minutes, 1 or more.` Typed text is read digits-only, so `5m`, `1e2`, and `+5` are refused as bad values, while leading zeros (`007`) read as 7 and a number past the largest safe integer is a bad value. (Source requirement 3, command half.)
+3. `--keep-alive` or `--keep-alive-limit` with nothing after it gets the usage line every valued flag already gets: `Usage: harness <claude|opencode|codex> --keep-alive <value>.`, and likewise with `--keep-alive-limit`. (Source requirement 4.)
+4. The command accepts `--keep-alive-limit <minutes>`, a whole number of minutes, 1 or more. With no limit given, keep-alive is unlimited. A bad limit is refused with `--keep-alive-limit must be a whole number of minutes, 1 or more.` — including when no interval was given, so a bad limit alone reports the bad limit, not requirement 5. (Source requirement 5, command half.)
+5. A limit without an interval is refused with `--keep-alive-limit requires --keep-alive.` and no harness opens. (Source requirement 6, command half.)
+6. A limit shorter than the interval is refused with `--keep-alive-limit must be at least the --keep-alive interval.` and no harness opens. A limit equal to the interval is accepted. (Source requirement 7, command half.)
+7. A role launch with a bad keep-alive value is refused before any attempt opens, with the same sentences as requirements 2, 4, 5, and 6, and a missing keep-alive value gets the requirement 3 usage line naming that flag, not the role usage line. The existing role errors (no role name, `--model` or `--effort` beside `--role`, `as` with no label, a harness name beside `--role`) still take precedence over a keep-alive refusal. Each role attempt then carries the setting read from its tokens, as it carries the other parsed flags. (Source requirement 1 role half; source design decision that each attempt reads the setting through `parseHarnessFlags`.)
+
+## Design decisions
+
+- One new dependency-free module, `src/harness/keep-alive-setting.ts`, owns the setting type, its validity rules, and its guard for data read from the wire or from disk, because the web dialog in `harness-keep-alive-14-new-harness-dialog.md` also uses it and it must carry no Node or server imports. Server code imports it relatively with the `.js` extension, as every `src/` import does; the dialog imports it as `@shared/harness/keep-alive-setting`, following the `EFFORT_LEVELS` import in `web/src/harness/HarnessLaunchDialog.tsx:3`. The command, the MCP tool in `harness-keep-alive-12-mcp-keep-alive-validation.md`, and the dialog word their own refusals from the same rule result.
+- The setting travels as one optional object holding `minutes` and an optional `limitMinutes`, named `KeepAliveSetting`, so no layer can carry one without the other. On `HarnessLaunch` and on the `parseHarnessFlags` result it is the one optional field `keepAlive`. The same module defines `KeepAliveState` as the union `'waiting' | 'active' | 'paused' | 'ended'`, the four values later subplans use as module state, wire value, and view value alike.
+- The module exports `checkKeepAliveSetting(minutes, limitMinutes)`, taking an interval and a limit (each possibly undefined or not a valid number) and returning `KeepAliveRuleFailure | undefined`: `'bad-interval'`, `'bad-limit'`, `'limit-without-interval'`, or `'limit-too-short'`, or undefined when the pair is valid, for the caller to map to its own refusal sentences. A whole-minutes value is a safe integer of 1 or more (`Number.isSafeInteger`), so a number past the largest safe integer fails as a bad value, as do zero, negatives, fractions, and non-finite numbers. Rules are checked in that order — interval value, limit value, limit without interval, limit shorter than interval — so a bad limit alone reports `'bad-limit'`, never `'limit-without-interval'`.
+- The module also exports `readKeepAliveMinutes(text)`, returning `number | undefined`: it trims surrounding whitespace, then accepts decimal digits only (`/^[0-9]+$/`), so `5m`, `1e2`, `+5`, `-5`, and `5.0` fail, as does empty-after-trim text, while `007` reads as 7. A digit string past the largest safe integer also returns undefined. The command and the dialog both read typed values through it (command tokens carry no whitespace, so the trim only matters to the dialog's text fields), so a value the dialog lets through is the value the command accepts.
+- The module exports the guard `isKeepAliveSetting(value: unknown): value is KeepAliveSetting` for later decoders that read the setting from the wire or from disk and refuse or drop a malformed one. It follows the hand-written record-guard pattern in `src/sessions/store.ts:113`: a non-null, non-array object whose `minutes` is a safe integer of 1 or more and whose `limitMinutes` is absent or undefined, or a safe integer of 1 or more and at least the interval. Extra keys are ignored, as that guard ignores fields it does not name.
+- In `src/harness/command-parse.ts`, one new function reads both flags with the existing `findFlagValue` and returns the setting, nothing (neither flag given), or the refusal sentence. Its refusal order is fixed: first the missing-value usage from either `findFlagValue` call (interval, then limit), then a bad interval, then a bad limit (each from `readKeepAliveMinutes` failing on a present flag), then the `checkKeepAliveSetting` mapping for limit-without-interval and limit-too-short. `parseHarnessFlags` calls it and its result gains `keepAlive`, present in both return shapes (undefined when neither flag was given, like its `model` and `effort` keys); `HarnessLaunch` gains the optional `keepAlive` field. `parseRoleLaunch` calls the same reader over its remaining tokens, after its existing role errors, and returns only its refusal verbatim, discarding the setting, so a bad value stops a role launch before any attempt opens while each attempt still reads the setting from its own tokens through `parseHarnessFlags`.
+- Keep-alive has no per-harness support gate, unlike `-y` and `--auto-resume`: every harness accepts both flags, so `withoutUnsupportedPreferences` needs no change and no attempt drops the flags. Duplicates and flag-like values keep today's `findFlagValue` semantics, inherited unchanged: the first occurrence wins, matching is case-insensitive, the following token is taken as the value even when it looks like a flag (the digits-only reader then refuses it as a bad value, not as a missing value), and an `as` label spelled `--keep-alive` is not spared, exactly as a label spelled `--model` behaves today.
+- Flag-like words inside a trailing `with <prompt>` are never scanned as options, because the prompt clause is split off before option parsing, as today.
+
+## Preserved behavior
+
+1. Existing harness flags keep parsing exactly as today, including a valued flag with no following value getting its usage line. The regression that must never occur is `--model` or `--effort` losing its value or its missing-value usage line. Pinned by `errors when --model has no value` and `parses --model and --effort values` in `src/harness/command-parse.test.ts`.
+2. A role launch still builds each attempt's launch from its remaining scan tokens, with the entry's model and effort and no prompt field. The regression that must never occur is an attempt launch losing its model, effort, or group, or gaining a prompt. Pinned by `carries per-harness defaults, the entry model and effort, and the group — with no prompt field` in `src/harness/role-tab-attempt.test.ts`.
+3. Flag-like words inside a trailing `with <prompt>` are still prompt text, never scanned as options — now including `--keep-alive`. Pinned by `is not scanned inside a with <prompt> clause` in `src/harness/command-parse.test.ts`.
+
+## Assumptions
+
+1. Valued-flag lookup with a missing-value usage error already exists: `src/harness/command-parse.ts:57` `function findFlagValue`.
+2. Flag parsing for a named harness already exists and returns the launch fields: `src/harness/command-parse.ts:127` `export function parseHarnessFlags`.
+3. The role form already scans its remaining tokens and returns them for per-attempt construction: `src/harness/command-parse.ts:172` `function parseRoleLaunch`.
+4. Each role attempt already rebuilds its launch by parsing the entry's tokens: `src/harness/role-tab-attempt.ts:91` `parseHarnessFlags(withoutUnsupportedPreferences(variant.tokens, entry.harness), entry.harness, remote)`.
+5. The named form already spreads the flag result into the launch, so a new field on that result reaches `HarnessLaunch` with no further wiring here: `src/harness/command-parse.ts:268` `return { name, ...flags, remote, ...`.
+6. The web UI already imports pure server modules by the `@shared/*` alias, so the dialog can import the new module the same way: `web/tsconfig.json:14` `"@shared/*": ["../src/*"]`.
+7. The file-size limit the new reader must fit is 200 counted lines: `eslint.config.mjs:63` `'max-lines': ['error', { max: 200, skipBlankLines: true, skipComments: true }]`. `src/harness/command-parse.ts` is at about 161 such lines today, leaving roughly 39 for the import, the `HarnessLaunch` field, the one shared reader, and its two call sites — enough only because both parse functions share the one reader instead of duplicating it.
+
+## Existing functionality
+
+1. `findFlagValue` in `src/harness/command-parse.ts:57` finds a `--flag <value>` pair anywhere in the tokens and returns the missing-value usage error, which requirement 3 reuses unchanged.
+2. `parseHarnessFlags` in `src/harness/command-parse.ts:127` already reads the model and effort valued flags the same way and returns `{ error }` refusals; the keep-alive reader follows it.
+3. The `with`-clause split in `splitWithClause` at `src/harness/command-parse.ts:100` already keeps flag-like prompt text out of option parsing.
+4. The hand-written record guard in `isRemoteSessionRecord` at `src/sessions/store.ts:113` — `isRecord(value)` plus named-field `Number.isSafeInteger` checks, ignoring fields it does not name — is the pattern `isKeepAliveSetting` follows.
+5. The pure, import-free shared module precedent is `src/harness/effort-levels.ts:4` `Pure data with no imports, shared by the server capability that publishes it and the client surfaces that offer it`, imported by the dialog as `@shared/harness/effort-levels` at `web/src/harness/HarnessLaunchDialog.tsx:3`; `keep-alive-setting.ts` is its sibling in the same directory.
+6. `buildRoleAttemptLaunch` already spreads the parsed flags into the attempt's launch at `src/harness/role-tab-attempt.ts:97` `...flags,`, so once `parseHarnessFlags` returns `keepAlive`, every attempt carries it with no edit to that file.
+
+## Implementation steps
+
+1. Add `src/harness/keep-alive-setting.ts` with `KeepAliveSetting`, `KeepAliveState`, `KeepAliveRuleFailure`, `checkKeepAliveSetting`, `readKeepAliveMinutes`, and `isKeepAliveSetting` exactly as designed above, with no imports at all (it is pure and dependency-free, like `src/harness/effort-levels.ts`). Build and check: `$janissary/scripts/run.mjs check-diff`.
+2. In `src/harness/command-parse.ts`, add the one shared keep-alive flag reader beside the other valued-flag handling and call it from `parseHarnessFlags` (folding `keepAlive` into its result type and both return shapes) and from `parseRoleLaunch` after its existing role errors (returning only a refusal); add the optional `keepAlive` field to `HarnessLaunch`. Keep the reader to the counted-line budget in assumption 7 by sharing it rather than duplicating it. Update the `parseHarnessCommand` doc comment: add both flags to its synopsis (line 208) and state, in the per-flag style of the `--model` and `--effort` sentences, that both are validated in the harness-name and `--role` forms alike, digits-only, with the four refusal sentences. Do not touch `src/harness/manager.ts` or the spawn options in this step's subplan — the field sits unread on `HarnessLaunch` until `harness-keep-alive-6-keep-alive-local-wiring.md` wires it through, which typechecks because the field is optional. Build and check: `$janissary/scripts/run.mjs check-diff`.
+3. Update the synopses and flag text in `product/specs/harness.md` (both synopsis lines 13–14, the role-clause list at lines 39–41, and the error list near line 35) and `help/harness.md` (both usage lines 9 and 11) for the two new flags and their four refusal sentences, in both forms. Build and check: `$janissary/scripts/run.mjs check-diff`.
+4. Add the tests named under Tests below. Build and check: `$janissary/scripts/run.mjs check-diff`.
+
+## Tests
+
+- `src/harness/keep-alive-setting.test.ts` (new): `checkKeepAliveSetting` at 0, 1, a fraction, a negative number, and an unsafe integer for the interval; a bad limit (0) with a valid interval; a valid limit alone (`limit-without-interval`) and a bad limit alone (`bad-limit`, pinning the rule order); a shorter limit and an equal limit (requirements 2, 4, 5, 6). `readKeepAliveMinutes` on plain digits, `007`, surrounding-whitespace text, `5m`, `1e2`, `+5`, `-5`, `5.0`, empty text, and a digit string past the largest safe integer (requirement 2). `isKeepAliveSetting` on a valid object with and without a limit, an object with an extra key (accepted), null, an array, a fractional or string `minutes`, a zero `limitMinutes`, and a limit shorter than the interval (all refused).
+- `src/harness/command-parse.test.ts`: both flags in any clause order and either letter case, their absence (no `keepAlive` on the launch), each refusal sentence (requirements 2, 4, 5, 6), a bad limit alone reporting the bad-limit sentence, a missing value for each flag getting its usage line, `--keep-alive --offline` refused as a bad interval rather than a missing value, a repeated flag keeping its first value, flag-like words inside `with <prompt>` left alone, and a role launch refused for a bad value and for a missing value (requirement 7).
+- `src/harness/role-tab-attempt.test.ts`: every attempt carries the setting from its tokens, alongside the entry's model, effort, and group (requirement 7).
+
+## Out of scope
+
+- The MCP tool's `keepAlive` parameters and their sentences (`harness-keep-alive-12-mcp-keep-alive-validation.md`).
+- The New harness dialog fields (`harness-keep-alive-14-new-harness-dialog.md`).
+- Wiring the setting through `HarnessManager.open` and the spawn options to the tab (`harness-keep-alive-6-keep-alive-local-wiring.md`); in this subplan the field is parsed onto `HarnessLaunch` and read by no one yet.
+- Sending any prompt, storing the setting on the tab view, and showing an icon (later subplans).
+- Changing keep-alive on a running harness; it is set at launch only.
+
+## Verification
+
+1. Run `$janissary/scripts/run.mjs check-diff`. It must pass.
+2. Run `harness claude --keep-alive 0`, `harness claude --keep-alive-limit 5`, and `harness claude --keep-alive 10 --keep-alive-limit 5`; each prints its refusal from requirements 2, 5, and 6 and no tab opens. Run `harness claude --keep-alive`, `harness claude --keep-alive 5 --keep-alive-limit`, and `harness claude --keep-alive 5m` and confirm the two usage lines and the digits-only refusal, again with no tab opening.
