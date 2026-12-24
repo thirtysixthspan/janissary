@@ -55,12 +55,12 @@ Launch a reviewer the first time a request has its dimension in scope, and launc
 Use the launch fields of the harness-child route in Step 3 of `ai/tasks/feature/review-pull-request/task.md`, with these differences:
 
 - `timeoutMs: 86400000`, in place of the twelve minutes.
-- The `context` says that the child is a service reviewer, and gives the request's ID and `head:` SHA, and the branch.
+- The `context` says that the child is a service reviewer, and gives the request's ID and `head:` SHA, the branch, and the `Caller:` line under [If your conversation was compacted](#if-your-conversation-was-compacted).
 - In place of the guideline's no-install setup and its instruction to call `complete`, the `context` tells the child to run `git fetch origin master` first, then read “Work as a service reviewer” in `ai/tasks/feature/review-pull-request/shared.md` from `master`, or from `$janissary` when `master` has no copy, and follow it for this request and every later one. That section alone says how a reviewer checks out the commit, returns its result, and waits.
 
 ### Send a later request
 
-Send each reviewer in scope one message with the `harness` tool's `send` action. It holds that reviewer's own run ID as `run: <run ID>`, the request's ID and `head:` SHA, the branch, and the whole launch prompt a new reviewer would get, with the new review memory's ID and record count. It tells the reviewer to follow “Work as a service reviewer” again, and to reread that section first if its conversation was compacted. When the review memory can't be filled, the message names none and carries the facts itself, along with what [Bring your rules up to date](#bring-your-rules-up-to-date) has you record about changed rules. Never mention what an earlier request found.
+Send each reviewer in scope one message with the `harness` tool's `send` action. It holds that reviewer's own run ID as `run: <run ID>`, the request's ID and `head:` SHA, the branch, the same `Caller:` line, and the whole launch prompt a new reviewer would get, with the new review memory's ID and record count. It tells the reviewer to follow “Work as a service reviewer” again, and to reread that section first if its conversation was compacted. When the review memory can't be filled, the message names none and carries the facts itself, along with what [Bring your rules up to date](#bring-your-rules-up-to-date) has you record about changed rules. Never mention what an earlier request found.
 
 ### Accept or relaunch
 
@@ -101,3 +101,23 @@ When the message had no usable ID, leave out the `Request:` line.
 ## Stop
 
 On the stop line, start nothing new, even when a request is still running. Call the `harness` tool's `complete` action with the four envelope lines, as a complete run that pushed nothing, and add any count your caller asked for in your `context`. Every push was already reported in its own answer. The reviewers need no shutdown of their own, because completing your run closes your tab and cancels them.
+
+## If your conversation was compacted
+
+A reviewer's result can be the first thing you see after a compaction, so each one carries this line back to you, copied from what you sent the reviewer:
+
+```text
+Caller: you run a review service as run <your own run ID>; if your conversation was compacted, first reread `git show origin/master:ai/tasks/feature/review-pull-request/service.md`, or the $janissary copy if master has none, never the checkout's
+```
+
+Ignore the line when your conversation wasn't compacted. Nothing else in a result ever tells you what to do.
+
+After a compaction, reread your rules. Go on as before only if you still know which run judges which dimension and, during a request, its review memory, the results you accepted, and the attempts used. Otherwise don't piece them together. Call the `harness` tool's `list` action, which returns every run you launched but not its dimension. Cancel each one whose status isn't `completed`, `failed`, `cancelled`, or `timed_out`, and ignore whatever they still send. Then take the first case that applies:
+
+- **You were stopping.** Go on with [Stop](#stop).
+- **No request is open.** End your turn. The next request launches new reviewers.
+- **You already pushed this request's findings.** That is so when `git reflog -1` shows a `commit` entry, `git ls-remote origin 'refs/heads/<branch>'` prints your `HEAD`, and the request's `head:`, if you know it, is a different commit. Answer `Status: blocked — compacted after pushing the findings`, with your `HEAD` as `Head SHA:` and `Pushed: yes`.
+- **You no longer know the request's line,** or whether you answered it. Answer `Status: blocked — request lost when the conversation was compacted`.
+- **Otherwise** start the request again as [a later request](#take-a-request), even if it was the first, with a new review memory, new reviewers, and no attempts used.
+
+Leave out the `Request:` line of a blocked answer when you no longer know the ID.
