@@ -1,3 +1,8 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. Accepts Problem Items, Change Items, and Work Items; format: ai/guidelines/backlog.md. -->
 
 # pull-request
+
+* The dialog's invalid keep-alive values miss the forms that distinguish digits-only parsing from Number parsing.
+Severity: 4/10, Risk: 3/10
+This misses *Rejects a wrong implementation* and *Covers error and empty cases*. In `web/src/harness/HarnessLaunchDialog.test.tsx`, "disables Create with no message beside the fields for refused keep-alive values, and an equal limit enables it" loops the interval through '0', '-5', '2.5', and '5m', each of which `keepAliveValid` in `web/src/harness/harness-launch-selection.ts` also rejects when the values are parsed with `Number(...)` and passed to `checkKeepAliveSetting` (zero/negative fail the range check, 2.5 fails whole-minutes, 5m is NaN). The digits-only forms the shared reader refuses but `Number` accepts—'1e2', '+5', and '5.0' (all in `readKeepAliveMinutes`' refused list in `src/harness/keep-alive-setting.test.ts`)—are never entered in the dialog, so a `Number`-parsing `keepAliveValid` would enable Create for them and build commands the server parser refuses, while every case today passes.
+A user typing an exponent, signed, or decimal-integer value would get an enabled Create that submits a command the harness parser then refuses, defeating the dialog's only-submit-valid-commands enforcement for those forms.
