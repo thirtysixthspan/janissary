@@ -678,8 +678,10 @@ and "Detached-session auto-accept, notifications, and captures" below); the loca
 side is a consumer of what the remote reports, live while attached and replayed on the next attach
 when it wasn't. A remote harness launched with a keep-alive setting is sent its keep-alive prompts
 by the remote host itself, at its interval, whether or not a client is attached — including while
-detached or the connection is down — counted from its last turn's end and never before its first
-real turn ends. For an ordinary remote harness tab the resume itself is **not** done far side: a
+detached or the connection is down — counted from its last turn's end; its countdown starts at its
+first real turn's end, or earlier at a permission prompt or usage limit after a counted submission
+while it is not working, as in [[harness]]. For an ordinary remote harness tab the resume itself is
+**not** done far side: a
 detected limit is reported with the reset the harness stated, and the client turns that into a
 scheduled entry in its own scheduler and acknowledges when the entry fires or is cancelled — because
 only the client owns the clock the reset is stated in and the schedule the entry belongs to. Only
