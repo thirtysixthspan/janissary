@@ -164,7 +164,8 @@ Pressing **Create** launches the harness tab immediately — it synthesizes the 
 validation, workspace/sandbox setup, and creator-transcript recording happen exactly as if the
 command had been typed. **Cancel** or **Escape** closes the dialog with nothing launched. The
 dialog's selections are remembered while the app window stays open. Reloading or opening a fresh window starts the dialog from its defaults. When the dialog reopens with
-remembered settings, keyboard focus lands on **Create** so hitting Return relaunches immediately;
+remembered settings, keyboard focus is on **Create** from the moment it appears, so hitting Return relaunches immediately
+and a field the user moves to right away keeps focus;
 a fresh dialog (no prior settings yet this run) keeps focus on the dialog itself. Only the bare `harness` command
 opens the dialog — every other form (`harness claude`, `harness claude -w`, `harness capture <name>`,
 …) still acts directly, and harness tabs, which have no command line, have no way to open it.
