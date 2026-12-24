@@ -1086,6 +1086,26 @@ describe('RemoteProcesses harness detection', () => {
     expect(write).not.toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
   });
 
+  it('reactivates a paused far-side countdown after a submitted turn seen only in ready captures', async () => {
+    const { processes, feed } = await withActiveKeepAlive();
+    processes.humanInput('r1', 'draft');
+    await vi.advanceTimersByTimeAsync(62_000);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(processes.detectionFor('r1')?.keepAliveState()).toBe('paused');
+    send.mockClear();
+
+    // Submitting the held draft ends a real turn before any busy-classified capture:
+    // only ready captures follow, and the far side reports active again.
+    processes.humanInput('r1', '\r');
+    await feed(READY_TEXT);
+    await feed(READY_TEXT);
+    for (let attempt = 0; attempt < 20 && processes.detectionFor('r1')?.keepAliveState() !== 'active'; attempt++) {
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    expect(processes.detectionFor('r1')?.keepAliveState()).toBe('active');
+    expect(send).toHaveBeenCalledWith({ type: 'keep-alive-state', id: 'r1', state: 'active' });
+  });
+
   it('holds a due prompt while a far-side question is pending and sends it after the question releases', async () => {
     const { processes } = await withActiveKeepAlive();
     processes.questions.mark('r1');

@@ -899,6 +899,57 @@ describe('busyStatusHandler with a keep-alive module', () => {
     }
   });
 
+  it('reactivates a paused real-module countdown after a submitted turn seen only in ready captures', () => {
+    vi.useFakeTimers();
+    const record = { label: 'claude', hasUnread: false };
+    const busy = new Set<string>();
+    const tab = {
+      tabs: [record],
+      byLabel: () => record,
+      isBusy: (label: string) => busy.has(label),
+      addBusy: vi.fn((label: string) => { busy.add(label); }),
+      deleteBusy: vi.fn((label: string) => { busy.delete(label); }),
+      markUnread: vi.fn(() => { record.hasUnread = true; }),
+      clearUnread: vi.fn(() => { record.hasUnread = false; }),
+    };
+    const input = vi.fn((id: string, data: string) => { void id; void data; });
+    const keepAlive = createKeepAlive({
+      setting: { minutes: 1 },
+      harnessName: 'claude',
+      ptyId: 'p1',
+      pty: { input },
+      hasQuestion: () => false,
+      onState: vi.fn(),
+    });
+    try {
+      const busyHandler = busyStatusHandler('claude', 'claude', { tab } as unknown as Managers, undefined, keepAlive);
+      if (!busyHandler) throw new Error('no busy entry for claude');
+      const handler = (next: ScreenCapture) => { busyHandler(next, detectCapture(next, 'claude', undefined, undefined)); };
+
+      // The first real turn is seen working and ending, which arms the countdown. A held draft
+      // then lets the due ping drop to paused.
+      messageBus.emit('pty', { type: 'human-input', id: 'p1', data: 'x\r' });
+      handler(capture('anything', CLAUDE_BUSY_TITLE));
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      expect(keepAlive.state()).toBe('active');
+      messageBus.emit('pty', { type: 'human-input', id: 'p1', data: 'hello' });
+      vi.advanceTimersByTime(121_000);
+      expect(keepAlive.state()).toBe('paused');
+
+      // Submitting the held draft starts a real turn that finishes before any busy-classified
+      // capture: only ready captures follow. The second one commits ready and reactivates.
+      messageBus.emit('pty', { type: 'human-input', id: 'p1', data: '\r' });
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      expect(keepAlive.state()).toBe('paused');
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      expect(keepAlive.state()).toBe('active');
+    } finally {
+      keepAlive.dispose();
+      vi.useRealTimers();
+    }
+  });
+
   // Each variant frame classifies busy, so a pre-observe feed on it would consume the landed ping's
   // pending classification and flip the module busy-to-ready within that one capture; the ping's
   // real busy stretch would then classify as a real turn and clear the badge.

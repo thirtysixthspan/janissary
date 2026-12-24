@@ -483,6 +483,41 @@ describe('createKeepAlive', () => {
     expect(promptCalls(input)).toHaveLength(0);
   });
 
+  it('reactivates a paused countdown when a submitted real turn ends with no busy feed', () => {
+    const { handle, input, states } = make();
+    activate(handle);
+    emitHuman('hello');
+    advance(121_000);
+    expect(states).toEqual(['waiting', 'active', 'paused']);
+    emitHuman('\r');
+    handle.onCommittedBusy(false);
+    expect(handle.state()).toBe('paused');
+    handle.onCommittedBusy(false);
+    expect(states).toEqual(['waiting', 'active', 'paused', 'active']);
+    advance(59_000);
+    expect(promptCalls(input)).toHaveLength(0);
+    advance(1000);
+    expect(promptCalls(input)).toHaveLength(1);
+  });
+
+  it('does not count not-busy feeds under gate facts toward ending an unobserved real turn', () => {
+    const { handle, states } = make();
+    activate(handle);
+    emitHuman('hello');
+    advance(121_000);
+    expect(handle.state()).toBe('paused');
+    emitHuman('\r');
+    handle.onCapture(GATE);
+    handle.onCommittedBusy(false);
+    handle.onCommittedBusy(false);
+    expect(handle.state()).toBe('paused');
+    handle.onCapture(NO_FACTS);
+    handle.onCommittedBusy(false);
+    expect(handle.state()).toBe('paused');
+    handle.onCommittedBusy(false);
+    expect(states).toEqual(['waiting', 'active', 'paused', 'active']);
+  });
+
   it('holds a due prompt for typed draft text and sends on the tick after its Enter', () => {
     const { handle, input } = make();
     activate(handle);

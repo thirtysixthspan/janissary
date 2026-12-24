@@ -908,8 +908,8 @@ another writer holds or waits for the terminal, so
 the user's words and any answer in progress are never changed or submitted by it. If it is still unsent
 one minute after it came due — or a sent prompt is never followed by the harness working within a
 minute, including after the machine sleeps past its due time — it is dropped and never sent late as a
-catch-up. Keep-alive then stays paused until the harness's next real turn ends, which restarts the
-countdown.
+catch-up. Keep-alive then stays paused until the harness's next real turn ends — even when that turn
+finishes too quickly for any capture to show the harness working — which restarts the countdown.
 
 The optional limit ends keep-alive for good once it passes, counted from when the harness process
 starts; time spent preparing the tab's workspace before the process starts does not count. A keep-alive

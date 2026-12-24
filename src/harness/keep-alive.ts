@@ -1,6 +1,7 @@
 import { messageBus } from '../bus.js';
 import { typeIntoHarness, type HarnessPty } from './input.js';
 import { advanceKeepAliveDraft, type KeepAliveDraftState } from './keep-alive-keys.js';
+import { createUnobservedTurnTracker } from './keep-alive-unobserved.js';
 import type { KeepAliveSetting, KeepAliveState } from './keep-alive-setting.js';
 
 export const KEEP_ALIVE_PROMPT = 'Keep-alive ping. Do no work and use no tools. Reply with exactly: OK';
@@ -88,6 +89,7 @@ export function createKeepAlive(options: KeepAliveOptions): KeepAliveHandle {
   // `finishAttempt` for a landed ping, consumed (cleared) by the busy flip that
   // classifies the stretch it opens, and cleared by the sent-but-no-busy drop in tick.
   let awaitingSentAt: number | undefined;
+  const unobservedTurn = createUnobservedTurnTracker();
   let sendAttempt: SendAttempt | undefined;
 
   function reportState(next: KeepAliveState): void {
@@ -99,11 +101,14 @@ export function createKeepAlive(options: KeepAliveOptions): KeepAliveHandle {
   // A submission that counts: the user's counted Enter, or any automated
   // `prompt-submitted` not consumed as this ping's own. It records that a submission has
   // counted, marks this send attempt as no longer the latest submission, and reclassifies
-  // a keep-alive stretch already in progress as real at once.
-  function recordCountedSubmission(): void {
+  // a keep-alive stretch already in progress as real at once. A content or automated
+  // submission made while not busy also opens an unobserved turn, whose end the repeated
+  // not-busy feeds in `onCommittedBusy` can commit without any busy-classified capture.
+  function recordCountedSubmission(opensUnobservedTurn: boolean): void {
     countedSubmission = true;
     otherSubmissionSinceOwn = true;
     if (turnKind === 'keepAlive') turnKind = 'real';
+    if (opensUnobservedTurn && !committedBusy) unobservedTurn.start();
   }
 
   // Resolve one send attempt from `typeIntoHarness`'s submitted callback. Only an
@@ -222,7 +227,9 @@ export function createKeepAlive(options: KeepAliveOptions): KeepAliveHandle {
     if (disposed || event.type !== 'human-input' || event.id !== options.ptyId) return;
     const advance = advanceKeepAliveDraft(draft, event.data, facts.gate);
     draft = advance.state;
-    if (advance.enterOccurred && (advance.contentBeforeEnter || ready)) recordCountedSubmission();
+    if (advance.enterOccurred && (advance.contentBeforeEnter || ready)) {
+      recordCountedSubmission(advance.contentBeforeEnter);
+    }
   });
 
   // Submissions by automated writers. The first such event while a ping attempt is
@@ -234,7 +241,7 @@ export function createKeepAlive(options: KeepAliveOptions): KeepAliveHandle {
       sendAttempt.ownEventConsumed = true;
       return;
     }
-    recordCountedSubmission();
+    recordCountedSubmission(true);
   });
 
   const timer = setInterval(tick, 1000);
@@ -255,7 +262,10 @@ export function createKeepAlive(options: KeepAliveOptions): KeepAliveHandle {
       // without a busy-to-ready edge for `endTurn` to act on. A parked fact alone does
       // not — it neither activates here nor, by itself, counts as a submission.
       facts = { ...nextFacts };
-      if (facts.gate || facts.parked || facts.usageLimit) ready = true;
+      if (facts.gate || facts.parked || facts.usageLimit) {
+        ready = true;
+        unobservedTurn.reset();
+      }
       if (currentState === 'waiting' && (facts.gate || facts.usageLimit)
         && countedSubmission && !committedBusy) {
         dueAt = Date.now() + intervalMs;
@@ -265,16 +275,25 @@ export function createKeepAlive(options: KeepAliveOptions): KeepAliveHandle {
     onCommittedBusy: (busy) => {
       if (disposed) return;
       // Any not-busy feed sets the ready latch, even a repeat of the current value;
-      // the repeat check below then ignores it as an edge. Only an actual flip acts:
+      // the repeat check below then ignores it as an edge, apart from counting it
+      // toward an unobserved turn. Only an actual flip acts as an edge:
       // ready-to-busy classifies the stretch it opens — keep-alive only when a ping is
       // awaiting classification and no other submission intervened — and consumes
       // `awaitingSentAt` so no later stretch inherits it; busy-to-ready ends the stretch
       // `endTurn` was handed, with `turnKind` cleared first so the time between
       // stretches classifies as no turn at all.
       if (!busy) ready = true;
-      if (busy === committedBusy) return;
+      if (busy === committedBusy) {
+        // A repeated clean not-busy feed counts toward ending a real turn no capture
+        // ever classified busy, on the same two-ready-capture commit `BusyTracker`
+        // applies to a busy-to-ready edge; the second such feed ends that turn here.
+        const clean = !facts.gate && !facts.parked && !facts.usageLimit;
+        if (!busy && unobservedTurn.countReadyFeed(clean)) endTurn('real');
+        return;
+      }
       const wasBusy = committedBusy;
       committedBusy = busy;
+      unobservedTurn.clear();
       if (busy && !wasBusy) {
         turnKind = awaitingSentAt !== undefined && !otherSubmissionSinceOwn ? 'keepAlive' : 'real';
         awaitingSentAt = undefined;
