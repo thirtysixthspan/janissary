@@ -504,6 +504,25 @@ describe('createRemotePtySession', () => {
       } finally { subscription.unsubscribe(); }
     });
 
+    it('applies paused, ended, and waiting keep-alive-state frames decoded from the wire', () => {
+      const { channel, tab } = keepAliveTab(true);
+      const dirty = vi.fn();
+      const subscription = messageBus.on('state', 'dirty', dirty);
+      try {
+        channel.receive(`${encodeFrame({ type: 'keep-alive-state', id: 'r1', state: 'paused' })}\n`);
+        expect(tab.harness?.keepAlive).toEqual({ setting: { minutes: 5 }, state: 'paused' });
+        expect(dirty).toHaveBeenCalledTimes(1);
+
+        channel.receive(`${encodeFrame({ type: 'keep-alive-state', id: 'r1', state: 'ended' })}\n`);
+        expect(tab.harness?.keepAlive).toEqual({ setting: { minutes: 5 }, state: 'ended' });
+        expect(dirty).toHaveBeenCalledTimes(2);
+
+        channel.receive(`${encodeFrame({ type: 'keep-alive-state', id: 'r1', state: 'waiting' })}\n`);
+        expect(tab.harness?.keepAlive).toEqual({ setting: { minutes: 5 }, state: 'waiting' });
+        expect(dirty).toHaveBeenCalledTimes(3);
+      } finally { subscription.unsubscribe(); }
+    });
+
     it('is a no-op for a tab with no keep-alive setting', () => {
       const { channel, tab } = keepAliveTab(false);
       const dirty = vi.fn();
