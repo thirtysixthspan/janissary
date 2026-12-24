@@ -8,6 +8,7 @@ import { BINARY_FIELDS } from './base64-fields.js';
 import type { ClientFrame, RemoteFrame } from './protocol-frames.js';
 import { CLIENT_FRAME_TYPES, SERVER_FRAME_TYPES } from './frame-type-tables.js';
 import { SQL_ARTIFACT_CHUNK_BYTES, SQL_ARTIFACT_MAX_BYTES } from './sql-frames.js';
+import { KEEP_ALIVE_STATES } from '../harness/keep-alive-setting.js';
 
 function roundTrip(frame: RemoteFrame): RemoteFrame | { error: string } {
   return decodeFrame(encodeFrame(frame));
@@ -1554,6 +1555,11 @@ const FULLY_POPULATED_FRAMES: { [K in RemoteFrame['type']]: Extract<RemoteFrame,
 
 describe('optional frame fields', () => {
   it.each(Object.values(FULLY_POPULATED_FRAMES))('keeps every optional field of $type', (frame) => {
+    expect(roundTrip(frame)).toEqual(frame);
+  });
+
+  it.each(KEEP_ALIVE_STATES)('round-trips a keep-alive-state frame in the %s state', (state) => {
+    const frame: RemoteFrame = { type: 'keep-alive-state', id: 'r1', state };
     expect(roundTrip(frame)).toEqual(frame);
   });
 

@@ -10,7 +10,9 @@ export type KeepAliveSetting = {
   limitMinutes?: number;
 };
 
-export type KeepAliveState = 'waiting' | 'active' | 'paused' | 'ended';
+export const KEEP_ALIVE_STATES = ['waiting', 'active', 'paused', 'ended'] as const;
+
+export type KeepAliveState = (typeof KEEP_ALIVE_STATES)[number];
 
 export type KeepAliveRuleFailure =
   | 'bad-interval'

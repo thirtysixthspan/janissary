@@ -1,9 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import {
+  KEEP_ALIVE_STATES,
   checkKeepAliveSetting,
   isKeepAliveSetting,
   readKeepAliveMinutes,
 } from './keep-alive-setting.js';
+
+describe('KEEP_ALIVE_STATES', () => {
+  it('is exactly waiting, active, paused, and ended', () => {
+    expect(KEEP_ALIVE_STATES).toEqual(['waiting', 'active', 'paused', 'ended']);
+  });
+});
 
 describe('checkKeepAliveSetting', () => {
   it('accepts no setting, a bare interval, a limit, and a limit equal to the interval', () => {
