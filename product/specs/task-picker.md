@@ -193,7 +193,7 @@ and a directory named `shared`, with everything beneath it, are never listed, at
 either section. A module named `shared`, or one inside a `shared` directory, stays hidden too. A
 Janissary folder that holds nothing else has no row. Only those exact names are
 left out: `shared-notes.md` is listed like any other task. The `agent` command's search for a bare
-task filename isn't affected ([[agent-command]]).
+task name isn't affected ([[agent-command]]).
 
 When the same task path exists in both sources, the **project copy wins** and the built-in copy is
 hidden — a project can override a shipped task by giving a file the same name. A section whose

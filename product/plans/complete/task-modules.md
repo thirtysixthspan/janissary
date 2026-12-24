@@ -46,8 +46,16 @@ The review module and the guideline:
 23. Neither `ai/tasks/feature/review-pull-request.md` nor `ai/tasks/analysis/` remains (user answer: "no forwarding file").
 24. Each dimension's task file can still be run directly by path, judging the checked-out branch and printing its findings (user answer: "Each review dimension can run on its own"). It is a prompt, so it is checked by hand and not by a test.
 25. The review and its dimension tasks still read their instructions from `master`, at the module's new paths, and never from the branch under review (user answer: "The review follows master's instructions, not the branch's"). They are prompts, so this is checked by hand and not by a test.
-26. A guideline says when to use a module, what `task.md` must hold, and how a module's files refer to each other (user answer: "A guideline for writing task modules"). It also covers running a module's script, and moving or renaming a task, a module, or a part.
+26. A guideline says when to use a module, what `task.md` must hold, and how a module's files refer to each other (user answer: "A guideline for writing task modules"). It also covers running a module's script, including in a module that works on a branch it doesn't trust, and moving or renaming a task, a module, or a part.
 27. `AGENTS.md` sends an agent to the guideline when it creates, edits, moves, or reorganizes a task file, or cites a module's file from elsewhere.
+
+Shared modules, naming a task, and runs without one:
+
+28. The picker lists neither a module named `shared` nor one inside a `shared` folder, and that folder has no row.
+29. An explicit path names the task file itself, so the path of a module's directory is an unknown task, as in `Agent: unknown task "./ai/tasks/feature/review".`
+30. The `subagent` usage line reads `--task <task>`, in the command's reply, its help pages, and its spec, because a module's name isn't a `.md` file.
+31. The help pages of `subagent` and `agent` say that, without a path, an ordinary task goes by its file name with its `.md` ending and a module goes by its directory name. The primer for ask and tell agents says that `"task"` takes a task file's name or a task module's directory name.
+32. A subagent run with no task file is marked as inline from the moment it is created, on a local run and on a remote one. A run with a task file never is. A snapshot that carries both the mark and a path in the workspace doesn't compile.
 
 ## Design decisions
 
@@ -57,6 +65,7 @@ Listing:
 - **The server marks the row as a module.** The shared `TaskRow` type has an optional `module` field whose only value is `true`, set on a module's row and left out everywhere else. The client keeps no copy of the entry file name or of the rule for what a module is.
 - **The label rule stays in the client,** in `taskRowLabel` beside the picker's other row logic. It hides `.md` for a task file and shows the whole name for a folder or a module.
 - **The picker and the `agent` command share the walk.** The `agent` command already compares a bare name with each file row's name, so it finds a module by its directory name, stops finding the files inside, and reports two matches as ambiguous, all without a change to the lookup. See [Assumptions](#assumptions) 1.
+- **The path of a module's directory isn't resolved to its `task.md`.** An explicit path names the task file itself, so the resolver is unchanged. See [Assumptions](#assumptions) 9.
 - **A directory is classified before its folder is sorted,** so a module lands in the tasks group and not among the sub-folders.
 - **The walk reads each directory once.** The entries that classify a directory are the ones its rows are built from, so the two can't disagree.
 - **A directory that can't be read fails the walk,** as before. The `agent` command's strict search reports the filesystem's error, and the picker's tolerant one lists nothing for that source and still lists the other.
@@ -67,7 +76,7 @@ Listing:
 
 Titles:
 
-- **One pure helper, `taskDisplayName` in `src/tasks.ts`, names a task from its path.** It returns the parent directory's name when the last path segment is exactly `task.md` and at least one folder sits between the path's last `ai/tasks/` and that file. Otherwise it returns the last path segment. It compares whole segments and normalizes the path first, so `ai/tasks/feature/mytask.md`, `/work/openai/tasks/demo/task.md`, `ai/tasks/./task.md`, `/project/task.md`, and a bare selector keep their last segment. It never reads the filesystem, because a run's title is captured before its workspace exists. A `task.md` nested deeper in a module and run by explicit path is titled by its own folder.
+- **One pure helper, `taskDisplayName` in `src/tasks.ts`, names a task from its path.** It returns the parent directory's name when the last path segment is exactly `task.md` and at least one folder sits between the path's last `ai/tasks/` and that file. Otherwise it returns the last path segment. It compares whole segments and normalizes the path first, so `ai/tasks/feature/mytask.md`, `/work/openai/tasks/demo/task.md`, `ai/tasks/./task.md`, `/project/task.md`, and a bare selector keep their last segment. It never reads the filesystem, because a run's title is captured before its workspace exists. A `task.md` nested deeper in a module and run by explicit path is titled by its own folder. A comment in the helper says that it judges the path alone, so it can differ from the listing: a directory whose `task.md` is a symlink is listed as a folder, but a run of that `task.md` is named after the directory.
 - **A resolved run is named from its path in the workspace when that is known,** and from its absolute path otherwise. An `ai/tasks` directory above the workspace is then never mistaken for the workspace's own. The run's view makes that choice, and the monitor tab takes its title from the view, so the tab and the connection row agree.
 - **Each title keeps the moment it is taken from.** A record's title comes from the task selector captured at launch and never changes. The connection row of an ordinary agent run follows the resolved path. A subagent's row uses its record's title.
 - **The default command text uses the same helper.** A run without a captured command shows `agent execute review-pull-request`, which requirement 9 makes valid.
@@ -79,7 +88,10 @@ What a subagent is told:
 - **Both run prompts build the path line in one place,** `taskSection` in `src/subagent/primer.ts`. The caller chooses the path. The ordinary `agent` prompt keeps the absolute path, because that agent has native file tools, and its wording is unchanged.
 - **The request to report depends only on whether a task file is named, and the reason depends on the path.** Both sit in one paragraph before the path line, so the path line stays directly above the task text. The task text and the context stay verbatim.
 - **The reasons say "may",** because nothing at launch knows whether the task has other files or whether they are in the clone.
-- **A run with no task file is marked explicitly.** The launch sets `inlineTask` on the snapshot, and the prompt reads that instead of comparing the path with the title `inline`.
+- **A run with no task file is marked explicitly.** The launch sets `inlineTask` on the snapshot the run is created with and on the one it executes, and the prompt reads that instead of comparing the path with the title `inline`. The first snapshot of a local run is built in `createLocalAgentRun`, so the mark reaches it as a launch option.
+- **`AgentSnapshot` is a union of a run with a task file and a run without one.** Each side forbids the other's field with an optional `never`, so the code that builds or reads a snapshot needs no cast.
+- **`<task>` also replaces `<file.md>` in the JSON form that names a task,** in the help page and the spec, because it stands for the same value. The JSON usage line has no task field, so it stays.
+- **The primer names only the two bare forms,** to stay short. An explicit path keeps working.
 
 The move and the guideline:
 
@@ -88,7 +100,7 @@ The move and the guideline:
 - **The guideline is `ai/guidelines/task-modules.md`, and it links to the owners of the facts it uses.** The task picker spec owns the listing rules, the agent guidance spec owns where shared guidance goes, the subagent spec owns what an installed task can open, Shortcuts owns `$janissary`, the agent lint's README and configuration own what the lint skips, and the delegation guideline owns how a child reads a task from `master`.
 - **`task.md` is a module's only entry point, and the rest is private to it.** A person can still run a part by its explicit path when the part is written to allow it, as the review's dimension files are.
 - **A module that ships with Janissary carries its own fallback.** For any file it opens under `ai/`, it names `$janissary/<path>` as the place to look when the project has no copy. A guideline that describes the project comes only from the project, and the module goes on without it. `task.md` stops and reports when a file it needs can't be opened, and holds every required step itself if it should work for a Janissary subagent.
-- **A module's script is run by its exact command and never through `$janissary/scripts/run.mjs`,** whose trust and permissions are for `scripts/` only. A shipped script depends only on Node built-ins or its shell's tools and on files in its own module, and finds those from its own location. `task.md` stops and reports when the script can't be run. `ai/guidelines/running-scripts.md` points to these rules.
+- **A module's script is run by its exact command and never through `$janissary/scripts/run.mjs`,** whose trust and permissions are for `scripts/` only. A shipped script depends only on Node built-ins or its shell's tools and on files in its own module, and finds those from its own location. A module that works on a branch it doesn't trust runs only the installation's copy of a script. `task.md` stops and reports when the script can't be run. `ai/guidelines/running-scripts.md` points to these rules.
 - **The guideline warns about what a move leaves behind:** the old path and bare name elsewhere, a module's own full paths, bare mentions among siblings, references the agent lint doesn't check, and the old copy that `master` and the installation keep until the merge. Pages under `documentation/` are recorded for `ai/tasks/update-documentation.md`.
 
 ## Preserved behavior
@@ -101,6 +113,10 @@ The move and the guideline:
 6. The subagent file commands must never accept an absolute path. Pinned by "refuses an absolute path as outside the workspace" in `src/file-read/policy.test.ts`.
 7. `file read` must never start to accept a path containing a space. Pinned by "returns the usage line for a path containing a space" in `src/file-read/command.test.ts`.
 8. A subagent run with no task file must never look up a task or lose its title `Subagent: inline`. Pinned by "uses the context as the task text with no task file and no resolution" in `src/subagent/launch.test.ts`.
+9. A click on a folder row toggles it, and the picker must never ignore a click on a folder that is already open. Pinned by "visibleTasks hides a directory's children until toggleTaskDir expands it" in `web/src/pickers/useTaskPicker.test.ts`.
+10. A plain `shared` folder and everything beneath it stay hidden, and must never appear in the picker. Pinned by "omits a shared directory and everything beneath it at every depth" in `src/tasks.test.ts`.
+11. A built-in folder must disappear when every task in it is hidden. Pinned by "omits built-in directories when every task beneath them is shadowed" in `src/tasks.test.ts`.
+12. A malformed flag form of `subagent` must answer with the usage line and never start a run. Pinned by "returns the exact flag usage for a malformed person form and starts nothing" in `src/subagent/integration.test.ts`.
 
 ## Assumptions
 
@@ -112,6 +128,9 @@ The move and the guideline:
 6. A remote host resolves a task through the same function: `src/remote/serve-agent-resolution.ts:19` `resolveAgentSnapshot(frame.task, frame.skills, {`.
 7. No directory beneath `ai/tasks/` held a `task.md` before the review moved, so no existing folder turned into a module.
 8. The review falls back to the installation for each of its own files that `master` lacks: `ai/tasks/feature/review-pull-request/shared.md:35` "When `master` has no copy, read the installation's at `$janissary/<path>`".
+9. Any request with a slash is an explicit path, which must lead to a regular file: `src/agent/task-resolution.ts:84` `request.includes('/')`, and `src/agent/task-resolution.ts:36` `if (!statSync(realTarget).isFile())`.
+10. The rule that hides shared guidance checks every segment of a row's path, for files and folders alike: `src/tasks.ts:99` `row.path.split('/').some((segment) => SHARED_NAMES.has(segment))`.
+11. An explicit model isn't checked when a run is created, only when it executes: `src/agent/execute.ts:63` `selectedModel(model, managers.models.modelsFor('opencode'))`.
 
 ## Existing functionality
 
@@ -119,8 +138,9 @@ The move and the guideline:
 2. The rule that a project file hides the built-in file at the same path: `src/tasks.ts:114` `!projectFiles.has(row.path)`.
 3. The ambiguous-task error: `src/agent/task-resolution.ts:74` `ambiguous task "${filename}"`.
 4. The places that shortened a task path to its file name, which now use the helper: `src/acp-records/model.ts:11`, `src/agent/manager.ts:54`, `src/agent/run.ts:72`, and `src/agent/run.ts:101`, each a call of `taskDisplayName(`. The monitor tab takes its name from the last one.
-5. Containment of an absolute path in a root, reused for the workspace-relative path: `src/path-containment.ts:18` `export function containedAbsolute(`.
+5. Containment of an absolute path in a root, reused for the workspace-relative path: `src/path-containment.ts:16` `export function containedAbsolute(`.
 6. The agent lint checks that every Markdown path with a slash cited under `ai/` exists: `agent-lint/src/rules/missing-task-reference/rule.ts:149` `id: 'missing-task-reference'`.
+7. `npm run typecheck` covers the type tests, the `src/**/*.test-d.ts` files, through `tsconfig.type-tests.json`.
 
 ## Implementation steps
 
@@ -129,10 +149,11 @@ The move and the guideline:
    - `TaskRow` in `src/tab/types.ts` gains the optional `module` field. `taskRowLabel` in `web/src/pickers/task-picker-keys.ts` reads it, and `web/src/pickers/TaskPicker.tsx` renders the result.
    - The “Listing” section of `product/specs/task-picker.md` and the “Task resolution” section of `product/specs/agent-command.md` describe modules.
 2. **Tell a subagent about its task file.** Build command: `$janissary/scripts/run.mjs check-diff`.
-   - `AgentSnapshot` in `src/agent/types.ts` gains `workspaceTaskPath` and `inlineTask`. `resolveAgentSnapshot` in `src/agent/task-resolution.ts` sets the first, and `src/subagent/launch.ts` sets the second on a run with no task file.
+   - `AgentSnapshot` in `src/agent/types.ts` becomes a union with `workspaceTaskPath` on one side and `inlineTask` on the other. `resolveAgentSnapshot` in `src/agent/task-resolution.ts` sets the first, and `src/subagent/launch.ts` sets the second on a run with no task file. `LocalAgentRunOptions` in `src/agent/workspace-types.ts` gains `inlineTask`, which `createLocalAgentRun` in `src/agent/workspace-execution.ts` copies to the snapshot it creates.
    - `src/remote/frame/decode-agent.ts` decodes `workspaceTaskPath`, and the history comment in `src/remote/protocol.ts` records it.
    - `subagentTaskPrompt` in `src/subagent/primer.ts` takes the run's snapshot and adds the request, the reason, and the path line. `agentPrimer` in `src/agent/command-tools.ts` uses the same `taskSection`.
-   - The “Task prompt” section of `product/specs/subagent.md` and the resolution text of `product/specs/remote-server.md` describe the result.
+   - `SUBAGENT_PRIMER` in `src/subagent/primer.ts` says what the task value is, and `SUBAGENT_FLAG_USAGE` in `src/subagent/parse.ts` reads `--task <task>`. `help/subagent.md`, `help/agent.md`, and `help/commands.md` match.
+   - The “Task prompt”, “Single-entry execution”, “Command primer”, and usage sections of `product/specs/subagent.md` and the resolution text of `product/specs/remote-server.md` describe the result.
 
    The prompt for an installed module ends like this:
 
@@ -145,13 +166,13 @@ The move and the guideline:
 
 3. **Title module runs.** Build command: `$janissary/scripts/run.mjs check-diff`.
    - `taskDisplayName` is used at the places listed under Existing functionality 4. `openAgentMonitorTab` in `src/agent/monitor-tab.ts` takes the finished name, which `src/agent/launch.ts` reads from the run's view.
-   - `product/specs/agent-command.md` defines the task name once. `product/specs/connections-tab.md`, `product/specs/connection.md`, `product/specs/acp-records.md`, and `product/specs/subagent.md` use the term, and so do `help/agent.md`, `help/connections.md`, and `help/subagent.md`.
+   - `product/specs/agent-command.md` defines the task name once. `product/specs/connections-tab.md`, `product/specs/connection.md`, `product/specs/acp-records.md`, and `product/specs/subagent.md` use the term, and so do `help/agent.md`, `help/connections.md`, and `help/subagent.md`. `product/specs/acp-records.md` also says that a saved record's name is judged from the text of the selector alone.
 4. **Move the review into its module,** in one commit so no reference is ever broken. Build command: `$janissary/scripts/run.mjs check-diff`.
    - `ai/tasks/feature/review-pull-request.md` became `task.md`, and all nine files of `ai/tasks/analysis/` moved beside it.
    - The old paths were replaced in the moved files, in `build-a-feature.md`, `build-a-complex-feature.md`, `test-pull-request.md`, and `work-pull-request-issue.md` under `ai/tasks/feature/`, and in `ai/guidelines/harness-delegation.md` and `ai/guidelines/shared-memory.md`. Text that named the folder `ai/tasks/analysis/` names the module instead.
    - The relative links in the moved files were fixed, along with the two links to the review in `test-pull-request.md`. No other wording changed. Completed plans, research reports, and the changelog keep the old paths as a record of their time.
    - The “Shared instruction templates” section of `product/specs/agent-guidance.md` says that the review's shared rules sit in its module.
-5. **Write the guideline** `ai/guidelines/task-modules.md`, add its row to the table in `AGENTS.md`, and point to its script rules from `ai/guidelines/running-scripts.md`. The one user documentation page that still gives the review's old path is recorded as a `ready` item in `product/backlog/documentation.md`, to be worked after the merge. Build command: `$janissary/scripts/run.mjs check-diff`.
+5. **Write the guideline** `ai/guidelines/task-modules.md`, add its row to the table in `AGENTS.md`, and point to its script rules from `ai/guidelines/running-scripts.md`. Two `ready` items in `product/backlog/documentation.md`, to be worked after the merge, record the user documentation page that still gives the review's old path and the three pages that still title every run with a file name. Build command: `$janissary/scripts/run.mjs check-diff`.
 
 Steps 1 to 3 land before step 4, so the picker and the runs already understand a module when the review becomes one.
 
@@ -163,7 +184,7 @@ Until this change is on `master`, `master` holds the review only at its old path
    - **Placement.** A module sorts by its directory name among its folder's tasks, above the sub-folders. The review keeps its place between `research-a-feature` and `screen-shot-feature`, and the `analysis` folder is gone.
    - **Appearance.** The row shows the directory name in full, with no chevron and no marker, the same as a single-file task.
    - **Interaction.** Return or a click inserts the command and closes the picker. Right does nothing and Left moves to the parent folder, as on any task row. There is no new key binding.
-   - **States.** The empty, overflow, and shrinking-list behavior is unchanged. When a directory gains or loses its `task.md`, the next listing refresh turns it into a task row or back into a folder.
+   - **States.** The empty, overflow, and shrinking-list behavior is unchanged. When a directory gains or loses its `task.md`, the next listing refresh turns it into a task row or back into a folder. An open folder stays open when the picker closes, as before.
 2. Titles of agent and subagent runs in the monitor tab, connection rows, and saved records. Only the text changes, for a module's `task.md`.
 
 ## Tests
@@ -174,7 +195,8 @@ In `src/tasks.test.ts`:
 - A module sorts by its directory name, before `scan.md`, which it would follow if it sorted by `task.md`, and above a folder whose name comes first in the alphabet (requirement 5).
 - A `task.md` in the root is listed beside the other tasks and folders (requirement 6).
 - A directory holding only `Task.md`, and one whose `task.md` is a symlink, each stay a folder (requirement 1).
-- A project module hides the built-in module at the same path, even when the built-in one has more files (requirement 7).
+- A module at `shared/task.md`, and one at `shared/review/task.md`, give no row, while an ordinary module beside them does (requirement 28).
+- A project module hides the built-in module at the same path, even when the built-in one has more files, and the built-in folder keeps its other task (requirement 7).
 - A project `review.md` and a built-in `review/task.md` are both listed (requirement 8).
 - A folder that gains a `task.md` straight after it is read is listed with its original tasks only (requirement 13).
 - An unreadable folder makes the strict search throw, and leaves only the other source in the picker's listing.
@@ -184,6 +206,7 @@ In `src/agent/task-resolution.test.ts`:
 
 - A bare directory name resolves to the module's `task.md`, from the project first and then from the installation (requirement 9).
 - A bare `task.md` and a bare name of another file in the module are unknown tasks (requirement 10).
+- The path of a module's directory is an unknown task, while its bare name finds the module (requirement 29).
 - Two modules with one name give the ambiguous-task error with both paths (requirement 11).
 - A workspace reached through a symlink gives the relative path, and an installed task gives none (requirements 16 and 17).
 
@@ -198,18 +221,28 @@ In `src/acp-records/model.test.ts`, `src/agent/manager.test.ts`, `src/agent/run.
 - Resolving a run changes its name from the selector's to the resolved path's, both with and without a known path in the workspace (requirements 14 and 15).
 - A `./docs/task.md` in a clone beneath another `ai/tasks` is titled `Agent: task.md` (requirement 15).
 
-In `src/subagent/primer.test.ts`, `src/subagent/integration.test.ts`, `src/subagent/remote.integration.test.ts`, and `src/agent/command-tools.test.ts`:
+In `src/subagent/primer.test.ts`, `src/subagent/launch.test.ts`, `src/subagent/integration.test.ts`, `src/subagent/remote.integration.test.ts`, and `src/agent/command-tools.test.ts`:
 
 - The exact prompt for a relative path, an absolute path, a relative path with a space or a no-break space, a workspace whose own location has a space, and an inline assignment, with whitespace in the task text and context kept (requirements 16 to 19 and 21).
 - A module launched by its bare name is named by a path that opens its second file with `file read`. An installed module, and one in a directory named with a space, launch with the matching reason, and `file read` doesn't return their second file (requirements 16 to 18).
-- A remote launch uses the relative path the host sent, or the absolute one when it sent none (requirement 20).
+- A remote launch uses the relative path the host sent and gives no reason, or uses the absolute one with the absolute-path reason when it sent none (requirement 20).
+- The snapshot a run is created with carries the inline mark only when no task file is named, on a local and a remote run (requirement 32).
+- The primer says that a task goes by its file name and a module by its directory name (requirement 31).
 - The ordinary agent prompt is unchanged and names the absolute path.
 
 In `src/remote/protocol.test.ts` and `src/remote/serve-agent-resolution.test.ts`:
 
 - The relative path survives the wire, a value of the wrong type is refused, and the host works it out against a clone reached through a symlink (requirement 20).
 
-No test covers the files under `ai/`, as the testing practices require.
+In `src/subagent/parse.test.ts`, `src/subagent/integration.test.ts`, and `src/commands.test.ts`:
+
+- The usage line, the help page, and the commands table read `--task <task>` (requirement 30).
+
+In `src/agent/types.test-d.ts`:
+
+- A snapshot with both the inline mark and a path in the workspace is a type error, while one with either alone compiles (requirement 32).
+
+No test covers the files under `ai/`, as the testing practices require. The help pages' note on naming a task is checked by reading.
 
 ## Out of scope
 
@@ -217,13 +250,15 @@ No test covers the files under `ai/`, as the testing practices require.
 - A marker on module rows, and a mention of modules in `help/tasks.md`. The user declined both.
 - Telling apart a task file and a module of the same name in one folder. The two read the same in the picker.
 - Matching a single-file task in one source with a module in the other.
+- Resolving a module from the path of its directory.
 - A forwarding file at the review's old path. The user declined it.
 - Changing how the review chooses between `master` and the installation, file by file.
 - Opening, copying, or bundling installed files for a subagent, refusing an installed task at launch, and any change to the file policy.
 - Quoting or escaping in the file commands.
 - Retitling records saved before this change.
+- Correcting a saved record's title once its run resolves. Requirement 15 names the one case where the title can be the folder's.
 - A project whose `ai/tasks` is a symlink to a folder with another name. The resolved path has no `ai/tasks/` in it, so the monitor tab and the connection row still read `Agent: task.md` there.
-- User and developer documentation, including the page that still gives the review's old path. `ai/tasks/update-documentation.md` owns it.
+- User and developer documentation, including the page that still gives the review's old path and the pages that still title every run with a file name. `ai/tasks/update-documentation.md` owns it.
 - Any change to the agent lint, the script runner, the sandbox, or an agent permission file.
 
 ## Verification
@@ -235,3 +270,4 @@ No test covers the files under `ai/`, as the testing practices require.
 5. In a project with a `research` role and a pushed module `ai/tasks/demo/`, run `subagent --role research --task demo` and open the run's record. It must be titled `Subagent: demo`, and its prompt must show the request to report unopened files directly before `Task (ai/tasks/demo/task.md):`.
 6. Read `task.md` and one dimension file in the new module. Every path they tell a reader to open must exist, and every instruction to read from `master` must name the module's new path.
 7. After the change is on `master`, run `execute ./ai/tasks/feature/review-pull-request/security.md` on a branch with a commit. It must print a result that starts with `Dimension: security` and change no file.
+8. Search `src/`, `help/`, and `product/specs/` for `<file.md>`. Any hit is usage text that was missed.
