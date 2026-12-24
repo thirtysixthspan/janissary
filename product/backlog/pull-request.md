@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The description presents the ping as typed at its interval and only describes an unsent draft holding it, omitting the other hold and drop conditions.
-Severity: 4/10, Risk: 4/10
-The description says while keep-alive is on Janissary types a minimal prompt at that interval, and its only hold example is the unsent draft in verification step 3. In src/harness/keep-alive.ts createKeepAlive, blocked() also blocks on gate, parked, and usage-limit facts, committed busy, a boundary writer or waiter, and a pending question, and tick() drops an unsent due ping after its one-minute window and a sent ping that no busy stretch follows within a minute, reporting paused in both cases. src/harness/keep-alive.test.ts covers sending nothing while committed busy, at a usage limit, or parked, the afresh question check, and dropping a sent prompt with no busy stretch; no description example or step exercises any of those triggers.
-A reviewer reads the summary as a ping landing at a permission prompt, pending question, usage-limit screen, or while another writer holds the terminal, and may approve that safety boundary without seeing the held, dropped, and paused semantics, so a later change to blocked() or tick() can break those holds with no description warning.
-
-
 * The description says waiting activates only on a counted real turn ending, but a gate or usage-limit capture after a counted submission also starts the countdown.
 Severity: 3/10, Risk: 4/10
 The behavior example says the countdown starts only when the first real turn ends, and verification step 1 says waiting activates only on a counted real turn ending. Besides the endTurn waiting branch, createKeepAlive in src/harness/keep-alive.ts activates from waiting in onCapture when a gate or usage-limit fact arrives after a counted submission while not busy. src/harness/keep-alive.test.ts covers that path in its test starting the countdown from waiting on a gate or usage-limit fact after a counted submission while not busy; no description example or step covers gate or usage-limit activation, and step 1 only covers waiting without typing a prompt.
