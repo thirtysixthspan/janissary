@@ -71,6 +71,7 @@ export const HarnessTab = forwardRef<HarnessTabHandle, Properties>(function Harn
         role={harness.role}
         model={harness.model}
         effort={harness.effort}
+        keepAlive={harness.keepAlive}
         onOpenFileNavigator={intents.onOpenFileNavigator}
         onLaunchShellHere={remote !== undefined || cwd !== undefined ? intents.onLaunchShellHere : undefined}
         launchTitle={provisioning ? 'Waiting for the workspace' : remote ? 'New shell in this workspace' : undefined}

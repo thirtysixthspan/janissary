@@ -1,5 +1,5 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import { workspacedIcon, autoPermitIcon, autoResumeIcon, browserIcon, mcpIcon, memoryIcon, syncIcon, recordingIcon } from '../icons';
+import { workspacedIcon, autoPermitIcon, autoResumeIcon, keepAliveIcon, browserIcon, mcpIcon, memoryIcon, syncIcon, recordingIcon } from '../icons';
 
 // `className` marks a flag drawn differently from the row's own: `tab-flag--active` highlights green
 // a workspace that has landed, an auto-approve that has cleared a prompt (`autoApproved`), an
@@ -28,6 +28,8 @@ export const tabFlagDisplay: Record<string, {
   autoApproved: { icon: autoPermitIcon, label: 'Auto-approval', className: 'tab-flag--active' },
   autoResume: { icon: autoResumeIcon, label: 'Auto-resume' },
   autoResuming: { icon: autoResumeIcon, label: 'Auto-resuming', className: 'tab-flag--active' },
+  keepAlive: { icon: keepAliveIcon, label: 'Keep-alive' },
+  keepAliveActive: { icon: keepAliveIcon, label: 'Keep-alive', className: 'tab-flag--active' },
   browser: { icon: browserIcon, label: 'E2E browser' },
   browserInUse: { icon: browserIcon, label: 'E2E browser in use', className: 'tab-flag--active' },
   mcp: { icon: mcpIcon, label: 'MCP server' },

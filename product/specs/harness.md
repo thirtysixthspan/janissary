@@ -931,7 +931,8 @@ A harness tab is distinguished by `view: 'harness'` and carries a **harness payl
   This is what the metadata row's auto-resume flag reads (see Metadata row in `tabs.md`).
 - **keepAlive** — present only on a tab launched with keep-alive, holding that launch's setting and
   its current state. It starts at `waiting`; the setting never changes after launch, and the state
-  is `waiting`, `active`, `paused`, or `ended` as keep-alive runs.
+  is `waiting`, `active`, `paused`, or `ended` as keep-alive runs. This is what the metadata row's
+  keep-alive flag reads (see Metadata row in `tabs.md`).
 
 ## Layout
 

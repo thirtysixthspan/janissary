@@ -408,6 +408,24 @@ describe('HarnessTab', () => {
     expect(queryByTitle('recording')).toBeNull();
   });
 
+  // `HarnessTabMeta.test.tsx` pins the flag once it is handed the field. This drives it from the
+  // view, so a dropped forward from `HarnessTab` to `HarnessTabMeta` fails a test.
+  it('draws the composed keep-alive tooltip for a harness view carrying a keepAlive field', () => {
+    const { getByRole } = render(
+      <HarnessTab
+        harness={makeHarness({ keepAlive: { setting: { minutes: 50, limitMinutes: 240 }, state: 'active' } })}
+        client={mockClient}
+        label="claude"
+        flags={['keepAliveActive']}
+      />,
+    );
+    const label = 'Keep-alive: every 50 min, limit 240 min';
+    const flag = getByRole('img', { name: label });
+    expect(flag).toHaveAttribute('title', label);
+    expect(flag).toHaveAttribute('aria-label', label);
+    expect(flag).toHaveClass('tab-flag--active');
+  });
+
   it('keeps the recording flag for a harness view without recordingOff', () => {
     const { getByTitle, queryByTitle } = render(
       <HarnessTab harness={makeHarness()} client={mockClient} label="claude" />,

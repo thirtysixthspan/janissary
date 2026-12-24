@@ -184,10 +184,12 @@ selection is preserved so the selected text can be copied.
 The tab strip's own labels are not selectable with the mouse — clicking and dragging across a
 tab's name behaves like clicking any other UI control rather than highlighting text.
 
-Today there are seven possible flags: **workspaced** (a box icon), shown when the tab has its own isolated
+Today there are eight possible flags: **workspaced** (a box icon), shown when the tab has its own isolated
 git clone (including a remote tab, whose clone lives on the other host), **auto-permitting** (a bolt icon), shown when harness auto-approval is enabled (harness tabs
 only — see Auto-approve permissions in `harness.md`), **auto-resuming** (a stopwatch icon of its own), shown when
-auto-resume is enabled on a harness tab (see Auto-resume after a usage limit in `harness.md`), **E2E browser** (a globe icon), shown for a tab
+auto-resume is enabled on a harness tab (see Auto-resume after a usage limit in `harness.md`), **keep-alive** (a
+heart-with-a-pulse icon), shown for a harness tab launched with keep-alive (see Keep-alive in `harness.md`),
+**E2E browser** (a globe icon), shown for a tab
 launched with the e2e browser, which is every harness tab not launched with `--no-browser` (harness
 tabs only — see End-to-end browser in `harness.md`), **MCP server** (a server icon), shown for a harness
 tab launched with MCP config (harness tabs only), **Memory** (a brain icon), shown for a harness tab
@@ -195,12 +197,14 @@ launched with memory and lit for a ready local store or a harness with no retain
 **recording** (a film icon), shown on every tab kind whose session is recorded — harness, ssh, and
 shell tabs, and no others (see `harness-recording.md` § The recording flag). A fresh local store
 shows no lit Memory flag until its readiness is published.
-They appear in that order, with the recording icon **first**, so the browser icon sits to the right of the others, the MCP icon to the right of the browser, and the memory icon to the right of the MCP icon. Hovering a flag's
+They appear in that order, with the recording icon **first**, so the keep-alive icon sits to the right of the
+auto-resume icon, the browser icon to the right of the keep-alive icon, the MCP icon to the right of the browser, and the memory icon to the right of the MCP icon. Hovering a flag's
 icon shows a tooltip naming it ("Workspaced", "Auto-permitting", "Auto-resume" or "Auto-resuming",
-"E2E browser", "MCP server" or "MCP server in use", "Memory", "recording" or "not recording"). The
-one tooltip that carries a value is the harness workspaced flag's: when the harness tab's
+"Keep-alive: every <minutes> min" with its plain-state reasons and limit as below, "E2E browser", "MCP server" or "MCP server in use", "Memory", "recording" or "not recording"). Two
+tooltips carry a value: the harness workspaced flag's — when the harness tab's
 workspace is named, it reads `Workspace: <name>`; a shell tab's workspaced flag, and a harness
-tab whose workspace is not named, read "Workspaced". More flags of the
+tab whose workspace is not named, read "Workspaced" — and the keep-alive flag's, whose interval and
+limit are described below. More flags of the
 same kind are expected in the future. The workspaced flag is drawn in the same green as the
 browser-in-use flag. While a tab's workspace is still being provisioned, a transient provisioning
 indicator takes the workspaced flag's place, and the workspaced flag replaces it once provisioning
@@ -226,6 +230,16 @@ flag seen twice. It has three looks. A tab merely armed for it reads
 "Auto-resume" in plain ink; while a scheduled resume is waiting on a usage limit it turns green and
 reads "Auto-resuming"; once the resume has been typed into the harness it goes back to plain
 "Auto-resume".
+
+The keep-alive flag draws its heart-with-a-pulse glyph right after the auto-resume flag, and has
+three looks: plain while `waiting` for the first real turn to end, green while `active` — counting
+down or being answered — and plain again while `paused` or once `ended` when the limit passes. Its
+tooltip carries the launch's own interval and, when the launch has one, its limit, in whole minutes:
+`Keep-alive: every 50 min, limit 240 min` while active, and while plain `Keep-alive (waiting for
+first turn): every 50 min, limit 240 min`, `Keep-alive (paused): every 50 min, limit 240 min`, or
+`Keep-alive (limit reached): every 50 min, limit 240 min`, each without the limit clause on a launch
+with no limit. A keep-alive flag handed no field to compose that tooltip from reads plain
+"Keep-alive".
 
 The browser flag has two looks. Before any browser has been started behind a `-b` tab's endpoint, it
 is the plain globe with the "E2E browser" tooltip: it reports the tab's launch, and it is lit from the

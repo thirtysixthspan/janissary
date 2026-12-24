@@ -644,6 +644,48 @@ describe('buildTabView', () => {
     expect(buildTabView(tab, defaultContext).flags).toEqual([]);
   });
 
+  describe('keep-alive flag', () => {
+    const flagsOf = (tab: ReturnType<typeof makeTab>) => buildTabView(tab, defaultContext).flags;
+
+    function keepAliveTab(state: 'waiting' | 'active' | 'paused' | 'ended') {
+      const tab = makeTab('claude', '#fff');
+      tab.harness = {
+        name: 'claude', program: 'claude', ptyId: 'p1', status: 'running',
+        keepAlive: { setting: { minutes: 50, limitMinutes: 240 }, state },
+      };
+      return tab;
+    }
+
+    it('reports no keep-alive flag without the setting', () => {
+      const tab = makeTab('claude', '#fff');
+      tab.harness = { name: 'claude', program: 'claude', ptyId: 'p1', status: 'running' };
+      expect(flagsOf(tab)).toEqual([]);
+    });
+
+    it('reports \'keepAlive\' while waiting for the first turn', () => {
+      expect(flagsOf(keepAliveTab('waiting'))).toEqual(['keepAlive']);
+    });
+
+    it('reports \'keepAliveActive\' while active', () => {
+      expect(flagsOf(keepAliveTab('active'))).toEqual(['keepAliveActive']);
+    });
+
+    it('reports \'keepAlive\' while paused', () => {
+      expect(flagsOf(keepAliveTab('paused'))).toEqual(['keepAlive']);
+    });
+
+    it('reports \'keepAlive\' after the limit is reached', () => {
+      expect(flagsOf(keepAliveTab('ended'))).toEqual(['keepAlive']);
+    });
+
+    it('sits directly after the auto-resume flag and before the browser flag', () => {
+      const tab = keepAliveTab('active');
+      tab.autoResume = true;
+      tab.browser = true;
+      expect(flagsOf(tab)).toEqual(['autoResume', 'keepAliveActive', 'browser']);
+    });
+  });
+
   describe('while the workspace is provisioning', () => {
     const flagsOf = (tab: Tab, workspaceOf?: (label: string) => string | undefined, cloning?: (dir: string) => boolean) =>
       buildTabView(tab, { ...defaultContext, workspaceOf, workspaceProvisioning: cloning }).flags;

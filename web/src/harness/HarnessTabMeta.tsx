@@ -7,13 +7,15 @@ import { SplitTabButton } from '../shared/SplitTabButton';
 import { RecordingFlag } from '../shared/RecordingFlag';
 import { MemoryFlag, type MemoryFlagState } from '../shared/MemoryFlag';
 import type { StatusWindowButtonProps } from '../shared/status-windows/status-button';
-import type { RemoteTargetView } from '@shared/protocol';
+import type { HarnessView, RemoteTargetView } from '@shared/protocol';
+import { keepAliveLabel } from './keep-alive-label';
 import { RemoteChip } from '../shared/RemoteChip';
 import { ConnectionPlug } from '../shared/ConnectionPlug';
 import { RemoteSessionButton, type RemoteSessionState } from '../shared/RemoteSessionButton';
 
 type Properties = {
-  cwd?: string; cwdDisplay?: string; flags?: string[]; role?: string; model?: string; effort?: string; remote?: RemoteTargetView;
+  cwd?: string; cwdDisplay?: string; flags?: string[]; role?: string; model?: string; effort?: string;
+  keepAlive?: NonNullable<HarnessView['keepAlive']>; remote?: RemoteTargetView;
   connectionInFlags?: boolean;
   onOpenFileNavigator?: () => void; onLaunchShellHere?: () => void; onOpenTranscript?: () => void;
   // Set only on a workspaced tab: the diff button opens the diff tab on this tab's own workspace,
@@ -72,7 +74,7 @@ function MetaChip({ label, value, tooltipValue }: { label: string; value: string
 }
 
 export function HarnessTabMeta({
-  cwd, cwdDisplay, flags, role, model, effort, remote, connectionInFlags, onOpenFileNavigator, onLaunchShellHere, onOpenTranscript,
+  cwd, cwdDisplay, flags, role, model, effort, keepAlive, remote, connectionInFlags, onOpenFileNavigator, onLaunchShellHere, onOpenTranscript,
   onOpenDiffHere, hasRecorder, recordingOff, onOpenRecording, onOpenMemory,
   launchTitle, launchDisabled,
   connectionsButton, scheduleButton, onSplit, remoteSession, hasParent,
@@ -105,7 +107,11 @@ export function HarnessTabMeta({
           }
           const display = tabFlagDisplay[flag];
           if (!display) return null;
-          const label = flag === 'workspaced' && workspace !== undefined ? `Workspace: ${workspace.name}` : display.label;
+          const label = flag === 'workspaced' && workspace !== undefined
+            ? `Workspace: ${workspace.name}`
+            : (flag === 'keepAlive' || flag === 'keepAliveActive') && keepAlive !== undefined
+              ? keepAliveLabel(keepAlive)
+              : display.label;
           return (
             <span key={flag} className={display.className ? `tab-flag ${display.className}` : 'tab-flag'} role="img" aria-label={label} title={label}>
               <FontAwesomeIcon icon={display.icon} />

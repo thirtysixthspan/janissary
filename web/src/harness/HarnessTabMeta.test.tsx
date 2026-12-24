@@ -440,6 +440,47 @@ describe('HarnessTabMeta', () => {
     expect(flag.querySelector('svg[data-icon="stopwatch"]')).not.toBeNull();
   });
 
+  it('renders the waiting keep-alive flag as a heart-pulse glyph, unhighlighted, with its composed label', () => {
+    const { getByRole } = render(
+      <HarnessTabMeta
+        cwd="~/project"
+        flags={['keepAlive']}
+        keepAlive={{ setting: { minutes: 50, limitMinutes: 240 }, state: 'waiting' }}
+      />,
+    );
+    const label = 'Keep-alive (waiting for first turn): every 50 min, limit 240 min';
+    const flag = getByRole('img', { name: label });
+    expect(flag).toHaveAttribute('title', label);
+    expect(flag).toHaveAttribute('aria-label', label);
+    expect(flag.querySelector('svg[data-icon="heart-pulse"]')).not.toBeNull();
+    expect(flag).not.toHaveClass('tab-flag--active');
+  });
+
+  it('renders the active keep-alive flag as that same glyph, marked active for its green highlight', () => {
+    const { getByRole } = render(
+      <HarnessTabMeta
+        cwd="~/project"
+        flags={['keepAliveActive']}
+        keepAlive={{ setting: { minutes: 50, limitMinutes: 240 }, state: 'active' }}
+      />,
+    );
+    const label = 'Keep-alive: every 50 min, limit 240 min';
+    const flag = getByRole('img', { name: label });
+    expect(flag).toHaveAttribute('title', label);
+    expect(flag).toHaveAttribute('aria-label', label);
+    expect(flag.querySelector('svg[data-icon="heart-pulse"]')).not.toBeNull();
+    expect(flag).toHaveClass('tab-flag', 'tab-flag--active');
+  });
+
+  it('renders a keep-alive flag handed no keep-alive field with the fallback label', () => {
+    const { getByRole } = render(<HarnessTabMeta cwd="~/project" flags={['keepAlive']} />);
+    const flag = getByRole('img', { name: 'Keep-alive' });
+    expect(flag).toHaveAttribute('title', 'Keep-alive');
+    expect(flag).toHaveAttribute('aria-label', 'Keep-alive');
+    expect(flag.querySelector('svg[data-icon="heart-pulse"]')).not.toBeNull();
+    expect(flag).not.toHaveClass('tab-flag--active');
+  });
+
   it('never draws the auto-approve bolt for an auto-resume flag, since both can show at once', () => {
     const { getAllByRole } = render(<HarnessTabMeta cwd="~/project" flags={['autoApprove', 'autoResume']} />);
     const resume = getAllByRole('img', { name: 'Auto-resume' })[0];
