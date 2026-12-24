@@ -4,7 +4,6 @@
 
 ## ready
 
-* add a harness command and mcp harness tool parameter called `keep-alive` that accepts a duration in minutes. At the specified interval, a minimal prompt will be sent to the harness to prevent the cache from expiring. add an icon to the harness metadata bar to denote keep-alive status, showing green when active - similar to the auto-approve icon. The hover tooltip should show the keep alive duration This feature should be implemented by janissary and not leverage any related harness functionality. Research the appropriate keep-alive message to minimize cost.
 
 ## development
 
