@@ -17,9 +17,15 @@ A directory beneath `ai/tasks/` that directly holds a file named exactly `task.m
 
 - **Give the full project path in backticks wherever a file is opened,** such as `ai/tasks/<folder>/<module>/task.md`, even when the file is in the same directory. Agents work from the project root, not from the module.
 - **A module that ships with Janissary carries its own fallback.** For any file it opens under `ai/`, its own or shared, it says to use [`$janissary/<path>`](shortcuts.md#janissary) if the project has no copy. A guideline describing the project comes only from the project. The review's `shared.md` shows both. `task.md` also says to stop and report when the agent can't open a file it needs. A Janissary subagent running an installed task [gets only the text of `task.md`](../../product/specs/subagent.md#task-prompt), so keep every required step there if the module should work for one.
-- **Give the exact command wherever a script is run,** with the script's full project path, such as `node ai/tasks/<folder>/<module>/<script>.mjs`. A module that ships with Janissary gives the same `$janissary/ai/tasks/<path>` fallback for a script as for its other files. Don't run the script through `$janissary/scripts/run.mjs`, even by passing it a path. That runner's trust and permissions are [only for `scripts/`](running-scripts.md). `task.md` also says to stop and report when the agent can't run the script, for example when approval is missing, and never to skip it or make up its result. A Janissary subagent [has no shell](../../product/specs/acp.md#autonomous-tool-loop), so it can't run one at all. Put a script that other tasks could use in `scripts/` instead. The agent lint doesn't check script paths, so check them yourself.
 - **A mention that only names a sibling can stay a bare name,** as in “belongs to `security.md`”. Always give `task.md` its full path, because the bare name doesn't say which task you mean.
 - **A Markdown link to a file outside the module,** such as a guideline, keeps a destination relative to the linking file.
+
+## Running a module's script
+
+- **Give the exact command wherever a script is run,** with its full project path, such as `node ai/tasks/<folder>/<module>/<script>.mjs`. The agent lint doesn't check script paths, so check them yourself.
+- **Never use `$janissary/scripts/run.mjs`,** even by passing it a path. Its trust and permissions are [only for `scripts/`](running-scripts.md). Put a script that other tasks could use there instead.
+- **A module that ships with Janissary gives a script the same `$janissary/ai/tasks/<path>` fallback** as its other files. The script depends only on Node built-ins, or its shell's own tools, and files in its own module. An installed copy in a sandboxed workspace [can't read `node_modules/` or most of the installation](shortcuts.md#janissary).
+- **`task.md` says to stop and report when the agent can't run the script,** for example when approval is missing, and never to skip it or make up its result. A Janissary subagent [has no shell](../../product/specs/acp.md#autonomous-tool-loop), so it can't run one.
 
 ## Moving a task into a module
 
