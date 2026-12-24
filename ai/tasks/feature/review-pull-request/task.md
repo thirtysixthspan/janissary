@@ -28,7 +28,7 @@ Read `ai/shared/git.md` in full and follow the “Single-quote every value from 
 
 ### Allowed — do it automatically, never ask
 
-Read any file in the repo, and `$janissary/ai/`. Fetch from `origin` and check out the pull request's head branch. Launch one reviewer per analysis task, as Step 3 describes. Create and fill the review memory through the `memory` tool on the `janissary` MCP server, as Step 3 describes. Run read-only `git` and `gh` commands (`git diff`, `git log`, `git show`, `git grep`, `git status`, `git rev-parse`, `git merge-base`, `gh pr view`, `gh pr diff`) and plain navigation commands (`ls`, `wc -l`, `grep`). Create `./product/backlog/pull-request.md` and append entries to the end of it. Commit and push that one file to the pull request's own head branch.
+Read any file in the repo, and `$janissary/ai/`. Fetch from `origin` and check out the pull request's head branch. Launch one reviewer per analysis task, as Step 3 describes. Create and fill the review memory through the `memory` tool on the `janissary` MCP server, as Step 3 describes. Run read-only `git` and `gh` commands (`git diff`, `git log`, `git show`, `git grep`, `git blame`, `git status`, `git rev-parse`, `git merge-base`, `gh pr view`, `gh pr diff`) and plain navigation commands (`ls`, `wc -l`, `grep`). Create `./product/backlog/pull-request.md` and append entries to the end of it. Commit and push that one file to the pull request's own head branch.
 
 ### Forbidden — no exceptions
 

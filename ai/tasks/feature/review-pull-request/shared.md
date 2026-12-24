@@ -6,7 +6,7 @@ Rules shared by the tasks in `ai/tasks/feature/review-pull-request/` that judge 
 
 **An analysis task changes nothing.** It creates, edits, and deletes no file, notes included. It makes no commit, switches no branch, and writes nothing to GitHub. Its only output is the result it returns. Other reviewers may be reading the same checkout at the same moment, so:
 
-- Use only read-only commands: `git diff`, `git show`, `git log`, `git grep`, `git ls-tree`, `git rev-parse`, `git rev-list`, `git merge-base`, `gh pr view`, and plain navigation. A direct run may also fetch, as [Work out the scope](#work-out-the-scope) says. A service reviewer may fetch, and check out the commit its request names, in its own clone only, as [Work as a service reviewer](#work-as-a-service-reviewer) says. Every other reviewer leaves `HEAD` where it is.
+- Use only read-only commands: `git diff`, `git show`, `git log`, `git grep`, `git blame`, `git ls-tree`, `git rev-parse`, `git rev-list`, `git merge-base`, `gh pr view`, and plain navigation. A direct run may also fetch, as [Work out the scope](#work-out-the-scope) says. A service reviewer may fetch, and check out the commit its request names, in its own clone only, as [Work as a service reviewer](#work-as-a-service-reviewer) says. Every other reviewer leaves `HEAD` where it is.
 - Never run `git status`, which can rewrite the index, or, apart from a service reviewer's checkout, any git command that changes `HEAD`, the index, or a file.
 - Install nothing, and run no part of `ai/tasks/workspace/prepare-workspace.md`. A reviewed branch's install scripts must never execute.
 - Never record, update, or remove anything in shared memory. Your one memory call is the export under [Read the review memory](#read-the-review-memory), or one for each request in a service, and a direct run makes none.
@@ -37,7 +37,7 @@ This section is only for a service reviewer, one whose launch prompt says so. It
    4. Confirm that `git rev-parse HEAD` prints that SHA. If it doesn't, or a step before it failed, answer `Status: blocked — checkout is not at <SHA>`.
 2. Read the review memory the request names. It replaces every earlier one. When the request names none, use the facts in the request itself, and nothing from an earlier memory.
 3. Read your rules for the first request only: your task file, this file, and everything they cite, from `master` as [Where instructions come from](#where-instructions-come-from) says. For a later request, follow the text you already read and reread none of it, even when `master` has moved. That includes whatever else your task takes from `master` to judge by, such as the project's lint configuration. Open only what you haven't read yet, such as a guideline that governs a file new to the diff. Reread everything only if your conversation was compacted since you read it, and do that before you judge anything.
-4. Judge every file and every promise in the brief again. What you read of the branch for an earlier request is out of date, so read each file at the new head, the branch's own copy of a rule file included. Your earlier results are history, not evidence. Never carry a verdict or a finding over without checking it again, and never answer that something is unchanged since the last review.
+4. Judge every file and every promise in the brief again. What you read of the branch for an earlier request is out of date, so read each file's change, and the code you judge it by, again at the new head as [Read by SHA](#read-by-sha) says. That includes the branch's own copy of a rule file. Your earlier results are history, not evidence. Never carry a verdict or a finding over without checking it again, and never answer that something is unchanged since the last review.
 5. Return the full [result format](#result-format), with every line, as you would for a first request.
 
 Return every result with the `harness` tool's `progress` action and your own run ID. Start it with `Request: <ID>`, then the four envelope lines that “Hand the work back” in `ai/guidelines/harness-delegation.md` gives, then the `Caller:` line from the request, word for word, then the result. When a rule here says to stop, answer `Status: blocked — <reason>` the same way. Send no other progress, even though your run note invites it. Then end your turn and wait. Never call `complete`, whatever your run note says about a final answer, because that ends your run. The review that launched you ends it.
@@ -73,16 +73,28 @@ A direct run follows the rules below for `aggregate` scope.
 
 Read committed objects, never the working tree, so every reviewer sees the same text whatever happens to the checkout. `<base>` and `<head>` are the two SHAs of the diff:
 
-- one file's change: `git diff '<base>' '<head>' -- '<path>'`
-- a whole file: `git show '<head>:<path>'`
-- references, callers, and consumers: `git grep -n -e '<pattern>' '<head>' --`. The pattern always follows `-e`, so one that starts with `-` is searched for rather than read as an option.
+- one file's change: `git diff '<base>' '<head>' -- '<path>'`. Add `-U30` to see 30 lines on each side of every hunk.
+- part of a file: `git blame -s -L '<start>,<end>' '<head>' -- '<path>'`, with two line numbers. The commit and line number that open each line aren't part of the file.
+- references, callers, and consumers: `git grep -n -e '<pattern>' '<head>' --`. The pattern always follows `-e`, so one that starts with `-` is searched for rather than read as an option. Add `-C 10` before `-e` to see 10 lines around each match, and a path after `--` to search one file.
+- a file's length in lines: `git grep -c -e '' '<head>' -- '<path>'`
+- a whole file: `git show '<head>:<path>'`, only when a part won't do
 
 In `commit` and `range` scopes `<head>` can be older than the branch head. Judge the code as it stood at `<head>`.
 
+**Read only as much of a file as the judgment needs.** Start from the diff, search for the rest of what you need, and read it by line range. Don't print again what you have already read for this request. Read a whole file when a part can't settle the question:
+
+- The file is short, or the change is spread through most of it.
+- The question is about the file as a whole, such as whether a document contradicts itself.
+- You need to know that something is missing, and a search can't show it.
+
+**Reading less never means judging less.** Every changed line is still judged. Before you return or drop a finding, widen the range until you have seen the whole function, test case, or section, and whatever it depends on that could prove you wrong.
+
+This is about the files under review and the code around them. Your rules are still read in full when you are told to read them, and so are the plans your task judges by.
+
 Take the files one at a time and read each one's whole diff. What else a file needs depends on its status:
 
-- **Added:** the whole file is the change, so read all of it.
-- **Modified:** read every hunk, then open the file at `<head>` around each one. A hunk read alone is how a false finding gets recorded.
+- **Added:** the whole file is the change, and its diff shows all of it, so don't open the file as well.
+- **Modified:** read every hunk, then the code around each one at `<head>`. A hunk read alone is how a false finding gets recorded.
 - **Deleted:** search for anything that still refers to it, and decide whether behavior, tests, or documentation went with it that should have stayed.
 - **Renamed:** give the diff both the old and new paths, or every line shows as added. Review the content change like a modification, and search for references to the old path.
 - **Binary,** such as a screenshot: confirm it's referenced where the branch says it is. When `<head>` is the branch head and your tools can open the checked-out file, look at it.
@@ -116,7 +128,7 @@ Drop a candidate finding only for one of these reasons:
 1. It's wrong once you read the surrounding code.
 2. The plan deferred it on purpose, in its `Out of scope` list. `commit` and `range` scopes read no plan, so this never applies there.
 3. It's pre-existing debt the diff only touches. That belongs in `product/backlog/technical-debt.md`. This never applies to a test case the diff changes, which `test-quality.md` judges whole.
-4. In `commit` and `range` scopes, a later commit has already resolved it. Read the same file at the branch head's SHA to find out.
+4. In `commit` and `range` scopes, a later commit has already resolved it. Look at the same code at the branch head's SHA to find out.
 5. It's already in `product/backlog/pull-request.md`. Only the review that records findings applies this one, so an analysis task returns the finding and leaves the comparison to its caller.
 6. The task that returned it excludes it in its own file, as `test-quality.md` excludes the checks a linter owns.
 
