@@ -1,6 +1,7 @@
 import { HARNESS_COMMANDS, HARNESS_NAMES } from './index.js';
 import { describeAutoApproveHarnesses, supportsHarnessAutoApprove } from './auto-approve.js';
 import { describeAutoResumeHarnesses, supportsHarnessAutoResume } from './auto-resume.js';
+import { checkKeepAliveSetting, readKeepAliveMinutes, type KeepAliveSetting } from './keep-alive-setting.js';
 import { parseRemoteAddress, type RemoteAddress } from '../remote/address.js';
 import { isValidGroupSelector } from '../tab/groups.js';
 
@@ -13,7 +14,7 @@ import { isValidGroupSelector } from '../tab/groups.js';
 // transposition typechecks and ships.
 export type HarnessLaunch = {
   name: string; workspace: boolean; offline: boolean; autoApprove: boolean; browser: boolean; autoResume: boolean; mcp: boolean; memory: boolean;
-  label?: string; model?: string; effort?: string; memoryId?: string; prompt?: string; remote?: RemoteAddress; group?: string;
+  label?: string; model?: string; effort?: string; memoryId?: string; prompt?: string; remote?: RemoteAddress; group?: string; keepAlive?: KeepAliveSetting;
   // The role named at launch, in its stored spelling, when this launch came from a role rather
   // than directly from a harness name. Carried for the metadata row only; the launch itself
   // already holds the serving entry's harness, model, and effort.
@@ -60,6 +61,28 @@ function findFlagValue(tokens: string[], flag: string): string | undefined | { e
   const value = tokens[index + 1];
   if (!value) return { error: usage(`harness <${HARNESS_NAMES.join('|')}> ${flag} <value>.`) };
   return value;
+}
+
+// Read the `--keep-alive`/`--keep-alive-limit` pair from `tokens`: the setting when both values
+// are valid, undefined when neither flag was given, or the refusal sentence. A value the
+// digits-only reader refuses is passed to the shared check as 0, a bad value, so the check's
+// fixed rule order (interval value, limit value, limit without interval, shorter limit) decides
+// which refusal a pair of bad values gets.
+function readKeepAliveFlag(tokens: string[]): KeepAliveSetting | undefined | { error: string } {
+  const interval = findFlagValue(tokens, '--keep-alive');
+  if (interval !== undefined && typeof interval !== 'string') return interval;
+  const limit = findFlagValue(tokens, '--keep-alive-limit');
+  if (limit !== undefined && typeof limit !== 'string') return limit;
+  if (interval === undefined && limit === undefined) return undefined;
+  const minutes = interval === undefined ? undefined : readKeepAliveMinutes(interval) ?? 0;
+  const limitMinutes = limit === undefined ? undefined : readKeepAliveMinutes(limit) ?? 0;
+  const failure = checkKeepAliveSetting(minutes, limitMinutes);
+  if (failure === 'bad-interval') return { error: '--keep-alive must be a whole number of minutes, 1 or more.' };
+  if (failure === 'bad-limit') return { error: '--keep-alive-limit must be a whole number of minutes, 1 or more.' };
+  if (failure === 'limit-without-interval') return { error: '--keep-alive-limit requires --keep-alive.' };
+  if (failure === 'limit-too-short') return { error: '--keep-alive-limit must be at least the --keep-alive interval.' };
+  if (minutes === undefined) return undefined;
+  return { minutes, ...(limitMinutes !== undefined && { limitMinutes }) };
 }
 
 // Find an `on <address>` clause among `tokens` and parse the address that follows it. Returns
@@ -130,7 +153,7 @@ export function parseHarnessFlags(
   remote: RemoteAddress | undefined,
 ): {
   workspace: boolean; offline: boolean; autoApprove: boolean; browser: boolean; autoResume: boolean; mcp: boolean; memory: boolean;
-  model?: string; effort?: string; label?: string; group?: string;
+  model?: string; effort?: string; label?: string; group?: string; keepAlive?: KeepAliveSetting;
 } | { error: string } {
   const noWorkspace = tokens.some((t) => t.toLowerCase() === '--no-workspace');
   const workspace = remote !== undefined || !noWorkspace;
@@ -156,11 +179,13 @@ export function parseHarnessFlags(
   if (model !== undefined && typeof model !== 'string') return model;
   const effort = findFlagValue(tokens, '--effort');
   if (effort !== undefined && typeof effort !== 'string') return effort;
+  const keepAlive = readKeepAliveFlag(tokens);
+  if (keepAlive !== undefined && 'error' in keepAlive) return keepAlive;
   const asIndex = tokens.findIndex((t) => t.toLowerCase() === 'as');
-  if (asIndex === -1) return { workspace, offline, autoApprove, browser, autoResume, mcp, memory, model, effort };
+  if (asIndex === -1) return { workspace, offline, autoApprove, browser, autoResume, mcp, memory, model, effort, keepAlive };
   const label = tokens[asIndex + 1];
   if (!label) return { error: usage(`harness <${HARNESS_NAMES.join('|')}> as <label>.`) };
-  return { workspace, offline, autoApprove, browser, autoResume, mcp, memory, model, effort, label };
+  return { workspace, offline, autoApprove, browser, autoResume, mcp, memory, model, effort, label, keepAlive };
 }
 
 // The `harness --role <name>` form, found by flag scan anywhere in the post-group scan tokens.
@@ -189,6 +214,8 @@ function parseRoleLaunch(
   if (rest.some((t, position) => position !== labelIndex && HARNESS_NAMES.includes(t.toLowerCase()))) {
     return { error: roleUsage };
   }
+  const keepAlive = readKeepAliveFlag(rest);
+  if (keepAlive !== undefined && 'error' in keepAlive) return keepAlive;
   return { role, tokens: rest, remote, ...(group !== undefined && { group }), prompt };
 }
 
@@ -206,7 +233,7 @@ function parseLabelSubcommand(tokens: string[]): HarnessParsed | undefined {
 
 /**
  * Parse a `harness <name> [as <label>] [on <address>] [-w|--workspace] [--offline] [-y|--yes]
- * [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--model <name>] [--effort <level>]` command, validating the harness name against
+ * [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--model <name>] [--effort <level>] [--keep-alive <minutes>] [--keep-alive-limit <minutes>]` command, validating the harness name against
  * the known set.
  * `on <address>` runs the harness on another host over one ssh session and implies `-w`, since the
  * remote server does nothing but workspaced launches (see `product/specs/remote-server.md`).
@@ -230,6 +257,16 @@ function parseLabelSubcommand(tokens: string[]): HarnessParsed | undefined {
  * is only ever on alongside MCP.
  * `--model <name>` selects a model, validated by the caller against the harness's catalog.
  * `--effort <level>` selects an effort level, passed through verbatim with no validation.
+ * `--keep-alive <minutes>` sets the keep-alive interval in whole minutes, 1 or more, read
+ * digits-only (so `5m`, `1e2`, and `+5` are bad values) in the harness-name and `--role` forms
+ * alike; a bad value is refused with `--keep-alive must be a whole number of minutes, 1 or more.`
+ * and a missing value gets `Usage: harness <claude|opencode|codex> --keep-alive <value>.`
+ * `--keep-alive-limit <minutes>` sets the keep-alive limit in whole minutes, 1 or more, read
+ * digits-only in both forms alike; with no limit keep-alive is unlimited. A bad value is refused
+ * with `--keep-alive-limit must be a whole number of minutes, 1 or more.`, a limit with no
+ * interval with `--keep-alive-limit requires --keep-alive.`, a limit shorter than the interval
+ * with `--keep-alive-limit must be at least the --keep-alive interval.`, and a missing value gets
+ * `Usage: harness <claude|opencode|codex> --keep-alive-limit <value>.`
  * `--auto-resume` confirms the default that a recognized subscription-limit screen schedules its own
  * resume for, and `--no-auto-resume` opts out, winning if both are present; it is supported for every
  * harness with a limit-screen detector (a hard error otherwise).

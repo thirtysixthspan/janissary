@@ -1,4 +1,5 @@
 import type { HarnessLaunchView } from '@shared/protocol';
+import { checkKeepAliveSetting, readKeepAliveMinutes } from '@shared/harness/keep-alive-setting';
 import type { HarnessLaunchFields } from './harness-launch-command';
 
 // Whether `name` accepts auto-approve (`-y`), read from the catalog the server delivers so the
@@ -23,7 +24,7 @@ export function initialFields(view: HarnessLaunchView): HarnessLaunchFields {
   return {
     name, role: '', label: '', workspace: true, offline: false, browser: true, mcp: true, memory: true,
     autoApprove: autoApproveSupported(view, name), autoResume: autoResumeSupported(view, name),
-    model: '', effort: '',
+    keepAlive: '', keepAliveLimit: '', model: '', effort: '',
   };
 }
 
@@ -36,6 +37,15 @@ export function modelValid(view: HarnessLaunchView, name: string, model: string)
 // one of the delivered stored spellings.
 export function roleValid(view: HarnessLaunchView, role: string): boolean {
   return role === '' || view.launchableRoleNames.includes(role);
+}
+
+export function keepAliveValid(keepAlive: string, keepAliveLimit: string): boolean {
+  const interval = keepAlive.trim();
+  const limit = keepAliveLimit.trim();
+  const minutes = interval === '' ? undefined : readKeepAliveMinutes(interval);
+  const limitMinutes = limit === '' ? undefined : readKeepAliveMinutes(limit);
+  if ((interval !== '' && minutes === undefined) || (limit !== '' && limitMinutes === undefined)) return false;
+  return checkKeepAliveSetting(minutes, limitMinutes) === undefined;
 }
 
 // The per-harness auto-approve/auto-resume forcing for the retained harness name: cleared when the
@@ -67,6 +77,7 @@ export function nextFields(
     next.autoApprove = true;
     next.autoResume = true;
   }
+  if (next.keepAlive.trim() === '') next.keepAliveLimit = '';
   if (patch.name !== undefined && !modelValid(view, next.name, next.model)) next.model = '';
   if (next.role === '') applyPerHarnessAutoRules(next, previous, patch, view);
   if (next.offline) next.mcp = false;

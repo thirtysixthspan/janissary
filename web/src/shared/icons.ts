@@ -6,6 +6,7 @@ export {
   faBox as workspacedIcon,
   faBolt as autoPermitIcon,
   faStopwatch as autoResumeIcon,
+  faHeartPulse as keepAliveIcon,
   faGlobe as browserIcon,
   faServer as mcpIcon,
   faBrain as memoryIcon,

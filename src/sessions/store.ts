@@ -6,6 +6,7 @@ import { atomicWritePrivateFile } from '../atomic-write.js';
 import { REMOTE_DETACH_TIMEOUT_MS } from '../remote/serve-detach.js';
 import { isZshHookNonce } from '../shell/zsh-startup/script.js';
 import { isRecord } from '../value-guards.js';
+import { isKeepAliveSetting, type KeepAliveSetting } from '../harness/keep-alive-setting.js';
 
 // Janissary's own record of the remote sessions it has launched, so a peer that outlived the process
 // that started it can still be found. Everything else about a remote session is in-memory state on
@@ -36,6 +37,7 @@ export type RemoteSessionProcess = {
   harness?: string;
   autoApprove?: boolean;
   autoResume?: boolean;
+  keepAlive?: KeepAliveSetting;
   // Whether the far harness was launched with MCP config. An attach shows the MCP flag from this,
   // not from whether the local server happens to be running when it reattaches.
   mcp?: boolean;
@@ -96,6 +98,7 @@ function isProcess(value: unknown): value is RemoteSessionProcess {
     && (value.harness === undefined || (typeof value.harness === 'string' && value.harness.length > 0))
     && (value.autoApprove === undefined || typeof value.autoApprove === 'boolean')
     && (value.autoResume === undefined || typeof value.autoResume === 'boolean')
+    && (value.keepAlive === undefined || isKeepAliveSetting(value.keepAlive))
     && (value.mcp === undefined || typeof value.mcp === 'boolean')
     && (value.mcpScope === undefined || (typeof value.mcpScope === 'string' && value.mcpScope.length > 0))
     && (value.memory === undefined || typeof value.memory === 'boolean')

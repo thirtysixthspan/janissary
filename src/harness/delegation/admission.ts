@@ -1,6 +1,7 @@
 import { isMemoryStoreId } from '../../memory/directory.js';
 import type { RoleEntry } from '../../plugins/roles/shared.js';
 import { HARNESS_COMMANDS } from '../index.js';
+import { checkKeepAliveSetting, type KeepAliveSetting } from '../keep-alive-setting.js';
 import { REMOTE_CALLER_DISCONNECTED_REASON, refusal, type Refusal } from './refusals.js';
 import type { RunStatus } from './run-record.js';
 
@@ -22,6 +23,8 @@ export type LaunchRequest = Readonly<{
   timeoutMs?: number;
   requestId?: string;
   events?: boolean;
+  keepAlive?: number;
+  keepAliveLimit?: number;
 }>;
 
 // The checked launch. Every optional field is present only when the caller supplied it, so the
@@ -37,6 +40,7 @@ export type NormalizedLaunch = Readonly<{
   timeoutMs?: number;
   requestId?: string;
   events?: boolean;
+  keepAlive?: KeepAliveSetting;
 }>;
 
 export type LaunchReceipt = Readonly<{ runId: string; status: RunStatus }>;
@@ -119,6 +123,15 @@ function checkEvents(events: boolean | undefined): LaunchRefusal | undefined {
     : invalidLaunch();
 }
 
+function checkKeepAlive(keepAlive: number | undefined, keepAliveLimit: number | undefined): LaunchRefusal | undefined {
+  const failure = checkKeepAliveSetting(keepAlive, keepAliveLimit);
+  if (failure === 'bad-interval') return invalidLaunch('keepAlive must be a whole number of minutes, 1 or more.');
+  if (failure === 'bad-limit') return invalidLaunch('keepAliveLimit must be a whole number of minutes, 1 or more.');
+  if (failure === 'limit-without-interval') return invalidLaunch('keepAliveLimit requires keepAlive.');
+  if (failure === 'limit-too-short') return invalidLaunch('keepAliveLimit must be at least the keepAlive interval.');
+  return undefined;
+}
+
 // Effort is Janissary's own setting. Claude and Codex translate any effort level into their own
 // flag. OpenCode has no effort flag, so the launch converts its effort into the requested model's
 // variant, the same way an interactive launch does; with no model there is nothing to attach it to.
@@ -165,6 +178,12 @@ function normalizeLaunch(request: LaunchRequest): NormalizedLaunch {
     ...(request.timeoutMs !== undefined && { timeoutMs: request.timeoutMs }),
     ...(request.requestId !== undefined && { requestId: request.requestId }),
     ...(request.events === false && { events: false }),
+    ...(request.keepAlive !== undefined && {
+      keepAlive: {
+        minutes: request.keepAlive,
+        ...(request.keepAliveLimit !== undefined && { limitMinutes: request.keepAliveLimit }),
+      },
+    }),
   };
 }
 
@@ -186,7 +205,8 @@ export function admitLaunch(request: LaunchRequest, capabilities?: LaunchCapabil
       checkMemoryId(request.memoryId) ??
       checkTimeout(request.timeoutMs) ??
       checkRequestId(request.requestId) ??
-      checkEvents(request.events);
+      checkEvents(request.events) ??
+      checkKeepAlive(request.keepAlive, request.keepAliveLimit);
     if (roleRefusal !== undefined) return { refusal: roleRefusal };
     if (capabilities?.resolveRole === undefined) {
       return { refusal: invalidLaunch('Cannot validate the requested role without harness capabilities.') };
@@ -206,6 +226,7 @@ export function admitLaunch(request: LaunchRequest, capabilities?: LaunchCapabil
     checkTimeout(request.timeoutMs) ??
     checkRequestId(request.requestId) ??
     checkEvents(request.events) ??
+    checkKeepAlive(request.keepAlive, request.keepAliveLimit) ??
     checkModel(request.harness, request.model, capabilities) ??
     checkEffort(request.harness, request.model, request.effort);
   if (firstRefusal !== undefined) return { refusal: firstRefusal };

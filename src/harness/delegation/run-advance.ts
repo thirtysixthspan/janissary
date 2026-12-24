@@ -119,6 +119,7 @@ export function roleEntryLaunch(retained: NormalizedLaunch, entry: RoleWalkEntry
     command: retained.command,
     ...(retained.context !== undefined && { context: retained.context }),
     ...(retained.memoryId !== undefined && { memoryId: retained.memoryId }),
+    ...(retained.keepAlive !== undefined && { keepAlive: retained.keepAlive }),
   };
 }
 

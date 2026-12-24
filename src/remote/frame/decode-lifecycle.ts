@@ -1,6 +1,6 @@
 import { decodeCloned, decodeOrigin } from './decode-root.js';
 import {
-  malformed, nonEmptyString, optionalNonEmptyString, positiveInteger, type DecodeResult,
+  decodeKeepAliveSetting, malformed, nonEmptyString, optionalNonEmptyString, positiveInteger, type DecodeResult,
 } from './decode-shared.js';
 import { isShellMarkerNonce } from '../../value-guards.js';
 import { optionalModelAndEffort } from '../../harness/identity-env.js';
@@ -92,6 +92,7 @@ function ptyOnlyFieldsValid(mode: unknown, shell: unknown, shellNonce: unknown, 
 
 export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
   const { id, program, command, mode, harness, model, effort, cols, rows, offline, agentName, browser, autoApprove, autoResume, mcp, mcpScope, memory, shell, cwd } = record;
+  const keepAlive = decodeKeepAliveSetting(record.keepAlive);
   const launch = decodeLaunch(record.launch);
   const env = decodeEnv(record.env);
   const shellNonce = shellNonceOf(shell);
@@ -100,6 +101,7 @@ export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
     || !optionalNonEmptyString(model) || !optionalNonEmptyString(effort)
     || !positiveInteger(cols) || !positiveInteger(rows)
     || !optionalBooleansValid(offline, browser, autoApprove, autoResume)
+    || keepAlive === false
     || !mcpFieldsValid(mcp, mcpScope)
     || !(memory === undefined || typeof memory === 'boolean')
     || !optionalNonEmptyString(cwd) || launch === false || env === false
@@ -113,6 +115,7 @@ export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
     ...(browser !== undefined && { browser: browser as boolean }),
     ...(autoApprove !== undefined && { autoApprove: autoApprove as boolean }),
     ...(autoResume !== undefined && { autoResume: autoResume as boolean }),
+    ...(keepAlive !== undefined && { keepAlive }),
     ...(mcp !== undefined && { mcp: mcp as boolean }),
     ...(mcpScope !== undefined && { mcpScope: mcpScope as string }),
     ...(memory !== undefined && { memory }),

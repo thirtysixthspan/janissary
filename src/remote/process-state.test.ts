@@ -33,6 +33,24 @@ describe('spawnFrameState', () => {
     })).toEqual({ id: 'rpty1', program: 'claude', mode: 'pty', harness: 'claude', browser: true });
   });
 
+  it('reports the keep-alive setting a harness spawn was launched with', () => {
+    expect(spawnFrameState({
+      type: 'spawn', id: 'rpty1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24,
+      harness: 'claude', keepAlive: { minutes: 50, limitMinutes: 240 },
+    })).toEqual({
+      id: 'rpty1', program: 'claude', mode: 'pty', harness: 'claude',
+      keepAlive: { minutes: 50, limitMinutes: 240 },
+    });
+  });
+
+  it('leaves the keepAlive key out when the spawn carries none', () => {
+    const state = spawnFrameState({
+      type: 'spawn', id: 'rpty1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24,
+      harness: 'claude', mcp: true,
+    });
+    expect(Object.hasOwn(state, 'keepAlive')).toBe(false);
+  });
+
   it('leaves the browser key out when the spawn carries none', () => {
     const state = spawnFrameState({
       type: 'spawn', id: 'rpty1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24,
@@ -62,6 +80,15 @@ describe('normalizeSpawnFrame', () => {
       harness: 'claude', offline: true, mcp: false,
     });
     expect(Object.hasOwn(normalized, 'memory')).toBe(false);
+  });
+
+  it('keeps the keep-alive setting on an offline frame', () => {
+    const normalized = normalizeSpawnFrame({
+      type: 'spawn', id: 'rpty1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24,
+      harness: 'claude', offline: true, mcp: true, memory: true, keepAlive: { minutes: 50 },
+    });
+
+    expect(normalized.keepAlive).toEqual({ minutes: 50 });
   });
 
   it('leaves a frame whose offline is false identical', () => {

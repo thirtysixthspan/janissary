@@ -9,6 +9,7 @@ import { notify } from '../notifications/index.js';
 import { getConfig } from '../config.js';
 import type { RemoteChannel } from '../remote/channel/index.js';
 import type { E2EBrowserHandle } from '../browser/e2e-server.js';
+import type { KeepAliveSetting } from './keep-alive-setting.js';
 import type { Managers } from '../managers.js';
 
 // Which observers hang off one PTY, and how they are wired together. Split out of `HarnessManager`
@@ -36,6 +37,7 @@ export type HarnessObserverOptions = {
   cwd: string;
   autoApprove: boolean;
   autoResume: boolean;
+  keepAlive?: KeepAliveSetting;
   channel: RemoteChannel | undefined;
   // The OpenCode session created for a delegated launch before its TUI spawned.
   sessionId?: string;
@@ -59,7 +61,7 @@ export type HarnessObserverOptions = {
 export function harnessRuntime(options: HarnessObserverOptions): HarnessRuntime {
   const { managers, name, label, id, cwd, autoApprove, autoResume, channel } = options;
   const dims = managers.pty.spawnDimensions();
-  const capture = channel ? undefined : captureWiring(managers, name, label, id, autoApprove, autoResume);
+  const capture = channel ? undefined : captureWiring(managers, name, label, id, autoApprove, autoResume, options.keepAlive);
   const reader = channel ? undefined : new HarnessScreenReader(id, dims.cols, dims.rows, capture?.handler);
   const recorder = getConfig().logEnabled
     ? new HarnessRecorder(id, label, HARNESS_COMMANDS[name], dims.cols, dims.rows, () => {
@@ -79,7 +81,7 @@ export function harnessRuntime(options: HarnessObserverOptions): HarnessRuntime 
       () => { notify(managers, 'harness-transcript-failed', label); },
     )
     : undefined;
-  return new HarnessRuntime(reader, recorder, tailer, capture?.autoApprover, capture?.autoResumer, options.browser);
+  return new HarnessRuntime(reader, recorder, tailer, capture?.autoApprover, capture?.autoResumer, options.browser, capture?.keepAlive);
 }
 
 // The observer pair for an ssh tab: a screen reader (no capture handler — auto-approve and busy

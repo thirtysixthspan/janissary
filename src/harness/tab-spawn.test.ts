@@ -703,6 +703,120 @@ describe('HarnessTabSpawn harness identity', () => {
   });
 });
 
+describe('keep-alive view state at tab creation', () => {
+  it('carries a launched keep-alive setting onto the harness view at waiting', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+
+    expect(new HarnessManager(managers).run('harness claude --no-workspace --no-browser --keep-alive 5 --keep-alive-limit 20')).toBeUndefined();
+
+    expect(tabs.at(-1)!.harness?.keepAlive).toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
+  });
+
+  it('installs a runtime carrying a waiting keep-alive module for a spawn with a setting', () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+
+    expect(new HarnessManager(managers).run('harness claude --no-workspace --no-browser --keep-alive 5')).toBeUndefined();
+
+    const keepAlive = managers.terminalRuntime.get('pty-1')?.keepAlive;
+    expect(keepAlive).toBeDefined();
+    expect(keepAlive?.state()).toBe('waiting');
+    expect(keepAlive?.isKeepAliveTurn()).toBe(false);
+  });
+
+  it('installs a runtime with no keep-alive module for a spawn without a setting', () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+
+    expect(new HarnessManager(managers).run('harness claude --no-workspace --no-browser')).toBeUndefined();
+
+    expect(managers.terminalRuntime.get('pty-1')?.keepAlive).toBeUndefined();
+  });
+
+  it('leaves no keepAlive property on a harness view launched without the setting', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+
+    expect(new HarnessManager(managers).run('harness claude --no-workspace --no-browser')).toBeUndefined();
+
+    const harness = tabs.at(-1)!.harness;
+    expect(harness && 'keepAlive' in harness).toBe(false);
+  });
+
+  it('carries the setting at waiting for a remote launch through the same open', async () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+    const { registerRemotePty, ready } = remoteManagers(managers);
+
+    expect(new HarnessManager(managers).run('harness claude on devbox --no-browser --keep-alive 5 --keep-alive-limit 20')).toBeUndefined();
+
+    expect(tabs.at(-1)!.harness?.keepAlive).toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
+
+    ready('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    expect((args[2] as { keepAlive: unknown }).keepAlive).toEqual({ minutes: 5, limitMinutes: 20 });
+  });
+
+  it('sends a bare keep-alive setting on a remote launch\'s registration options', async () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    const { registerRemotePty, ready } = remoteManagers(managers);
+
+    expect(new HarnessManager(managers).run('harness claude on devbox --no-browser --keep-alive 5')).toBeUndefined();
+
+    ready('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    const keepAlive = (args[2] as { keepAlive: { minutes: number; limitMinutes?: number } }).keepAlive;
+    expect(keepAlive).toEqual({ minutes: 5 });
+    expect(Object.hasOwn(keepAlive, 'limitMinutes')).toBe(false);
+  });
+
+  it('sends no keep-alive field on a remote launch\'s registration options when none is given', async () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    const { registerRemotePty, ready } = remoteManagers(managers);
+
+    expect(new HarnessManager(managers).run('harness claude on devbox --no-browser')).toBeUndefined();
+
+    ready('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    expect(Object.hasOwn(args[2] as object, 'keepAlive')).toBe(false);
+  });
+
+  it('carries the setting at waiting for a role attempt under its returned label', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+
+    const result = new HarnessManager(managers).openRoleAttempt({
+      name: 'claude', workspace: true, offline: false, autoApprove: true, autoResume: true,
+      browser: true, mcp: true, memory: true, keepAlive: { minutes: 5, limitMinutes: 20 },
+    });
+
+    expect(result).toEqual({ label: 'claude' });
+    expect(tabs.find((tab) => tab.label === 'claude')?.harness?.keepAlive)
+      .toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
+  });
+
+  it('keeps its own copy of an attachRemote setting when the caller mutates theirs', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+    remoteManagers(managers);
+    const setting = { minutes: 5, limitMinutes: 20 };
+
+    new HarnessManager(managers).attachRemote({ ...attachOptions(true), keepAlive: setting });
+    setting.minutes = 99;
+    setting.limitMinutes = 100;
+
+    const stored = tabs.at(-1)!.harness?.keepAlive;
+    expect(stored).toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
+    expect(stored?.setting).not.toBe(setting);
+  });
+});
+
 describe('memoryOn', () => {
   it.each([
     [true, undefined, true],
@@ -731,7 +845,7 @@ describe('HarnessTabSpawn background launch', () => {
 
   function openBackground(
     managers: Managers,
-    options: Pick<SpawnTabOptions, 'memoryId' | 'model' | 'effort'> & { name?: string; callerLabel?: string; incarnation?: string } = {},
+    options: Pick<SpawnTabOptions, 'memoryId' | 'model' | 'effort' | 'keepAlive'> & { name?: string; callerLabel?: string; incarnation?: string } = {},
   ): void {
     const { callerLabel, incarnation, ...launchOptions } = options;
     const error = new HarnessManager(managers).openDelegated(
@@ -769,6 +883,14 @@ describe('HarnessTabSpawn background launch', () => {
     openBackground(managers, { model: 'claude-opus-5-5', effort: 'high' });
 
     expect(tabs.at(-1)!.harness).toMatchObject({ model: 'claude-opus-5-5', effort: 'high' });
+  });
+
+  it('carries a delegated launch\'s keep-alive setting onto the child tab at waiting', () => {
+    const { managers, tabs } = backgroundManagers();
+    openBackground(managers, { keepAlive: { minutes: 7 } });
+
+    expect(tabs.at(-1)!.harness?.keepAlive).toEqual({ setting: { minutes: 7 }, state: 'waiting' });
+    expect(tabs.at(-1)!.harness?.keepAlive?.setting).not.toHaveProperty('limitMinutes');
   });
 
   it('creates the session before spawning a delegated OpenCode child that names a model', async () => {

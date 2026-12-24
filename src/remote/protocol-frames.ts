@@ -19,6 +19,7 @@ import type { RemoteRunCloneAction, RemoteRunCloneResult } from './run-clone-fra
 import type { RemoteSpawnFrame } from './protocol-spawn-frame.js';
 import type { ModelCatalog } from '../models/catalog-file.js';
 import type { BusyTransition } from '../harness/busy-status.js';
+import type { KeepAliveSetting, KeepAliveState } from '../harness/keep-alive-setting.js';
 
 // The frame shapes of the remote protocol, split out of `protocol.ts` so the wire *codec* and the
 // wire *grammar* are two files: this one says what a frame may carry, `protocol.ts` says how one is
@@ -247,6 +248,7 @@ export type ServerFrame =
   // escalation. Older readers use the wire `unread` value, false for a repeated decision and true
   // for a changed one. The far side discards live reports while detached.
   | ({ type: 'busy-transition'; id: string } & BusyTransition)
+  | { type: 'keep-alive-state'; id: string; state: KeepAliveState }
   // A subscription-limit screen the far side recognized, carrying the reset the harness stated as the
   // detector parsed it — a clock time, a date, or a duration (`ResumeReset` in
   // `../harness/auto-resume.js`, which is plain JSON). Detection runs far side for the same reason
@@ -326,6 +328,7 @@ export type RemoteProcessState = {
   model?: string; effort?: string;
   autoApprove?: boolean;
   autoResume?: boolean;
+  keepAlive?: KeepAliveSetting;
   browser?: boolean;
   mcp?: boolean; mcpScope?: string;
   memory?: boolean;

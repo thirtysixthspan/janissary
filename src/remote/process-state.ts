@@ -16,6 +16,7 @@ export function spawnFrameState(frame: SpawnFrame, store?: string): RemoteProces
     ...(frame.effort !== undefined && { effort: frame.effort }),
     ...(frame.autoApprove !== undefined && { autoApprove: frame.autoApprove }),
     ...(frame.autoResume !== undefined && { autoResume: frame.autoResume }),
+    ...(frame.keepAlive !== undefined && { keepAlive: frame.keepAlive }),
     ...(frame.browser !== undefined && { browser: frame.browser }),
     ...(frame.mcp !== undefined && { mcp: frame.mcp }),
     ...(frame.mcpScope !== undefined && { mcpScope: frame.mcpScope }),

@@ -22,6 +22,7 @@ export function localLaunchOptionsFor(launch: NormalizedLaunch, snapshot?: RoleS
       ...(entry.effort !== undefined && { effort: entry.effort }),
       role: snapshot.name,
       ...(launch.memoryId !== undefined && { memoryId: launch.memoryId }),
+      ...(launch.keepAlive !== undefined && { keepAlive: launch.keepAlive }),
     };
   }
   if (launch.harness === undefined) throw new Error('The launch has no harness and no role snapshot.');
@@ -31,6 +32,7 @@ export function localLaunchOptionsFor(launch: NormalizedLaunch, snapshot?: RoleS
     ...(launch.effort !== undefined && { effort: launch.effort }),
     ...(roleName !== undefined && { role: roleName }),
     ...(launch.memoryId !== undefined && { memoryId: launch.memoryId }),
+    ...(launch.keepAlive !== undefined && { keepAlive: launch.keepAlive }),
   };
 }
 

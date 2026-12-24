@@ -7,7 +7,7 @@ import { buildSavedSshInvocation, savedSshName } from './ssh-saved-host.js';
 import { sameHostName } from './plugins/hosts/hosts-values.js';
 import { readHostsFile } from './plugins/hosts/hosts-file.js';
 import { notify } from './notifications/index.js';
-import type { HarnessView } from './tab/types.js';
+import type { HarnessView } from './tab/harness-view.js';
 import { messageBus } from './bus.js';
 import { getConfig } from './config.js';
 import type { Managers } from './managers.js';

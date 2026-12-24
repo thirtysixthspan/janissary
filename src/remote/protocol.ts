@@ -338,7 +338,14 @@
 // The snapshot in `agent-resolve-result` also carries the task's path relative to the workspace it
 // was resolved in as an optional field, which extends this note without moving the constant: a peer
 // that never heard of it leaves a subagent's prompt naming the task by its absolute path.
-export const REMOTE_PROTOCOL_VERSION = 56;
+// Version 57 carries the harness keep-alive setting on the spawn frame, on a session-state process,
+// and on `child-created`, each as an optional `keepAlive` field holding the launch's interval and
+// optional limit in minutes, and adds the optional `keepUnread: true` marker to `busy-transition`
+// for a quiet keep-alive turn. A version-56 peer would drop the setting while running the harness
+// with no keep-alive at all, and would ignore the marker and clear the local unread badge (and its
+// pending idle escalation) for a turn that should leave both alone, so the exact-version handshake
+// refuses that pairing first.
+export const REMOTE_PROTOCOL_VERSION = 57;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it
 // cannot occur in ordinary ssh banner, motd, or authentication output.

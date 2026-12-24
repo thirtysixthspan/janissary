@@ -1,3 +1,4 @@
+import type { KeepAliveState } from '../harness/keep-alive-setting.js';
 import { decodeFrame, encodeFrame } from './protocol.js';
 import type { ServerFrame } from './protocol-frames.js';
 
@@ -28,6 +29,13 @@ export function encodeCaptureReply(id: string, request: string, capture: { text:
 // classification rather than any queued history — see decision 20 of the auto-accept-while-detached
 // plan: busy/ready is a "current state" snapshot, not a log, so an attach gets exactly one frame per
 // process and never a replay of the flips that happened while detached.
-export function busyTransitionFrames(states: Iterable<{ id: string; busy: boolean; unread: boolean }>): ServerFrame[] {
-  return [...states].map(({ id, busy, unread }) => ({ type: 'busy-transition', id, busy, unread }));
+export function busyTransitionFrames(
+  states: Iterable<{ id: string; busy: boolean; unread: boolean; keepUnread?: true; keepAliveState?: KeepAliveState }>,
+): ServerFrame[] {
+  return [...states].flatMap(({ id, busy, unread, keepUnread, keepAliveState }) => [
+    { type: 'busy-transition', id, busy, unread, ...(keepUnread && { keepUnread }) },
+    ...(keepAliveState === undefined
+      ? []
+      : [{ type: 'keep-alive-state', id, state: keepAliveState } as ServerFrame]),
+  ]);
 }

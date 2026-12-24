@@ -47,9 +47,11 @@ export class HarnessRecorder {
     );
     this.subscription = messageBus.on('pty', ['data', 'exit', 'resize'], (event) => {
       if (event.id !== this.id) return;
-      if (event.type === 'data') this.onData(event.data);
-      else if (event.type === 'resize') this.onResize(event.cols, event.rows);
-      else this.onExit(event.exitCode);
+      switch (event.type) {
+        case 'data': { this.onData(event.data); break; }
+        case 'resize': { this.onResize(event.cols, event.rows); break; }
+        case 'exit': { this.onExit(event.exitCode); break; }
+      }
     });
   }
 

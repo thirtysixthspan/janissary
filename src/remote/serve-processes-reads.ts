@@ -1,3 +1,4 @@
+import type { KeepAliveState } from '../harness/keep-alive-setting.js';
 import type { ScreenCapture } from '../harness/screen.js';
 import type { RemoteProcessState } from './protocol-frames.js';
 import type { Entry } from './serve-processes-types.js';
@@ -28,8 +29,17 @@ export function latestCaptureOf(entries: Map<string, Entry>, id: string): Screen
   return entries.get(id)?.detection?.latestCapture();
 }
 
-export function busyStatesOf(entries: Map<string, Entry>): Array<{ id: string; busy: boolean; unread: boolean }> {
-  return [...entries].flatMap(([id, entry]) => entry.detection === undefined ? [] : [{ id, ...entry.detection.snapshot() }]);
+export function busyStatesOf(
+  entries: Map<string, Entry>,
+): Array<{ id: string; busy: boolean; unread: boolean; keepUnread?: true; keepAliveState?: KeepAliveState }> {
+  return [...entries].flatMap(([id, entry]) => {
+    if (entry.detection === undefined) return [];
+    const keepAliveState = entry.detection.keepAliveState();
+    return [{
+      id, ...entry.detection.snapshot(),
+      ...(keepAliveState !== undefined && { keepAliveState }),
+    }];
+  });
 }
 
 export function resumeDeliveredTo(entries: Map<string, Entry>, id: string): void {

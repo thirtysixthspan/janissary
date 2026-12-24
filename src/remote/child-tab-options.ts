@@ -24,6 +24,7 @@ export function projectedChildOptions(
     ...(frame.memory !== undefined && { memory: frame.memory }),
     ...(frame.model !== undefined && { model: frame.model }),
     ...(frame.effort !== undefined && { effort: frame.effort }),
+    ...(frame.keepAlive !== undefined && { keepAlive: frame.keepAlive }),
     ...(frame.role !== undefined && { role: frame.role }),
     remote: entry.address,
     ...(parentIncarnation !== undefined && { parentIncarnation }),

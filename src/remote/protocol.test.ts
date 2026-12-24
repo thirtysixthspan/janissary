@@ -8,6 +8,7 @@ import { BINARY_FIELDS } from './base64-fields.js';
 import type { ClientFrame, RemoteFrame } from './protocol-frames.js';
 import { CLIENT_FRAME_TYPES, SERVER_FRAME_TYPES } from './frame-type-tables.js';
 import { SQL_ARTIFACT_CHUNK_BYTES, SQL_ARTIFACT_MAX_BYTES } from './sql-frames.js';
+import { KEEP_ALIVE_STATES } from '../harness/keep-alive-setting.js';
 
 function roundTrip(frame: RemoteFrame): RemoteFrame | { error: string } {
   return decodeFrame(encodeFrame(frame));
@@ -466,6 +467,14 @@ describe('child projection codec', () => {
     expect(roundTrip(frame)).toEqual(frame);
   });
 
+  it('round-trips a child-created frame carrying the keep-alive setting', () => {
+    const frame: RemoteFrame = { ...created, keepAlive: { minutes: 50, limitMinutes: 240 } };
+    const decoded = roundTrip(frame);
+    expect(decoded).toEqual(frame);
+    const decodedCreated = decoded as Extract<RemoteFrame, { type: 'child-created' }>;
+    expect(decodedCreated.keepAlive).not.toBe((frame as Extract<RemoteFrame, { type: 'child-created' }>).keepAlive);
+  });
+
   it('round-trips a child-created frame carrying the run-clone directory', () => {
     const frame: RemoteFrame = { ...created, directory: '/srv/.janissary/workspace/run-1' };
     expect(roundTrip(frame)).toEqual(frame);
@@ -492,6 +501,7 @@ describe('child projection codec', () => {
     ['child-created with a non-string directory', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', directory: 7 }],
     ['child-created with a non-boolean autoApprove flag', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', autoApprove: 'yes' }],
     ['child-created with a non-boolean memory flag', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', memory: 1 }],
+    ['child-created with a malformed keep-alive setting', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', keepAlive: { minutes: '50' } }],
     ['child-state without a run id', { type: 'child-state', id: 'r1', state: 'started' }],
     ['child-state with an unknown edge', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'progress' }],
     ['child-state carrying a terminal status', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'completed' }],
@@ -700,6 +710,7 @@ describe('frame codec', () => {
       { type: 'gate-event', id: 'r1', message: 'Auto-approve could not clear the permission prompt; standing down', capturedAt: 1_700_000_000_000 },
       { type: 'busy-transition', id: 'r1', busy: true, unread: false },
       { type: 'busy-transition', id: 'r1', busy: false, unread: true },
+      { type: 'busy-transition', id: 'r1', busy: true, unread: false, keepUnread: true },
       { type: 'resume-event', id: 'r1', reset: { kind: 'at', time: { hour: 13, minute: 20 } }, capturedAt: 1_700_000_000_000 },
       { type: 'resume-event', id: 'r1', reset: { kind: 'on', month: 6, day: 8, time: { hour: 10, minute: 59 } }, capturedAt: 1_700_000_000_000, capture: 'the screen text' },
       { type: 'resume-event', id: 'r1', reset: { kind: 'in', ms: 3_600_000 }, capturedAt: 1_700_000_000_000 },
@@ -907,6 +918,8 @@ describe('frame codec', () => {
     ['spawn with a non-boolean browser flag', { type: 'spawn', id: 'r1', program: 'bash', command: 'bash', mode: 'pty', cols: 80, rows: 24, browser: 'yes' }],
     ['spawn with a non-boolean autoApprove flag', { type: 'spawn', id: 'r1', program: 'bash', command: 'bash', mode: 'pty', cols: 80, rows: 24, autoApprove: 'yes' }],
     ['spawn with a non-boolean memory flag', { type: 'spawn', id: 'r1', program: 'bash', command: 'bash', mode: 'pty', cols: 80, rows: 24, memory: 'yes' }],
+    ['spawn with a malformed keep-alive setting', { type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude', cols: 80, rows: 24, keepAlive: { minutes: 10, limitMinutes: 5 } }],
+    ['spawn with a non-object keep-alive setting', { type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude', cols: 80, rows: 24, keepAlive: '5' }],
     ['spawn with an empty model', { type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude', cols: 80, rows: 24, model: '' }],
     ['spawn with a non-string model', { type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude', cols: 80, rows: 24, model: 5 }],
     ['spawn with an empty effort', { type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude', cols: 80, rows: 24, effort: '' }],
@@ -928,6 +941,14 @@ describe('frame codec', () => {
     ['busy-transition without an id', { type: 'busy-transition', busy: true, unread: false }],
     ['busy-transition with a non-boolean busy flag', { type: 'busy-transition', id: 'r1', busy: 'yes', unread: false }],
     ['busy-transition with a non-boolean unread flag', { type: 'busy-transition', id: 'r1', busy: true, unread: 'no' }],
+    ['busy-transition with a false keepUnread marker', { type: 'busy-transition', id: 'r1', busy: true, unread: false, keepUnread: false }],
+    ['busy-transition with a non-boolean keepUnread marker', { type: 'busy-transition', id: 'r1', busy: true, unread: false, keepUnread: 'yes' }],
+    ['keep-alive-state without an id', { type: 'keep-alive-state', state: 'waiting' }],
+    ['keep-alive-state with an empty id', { type: 'keep-alive-state', id: '', state: 'waiting' }],
+    ['keep-alive-state with a non-string id', { type: 'keep-alive-state', id: 7, state: 'waiting' }],
+    ['keep-alive-state without a state', { type: 'keep-alive-state', id: 'r1' }],
+    ['keep-alive-state with an unknown state', { type: 'keep-alive-state', id: 'r1', state: 'running' }],
+    ['keep-alive-state with a non-string state', { type: 'keep-alive-state', id: 'r1', state: 7 }],
     ['resume-event without an id', { type: 'resume-event', reset: { kind: 'in', ms: 1 }, capturedAt: 1 }],
     ['resume-event without a reset', { type: 'resume-event', id: 'r1', capturedAt: 1 }],
     ['resume-event with an unknown reset kind', { type: 'resume-event', id: 'r1', reset: { kind: 'soon' }, capturedAt: 1 }],
@@ -1068,6 +1089,36 @@ describe('frame codec', () => {
       type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
       harness: 'claude', cols: 80, rows: 24, mcp: true, mcpScope: 'recorded-scope',
     });
+  });
+
+  it('round-trips a spawn frame carrying the keep-alive setting', () => {
+    const frame = {
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
+      harness: 'claude', cols: 80, rows: 24, keepAlive: { minutes: 50, limitMinutes: 240 },
+    } as const;
+    const decoded = decodeFrame(encodeFrame(frame));
+    expect(decoded).toEqual(frame);
+    expect(decoded).not.toBe(frame);
+    const decodedSpawn = decoded as Extract<RemoteFrame, { type: 'spawn' }>;
+    expect(decodedSpawn.keepAlive).not.toBe(frame.keepAlive);
+  });
+
+  it('round-trips a spawn frame carrying a keep-alive setting with no limit', () => {
+    const frame = {
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
+      harness: 'claude', cols: 80, rows: 24, keepAlive: { minutes: 5 },
+    } as const;
+    const decoded = decodeFrame(encodeFrame(frame));
+    expect(decoded).toEqual(frame);
+    const decodedSpawn = decoded as Extract<RemoteFrame, { type: 'spawn' }>;
+    expect(Object.hasOwn(decodedSpawn.keepAlive ?? {}, 'limitMinutes')).toBe(false);
+  });
+
+  it('decodes a spawn frame carrying no keep-alive setting with no keepAlive key', () => {
+    const decoded = decodeFrame(encodeFrame({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude', cols: 80, rows: 24,
+    }));
+    expect(Object.hasOwn(decoded, 'keepAlive')).toBe(false);
   });
 
   it('round-trips a spawn frame carrying the harness model and effort', () => {
@@ -1259,6 +1310,41 @@ describe('session-state frames', () => {
     expect(Object.hasOwn((decoded as typeof frame).processes[0], 'memory')).toBe(true);
   });
 
+  it('round-trips a process carrying the keep-alive setting', () => {
+    const frame = {
+      type: 'session-state-result',
+      processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', keepAlive: { minutes: 50, limitMinutes: 240 } }],
+    } as const;
+    const decoded = roundTrip(frame);
+    expect(decoded).toEqual(frame);
+    const process = (decoded as typeof frame).processes[0];
+    expect(process.keepAlive).not.toBe(frame.processes[0].keepAlive);
+  });
+
+  it('round-trips a process carrying a keep-alive setting with no limit', () => {
+    const frame = {
+      type: 'session-state-result',
+      processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', keepAlive: { minutes: 50 } }],
+    } as const;
+    const decoded = roundTrip(frame);
+    expect(decoded).toEqual(frame);
+    const process = (decoded as typeof frame).processes[0];
+    expect(Object.hasOwn(process.keepAlive, 'limitMinutes')).toBe(false);
+    expect(process.keepAlive).not.toBe(frame.processes[0].keepAlive);
+  });
+
+  it('refuses the whole answer when one entry carries a malformed keep-alive setting', () => {
+    expect(decodeFrame(JSON.stringify({
+      type: 'session-state-result',
+      processes: [
+        { id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', keepAlive: { minutes: 50 } },
+        { id: 'spawn-2', program: 'claude', mode: 'pty', harness: 'claude', keepAlive: { minutes: 0 } },
+      ],
+    }))).toEqual({
+      error: expect.stringContaining('Malformed remote frame "session-state-result"'),
+    });
+  });
+
   it('round-trips a process carrying only its launch model', () => {
     const frame = {
       type: 'session-state-result',
@@ -1381,6 +1467,7 @@ const FULLY_POPULATED_FRAMES: { [K in RemoteFrame['type']]: Extract<RemoteFrame,
   'spawn': {
     type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude',
     cols: 100, rows: 40, offline: true, agentName: 'joined', browser: true, autoApprove: true, memory: true,
+    keepAlive: { minutes: 50, limitMinutes: 240 },
   },
   'input': { type: 'input', id: 'r1', data: 'hello' },
   'resize': { type: 'resize', id: 'r1', cols: 120, rows: 50 },
@@ -1394,7 +1481,7 @@ const FULLY_POPULATED_FRAMES: { [K in RemoteFrame['type']]: Extract<RemoteFrame,
   'filesystem-close': { type: 'filesystem-close', session: 'files1' },
   'agent-resolve': { type: 'agent-resolve', id: 'run1', task: 'fix.md', skills: ['review'], workspace: 'agent-run1' },
   'run-clone': { type: 'run-clone', id: 'run1', action: 'create', label: 'subagent-run1' },
-  'child-created': { type: 'child-created', id: 'r1', runId: 'run-1', title: 'Delegated child', harness: 'opencode', caller: 'build' },
+  'child-created': { type: 'child-created', id: 'r1', runId: 'run-1', title: 'Delegated child', harness: 'opencode', caller: 'build', keepAlive: { minutes: 50 } },
   'child-state': { type: 'child-state', id: 'r1', runId: 'run-1', state: 'resumed' },
   'child-closed': { type: 'child-closed', id: 'r1', runId: 'run-1', status: 'completed' },
   'filesystem-request': {
@@ -1414,7 +1501,7 @@ const FULLY_POPULATED_FRAMES: { [K in RemoteFrame['type']]: Extract<RemoteFrame,
   'attach-result': { type: 'attach-result', accepted: true, truncated: true, mcpPending: ['call-1'] },
   'session-state-result': {
     type: 'session-state-result',
-    processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', autoApprove: true, mcp: true, memory: true, agentName: 'bekir' }],
+    processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', autoApprove: true, mcp: true, memory: true, agentName: 'bekir', keepAlive: { minutes: 50, limitMinutes: 240 } }],
   },
   'workspace-ready': {
     type: 'workspace-ready', dir: '/srv/ws/claude', notice: 'isolation on', cleaned: '/srv/ws/claude',
@@ -1438,7 +1525,8 @@ const FULLY_POPULATED_FRAMES: { [K in RemoteFrame['type']]: Extract<RemoteFrame,
     type: 'resume-event', id: 'r1', reset: { kind: 'in', ms: 3_600_000 }, capturedAt: 1_700_000_000_000, capture: 'screen',
   },
   'resume-cancel': { type: 'resume-cancel', id: 'r1' },
-  'busy-transition': { type: 'busy-transition', id: 'r1', busy: true, unread: true },
+  'busy-transition': { type: 'busy-transition', id: 'r1', busy: true, unread: true, unreadIfClear: true, keepUnread: true },
+  'keep-alive-state': { type: 'keep-alive-state', id: 'r1', state: 'active' },
   'capture-reply': { type: 'capture-reply', id: 'r1', request: 'q1', text: 'screen', capturedAt: 1_700_000_000_000 },
   'filesystem-reply': { type: 'filesystem-reply', session: 'files1', request: 'q1', result: { content: 'aMOpbGxv' } },
   'filesystem-event': { type: 'filesystem-event', session: 'files1', path: 'src' },
@@ -1467,6 +1555,11 @@ const FULLY_POPULATED_FRAMES: { [K in RemoteFrame['type']]: Extract<RemoteFrame,
 
 describe('optional frame fields', () => {
   it.each(Object.values(FULLY_POPULATED_FRAMES))('keeps every optional field of $type', (frame) => {
+    expect(roundTrip(frame)).toEqual(frame);
+  });
+
+  it.each(KEEP_ALIVE_STATES)('round-trips a keep-alive-state frame in the %s state', (state) => {
+    const frame: RemoteFrame = { type: 'keep-alive-state', id: 'r1', state };
     expect(roundTrip(frame)).toEqual(frame);
   });
 
@@ -1608,14 +1701,14 @@ describe('file contents on the wire', () => {
 describe('protocol version', () => {
   // Pinned as a literal so a frame added without its bump is a failing test rather than two hosts
   // agreeing on a version number while disagreeing about what it covers.
-  it('is pinned at 56', () => {
-    expect(REMOTE_PROTOCOL_VERSION).toBe(56);
+  it('is pinned at 57', () => {
+    expect(REMOTE_PROTOCOL_VERSION).toBe(57);
   });
 
-  it('refuses a version 55 handshake, whose host predates the tts operation', () => {
-    const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: 55, root: '/srv/proj' })}`;
+  it('refuses a version 56 handshake, whose host predates the keep-alive setting and quiet marker', () => {
+    const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: 56, root: '/srv/proj' })}`;
     expect(parseHandshake(line)).toEqual({
-      error: 'Remote janissary speaks protocol version 55; this one speaks 56. Update janissary so both hosts match.',
+      error: 'Remote janissary speaks protocol version 56; this one speaks 57. Update janissary so both hosts match.',
     });
   });
 
@@ -1651,7 +1744,7 @@ describe('admitted frame types', () => {
       'acp-activity', 'acp-chunk', 'acp-closed', 'acp-error', 'acp-ready', 'acp-run-end', 'acp-session-started',
       'acp-tool-request', 'acp-tool-step', 'acp-turn',
       'agent-resolve-result', 'attach-result', 'browser-exited', 'browser-started',
-      'busy-transition', 'capture-reply', 'child-closed', 'child-created', 'child-state', 'clone-offer', 'exit', 'filesystem-event', 'filesystem-reply', 'gate-event', 'mcp-call', 'mcp-cancel', 'name-in-use',
+      'busy-transition', 'capture-reply', 'child-closed', 'child-created', 'child-state', 'clone-offer', 'exit', 'filesystem-event', 'filesystem-reply', 'gate-event', 'keep-alive-state', 'mcp-call', 'mcp-cancel', 'name-in-use',
       'output', 'resume-cancel', 'resume-event', 'root-refused', 'run-clone-result', 'session-state-result', 'shell-history',
       'sql-artifact-chunk', 'sql-reply', 'store-ready', 'transcript',
       'workspace-failed', 'workspace-ready',

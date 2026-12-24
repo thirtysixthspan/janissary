@@ -415,6 +415,56 @@ describe('PseudoterminalManager', () => {
     expect(write).toHaveBeenCalledWith('typed');
   });
 
+  it('humanInput raises human-input while held and does not raise again on replay', () => {
+    const { managers } = makeManagers([makeTab('main', 'red')]);
+    const manager = new PseudoterminalManager(managers);
+    const id = manager.spawn('main', 'vim', 'vim file.txt', '/repo');
+    let lease: WriteLease | undefined;
+    manager.boundary.acquire(id, (acquired) => { lease = acquired; });
+    const seen: Array<{ type: 'human-input'; id: string; data: string }> = [];
+    const subscription = messageBus.on('pty', 'human-input', (event) => {
+      if (event.type === 'human-input') seen.push(event);
+    });
+
+    try {
+      manager.humanInput(id, 'typed');
+
+      expect(seen).toEqual([{ type: 'human-input', id, data: 'typed' }]);
+      expect(write).not.toHaveBeenCalled();
+
+      lease!.release();
+
+      expect(write).toHaveBeenCalledWith('typed');
+      expect(seen).toEqual([{ type: 'human-input', id, data: 'typed' }]);
+    } finally {
+      subscription.unsubscribe();
+    }
+  });
+
+  it('humanInput raises human-input exactly once when written straight through, and the raw path raises nothing', () => {
+    const { managers } = makeManagers([makeTab('main', 'red')]);
+    const manager = new PseudoterminalManager(managers);
+    const id = manager.spawn('main', 'vim', 'vim file.txt', '/repo');
+    const seen: Array<{ type: 'human-input'; id: string; data: string }> = [];
+    const subscription = messageBus.on('pty', 'human-input', (event) => {
+      if (event.type === 'human-input') seen.push(event);
+    });
+
+    try {
+      manager.humanInput(id, 'hello');
+
+      expect(seen).toEqual([{ type: 'human-input', id, data: 'hello' }]);
+      expect(write).toHaveBeenCalledWith('hello');
+
+      manager.input(id, 'raw');
+
+      expect(write).toHaveBeenCalledWith('raw');
+      expect(seen).toEqual([{ type: 'human-input', id, data: 'hello' }]);
+    } finally {
+      subscription.unsubscribe();
+    }
+  });
+
   const invalidators: Array<[string, (manager: PseudoterminalManager, id: string) => void]> = [
     ['kill', (manager, id) => { manager.kill(id); }],
     ['closeTab', (manager) => { manager.closeTab('main'); }],

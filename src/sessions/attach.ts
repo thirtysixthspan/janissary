@@ -135,6 +135,7 @@ export function startSessionAttach(
         dotColor: distinctColor(managers.tab.tabs.map((tab) => tab.dotColor)),
         autoApprove: recorded?.autoApprove ?? false,
         autoResume: recorded?.autoResume ?? false,
+        ...(recorded?.keepAlive !== undefined && { keepAlive: recorded.keepAlive }),
         browser: false, remote: address, resume: { ...resumed, mcpPtyId: mcp && !offline ? spawnId : undefined },
         ...(spawnId !== undefined && {
           resumePtyId: spawnId, mcp, memory,

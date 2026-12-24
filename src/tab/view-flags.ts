@@ -22,6 +22,7 @@ export function tabFlags(
     ...(provisioning.length === 0 && (tab.workspaceDir || tab.remote) ? ['workspaced'] : []),
     ...autoApproveFlag(tab),
     ...autoResumeFlag(tab),
+    ...keepAliveFlag(tab),
     ...browserFlag(tab),
     ...mcpFlag(tab),
     ...memoryFlag(tab, remoteConnectedOf),
@@ -40,6 +41,13 @@ function autoApproveFlag(tab: Tab): string[] {
 function autoResumeFlag(tab: Tab): string[] {
   if (!tab.autoResume) return [];
   return tab.harness?.autoResumeState === 'scheduled' ? ['autoResuming'] : ['autoResume'];
+}
+
+// The metadata row's keep-alive flag. `keepAliveActive` while keep-alive is counting down or
+// being answered, which the row lights green; `keepAlive` in each other state.
+function keepAliveFlag(tab: Tab): string[] {
+  if (tab.harness?.keepAlive === undefined) return [];
+  return tab.harness.keepAlive.state === 'active' ? ['keepAliveActive'] : ['keepAlive'];
 }
 
 // The metadata row's browser flag. `browserInUse` while a browser is running behind the tab's

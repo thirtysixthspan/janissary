@@ -8,6 +8,21 @@ const started = { type: 'child-state', id: 'child1', runId: 'run-1', state: 'sta
 const closed = { type: 'child-closed', id: 'child1', runId: 'run-1', status: 'completed' } as const;
 
 describe('PendingFrames', () => {
+  it('claims a held keep-alive-state frame by its process id in arrival order', () => {
+    const pending = new PendingFrames();
+    pending.hold({ type: 'output', id: 'r1', data: 'first' });
+    pending.hold({ type: 'keep-alive-state', id: 'r1', state: 'waiting' });
+    pending.hold({ type: 'keep-alive-state', id: 'r2', state: 'active' });
+    pending.hold({ type: 'keep-alive-state', id: 'r1', state: 'paused' });
+
+    expect(pending.claim('r1')).toEqual([
+      { type: 'output', id: 'r1', data: 'first' },
+      { type: 'keep-alive-state', id: 'r1', state: 'waiting' },
+      { type: 'keep-alive-state', id: 'r1', state: 'paused' },
+    ]);
+    expect(pending.claim('r2')).toEqual([{ type: 'keep-alive-state', id: 'r2', state: 'active' }]);
+  });
+
   it('claims child frames in arrival order and leaves the rest for their process', () => {
     const pending = new PendingFrames();
     pending.hold(created);

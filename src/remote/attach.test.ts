@@ -15,6 +15,7 @@ import type { Managers } from '../managers.js';
 import type { RemoteProcessState, ServerFrame } from './protocol-frames.js';
 import type { Tab } from '../tab/types.js';
 import { HarnessManager } from '../harness/manager.js';
+import { reportKeepAliveState } from '../harness/keep-alive-state.js';
 import { remoteFileToolPort } from '../mcp/remote-file-port.js';
 
 vi.mock('../notifications/index.js', () => ({ notify: vi.fn() }));
@@ -372,6 +373,27 @@ describe('delegated child projection', () => {
     h.remote.dispose();
   });
 
+  it('puts the keep-alive setting on the projected tab at waiting', () => {
+    const h = setup();
+    h.frame({ ...created, keepAlive: { minutes: 5, limitMinutes: 20 } });
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child?.harness?.keepAlive).toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
+    h.remote.dispose();
+  });
+
+  it('puts the keep-alive setting on a tab projected from the inventory', () => {
+    const h = setup();
+    h.frame({ type: 'session-state-result', processes: [
+      {
+        id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode',
+        runId: 'run-1', title: 'opencode-run-1', caller: 'r1', keepAlive: { minutes: 5 },
+      },
+    ] });
+    const child = h.tabs.find((candidate) => candidate.label === 'opencode-run-1');
+    expect(child?.harness?.keepAlive).toEqual({ setting: { minutes: 5 }, state: 'waiting' });
+    h.remote.dispose();
+  });
+
   it('puts the five launch flags on the projected tab', () => {
     const h = setup();
     h.frame({
@@ -429,6 +451,35 @@ describe('delegated child projection', () => {
     h.frame({ ...created, model: 'opencode/deepseek-v4-pro' });
     expect(child?.harness?.role).toBeUndefined();
     expect(child?.harness?.model).toBe('opencode/deepseek-v4-pro');
+    h.remote.dispose();
+  });
+
+  it('replaces the keep-alive setting on a repeated frame and keeps the reported state', () => {
+    const h = setup();
+    h.frame({ ...created, keepAlive: { minutes: 5, limitMinutes: 20 } });
+    reportKeepAliveState(h.managers, created.title, 'active');
+    h.frame({ ...created, keepAlive: { minutes: 10 } });
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child?.harness?.keepAlive).toEqual({ setting: { minutes: 10 }, state: 'active' });
+    h.remote.dispose();
+  });
+
+  it('creates the keep-alive field at waiting on a repeated frame carrying a setting onto a tab that had none', () => {
+    const h = setup();
+    h.frame(created);
+    h.frame({ ...created, keepAlive: { minutes: 5, limitMinutes: 20 } });
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child?.harness?.keepAlive).toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
+    h.remote.dispose();
+  });
+
+  it('clears the keep-alive field on a repeated frame without a setting', () => {
+    const h = setup();
+    h.frame({ ...created, keepAlive: { minutes: 5, limitMinutes: 20 } });
+    h.frame(created);
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child?.harness?.keepAlive).toBeUndefined();
+    expect(child?.harness !== undefined && Object.hasOwn(child.harness, 'keepAlive')).toBe(false);
     h.remote.dispose();
   });
 
@@ -993,6 +1044,18 @@ describe('delegated child projection', () => {
     const grandchild = h.tabs.find((candidate) => candidate.label === 'grandchild-tab');
     expect(grandchild?.parentIncarnation).toBe(tabIncarnation(child!));
     expect(grandchild?.parentIncarnation).not.toBe(tabIncarnation(h.tab));
+    h.remote.dispose();
+  });
+
+  it('carries the keep-alive setting on a child retained before its caller when later projected', () => {
+    const h = setup();
+    h.remote.entryOf(h.tab.label)!.launchLabel = 'gone';
+    h.frame({ type: 'child-created', id: 'grandchild1', runId: 'run-grandchild', title: 'grandchild-tab', harness: 'opencode', caller: 'child1', keepAlive: { minutes: 5, limitMinutes: 20 } });
+    expect(h.tabs).toHaveLength(1);
+    h.frame(created);
+    const grandchild = h.tabs.find((candidate) => candidate.label === 'grandchild-tab');
+    expect(grandchild?.harness?.keepAlive).toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
+    expect(h.tabs).toHaveLength(3);
     h.remote.dispose();
   });
 

@@ -1970,12 +1970,25 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
       const peer = new DetachedPeer(repoDir, randomUUID(), vi.fn(), vi.fn());
       await peer.start(vi.fn());
       peer.detach();
-      peer.emit({ type: 'busy-transition', id: 'r1', busy: false, unread: false, unreadIfClear: true });
+      peer.emit({ type: 'busy-transition', id: 'r1', busy: true, unread: false, keepUnread: true });
       const output: string[] = [];
       const socket = relayPeer(repoDir, peer.session, (data) => { output.push(data); }, vi.fn())!;
       try {
         await vi.waitFor(() => expect(output.join('')).toContain('attach-result'));
         expect(output.join('')).not.toContain('busy-transition');
+      } finally { socket.destroy(); peer.dispose(); }
+    });
+
+    it('drops a keep-alive-state frame emitted while detached rather than queuing it', async () => {
+      const peer = new DetachedPeer(repoDir, randomUUID(), vi.fn(), vi.fn());
+      await peer.start(vi.fn());
+      peer.detach();
+      peer.emit({ type: 'keep-alive-state', id: 'r1', state: 'ended' });
+      const output: string[] = [];
+      const socket = relayPeer(repoDir, peer.session, (data) => { output.push(data); }, vi.fn())!;
+      try {
+        await vi.waitFor(() => expect(output.join('')).toContain('attach-result'));
+        expect(output.join('')).not.toContain('keep-alive-state');
       } finally { socket.destroy(); peer.dispose(); }
     });
 
@@ -2000,6 +2013,58 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
           { type: 'busy-transition', id: 'r1', busy: false, unread: false },
         ]);
       } finally { socket.destroy(); peer.dispose(); }
+    });
+
+    it('carries the keepUnread marker on the attach snapshot, still with unread false', async () => {
+      const peer = new DetachedPeer(
+        repoDir, randomUUID(), vi.fn(), vi.fn(), () => { /* no capture pipeline needed for this test */ },
+        () => [{ id: 'r1', busy: true, unread: false, keepUnread: true }],
+      );
+      await peer.start(vi.fn());
+      peer.detach();
+      const output: string[] = [];
+      const socket = relayPeer(repoDir, peer.session, (data) => { output.push(data); }, vi.fn())!;
+      try {
+        await vi.waitFor(() => expect(output.join('')).toContain('busy-transition'));
+        const frames = output.join('').trim().split('\n').map((line) => decodeFrame(line));
+        expect(frames.filter((frame) => 'type' in frame && frame.type === 'busy-transition')).toEqual([
+          { type: 'busy-transition', id: 'r1', busy: true, unread: false, keepUnread: true },
+        ]);
+      } finally { socket.destroy(); peer.dispose(); }
+    });
+
+    it('sends one keep-alive-state frame beside each busy snapshot for a process with a setting, on every attach', async () => {
+      const peer = new DetachedPeer(
+        repoDir, randomUUID(), vi.fn(), vi.fn(), () => { /* no capture pipeline needed for this test */ },
+        () => [
+          { id: 'r1', busy: true, unread: false, keepUnread: true, keepAliveState: 'active' as const },
+          { id: 'r2', busy: false, unread: false },
+        ],
+      );
+      await peer.start(vi.fn());
+      peer.detach();
+      const expected = [
+        { type: 'busy-transition', id: 'r1', busy: true, unread: false, keepUnread: true },
+        { type: 'keep-alive-state', id: 'r1', state: 'active' },
+        { type: 'busy-transition', id: 'r2', busy: false, unread: false },
+      ];
+      const first: string[] = [];
+      const firstSocket = relayPeer(repoDir, peer.session, (data) => { first.push(data); }, vi.fn())!;
+      try {
+        await vi.waitFor(() => expect(first.join('')).toContain('keep-alive-state'));
+        const frames = first.join('').trim().split('\n').map((line) => decodeFrame(line))
+          .filter((frame) => 'type' in frame && (frame.type === 'busy-transition' || frame.type === 'keep-alive-state'));
+        expect(frames).toEqual(expected);
+      } finally { firstSocket.destroy(); }
+      peer.detach();
+      const second: string[] = [];
+      const secondSocket = relayPeer(repoDir, peer.session, (data) => { second.push(data); }, vi.fn())!;
+      try {
+        await vi.waitFor(() => expect(second.join('')).toContain('keep-alive-state'));
+        const frames = second.join('').trim().split('\n').map((line) => decodeFrame(line))
+          .filter((frame) => 'type' in frame && (frame.type === 'busy-transition' || frame.type === 'keep-alive-state'));
+        expect(frames).toEqual(expected);
+      } finally { secondSocket.destroy(); peer.dispose(); }
     });
 
     it('carries a non-false unread value through the attach snapshot, and resends it unchanged on a later attach', async () => {

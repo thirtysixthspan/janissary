@@ -63,6 +63,13 @@ export class WriteBoundary {
     return true;
   }
 
+  hasWriter(ptyId: string): boolean {
+    const entry = this.entries.get(ptyId);
+    if (entry === undefined) return false;
+    if (entry.holder !== undefined && entry.holder.generation === entry.generation) return true;
+    return entry.waiting.some((waiting) => waiting.generation === entry.generation);
+  }
+
   // Whether the lease still owns the same live generation of its PTY. A closed or replaced PTY is
   // invalidated, so its holder stops counting even before the holder releases.
   owns(lease: WriteLease): boolean {

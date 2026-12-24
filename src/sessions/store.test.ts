@@ -144,6 +144,26 @@ describe('remote session store round trip', () => {
     expect(loadRemoteSessions()).toEqual([withMemory, without]);
   });
 
+  it('persists a harness process\'s keep-alive setting and accepts a process with none', () => {
+    project();
+    const withLimit = record({
+      activity: Date.now(),
+      processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', harness: 'claude', keepAlive: { minutes: 5, limitMinutes: 20 } }],
+    });
+    const bare = record({
+      session: 'other', activity: Date.now(),
+      processes: [{ id: 'spawn-2', label: 'claude', kind: 'harness', harness: 'claude', keepAlive: { minutes: 5 } }],
+    });
+    const without = record({
+      session: 'third', activity: Date.now(),
+      processes: [{ id: 'spawn-3', label: 'claude', kind: 'harness', harness: 'claude' }],
+    });
+
+    saveRemoteSessions([withLimit, bare, without]);
+
+    expect(loadRemoteSessions()).toEqual([withLimit, bare, without]);
+  });
+
   it('writes the record under the project\'s own .janissary directory', () => {
     const dir = project();
     saveRemoteSessions([record({ activity: Date.now() })]);
@@ -205,6 +225,16 @@ describe('remote session store parsing', () => {
   it('refuses a record whose process memory flag is not a boolean', () => {
     const text = JSON.stringify([record({ processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', memory: 'yes' }] as never })]);
     expect(parseRemoteSessions(text)).toEqual([]);
+  });
+
+  it('refuses a record whose process keep-alive setting is malformed but keeps the rest', () => {
+    const valid = record();
+    const invalid = [
+      record({ processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', keepAlive: { minutes: 0 } }] as never }),
+      record({ processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', keepAlive: { minutes: 5, limitMinutes: 3 } }] as never }),
+      record({ processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', keepAlive: 'soon' }] as never }),
+    ];
+    expect(parseRemoteSessions(JSON.stringify([...invalid, valid]))).toEqual([valid]);
   });
 
   it('refuses a record whose launch kind is unknown', () => {

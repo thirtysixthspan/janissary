@@ -86,6 +86,23 @@ describe('role entry launch', () => {
     expect(launch).not.toHaveProperty('role');
   });
 
+  it('carries the retained keep-alive setting onto the entry launch', () => {
+    const launch = roleEntryLaunch(
+      { ...retained, keepAlive: { minutes: 5, limitMinutes: 20 } },
+      { harness: 'claude', model: 'claude-model' },
+    );
+
+    expect(launch).toEqual({
+      harness: 'claude',
+      model: 'claude-model',
+      command: 'task',
+      context: 'why',
+      memoryId: '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47',
+      keepAlive: { minutes: 5, limitMinutes: 20 },
+    });
+    expect(launch).not.toHaveProperty('role');
+  });
+
   it('omits absent optional fields instead of defaulting them', () => {
     const launch = roleEntryLaunch(
       { command: 'task' },
@@ -96,5 +113,6 @@ describe('role entry launch', () => {
     expect(launch).not.toHaveProperty('effort');
     expect(launch).not.toHaveProperty('context');
     expect(launch).not.toHaveProperty('memoryId');
+    expect(launch).not.toHaveProperty('keepAlive');
   });
 });

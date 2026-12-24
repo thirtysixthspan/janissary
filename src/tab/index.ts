@@ -1,4 +1,5 @@
-import type { LogEntry, Tab, PluginTabRecord, EditorView, HarnessView, FileNavigatorView } from './types.js';
+import type { LogEntry, Tab, PluginTabRecord, EditorView, FileNavigatorView } from './types.js';
+import type { HarnessView } from './harness-view.js';
 import { defaultGroupName } from './groups.js';
 
 export const makeTab = (label: string, dotColor: string, number: number = 1, commandHistory: string[] = [], log: LogEntry[] = [], workspaceDirectory?: string, group: number = 1, groupColor: string = dotColor, groupName = defaultGroupName(group)): Tab => ({

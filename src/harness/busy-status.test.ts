@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { busyStatusHandler, BusyTracker } from './busy-status.js';
+import { applyBusyTransition, busyStatusHandler, BusyTracker } from './busy-status.js';
 import { endsWithRecap, classifyBusy } from './busy-classify.js';
 import { HarnessScreenReader, type ScreenCapture } from './screen.js';
 import { HarnessAutoApprover } from './auto-approve.js';
 import type { HarnessAutoResumer } from './auto-resume.js';
-import { detectCapture } from './capture/detect.js';
+import { detectCapture, type CaptureObservation } from './capture/detect.js';
 import { captureWiring } from './capture/wire.js';
 import { HARNESS_IDLE_ESCALATION_MS, disposeHarnessIdleEscalations } from './idle-notification.js';
 import { NotificationQueue } from '../notifications/queue.js';
@@ -24,6 +24,7 @@ import { pauseForUsageLimit } from './delegation/run-pause.js';
 import { attachRunChild, settleRun, transitionRun } from './delegation/run-settlement.js';
 import { ENTER_DELAY_MS } from './input.js';
 import { UNSCHEDULED_LIMITS } from './usage-limit-test-fixture.js';
+import { createKeepAlive, type KeepAliveHandle } from './keep-alive.js';
 
 // Title fixtures from the live spot-checks (claude 2.1.210, codex-cli 0.144.4).
 const CLAUDE_BUSY_TITLE = '⠂ Write a haiku about the sea';
@@ -424,6 +425,196 @@ describe('BusyTracker', () => {
     expect(tracker.snapshot()).toEqual({ busy: false, unread: false });
     expect(tracker.recheck(false, false)).toEqual({ busy: false, unread: true });
   });
+
+  it('marks a keep-alive busy capture, suppresses its repeat, and emits on a plain-to-quiet-to-plain flip', () => {
+    const tracker = new BusyTracker();
+    const busy = (keepAliveTurn: boolean) => tracker.observe(
+      capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn });
+    expect(busy(true)).toEqual({ busy: true, unread: false, keepUnread: true });
+    expect(tracker.current()).toBe(true);
+    expect(busy(true)).toBeUndefined();
+    expect(busy(false)).toEqual({ busy: true, unread: false });
+    expect(busy(true)).toEqual({ busy: true, unread: false, keepUnread: true });
+    expect(busy(false)).toEqual({ busy: true, unread: false });
+  });
+
+  it('decides gate and parked captures inside a keep-alive turn exactly as today, with no marker', () => {
+    const gate = ' Do you want to proceed?\n ❯ 1. Yes\n   2. No';
+    const afterQuietBusy = () => {
+      const tracker = new BusyTracker();
+      expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+        .toEqual({ busy: true, unread: false, keepUnread: true });
+      return tracker;
+    };
+    expect(afterQuietBusy().observe(capture(gate), 'claude', { stuck: true, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: true });
+    expect(afterQuietBusy().observe(capture(gate), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(afterQuietBusy().observe(capture('waiting'), 'claude', { stuck: true, parked: true, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+  });
+
+  it('emits no marker on the plain ready decision that ends a keep-alive turn', () => {
+    const tracker = new BusyTracker();
+    const busyQuiet = () => tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    const readyQuiet = () => tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(busyQuiet()).toEqual({ busy: true, unread: false, keepUnread: true });
+    expect(readyQuiet()).toBeUndefined();
+    expect(tracker.current()).toBe(true);
+    expect(readyQuiet()).toEqual({ busy: false, unread: false });
+    expect(tracker.current()).toBe(false);
+  });
+
+  it('restarts the ready debounce on a busy capture between two keep-alive ready captures', () => {
+    const tracker = new BusyTracker();
+    const busyQuiet = () => tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    const readyQuiet = () => tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    busyQuiet();
+    expect(readyQuiet()).toBeUndefined();
+    expect(busyQuiet()).toBeUndefined();
+    expect(readyQuiet()).toBeUndefined();
+    expect(tracker.current()).toBe(true);
+    expect(readyQuiet()).toEqual({ busy: false, unread: false });
+  });
+
+  it('commits as a real ready decision with no restoration when the committing capture clears the flag', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, true);
+    expect(observeReady(tracker, true)).toEqual({ busy: false, unread: false });
+    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: true, unread: false, keepUnread: true });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toBeUndefined();
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false }))
+      .toEqual({ busy: false, unread: true });
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
+
+  it('commits quiet when only the committing ready capture carries the flag', () => {
+    const tracker = new BusyTracker();
+    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false }))
+      .toEqual({ busy: true, unread: false });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false }))
+      .toBeUndefined();
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+  });
+
+  it('exempts a quiet committing capture from the delegating duplicate-unread suppression', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker);
+    expect(observeReady(tracker)).toEqual({ busy: false, unread: true });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, delegating: true, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
+
+  it('restores a delegating ready baseline after a quiet turn so recheck reports the pending unread once', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, true);
+    expect(observeReady(tracker, true)).toEqual({ busy: false, unread: false });
+    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: true, unread: false, keepUnread: true });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toBeUndefined();
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(tracker.recheck(false, false)).toEqual({ busy: false, unread: true });
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
+
+  it('restores an already-reported ready baseline after a quiet turn so recheck does not repeat it', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker);
+    expect(observeReady(tracker)).toEqual({ busy: false, unread: true });
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
+
+  it('restores a recap exemption after a quiet turn ending at an ordinary prompt so recheck stays silent', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, false, CLAUDE_RECAP_PROMPT_BOX);
+    expect(observeReady(tracker, false, CLAUDE_RECAP_PROMPT_BOX)).toEqual({ busy: false, unread: false });
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
+
+  it('discards the restored baseline at a gate inside a keep-alive turn', () => {
+    const tracker = new BusyTracker();
+    const gate = ' Do you want to proceed?\n ❯ 1. Yes\n   2. No';
+    observeReady(tracker, true);
+    expect(observeReady(tracker, true)).toEqual({ busy: false, unread: false });
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture(gate), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
+
+  it('discards the restored baseline at a parked capture inside a keep-alive turn', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, true);
+    expect(observeReady(tracker, true)).toEqual({ busy: false, unread: false });
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture('waiting'), 'claude', { stuck: false, parked: true, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: true, unread: false, keepUnread: true });
+    tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
+
+  it('discards the restored baseline at a plain busy capture interrupting a keep-alive turn', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, true);
+    expect(observeReady(tracker, true)).toEqual({ busy: false, unread: false });
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false }))
+      .toEqual({ busy: true, unread: false });
+    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: true, unread: false, keepUnread: true });
+    tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
+
+  it('carries the marker on a mid-quiet-turn snapshot and none at the ready prompt before or after the turn', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, true);
+    expect(observeReady(tracker, true)).toEqual({ busy: false, unread: false });
+    expect(tracker.snapshot()).toEqual({ busy: false, unread: false });
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.snapshot()).toEqual({ busy: true, unread: false, keepUnread: true });
+    tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(tracker.snapshot()).toEqual({ busy: false, unread: false });
+  });
+
+  it('resets the saved baseline at a mid-turn snapshot so recheck can report the pending unread after the quiet end', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker);
+    expect(observeReady(tracker)).toEqual({ busy: false, unread: true });
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.snapshot()).toEqual({ busy: true, unread: false, keepUnread: true });
+    tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(tracker.recheck(false, false)).toEqual({ busy: false, unread: true });
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
 });
 
 describe('busyStatusHandler debounce', () => {
@@ -553,6 +744,291 @@ describe('busyStatusHandler debounce', () => {
     handler(opencodeRecap);
     handler(opencodeRecap);
     expect(tab.markUnread).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('busyStatusHandler with a keep-alive module', () => {
+  function makeWithKeepAlive(isKeepAliveTurn: () => boolean) {
+    const busy = new Set<string>();
+    const tabList = [{ label: 'claude', hasUnread: false }];
+    const busyAtFeed: boolean[] = [];
+    const tab = {
+      tabs: tabList,
+      byLabel: (label: string) => tabList.find((t) => t.label === label),
+      isBusy: (label: string) => busy.has(label),
+      addBusy: vi.fn((label: string) => { busy.add(label); }),
+      deleteBusy: vi.fn((label: string) => { busy.delete(label); }),
+      markUnread: vi.fn(),
+      clearUnread: vi.fn(),
+    };
+    const keepAlive: KeepAliveHandle = {
+      isKeepAliveTurn: vi.fn(isKeepAliveTurn),
+      onCapture: vi.fn(),
+      onCommittedBusy: vi.fn(() => { busyAtFeed.push(busy.has('claude')); }),
+      state: vi.fn(() => 'active' as const),
+      dispose: vi.fn(),
+    };
+    const busyHandler = busyStatusHandler('claude', 'claude', { tab } as unknown as Managers, undefined, keepAlive);
+    if (!busyHandler) throw new Error('no busy entry for claude');
+    const handler = (
+      next: ScreenCapture,
+      observation: CaptureObservation = detectCapture(next, 'claude', undefined, undefined),
+    ) => { busyHandler(next, observation); };
+    return { tab, handler, keepAlive, busyAtFeed };
+  }
+
+  it('classifies a keep-alive turn from its first busy capture and feeds committed busy around reporting, including an undefined transition', () => {
+    const { tab, handler, keepAlive, busyAtFeed } = makeWithKeepAlive(() => true);
+
+    handler(capture('anything', CLAUDE_BUSY_TITLE));
+    // The keepUnread busy decision: the dot shows, and the badge is left alone. The busy flip reaches
+    // the module before reporting (the tab is not busy yet) and again after it, so the classification
+    // the ask reads is the one this capture opens.
+    expect(tab.addBusy).toHaveBeenCalledOnce();
+    expect(tab.clearUnread).not.toHaveBeenCalled();
+    expect(keepAlive.isKeepAliveTurn).toHaveBeenCalledWith();
+    expect(keepAlive.onCommittedBusy).toHaveBeenCalledTimes(2);
+    expect(keepAlive.onCommittedBusy).toHaveBeenNthCalledWith(1, true);
+    expect(keepAlive.onCommittedBusy).toHaveBeenNthCalledWith(2, true);
+    expect(busyAtFeed).toEqual([false, true]);
+
+    // The first ready capture only starts the debounce, so its transition is undefined — the committed
+    // busy feed still reaches the module after reporting, still reporting busy.
+    handler(capture('anything', CLAUDE_IDLE_TITLE));
+    expect(tab.deleteBusy).not.toHaveBeenCalled();
+    expect(keepAlive.onCommittedBusy).toHaveBeenCalledTimes(3);
+    expect(keepAlive.onCommittedBusy).toHaveBeenLastCalledWith(true);
+
+    handler(capture('anything', CLAUDE_IDLE_TITLE));
+    expect(tab.deleteBusy).toHaveBeenCalledTimes(1);
+    expect(tab.markUnread).not.toHaveBeenCalled();
+    expect(keepAlive.onCommittedBusy).toHaveBeenLastCalledWith(false);
+    expect(busyAtFeed).toEqual([false, true, true, false]);
+  });
+
+  it('passes a real (non-keep-alive) turn into observe unchanged', () => {
+    const { tab, handler, keepAlive } = makeWithKeepAlive(() => false);
+
+    handler(capture('anything', CLAUDE_BUSY_TITLE));
+    expect(tab.clearUnread).toHaveBeenCalledOnce();
+    handler(capture('anything', CLAUDE_IDLE_TITLE));
+    handler(capture('anything', CLAUDE_IDLE_TITLE));
+    expect(tab.markUnread).toHaveBeenCalledTimes(1);
+    expect(keepAlive.onCommittedBusy).toHaveBeenLastCalledWith(false);
+  });
+
+  // Both frames classify busy for claude, so only the gate and parked halves of the pre-observe
+  // condition keep the feed from firing early on them: the module hears about each exactly once,
+  // from the after-report feed of the tracker's committed not-busy state.
+  it.each([
+    {
+      variant: 'gate',
+      frame: capture(' Do you want to proceed?\n ❯ 1. Yes\n   2. No'),
+      observation: undefined,
+    },
+    {
+      variant: 'parked',
+      frame: capture('anything', CLAUDE_BUSY_TITLE),
+      observation: { gate: false, stuck: false, parked: true, usageLimit: true },
+    },
+  ])('does not feed committed busy before observing a busy-classified $variant capture', ({ frame, observation }) => {
+    const { handler, keepAlive, busyAtFeed } = makeWithKeepAlive(() => true);
+    handler(frame, observation);
+    expect(keepAlive.onCommittedBusy).toHaveBeenCalledTimes(1);
+    expect(keepAlive.onCommittedBusy).toHaveBeenNthCalledWith(1, false);
+    expect(busyAtFeed).toEqual([false]);
+  });
+
+  it('leaves a badged tab badged from the first busy capture of a real module keep-alive turn', () => {
+    vi.useFakeTimers();
+    const record = { label: 'claude', hasUnread: false };
+    const busy = new Set<string>();
+    const tab = {
+      tabs: [record],
+      byLabel: () => record,
+      isBusy: (label: string) => busy.has(label),
+      addBusy: vi.fn((label: string) => { busy.add(label); }),
+      deleteBusy: vi.fn((label: string) => { busy.delete(label); }),
+      markUnread: vi.fn(() => { record.hasUnread = true; }),
+      clearUnread: vi.fn(() => { record.hasUnread = false; }),
+    };
+    const input = vi.fn((id: string, data: string) => { void id; void data; });
+    const keepAlive = createKeepAlive({
+      setting: { minutes: 1 },
+      harnessName: 'claude',
+      ptyId: 'p1',
+      pty: { input },
+      hasQuestion: () => false,
+      onState: vi.fn(),
+    });
+    try {
+      const busyHandler = busyStatusHandler('claude', 'claude', { tab } as unknown as Managers, undefined, keepAlive);
+      if (!busyHandler) throw new Error('no busy entry for claude');
+      const handler = (next: ScreenCapture) => { busyHandler(next, detectCapture(next, 'claude', undefined, undefined)); };
+
+      // A counted submission, then a real turn ending at the prompt badges the tab and arms the
+      // countdown. The ping lands one interval later, after its delayed Enter arms the classification.
+      messageBus.emit('pty', { type: 'human-input', id: 'p1', data: 'x\r' });
+      handler(capture('anything', CLAUDE_BUSY_TITLE));
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      expect(record.hasUnread).toBe(true);
+      expect(tab.markUnread).toHaveBeenCalledTimes(1);
+      expect(keepAlive.state()).toBe('active');
+      vi.advanceTimersByTime(60_000);
+      vi.advanceTimersByTime(50);
+      expect(keepAlive.isKeepAliveTurn()).toBe(false);
+      tab.clearUnread.mockClear();
+
+      // The first busy capture of the ping's stretch already classifies keep-alive: the badge is
+      // left in place, and the plain finish raises no second one.
+      handler(capture('anything', CLAUDE_BUSY_TITLE));
+      expect(tab.clearUnread).not.toHaveBeenCalled();
+      expect(record.hasUnread).toBe(true);
+      expect(keepAlive.isKeepAliveTurn()).toBe(true);
+      handler(capture('anything', CLAUDE_BUSY_TITLE));
+      expect(record.hasUnread).toBe(true);
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      expect(record.hasUnread).toBe(true);
+      expect(tab.markUnread).toHaveBeenCalledTimes(1);
+      expect(keepAlive.isKeepAliveTurn()).toBe(false);
+    } finally {
+      keepAlive.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('reactivates a paused real-module countdown after a submitted turn seen only in ready captures', () => {
+    vi.useFakeTimers();
+    const record = { label: 'claude', hasUnread: false };
+    const busy = new Set<string>();
+    const tab = {
+      tabs: [record],
+      byLabel: () => record,
+      isBusy: (label: string) => busy.has(label),
+      addBusy: vi.fn((label: string) => { busy.add(label); }),
+      deleteBusy: vi.fn((label: string) => { busy.delete(label); }),
+      markUnread: vi.fn(() => { record.hasUnread = true; }),
+      clearUnread: vi.fn(() => { record.hasUnread = false; }),
+    };
+    const input = vi.fn((id: string, data: string) => { void id; void data; });
+    const keepAlive = createKeepAlive({
+      setting: { minutes: 1 },
+      harnessName: 'claude',
+      ptyId: 'p1',
+      pty: { input },
+      hasQuestion: () => false,
+      onState: vi.fn(),
+    });
+    try {
+      const busyHandler = busyStatusHandler('claude', 'claude', { tab } as unknown as Managers, undefined, keepAlive);
+      if (!busyHandler) throw new Error('no busy entry for claude');
+      const handler = (next: ScreenCapture) => { busyHandler(next, detectCapture(next, 'claude', undefined, undefined)); };
+
+      // The first real turn is seen working and ending, which arms the countdown. A held draft
+      // then lets the due ping drop to paused.
+      messageBus.emit('pty', { type: 'human-input', id: 'p1', data: 'x\r' });
+      handler(capture('anything', CLAUDE_BUSY_TITLE));
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      expect(keepAlive.state()).toBe('active');
+      messageBus.emit('pty', { type: 'human-input', id: 'p1', data: 'hello' });
+      vi.advanceTimersByTime(121_000);
+      expect(keepAlive.state()).toBe('paused');
+
+      // Submitting the held draft starts a real turn that finishes before any busy-classified
+      // capture: only ready captures follow. The second one commits ready and reactivates.
+      messageBus.emit('pty', { type: 'human-input', id: 'p1', data: '\r' });
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      expect(keepAlive.state()).toBe('paused');
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      expect(keepAlive.state()).toBe('active');
+    } finally {
+      keepAlive.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  // Each variant frame classifies busy, so a pre-observe feed on it would consume the landed ping's
+  // pending classification and flip the module busy-to-ready within that one capture; the ping's
+  // real busy stretch would then classify as a real turn and clear the badge.
+  it.each([
+    {
+      variant: 'gate',
+      frame: capture(' Do you want to proceed?\n ❯ 1. Yes\n   2. No'),
+      observation: undefined,
+    },
+    {
+      variant: 'parked',
+      frame: capture('anything', CLAUDE_BUSY_TITLE),
+      observation: { gate: false, stuck: false, parked: true, usageLimit: true },
+    },
+  ])('preserves a pending ping\'s classification across a busy-classified $variant capture so its busy stretch stays keep-alive', ({ frame, observation }) => {
+    vi.useFakeTimers();
+    const record = { label: 'claude', hasUnread: false };
+    const busy = new Set<string>();
+    const tab = {
+      tabs: [record],
+      byLabel: () => record,
+      isBusy: (label: string) => busy.has(label),
+      addBusy: vi.fn((label: string) => { busy.add(label); }),
+      deleteBusy: vi.fn((label: string) => { busy.delete(label); }),
+      markUnread: vi.fn(() => { record.hasUnread = true; }),
+      clearUnread: vi.fn(() => { record.hasUnread = false; }),
+    };
+    const input = vi.fn((id: string, data: string) => { void id; void data; });
+    const keepAlive = createKeepAlive({
+      setting: { minutes: 1 },
+      harnessName: 'claude',
+      ptyId: 'p1',
+      pty: { input },
+      hasQuestion: () => false,
+      onState: vi.fn(),
+    });
+    try {
+      const busyHandler = busyStatusHandler('claude', 'claude', { tab } as unknown as Managers, undefined, keepAlive);
+      if (!busyHandler) throw new Error('no busy entry for claude');
+      const handler = (
+        next: ScreenCapture,
+        variantObservation: CaptureObservation = detectCapture(next, 'claude', undefined, undefined),
+      ) => { busyHandler(next, variantObservation); };
+
+      // The same landed ping as the case above: a counted real turn badges the tab and arms the
+      // countdown, then the ping lands after its delayed Enter with classification still pending.
+      messageBus.emit('pty', { type: 'human-input', id: 'p1', data: 'x\r' });
+      handler(capture('anything', CLAUDE_BUSY_TITLE));
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      expect(record.hasUnread).toBe(true);
+      expect(keepAlive.state()).toBe('active');
+      vi.advanceTimersByTime(60_000);
+      vi.advanceTimersByTime(50);
+      expect(keepAlive.isKeepAliveTurn()).toBe(false);
+
+      handler(frame, observation);
+      expect(keepAlive.isKeepAliveTurn()).toBe(false);
+      expect(record.hasUnread).toBe(true);
+      tab.clearUnread.mockClear();
+      tab.markUnread.mockClear();
+
+      // The ping's busy stretch still classifies keep-alive from its first capture: the badge is
+      // left in place, and the plain finish raises no second one.
+      handler(capture('anything', CLAUDE_BUSY_TITLE));
+      expect(tab.clearUnread).not.toHaveBeenCalled();
+      expect(record.hasUnread).toBe(true);
+      expect(keepAlive.isKeepAliveTurn()).toBe(true);
+      handler(capture('anything', CLAUDE_BUSY_TITLE));
+      expect(record.hasUnread).toBe(true);
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      handler(capture('anything', CLAUDE_IDLE_TITLE));
+      expect(record.hasUnread).toBe(true);
+      expect(tab.markUnread).not.toHaveBeenCalled();
+      expect(keepAlive.isKeepAliveTurn()).toBe(false);
+    } finally {
+      keepAlive.dispose();
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -1643,5 +2119,37 @@ describe('busyStatusHandler idle escalation', () => {
     clearUnreadTab(fixture.tabs ?? [], 'claude');
     vi.advanceTimersByTime(HARNESS_IDLE_ESCALATION_MS * 2);
     expect(fixture.messages()).toEqual([]);
+  });
+
+  it('keeps a raised badge and its idle escalation deadline across a marked busy transition', async () => {
+    const { managers, harness, handler, messages } = make();
+    idle(handler);
+    expect(harness.hasUnread).toBe(true);
+    const original = harness.runtime?.idleEscalation;
+    expect(original).toBeDefined();
+
+    applyBusyTransition(managers, harness.label, { busy: true, unread: false, keepUnread: true });
+    expect(managers.tab.isBusy(harness.label)).toBe(true);
+    expect(harness.hasUnread).toBe(true);
+    expect(harness.runtime?.idleEscalation).toBe(original);
+
+    await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS - 1);
+    expect(messages()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(messages()).toEqual(["Agent 'claude' is waiting"]);
+    await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS);
+    expect(messages()).toEqual(["Agent 'claude' is waiting"]);
+  });
+
+  it('raises no badge and arms nothing for a marked busy then plain ready on an unbadged hidden tab', async () => {
+    const { managers, harness, messages } = make();
+    applyBusyTransition(managers, harness.label, { busy: true, unread: false, keepUnread: true });
+    expect(managers.tab.isBusy(harness.label)).toBe(true);
+    applyBusyTransition(managers, harness.label, { busy: false, unread: false });
+    expect(managers.tab.isBusy(harness.label)).toBe(false);
+    expect(harness.hasUnread).toBeFalsy();
+    expect(harness.runtime?.idleEscalation).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS * 2);
+    expect(messages()).toEqual([]);
   });
 });

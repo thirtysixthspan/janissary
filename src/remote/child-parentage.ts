@@ -4,6 +4,7 @@ import { tabIncarnation } from '../tab/runtime.js';
 import type { Tab } from '../tab/types.js';
 import type { RemoteEntry } from './attach.js';
 import type { ChildCreatedFrame } from './frame/decode-child.js';
+import type { KeepAliveSetting } from '../harness/keep-alive-setting.js';
 
 export type RetainedChild = {
   runId: string;
@@ -13,6 +14,7 @@ export type RetainedChild = {
   harness: string;
   model?: string;
   effort?: string;
+  keepAlive?: KeepAliveSetting;
   role?: string;
   autoApprove?: boolean;
   autoResume?: boolean;
@@ -65,6 +67,7 @@ export function retainedChildOf(frame: ChildCreatedFrame, directory?: string, la
     title: frame.title, harness: frame.harness,
     ...(frame.model !== undefined && { model: frame.model }),
     ...(frame.effort !== undefined && { effort: frame.effort }),
+    ...(frame.keepAlive !== undefined && { keepAlive: frame.keepAlive }),
     ...(frame.role !== undefined && { role: frame.role }),
     ...launchFlagFields(frame),
     ...(dir !== undefined && { directory: dir }),
@@ -78,6 +81,7 @@ export function frameOfRetained(record: RetainedChild): ChildCreatedFrame {
     title: record.title, harness: record.harness, caller: record.caller,
     ...(record.model !== undefined && { model: record.model }),
     ...(record.effort !== undefined && { effort: record.effort }),
+    ...(record.keepAlive !== undefined && { keepAlive: record.keepAlive }),
     ...(record.role !== undefined && { role: record.role }),
     ...(record.directory !== undefined && { directory: record.directory }),
     ...launchFlagFields(record),
@@ -116,6 +120,8 @@ export class RemoteChildParentage {
     else existing.model = record.model;
     if (record.effort === undefined) delete existing.effort;
     else existing.effort = record.effort;
+    if (record.keepAlive === undefined) delete existing.keepAlive;
+    else existing.keepAlive = record.keepAlive;
     if (record.role === undefined) delete existing.role;
     else existing.role = record.role;
     mergeLaunchFlags(existing, record);

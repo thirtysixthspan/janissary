@@ -10,8 +10,8 @@ row, and the one place its behavior differs (the connections panel is shown, not
 
 ```
 harness
-harness <claude|opencode|codex> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [--model <name>] [--effort <level>] [with <prompt>]
-harness --role <name> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [with <prompt>]
+harness <claude|opencode|codex> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [--model <name>] [--effort <level>] [--keep-alive <minutes>] [--keep-alive-limit <minutes>] [with <prompt>]
+harness --role <name> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [--keep-alive <minutes>] [--keep-alive-limit <minutes>] [with <prompt>]
 harness capture <name>
 harness transcript <name>
 ```
@@ -33,12 +33,13 @@ profile; other harness types are unchanged.
 - `harness --role` (no role name) — error: `Usage: harness --role <name> [options].`
 - a harness name beside `--role`, as in `harness claude --role <name>` — error: `Usage: harness --role <name> [options].`
 - `--model` or `--effort` beside `--role`, as in `harness --role <name> --model <model>` — error: `Usage: harness --role <name> [options].`
+- `--keep-alive <minutes>` in either form gives the keep-alive interval in whole minutes, 1 or more, read digits-only; `--keep-alive-limit <minutes>` gives its limit the same way, and with no limit keep-alive is unlimited. A bad interval — zero, a negative number, a fraction, or text such as `5m` — is refused with `--keep-alive must be a whole number of minutes, 1 or more.`, and a bad limit likewise with `--keep-alive-limit must be a whole number of minutes, 1 or more.`, before any harness opens. `--keep-alive` or `--keep-alive-limit` with nothing after it gets `Usage: harness <claude|opencode|codex> --keep-alive <value>.` or the same line naming `--keep-alive-limit`, in the `--role` form too. A limit with no interval is refused with `--keep-alive-limit requires --keep-alive.`, and a limit shorter than the interval with `--keep-alive-limit must be at least the --keep-alive interval.`; a limit equal to the interval is accepted.
 
 ### Launching by role
 
 `harness --role <name>` combines with the existing launch clauses — `as <label>`,
 `-w`/`--no-workspace`, `on <address>`, `-y`, `-b`, `--no-mcp`, `--no-memory`, `--auto-resume`,
-`in group`, and `with <prompt>` — in any order before `with`. The role's catalog-enabled entries
+`--keep-alive`, `--keep-alive-limit`, `in group`, and `with <prompt>` — in any order before `with`. The role's catalog-enabled entries
 are snapshotted in file order and tried in that order, each entry built as an ordinary launch for
 its harness with the clauses above and its harness, model, and effort taken from the entry. The
 name resolves against only the role names in the file in effect, matched trimmed and
@@ -105,7 +106,7 @@ choosing the harness and its launch flags with controls rather than typing the c
 offers: a **Role** selector as its first row, a harness selector (claude, opencode, codex), a **Label** field (the `as <label>` name), a
 **Workspace** toggle (`-w`), an **Offline** toggle (`--offline`), an **E2E browser** toggle (`-b`),
 an **MCP server** toggle (`--no-mcp` to opt out), a **Memory** toggle (`--no-memory` to opt out), an **Auto-approve** toggle (`-y`), an **Auto-resume**
-toggle (`--auto-resume`), a **Model** search field, and an **Effort** dropdown.
+toggle (`--auto-resume`), a **Keep-alive (minutes)** field, a **Keep-alive limit (minutes)** field, a **Model** search field, and an **Effort** dropdown.
 
 The **Role** row is the dialog's first row. It defaults to `(none)`, so the dialog as it exists
 today is unchanged, and it offers only roles with at least one catalog-enabled entry, in file
@@ -133,6 +134,15 @@ re-enables it. **Memory** sits directly after **MCP server** and starts checked;
 disables **Memory**, the built command then carries no `--no-memory`, and turning MCP back on
 (checking **MCP server** or unchecking **Offline**) checks **Memory** again. Like every other
 selection, an unchecked **Memory** is remembered when the dialog is reopened during the same app run.
+The **Keep-alive (minutes)** and **Keep-alive limit (minutes)** fields sit after **Auto-resume** and
+before **Model**, as text fields with a numeric keypad hint. Blank fields add no keep-alive flag.
+The limit field is disabled until the interval field has nonblank text, and clearing the interval
+to blank clears the limit. Both fields stay enabled and keep their values when a role is chosen
+or left, and both values are remembered when the dialog is reopened during the same app run.
+While either field holds a value the `harness` command would refuse — zero, a negative, a
+fraction, text such as `5m`, a bad limit, or a limit shorter than the interval — **Create** is
+disabled with no message beside the fields and Return does not submit; a limit equal to the
+interval leaves **Create** enabled.
 The **Model** field is a search input:
 you type to filter the selected harness's enabled models, `Tab` completes a single match, or fills
 the longest common prefix when several match, and the matching models appear in a dropdown whose
@@ -560,7 +570,7 @@ If the caller's terminal fails to accept the question's paste or Enter, the chil
 
 ### Delegated launch admission and retries
 
-A delegated launch is checked before any run exists. The harness must be one the application knows, the command must contain something other than whitespace, a supplied memory ID must be a lowercase UUID, and a supplied timeout must be a whole number of milliseconds from 0 to 24 hours. Context is optional and may be blank; when present it is kept exactly as given, including internal spacing and line breaks. An invalid launch is refused with `invalid_request`, and it creates no run, starts no child, and requests no workspace. It also records no retry entry, so a later launch under the same request ID is checked afresh and is never refused as a `request_conflict` against the refused one. A delegated role launch names the role in place of harness, model, and effort; admission resolves it against only the role names in the file in effect and snapshots the catalog-enabled entries in file order before any run exists, so an unknown role is likewise refused before any run exists, with no run, child, workspace request, or retry entry (the exact texts are in [[mcp-server]]). A role launch whose resolved snapshot has no entries is refused as `invalid_request` with the reason `Role "<name>" lists no models.`, using the snapshot's stored name, before any run exists, so it creates no run, starts no child, requests no workspace, and records no retry entry. A supplied `events` must be a boolean: a present `events` of any other type, such as `"false"`, `0`, or `null`, is refused with `invalid_request` and the text `Invalid harness request. launch requires a harness name, a nonblank command, and typed optional fields.` before a run exists, with no retry entry recorded.
+A delegated launch is checked before any run exists. The harness must be one the application knows, the command must contain something other than whitespace, a supplied memory ID must be a lowercase UUID, and a supplied timeout must be a whole number of milliseconds from 0 to 24 hours. Context is optional and may be blank; when present it is kept exactly as given, including internal spacing and line breaks. An invalid launch is refused with `invalid_request`, and it creates no run, starts no child, and requests no workspace. It also records no retry entry, so a later launch under the same request ID is checked afresh and is never refused as a `request_conflict` against the refused one. A delegated role launch names the role in place of harness, model, and effort; admission resolves it against only the role names in the file in effect and snapshots the catalog-enabled entries in file order before any run exists, so an unknown role is likewise refused before any run exists, with no run, child, workspace request, or retry entry (the exact texts are in [[mcp-server]]). A role launch whose resolved snapshot has no entries is refused as `invalid_request` with the reason `Role "<name>" lists no models.`, using the snapshot's stored name, before any run exists, so it creates no run, starts no child, requests no workspace, and records no retry entry. A supplied `events` must be a boolean: a present `events` of any other type, such as `"false"`, `0`, or `null`, is refused with `invalid_request` and the text `Invalid harness request. launch requires a harness name, a nonblank command, and typed optional fields.` before a run exists, with no retry entry recorded. A supplied `keepAlive` interval and `keepAliveLimit` limit are likewise checked before any run exists, for a harness launch and a role launch alike: each must be a whole number of minutes, 1 or more, a limit requires an interval and must be at least the interval (an equal limit is accepted), and each refusal carries its exact MCP sentence — `Invalid harness request. keepAlive must be a whole number of minutes, 1 or more.`, `Invalid harness request. keepAliveLimit must be a whole number of minutes, 1 or more.`, `Invalid harness request. keepAliveLimit requires keepAlive.`, or `Invalid harness request. keepAliveLimit must be at least the keepAlive interval.` — with no run, child, workspace request, or retry entry.
 
 A launch without a request ID always starts a new run. When a request ID is supplied, the retry key is the caller's live session plus that ID. A retry with the same arguments returns the original receipt (the run ID and its initial status) and starts nothing new, while a retry with different arguments under the same key is refused with `request_conflict`. An omitted `events` and an explicit `events: true` count as the same argument, so a retry that switches between them returns the original receipt, while changing `events` between that default and `events: false` is a `request_conflict`. Each retry returns its own copy of the receipt, so changing a returned receipt never changes what a later retry returns. A tab that reuses a caller's label in a new session starts with no retry entries, and ending the caller session discards its runs and retry entries together.
 
@@ -603,6 +613,8 @@ A local or remote Codex child launched through the harness MCP tool skips the st
 When a local or remote delegated Codex child shows its sign-in menu before receiving the task, the run settles `failed` with the reason `Codex requires sign-in on the host running this harness.`. The child tab closes, its workspace is released, and the task and any queued follow-ups are discarded. The caller can read the failure through `status` or `result`. A Codex tab opened interactively keeps its sign-in menu.
 
 A delegated launch may name a model and an effort level for the child. The combination is checked before the run exists: the model must be one the chosen harness knows, and an effort the harness cannot express is refused. A launch that names a model is refused with an invalid request when the surface launching it cannot check the harness's model catalog; it is never admitted unchecked. The host that launches the child checks its effective catalog: on the local host that is its own catalog, and on a far host it is the copy of the local host's catalog sent to that host, never a catalog read on the far host itself, so a delegation on a remote host validates against the local copy that host holds. Effort is Janissary's own setting, and Janissary translates it into whatever the child's harness understands when it launches the child. Claude and Codex receive the model and effort as their ordinary launch settings, translated into their own flags, and the child's metadata shows whichever of the model and effort were named, whether the child runs on the local host or is projected from a remote host. OpenCode has no model or effort flag, so it receives the model through its inline launch configuration, Janissary converts a requested effort into that model's variant, written `<model>#<effort>`, exactly as an interactive `harness opencode --model <model> --effort <level>` does, and its metadata likewise shows whichever were named. A local or remote OpenCode launch that names both a model and an effort is admitted without checking the effort against the model's variants; OpenCode decides what to do with a variant the model does not offer. An OpenCode effort without a model is refused with `Invalid harness request. OpenCode effort is a model variant and requires a model.`, because the variant needs a model to attach to. A delegated launch that names a role shows that role as a chip ahead of the model and effort chips on the child's tab, whether the child runs on the local host or is projected from a remote host, beside the serving entry's model and effort.
+
+A delegated launch may name a keep-alive setting for the child. A local child opens with that setting, so its host keeps its cache warm; a remote child carries the same setting on its spawn and announcement frames, so the far host keeps it warm there instead. Every attempt of a role run carries the caller's setting, first and later attempts alike, and a launch with no setting carries none on any attempt.
 
 The same effective catalog is exposed through two read-only MCP resources, `models://catalog` for the whole catalog and `models://catalog/{harness}` for one harness (see [[mcp-server]] and [[models-tab]]). Both serve the JSON shape of the override file: ordered records with `id`, an optional `name`, and `disabled` and `hidden` flags only when true, keeping duplicates and hidden records. Either the shared server token or a harness's scoped bearer can read them without a caller identity, under the same bearer and origin rules as the other MCP resources; an unknown harness gets the JSON-RPC resource-not-found error. On the local host a new read sees the manager's current catalog, so a reload, a Delete, or a completed Refresh takes effect without a restart. On the far host the endpoint serves a copy of the local host's effective catalog — sent when the session starts, refreshed every time the session becomes ready and again whenever the local catalog's content changes while the session is ready, and held at its last received value while the link is down — and delegated-launch admission checks that same copy, so the resources and admission agree and editing the remote override changes neither. A hidden enabled record is admitted, while an id whose records for that harness are all disabled is refused before a run exists with `Invalid harness request. Unknown model for harness "<harness>".`
 
@@ -881,6 +893,38 @@ types the prompt; cancelling it clears the pending state without sending anythin
 A limit detected while the tab is detached queues and replays on the next attach like any other
 report, and its reset has usually passed by then, so the tab rejoins on reattach. See [[remote-server]].
 
+### Keep-alive (`--keep-alive` / `--keep-alive-limit`)
+
+A local harness tab launched with a keep-alive setting (see [Command](#command) for the flags) keeps
+its provider's prompt cache warm by Janissary's own hand: at the set interval it types the fixed prompt
+`Keep-alive ping. Do no work and use no tools. Reply with exactly: OK` into the harness, counting from
+the moment the harness last stopped working — whether that turn was real or a keep-alive reply. Nothing
+is sent before the harness has answered its first real prompt, and none is typed while the harness is
+working.
+
+A prompt that comes due is held rather than typed while the user has unsent text in the harness, at a
+permission prompt or pending question, at a usage limit, while parked on a scheduled resume, or while
+another writer holds or waits for the terminal, so
+the user's words and any answer in progress are never changed or submitted by it. If it is still unsent
+one minute after it came due — or a sent prompt is never followed by the harness working within a
+minute, including after the machine sleeps past its due time — it is dropped and never sent late as a
+catch-up. Keep-alive then stays paused until the harness's next real turn ends — even when that turn
+finishes too quickly for any capture to show the harness working — which restarts the countdown.
+
+The optional limit ends keep-alive for good once it passes, counted from when the harness process
+starts; time spent preparing the tab's workspace before the process starts does not count. A keep-alive
+turn that simply finishes is quiet, as described under [Busy/ready status](#busyready-status), and a
+permission prompt or question a keep-alive prompt leads to is treated exactly as one a real prompt
+leads to.
+
+A tab launched with keep-alive shows the `waiting` state from launch, then `active` while counting down
+or being answered, `paused` after a dropped prompt, and `ended` once the limit passes. `waiting` ends
+when the first real turn ends with a counted submission behind it, or earlier when a permission prompt
+or a usage limit stops the harness after a counted submission while it is not working; while that
+screen remains, a due prompt is held as above and drops to `paused` past its window. Closing the tab,
+its process exiting, or Janissary shutting down ends keep-alive with the tab: no timer, subscription, or
+later write survives it.
+
 ## Harness tab data
 
 A harness tab is distinguished by `view: 'harness'` and carries a **harness payload**:
@@ -900,6 +944,10 @@ A harness tab is distinguished by `view: 'harness'` and carries a **harness payl
 - **autoResumeState** — where an auto-resume tab is in its own lifecycle: absent while merely armed,
   `scheduled` while a resume is waiting on a usage limit, and `resumed` once it has been typed in.
   This is what the metadata row's auto-resume flag reads (see Metadata row in `tabs.md`).
+- **keepAlive** — present only on a tab launched with keep-alive, holding that launch's setting and
+  its current state. It starts at `waiting`; the setting never changes after launch, and the state
+  is `waiting`, `active`, `paused`, or `ended` as keep-alive runs. This is what the metadata row's
+  keep-alive flag reads (see Metadata row in `tabs.md`).
 
 ## Layout
 
@@ -1136,7 +1184,8 @@ Once a hidden (backgrounded, undocked) harness tab's working→idle transition c
 marked with the unread badge to call attention to it — the harness has either finished its current
 run or is otherwise waiting, and the badge is what surfaces that without switching to the tab
 first. Only a hidden tab gets a new badge at this point. A Claude `recap:` summary just above its
-prompt stops the dot and leaves the badge clear. Outstanding delegated work can also suppress
+prompt stops the dot and leaves the badge clear. A keep-alive turn plainly finishing at its prompt
+likewise raises no badge. Outstanding delegated work can also suppress
 the badge at an idle commit, as described below.
 
 If an ordinary idle prompt has already been reported as unread, seeing the same prompt during
@@ -1151,7 +1200,8 @@ delegation ends and the prompt is eligible.
 
 The badge means the harness is waiting, so it clears as soon as busy tracking sees the harness
 working again (`applyBusyTransition` in `src/harness/busy-status.ts`, shared by the local handler
-and a remote harness's reported transitions). A permission prompt that badged a hidden tab and was
+and a remote harness's reported transitions) — unless the busy stretch is a keep-alive turn, whose
+marked busy transition leaves the badge in place. A permission prompt that badged a hidden tab and was
 then answered, for example by auto-approve landing after it had stood down, leaves no badge on a
 harness that has gone back to work. If it stops again, the next committed idle transition or
 unanswered prompt badges it afresh.
@@ -1237,7 +1287,9 @@ repeated turns stays quiet and says something once, thirty seconds after it fina
 
 The badge is the escalation's whole lifetime, so **clearing the badge cancels it**: the user dwells
 on the tab and reads it, the harness goes back to work, the tab becomes the visible selection in the
-other pane, or the tab is closed. Reordering tabs, or undocking another tab so that it becomes
+other pane, or the tab is closed. A keep-alive busy stretch is the working-again exception here too:
+because it does not clear the badge, it neither cancels a pending escalation nor re-arms one, so a
+countdown already running keeps its original deadline. Reordering tabs, or undocking another tab so that it becomes
 active, leaves a hidden harness tab's badge — and its escalation — where they are. When the interval does run out, the harness's tab is
 re-checked before anything is said. A tab that has since been docked into a sidebar is **not**
 announced — it is on screen for good and no dwell is coming. A tab that is on screen at that moment

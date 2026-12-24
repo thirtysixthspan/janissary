@@ -4,7 +4,7 @@ import { buildHarnessLaunchCommand, type HarnessLaunchFields } from './harness-l
 function fields(overrides: Partial<HarnessLaunchFields> = {}): HarnessLaunchFields {
   return {
     name: 'claude', role: '', label: '', workspace: true, offline: false, browser: true, mcp: true, memory: true,
-    autoApprove: true, autoResume: true, model: '', effort: '', ...overrides,
+    autoApprove: true, autoResume: true, keepAlive: '', keepAliveLimit: '', model: '', effort: '', ...overrides,
   };
 }
 
@@ -110,6 +110,26 @@ describe('buildHarnessLaunchCommand', () => {
     expect(buildHarnessLaunchCommand(fields({
       role: 'planning', name: 'opencode', model: 'opencode-go/glm-5.2', effort: 'high',
     }))).toBe('harness --role planning');
+  });
+
+  it('adds nothing for blank or whitespace-only keep-alive fields', () => {
+    expect(buildHarnessLaunchCommand(fields({ keepAlive: '  ', keepAliveLimit: ' ' }))).toBe('harness claude');
+  });
+
+  it('adds --keep-alive alone for a filled interval', () => {
+    expect(buildHarnessLaunchCommand(fields({ keepAlive: '5' }))).toBe('harness claude --keep-alive 5');
+  });
+
+  it('emits padded keep-alive values trimmed, before --model and --effort', () => {
+    expect(buildHarnessLaunchCommand(fields({
+      keepAlive: ' 5 ', keepAliveLimit: ' 20 ', model: 'sonnet', effort: 'high',
+    }))).toBe('harness claude --keep-alive 5 --keep-alive-limit 20 --model sonnet --effort high');
+  });
+
+  it('carries both keep-alive flags on a role command while omitting --model and --effort', () => {
+    expect(buildHarnessLaunchCommand(fields({
+      role: 'planning', keepAlive: '1', keepAliveLimit: '10', model: 'sonnet', effort: 'high',
+    }))).toBe('harness --role planning --keep-alive 1 --keep-alive-limit 10');
   });
 
   it('emits no positive auto-approve or auto-resume flag for a role while both are checked', () => {

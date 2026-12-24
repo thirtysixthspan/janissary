@@ -2,6 +2,7 @@ import { messageBus } from '../bus.js';
 import { notify } from '../notifications/index.js';
 import { writeCaptureFile } from '../harness/capture/file.js';
 import { applyBusyTransition } from '../harness/busy-status.js';
+import { reportKeepAliveState } from '../harness/keep-alive-state.js';
 import { reportAutoApproved } from '../harness/auto-approved.js';
 import { AUTO_APPROVED_MESSAGE } from '../harness/auto-approve.js';
 import { reportAutoResumeScheduled, reportAutoResumed } from '../harness/auto-resume-state.js';
@@ -11,6 +12,7 @@ import { fmtNextRun } from '../schedule/display.js';
 import type { PtyLaunch, PtySession } from '../pty.js';
 import type { Managers } from '../managers.js';
 import type { RemoteChannel } from './channel/index.js';
+import type { KeepAliveSetting } from '../harness/keep-alive-setting.js';
 
 // The decisions a remote process is started with, mirroring `spawnPty`'s own arguments. `program`
 // is the *remote binary's* name (`claude`, not `ssh`), so the connections panel reports a
@@ -41,6 +43,9 @@ export type RemotePtyOptions = {
   // Whether the far side should recognize a subscription-limit screen on this harness and report it.
   // Same shape as autoApprove: a fact the far side acts on, meaningful only alongside `harness`.
   autoResume?: boolean;
+  // The harness's keep-alive setting, when launched with one. Meaningful only alongside
+  // `harness`, like `autoApprove`; sent on the spawn frame for the far side to act on.
+  keepAlive?: KeepAliveSetting;
   mcp?: boolean;
   // The harness's own scoped credential, minted on this side and registered again on an adopt.
   mcpScope?: string;
@@ -61,7 +66,7 @@ export function createRemotePtySession(
   options: RemotePtyOptions,
   onExit: (exitCode: number) => void,
 ): PtySession {
-  const { id, program, command, harness, model, effort, cwd, shell, launch, env, offline, browser, cols, rows, agentName, autoApprove, autoResume, mcp, mcpScope, memory } = options;
+  const { id, program, command, harness, model, effort, cwd, shell, launch, env, offline, browser, cols, rows, agentName, autoApprove, autoResume, keepAlive, mcp, mcpScope, memory } = options;
   let attaching = true;
   const pending: Array<() => void> = [];
   const deliver = (callback: () => void) => {
@@ -91,10 +96,16 @@ export function createRemotePtySession(
       });
       if (message === AUTO_APPROVED_MESSAGE) reportAutoApproved(managers, label);
     }),
-    onBusyTransition: (busy, unread, unreadIfClear) => deliver(() => {
+    onBusyTransition: (busy, unread, unreadIfClear, keepUnread) => deliver(() => {
       const label = agentName ?? '';
-      applyBusyTransition(managers, label, { busy, unread, ...(unreadIfClear && { unreadIfClear }) });
+      applyBusyTransition(managers, label, {
+        busy, unread, ...(unreadIfClear && { unreadIfClear }), ...(keepUnread && { keepUnread }),
+      });
       messageBus.emit('state', { type: 'dirty' });
+    }),
+    onKeepAliveState: (state) => deliver(() => {
+      const label = agentName ?? '';
+      reportKeepAliveState(managers, label, state);
     }),
     // A recognized limit, which the far side reports but cannot act on: the resume belongs to this
     // side's scheduler and clock, so the entry is appended here exactly as a local detector would
@@ -133,6 +144,7 @@ export function createRemotePtySession(
     type: 'spawn', id, program, command, mode: 'pty', harness, cwd, shell, launch, env, cols, rows, offline, browser, autoApprove, autoResume, mcp, mcpScope,
     ...optionalModelAndEffort(model, effort),
     ...(memory === true && { memory }),
+    ...(keepAlive !== undefined && { keepAlive }),
     ...(agentName && { agentName }),
   });
   return {

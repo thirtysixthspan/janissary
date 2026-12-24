@@ -1,4 +1,5 @@
-import { malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './decode-shared.js';
+import { decodeKeepAliveSetting, malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './decode-shared.js';
+import type { KeepAliveSetting } from '../../harness/keep-alive-setting.js';
 
 // The decoders for the delegated-child projection family. Three narrow frames carry a child's tab
 // from its execution host to the caller's side: the identity that creates it, one lifecycle edge at
@@ -20,7 +21,8 @@ export type RemoteChildTerminalStatus = (typeof CHILD_TERMINAL_STATUSES)[number]
 export type ChildCreatedFrame = Readonly<{
   type: 'child-created'; id: string; runId: string; title: string; harness: string; caller: string;
   model?: string; effort?: string; role?: string; directory?: string;
-  autoApprove?: boolean; autoResume?: boolean; browser?: boolean; mcp?: boolean; memory?: boolean;
+  autoApprove?: boolean; autoResume?: boolean; keepAlive?: KeepAliveSetting;
+  browser?: boolean; mcp?: boolean; memory?: boolean;
 }>;
 
 export type ChildStateFrame = Readonly<{
@@ -47,17 +49,20 @@ function optionalBooleansValid(...values: unknown[]): boolean {
 
 export function decodeChildCreated(record: Record<string, unknown>): DecodeResult {
   const { id, runId, title, harness, caller, model, effort, role, directory, autoApprove, autoResume, browser, mcp, memory } = record;
+  const keepAlive = decodeKeepAliveSetting(record.keepAlive);
   if (!nonEmptyString(id) || !nonEmptyString(runId) || !nonEmptyString(title)
     || !nonEmptyString(harness) || !nonEmptyString(caller)
     || !optionalNonEmptyString(model) || !optionalNonEmptyString(effort)
     || !optionalNonEmptyString(role) || !optionalNonEmptyString(directory)
-    || !optionalBooleansValid(autoApprove, autoResume, browser, mcp, memory)) return malformed('child-created');
+    || !optionalBooleansValid(autoApprove, autoResume, browser, mcp, memory)
+    || keepAlive === false) return malformed('child-created');
   return {
     type: 'child-created', id, runId, title, harness, caller,
     ...(model !== undefined && { model }), ...(effort !== undefined && { effort }),
     ...(role !== undefined && { role }), ...(directory !== undefined && { directory }),
     ...(autoApprove !== undefined && { autoApprove: autoApprove as boolean }),
     ...(autoResume !== undefined && { autoResume: autoResume as boolean }),
+    ...(keepAlive !== undefined && { keepAlive }),
     ...(browser !== undefined && { browser: browser as boolean }),
     ...(mcp !== undefined && { mcp: mcp as boolean }),
     ...(memory !== undefined && { memory: memory as boolean }),

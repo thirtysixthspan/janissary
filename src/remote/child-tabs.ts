@@ -52,6 +52,7 @@ export class RemoteChildTabs {
         caller: process.caller ?? entry.launchLabel ?? '',
         ...(process.model !== undefined && { model: process.model }),
         ...(process.effort !== undefined && { effort: process.effort }),
+        ...(process.keepAlive !== undefined && { keepAlive: process.keepAlive }),
         ...(process.role !== undefined && { role: process.role }),
         ...launchFlagFields(process),
       }, process.cwd);
@@ -157,6 +158,12 @@ export class RemoteChildTabs {
     else tab.harness.model = frame.model;
     if (frame.effort === undefined) delete tab.harness.effort;
     else tab.harness.effort = frame.effort;
+    if (frame.keepAlive === undefined) delete tab.harness.keepAlive;
+    else {
+      const setting = { minutes: frame.keepAlive.minutes, ...(frame.keepAlive.limitMinutes !== undefined && { limitMinutes: frame.keepAlive.limitMinutes }) };
+      if (tab.harness.keepAlive === undefined) tab.harness.keepAlive = { setting, state: 'waiting' };
+      else tab.harness.keepAlive.setting = setting;
+    }
     if (frame.role === undefined) delete tab.harness.role;
     else tab.harness.role = frame.role;
     mergeLaunchFlags(tab, frame);

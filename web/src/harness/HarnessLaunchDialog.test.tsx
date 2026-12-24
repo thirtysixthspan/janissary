@@ -721,4 +721,105 @@ describe('HarnessLaunchDialog', () => {
     fireEvent.change(getByLabelText('Role'), { target: { value: '' } });
     expect((getByText('Create') as HTMLButtonElement).disabled).toBe(false);
   });
+
+  it('renders the keep-alive fields after Auto-resume and before Model, with the limit disabled until the interval is entered', () => {
+    const { getByLabelText } = renderDialog();
+    const keepAlive = getByLabelText('Keep-alive (minutes)') as HTMLInputElement;
+    const keepAliveLimit = getByLabelText('Keep-alive limit (minutes)') as HTMLInputElement;
+    expect(keepAlive.closest('label')!.previousElementSibling!.textContent).toContain('Auto-resume');
+    expect(keepAliveLimit.closest('label')!.nextElementSibling!.textContent).toContain('Model');
+    expect(keepAlive.type).toBe('text');
+    expect(keepAlive.inputMode).toBe('numeric');
+    expect(keepAlive.placeholder).toBe('(off)');
+    expect(keepAliveLimit.type).toBe('text');
+    expect(keepAliveLimit.inputMode).toBe('numeric');
+    expect(keepAliveLimit.placeholder).toBe('(unlimited)');
+    expect(keepAliveLimit.disabled).toBe(true);
+    fireEvent.change(keepAlive, { target: { value: '5' } });
+    expect(keepAliveLimit.disabled).toBe(false);
+  });
+
+  it('clears and disables the limit when the interval is cleared to whitespace', () => {
+    const { getByLabelText, getByText } = renderDialog();
+    fireEvent.change(getByLabelText('Keep-alive (minutes)'), { target: { value: '5' } });
+    fireEvent.change(getByLabelText('Keep-alive limit (minutes)'), { target: { value: '10' } });
+    fireEvent.change(getByLabelText('Keep-alive (minutes)'), { target: { value: ' '.repeat(3) } });
+    const keepAliveLimit = getByLabelText('Keep-alive limit (minutes)') as HTMLInputElement;
+    expect(keepAliveLimit.value).toBe('');
+    expect(keepAliveLimit.disabled).toBe(true);
+    expect((getByText('Create') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('keeps both keep-alive fields enabled with their values through a role choice and submits the role command with both flags', () => {
+    const { getByLabelText, getByText, send } = renderDialog();
+    fireEvent.change(getByLabelText('Keep-alive (minutes)'), { target: { value: '1' } });
+    fireEvent.change(getByLabelText('Keep-alive limit (minutes)'), { target: { value: '10' } });
+    fireEvent.change(getByLabelText('Role'), { target: { value: 'planning' } });
+    let keepAlive = getByLabelText('Keep-alive (minutes)') as HTMLInputElement;
+    let keepAliveLimit = getByLabelText('Keep-alive limit (minutes)') as HTMLInputElement;
+    expect(keepAlive.disabled).toBe(false);
+    expect(keepAlive.value).toBe('1');
+    expect(keepAliveLimit.disabled).toBe(false);
+    expect(keepAliveLimit.value).toBe('10');
+    fireEvent.change(getByLabelText('Role'), { target: { value: '' } });
+    expect((getByLabelText('Keep-alive (minutes)') as HTMLInputElement).value).toBe('1');
+    expect((getByLabelText('Keep-alive limit (minutes)') as HTMLInputElement).value).toBe('10');
+    fireEvent.change(getByLabelText('Role'), { target: { value: 'planning' } });
+    keepAlive = getByLabelText('Keep-alive (minutes)') as HTMLInputElement;
+    keepAliveLimit = getByLabelText('Keep-alive limit (minutes)') as HTMLInputElement;
+    expect(keepAlive.disabled).toBe(false);
+    expect(keepAliveLimit.disabled).toBe(false);
+    fireEvent.click(getByText('Create'));
+    expect(send).toHaveBeenNthCalledWith(1, {
+      method: 'command', params: { text: 'harness --role planning --keep-alive 1 --keep-alive-limit 10' },
+    });
+  });
+
+  it('remembers both keep-alive values across reopen', () => {
+    const dialog = renderDialog();
+    fireEvent.change(dialog.getByLabelText('Keep-alive (minutes)'), { target: { value: '7' } });
+    fireEvent.change(dialog.getByLabelText('Keep-alive limit (minutes)'), { target: { value: '30' } });
+    dialog.show(null);
+
+    dialog.show();
+    expect((dialog.getByLabelText('Keep-alive (minutes)') as HTMLInputElement).value).toBe('7');
+    const keepAliveLimit = dialog.getByLabelText('Keep-alive limit (minutes)') as HTMLInputElement;
+    expect(keepAliveLimit.value).toBe('30');
+    expect(keepAliveLimit.disabled).toBe(false);
+  });
+
+  it('reopens an invalid remembered keep-alive value verbatim with Create disabled', () => {
+    const dialog = renderDialog();
+    fireEvent.change(dialog.getByLabelText('Keep-alive (minutes)'), { target: { value: '5m' } });
+    expect((dialog.getByText('Create') as HTMLButtonElement).disabled).toBe(true);
+    dialog.show(null);
+
+    dialog.show();
+    expect((dialog.getByLabelText('Keep-alive (minutes)') as HTMLInputElement).value).toBe('5m');
+    expect((dialog.getByText('Create') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('disables Create with no message beside the fields for refused keep-alive values, and an equal limit enables it', () => {
+    const { getByLabelText, getByText, send } = renderDialog();
+    const interval = () => getByLabelText('Keep-alive (minutes)');
+    const limit = () => getByLabelText('Keep-alive limit (minutes)');
+    const createDisabled = () => (getByText('Create') as HTMLButtonElement).disabled;
+    for (const value of ['0', '-5', '2.5', '5m', '1e2', '+5', '5.0']) {
+      fireEvent.change(interval(), { target: { value } });
+      expect(createDisabled()).toBe(true);
+    }
+    expect(interval().closest('label')!.textContent).toBe('Keep-alive (minutes)');
+    expect(limit().closest('label')!.textContent).toBe('Keep-alive limit (minutes)');
+    fireEvent.keyDown(document, { key: 'Enter' });
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'command' }));
+
+    fireEvent.change(interval(), { target: { value: '10' } });
+    expect(createDisabled()).toBe(false);
+    fireEvent.change(limit(), { target: { value: '0' } });
+    expect(createDisabled()).toBe(true);
+    fireEvent.change(limit(), { target: { value: '9' } });
+    expect(createDisabled()).toBe(true);
+    fireEvent.change(limit(), { target: { value: '10' } });
+    expect(createDisabled()).toBe(false);
+  });
 });

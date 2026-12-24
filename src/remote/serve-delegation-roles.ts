@@ -80,7 +80,12 @@ export function remoteEntryAdmissionRefusal(
   launch: NormalizedLaunch,
   isKnownModel: ((harness: string, model: string) => boolean) | undefined,
 ): string | undefined {
-  const outcome = admitLaunch(launch, isKnownModel === undefined ? undefined : { isKnownModel });
+  const { keepAlive, ...entryLaunch } = launch;
+  const outcome = admitLaunch({
+    ...entryLaunch,
+    ...(keepAlive !== undefined && { keepAlive: keepAlive.minutes }),
+    ...(keepAlive?.limitMinutes !== undefined && { keepAliveLimit: keepAlive.limitMinutes }),
+  }, isKnownModel === undefined ? undefined : { isKnownModel });
   return 'refusal' in outcome ? (outcome.refusal.reason ?? outcome.refusal.message) : undefined;
 }
 

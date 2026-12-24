@@ -3,6 +3,7 @@ import type { HarnessAutoResumer } from './auto-resume.js';
 import type { HarnessRecorder } from './recorder.js';
 import type { HarnessScreenReader } from './screen.js';
 import type { HarnessTranscriptTailer } from './transcript/tailer.js';
+import type { KeepAliveHandle } from './keep-alive.js';
 import type { E2EBrowserHandle } from '../browser/e2e-server.js';
 
 // Owns every observer attached to one terminal PTY, and every other per-PTY resource the tab
@@ -25,11 +26,13 @@ export class HarnessRuntime {
     readonly autoApprover?: HarnessAutoApprover,
     readonly autoResumer?: HarnessAutoResumer,
     readonly browser?: E2EBrowserHandle,
+    readonly keepAlive?: KeepAliveHandle,
   ) {}
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.keepAlive?.dispose();
     this.reader?.dispose();
     this.recorder?.dispose();
     this.tailer?.dispose();

@@ -142,7 +142,9 @@ type AppEvent = { type: 'exit' };
 type PtyEvent =
   | { type: 'data'; id: string; data: string }
   | { type: 'exit'; id: string; exitCode: number }
-  | { type: 'resize'; id: string; cols: number; rows: number };
+  | { type: 'resize'; id: string; cols: number; rows: number }
+  | { type: 'human-input'; id: string; data: string }
+  | { type: 'prompt-submitted'; id: string };
 type LayoutEvent = { type: 'update' } & LayoutUpdate;
 // A one-shot request for every connected client's file-navigator selections, used by `files print`
 // (see src/file-navigator/selection-request.ts) and broadcast as `collect-tree-state`.

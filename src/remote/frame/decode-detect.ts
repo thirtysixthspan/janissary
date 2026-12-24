@@ -1,5 +1,6 @@
 import { malformed, nonEmptyString, type DecodeResult } from './decode-shared.js';
 import { decodeOrigin } from './decode-root.js';
+import { KEEP_ALIVE_STATES, type KeepAliveState } from '../../harness/keep-alive-setting.js';
 import type { ResumeReset } from '../../harness/auto-resume.js';
 import type { TimeOfDay } from '../../schedule/types.js';
 
@@ -84,9 +85,22 @@ export function decodeResumeAddressed(type: 'resume-ack' | 'resume-cancel', reco
   return { type, id };
 }
 
+function isKeepAliveState(value: unknown): value is KeepAliveState {
+  return typeof value === 'string' && (KEEP_ALIVE_STATES as readonly string[]).includes(value);
+}
+
+export function decodeKeepAliveState(record: Record<string, unknown>): DecodeResult {
+  const { id, state } = record;
+  if (!nonEmptyString(id) || !isKeepAliveState(state)) {
+    return malformed('keep-alive-state');
+  }
+  return { type: 'keep-alive-state', id, state };
+}
+
 export function decodeBusyTransition(record: Record<string, unknown>): DecodeResult {
-  const { id, busy, unread, unreadIfClear } = record;
+  const { id, busy, unread, unreadIfClear, keepUnread } = record;
   if (!nonEmptyString(id) || typeof busy !== 'boolean' || typeof unread !== 'boolean') return malformed('busy-transition');
   if (unreadIfClear !== undefined && unreadIfClear !== true) return malformed('busy-transition');
-  return { type: 'busy-transition', id, busy, unread, ...(unreadIfClear && { unreadIfClear }) };
+  if (keepUnread !== undefined && keepUnread !== true) return malformed('busy-transition');
+  return { type: 'busy-transition', id, busy, unread, ...(unreadIfClear && { unreadIfClear }), ...(keepUnread && { keepUnread }) };
 }
