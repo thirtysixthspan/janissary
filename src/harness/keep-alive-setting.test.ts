@@ -11,6 +11,9 @@ describe('checkKeepAliveSetting', () => {
     expect(checkKeepAliveSetting(1, undefined)).toBeUndefined();
     expect(checkKeepAliveSetting(5, 10)).toBeUndefined();
     expect(checkKeepAliveSetting(5, 5)).toBeUndefined();
+    expect(checkKeepAliveSetting(Number.MAX_SAFE_INTEGER, undefined)).toBeUndefined();
+    expect(checkKeepAliveSetting(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)).toBeUndefined();
+    expect(checkKeepAliveSetting(5, Number.MAX_SAFE_INTEGER)).toBeUndefined();
   });
 
   it.each([0, 1.5, -1, Number.MAX_SAFE_INTEGER + 1, NaN])(
@@ -23,6 +26,7 @@ describe('checkKeepAliveSetting', () => {
   it('refuses a bad limit beside a valid interval as a bad limit', () => {
     expect(checkKeepAliveSetting(5, 0)).toBe('bad-limit');
     expect(checkKeepAliveSetting(5, 2.5)).toBe('bad-limit');
+    expect(checkKeepAliveSetting(5, Number.MAX_SAFE_INTEGER + 1)).toBe('bad-limit');
   });
 
   it('refuses a valid limit alone as limit-without-interval, and a bad limit alone as bad-limit', () => {
@@ -41,6 +45,7 @@ describe('readKeepAliveMinutes', () => {
     expect(readKeepAliveMinutes('5')).toBe(5);
     expect(readKeepAliveMinutes('007')).toBe(7);
     expect(readKeepAliveMinutes('  12  ')).toBe(12);
+    expect(readKeepAliveMinutes(String(Number.MAX_SAFE_INTEGER))).toBe(Number.MAX_SAFE_INTEGER);
   });
 
   it.each(['0', '00', '5m', '1e2', '+5', '-5', '5.0', '', ' '.repeat(3)])('refuses the typed value %j', (text) => {
@@ -60,6 +65,9 @@ describe('isKeepAliveSetting', () => {
     expect(isKeepAliveSetting({ minutes: 5, limitMinutes: 5 })).toBe(true);
     expect(isKeepAliveSetting({ minutes: 5, limitMinutes: undefined })).toBe(true);
     expect(isKeepAliveSetting({ minutes: 5, extra: 'ignored' })).toBe(true);
+    expect(isKeepAliveSetting({ minutes: Number.MAX_SAFE_INTEGER })).toBe(true);
+    expect(isKeepAliveSetting({ minutes: Number.MAX_SAFE_INTEGER, limitMinutes: Number.MAX_SAFE_INTEGER })).toBe(true);
+    expect(isKeepAliveSetting({ minutes: 5, limitMinutes: Number.MAX_SAFE_INTEGER })).toBe(true);
   });
 
   it.each([
@@ -71,7 +79,10 @@ describe('isKeepAliveSetting', () => {
     { minutes: '5' },
     { minutes: 0 },
     { minutes: -1 },
+    { minutes: Number.MAX_SAFE_INTEGER + 1 },
     { minutes: 5, limitMinutes: 0 },
+    { minutes: 5, limitMinutes: 2.5 },
+    { minutes: 5, limitMinutes: Number.MAX_SAFE_INTEGER + 1 },
     { minutes: 5, limitMinutes: '10' },
     { minutes: 10, limitMinutes: 5 },
   ])('refuses the malformed setting %j', (value) => {
