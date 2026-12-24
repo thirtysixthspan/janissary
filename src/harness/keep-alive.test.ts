@@ -754,6 +754,22 @@ describe('createKeepAlive', () => {
     expect(handle.isKeepAliveTurn()).toBe(false);
   });
 
+  it('classifies a second send as keep-alive after another submission made the first stretch real', () => {
+    const { handle, input } = make();
+    activate(handle);
+    advance(60_000);
+    advance(50);
+    emitSubmitted();
+    handle.onCommittedBusy(true);
+    expect(handle.isKeepAliveTurn()).toBe(false);
+    handle.onCommittedBusy(false);
+    advance(61_000);
+    expect(promptCalls(input)).toHaveLength(2);
+    advance(50);
+    handle.onCommittedBusy(true);
+    expect(handle.isKeepAliveTurn()).toBe(true);
+  });
+
   it('does not treat a true submitted callback with no own prompt-submitted event as its own submission', () => {
     const { handle } = make();
     activate(handle);

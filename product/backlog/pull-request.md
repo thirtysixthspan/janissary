@@ -1,8 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. Accepts Problem Items, Change Items, and Work Items; format: ai/guidelines/backlog.md. -->
 
 # pull-request
-
-* The reset of the other-submission flag at a second send is never pinned by a classification assertion.
-Severity: 6/10, Risk: 4/10
-This misses *Rejects a wrong implementation* and *Covers boundaries*. In `src/harness/keep-alive.test.ts`, "makes the stretch real from its first capture when another submission lands between send and busy" pins `otherSubmissionSinceOwn` for a first send, and "drops a sent prompt with no busy stretch, clears its pending classification, and a late real turn restarts a paused countdown" sends a second prompt after a restart without asserting its classification. In `src/harness/keep-alive.ts`, `trySend` resets `otherSubmissionSinceOwn` before each send and `onCommittedBusy` classifies a busy flip as keep-alive only when `awaitingSentAt` is set and that flag is clear; after a first stretch made real by another submission, a second send followed by its busy flip should classify as keep-alive again, but without the reset it would stay real, and no case asserts `isKeepAliveTurn()` for a second stretch.
-Every keep-alive response after an intervening real submission during an earlier ping stretch would be misclassified as a real turn at its first busy capture, defeating the own-submission classification for every ping after the first intervening submission.
