@@ -4,12 +4,6 @@
 
 ## ready
 
-* In order to reduce token consumption on agent startup, review agents will persist for the duration of a feature build.
-Update review pull request to optionally operate in a service mode based on a call parameter `service: <start or stop>`. 
-When no service parameter is provided, the review is performed normally and the response is finalized. 
-When the service parameter is provided as start, the agent will conduct a review, return a response to the caller, but not finalize the run. Instead the agent will continue to listen for additional review requests. For each additional request, the agent will fetch the latest commits in the branch and review the code specified by the caller, returning a response to the caller.
-When the service parameter is provided as stop, the agent will terminate.
-The agent launches multiple subagents within the same workspace for the purposes of conducting independent reviews. These subagents should also operate in a service mode, conducting additional reviews without terminating. The subagents should terminate when the agent terminates.
 
 ## development
 
