@@ -1,6 +1,10 @@
+import { positiveInteger } from '../positive-integer.js';
+import { isRecord } from '../value-guards.js';
+
 // The keep-alive setting shared by the harness command, the MCP tool, and the New harness
 // dialog: an interval in whole minutes and an optional limit in whole minutes. Pure data and
-// pure checks with no imports, shared by the server and the client surfaces that offer it.
+// pure checks over the shared record guard and digits-only parser, shared by the server and
+// the client surfaces that offer it.
 export type KeepAliveSetting = {
   minutes: number;
   limitMinutes?: number;
@@ -32,18 +36,12 @@ export function checkKeepAliveSetting(
   return undefined;
 }
 
-// Read a typed minutes value: surrounding whitespace is trimmed, then decimal digits only are
-// accepted, so '5m', '1e2', '+5', '-5', and '5.0' fail, as does empty text and a digit string
-// past the largest safe integer. Leading zeros read as their number ('007' is 7).
+// Read a typed minutes value: surrounding whitespace is trimmed, then the shared digits-only
+// positive-integer parser reads it, so '5m', '1e2', '+5', '-5', '5.0', '0', and empty text
+// fail, as does a digit string past the largest safe integer. Leading zeros read as their
+// number ('007' is 7).
 export function readKeepAliveMinutes(text: string): number | undefined {
-  const trimmed = text.trim();
-  if (!/^[0-9]+$/.test(trimmed)) return undefined;
-  const value = Number(trimmed);
-  return Number.isSafeInteger(value) ? value : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return positiveInteger(text.trim());
 }
 
 // The guard for a setting read from the wire or from disk: a non-null, non-array object whose

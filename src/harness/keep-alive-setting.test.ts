@@ -41,10 +41,9 @@ describe('readKeepAliveMinutes', () => {
     expect(readKeepAliveMinutes('5')).toBe(5);
     expect(readKeepAliveMinutes('007')).toBe(7);
     expect(readKeepAliveMinutes('  12  ')).toBe(12);
-    expect(readKeepAliveMinutes('0')).toBe(0);
   });
 
-  it.each(['5m', '1e2', '+5', '-5', '5.0', '', ' '.repeat(3)])('refuses the typed value %j', (text) => {
+  it.each(['0', '00', '5m', '1e2', '+5', '-5', '5.0', '', ' '.repeat(3)])('refuses the typed value %j', (text) => {
     expect(readKeepAliveMinutes(text)).toBeUndefined();
   });
 

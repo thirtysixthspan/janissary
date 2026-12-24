@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The new keep-alive module re-implements two shared helpers — the record guard and the digits-only positive-integer parser — instead of importing them.
-Severity: 3/10, Risk: 2/10
-src/harness/keep-alive-setting.ts defines a local isRecord identical to the shared guard in src/value-guards.ts, whose header says it is named once so a decoder does not carry its own copy, and its readKeepAliveMinutes repeats the digits-only, safe-integer parsing of positiveInteger in src/positive-integer.ts, the helper the file and web command parsers import. The reader differs only by trimming surrounding whitespace and returning 0 for '0' where positiveInteger returns undefined for both, and neither difference can affect its only production call site, readKeepAliveFlag in src/harness/command-parse.ts, which maps an undefined reader result to 0 before calling checkKeepAliveSetting and whose tokens come from splitting the command on whitespace. src/positive-integer.test.ts and src/harness/keep-alive-setting.test.ts pin the overlapping parsing rules in separate suites, and src/harness/command-parse.test.ts covers the flags only through that call site.
-A change to the shared digits-only or record-shape rule lands in one copy and not the other, so the harness flags and the other commands quietly accept different values, and later surfaces copy whichever helper they happen to find first, entrenching the split.
-
-
 * The valid role-form keep-alive case passes even if the role parser drops the keep-alive tokens that each attempt re-reads.
 Severity: 6/10, Risk: 5/10
 This misses *Asserts the specific result* and *Rejects a wrong implementation*. In `src/harness/command-parse.test.ts`, the test "refuses a role launch for a bad value before any attempt opens, with the same sentences" ends with a valid `harness --role planning --keep-alive 5 --keep-alive-limit 30` launch asserted only by `toMatchObject({ role: 'planning' })`, never checking that the returned `tokens` still contain the two flag pairs. `parseRoleLaunch` in `src/harness/command-parse.ts` validates those tokens with `readKeepAliveFlag`, discards the parsed setting, and returns `tokens: rest` for `buildRoleAttemptLaunch` in `src/harness/role-tab-attempt.ts` to re-read through `parseHarnessFlags`; the keep-alive test there, "carries the keep-alive setting from its tokens, alongside the entry model, effort, and group", hand-builds its `HarnessRoleLaunch` tokens, so no case covers a `parseRoleLaunch` that drops the keep-alive tokens between the typed command and the attempt build.
