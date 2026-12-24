@@ -162,7 +162,7 @@ Review the PR you just opened and resolve every finding at or above the risk bar
 
 **A review can leave a dimension unreviewed.** Its report's `Findings:` line then shows `not reviewed` in place of that dimension's count, and its `Recorded:` line may read `nothing recorded — review incomplete`. Handle that review exactly as you handle a complete one, including when it recorded nothing: it isn't blocked, and it isn't run again for the gap. Note each unreviewed dimension and which review left it, such as "security in full review 2", for the Step 10 report.
 
-A review answered as blocked is sent once more at the branch's current head before it counts as blocked. If a review is blocked again, or a repair is blocked, stop the review service, preserve the PR and outstanding backlog, report the blocker, and stop without running Step 9.
+Handle a blocked review as [Run a review service](../../guidelines/harness-delegation.md#run-a-review-service) says. If it ends the build, or a repair is blocked, stop the review service and report the blocker as that section says, without running Step 9.
 
 ---
 
