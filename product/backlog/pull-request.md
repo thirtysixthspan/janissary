@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The draft parser's string-escape branch is never exercised by any case.
-Severity: 5/10, Risk: 3/10
-This misses *Rejects a wrong implementation* and *Covers error and empty cases*. In `src/harness/keep-alive.test.ts`, "changes nothing for complete escape sequences, including one split across chunks" covers CSI, SS3, focus, and mouse sequences, and other cases cover split CSI paste markers and a lone trailing escape, but no case sends a DCS/SOS/PM/APC string escape (ESC P, ESC X, ESC ^, or ESC _). In `src/harness/keep-alive-keys.ts`, `parseEscape` dispatches those four second bytes to `parseStringEscape`, which consumes through a BEL or ESC-backslash terminator and carries an unterminated sequence in `pendingEscape`; treating them as generic two-character escapes instead would draft the payload characters, and every case in the file would still pass.
-A terminal that answers queries with DCS string escapes into the input stream would leave a phantom draft set, holding every due keep-alive prompt until it paused, even though the user typed nothing.
-
-
 * A bare line-feed is never tested as an Enter by the draft parser.
 Severity: 4/10, Risk: 3/10
 This misses *Covers boundaries* and *Rejects a wrong implementation*. In `src/harness/keep-alive.test.ts`, the Enter cases use a carriage return ("reports no content before a bare Enter" and "drafts typed text and releases it on Enter, reporting the content before that Enter"), a line-feed inside a paste is content, and "counts a same-chunk carriage-return/line-feed pair as one Enter and ends the draft" consumes the line-feed through the pair-skip, so no case sends a bare line-feed outside a paste. In `src/harness/keep-alive-keys.ts`, `advancePlainCharacter` enters on carriage return or line-feed; an implementation entering only on carriage return passes every case today, yet typed text followed by a bare line-feed alone should report Enter with content before it and clear the draft.

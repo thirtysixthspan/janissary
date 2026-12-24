@@ -133,6 +133,43 @@ describe('advanceKeepAliveDraft', () => {
     expect(second.state.pendingEscape).toBe('');
   });
 
+  it('changes nothing for DCS, SOS, PM, and APC string escapes terminated by BEL or ESC-backslash', () => {
+    for (const intro of ['P', 'X', '^', '_']) {
+      for (const terminator of ['\u{7}', '\u{1B}\\']) {
+        const result = advanceKeepAliveDraft(
+          draftState(), `\u{1B}${intro}payload\rquery${terminator}`, false,
+        );
+        expect(result.state.hasDraft).toBe(false);
+        expect(result.enterOccurred).toBe(false);
+        expect(result.contentBeforeEnter).toBe(false);
+        expect(result.state.pendingEscape).toBe('');
+      }
+    }
+  });
+
+  it('carries an unterminated string escape across chunks until its terminator', () => {
+    const first = advanceKeepAliveDraft(draftState(), '\u{1B}^partial', false);
+    expect(first.state.pendingEscape).toBe('\u{1B}^partial');
+    expect(first.state.hasDraft).toBe(false);
+    const belCompleted = advanceKeepAliveDraft(first.state, ' rest\u{7}', false);
+    expect(belCompleted.state.pendingEscape).toBe('');
+    expect(belCompleted.state.hasDraft).toBe(false);
+    const reopened = advanceKeepAliveDraft(draftState(), '\u{1B}_partial\u{1B}', false);
+    expect(reopened.state.pendingEscape).toBe('\u{1B}_partial\u{1B}');
+    expect(reopened.state.hasDraft).toBe(false);
+    const continued = advanceKeepAliveDraft(reopened.state, String.raw`\x`, false);
+    expect(continued.state.pendingEscape).toBe('');
+    expect(continued.state.hasDraft).toBe(true);
+  });
+
+  it('ends a string escape at an interior escape that a following CSI then parses on its own', () => {
+    const aborted = advanceKeepAliveDraft(draftState(), '\u{1B}Ppayload\u{1B}[A', false);
+    expect(aborted.state.hasDraft).toBe(false);
+    expect(aborted.state.pendingEscape).toBe('');
+    const continued = advanceKeepAliveDraft(aborted.state, 'x', false);
+    expect(continued.state.hasDraft).toBe(true);
+  });
+
   it('keeps a lone trailing escape pending and consumes a plain character after an escape', () => {
     const lone = advanceKeepAliveDraft(draftState(), '\u{1B}', false);
     expect(lone.state.pendingEscape).toBe('\u{1B}');
