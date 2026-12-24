@@ -66,7 +66,7 @@ Send each reviewer in scope one message with the `harness` tool's `send` action.
 
 After you launch or send, end your turn. Each result arrives as a progress event. Never poll for one.
 
-Judge each result by the completeness list in Step 3 of `ai/tasks/feature/review-pull-request/task.md`. It must also carry this request's ID. Ignore a result with an earlier request's ID, and any result from a run you cancelled. Ignore a progress event that has no `Request:` line and doesn't start with `Status: blocked` too. It's a status note, not a result, so it uses no attempt.
+Judge each result by the completeness list in Step 3 of `ai/tasks/feature/review-pull-request/task.md`. It must also carry this request's ID. Ignore a result with an earlier request's ID, and any result from a run you cancelled. Ignore a status note too, which uses no attempt: a progress event that has no `Request:`, `Dimension:`, or `End of analysis:` line and doesn't start with `Status: blocked`. An event with a `Dimension:` or `End of analysis:` line but no `Request:` line is an incomplete result, not a note.
 
 A reviewer has three attempts for each request. It has used one when:
 
