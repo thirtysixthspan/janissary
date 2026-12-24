@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The ready latch is pinned only for parked facts, never isolatedly for gate or usage-limit facts.
-Severity: 4/10, Risk: 2/10
-This misses *Covers error and empty cases* and *Rejects a wrong implementation*. In `src/harness/keep-alive.test.ts`, "does not start on a parked fact alone, and a parked fact sets the ready latch for a bare Enter" isolates the parked disjunct of the latch in `src/harness/keep-alive.ts` (`facts.gate || facts.parked || facts.usageLimit` in `onCapture`), but the gate and usage-limit cases ("starts the countdown from waiting on a gate or usage-limit fact after a counted submission while not busy") first feed `onCommittedBusy(false)`, which sets the latch itself, before the bare Enter that gets counted. A gate fact followed by cleared facts and a bare Enter, and a usage-limit fact followed by a bare Enter, should each latch readiness so the Enter counts and the following not-busy feed activates the countdown; dropping either disjunct passes every case today.
-A bare Enter submitted after a gate or usage-limit screen clears would not be counted, so that turn would not start the countdown until a later typed submission happened to count.
-
-
 * The reset of the other-submission flag at a second send is never pinned by a classification assertion.
 Severity: 6/10, Risk: 4/10
 This misses *Rejects a wrong implementation* and *Covers boundaries*. In `src/harness/keep-alive.test.ts`, "makes the stretch real from its first capture when another submission lands between send and busy" pins `otherSubmissionSinceOwn` for a first send, and "drops a sent prompt with no busy stretch, clears its pending classification, and a late real turn restarts a paused countdown" sends a second prompt after a restart without asserting its classification. In `src/harness/keep-alive.ts`, `trySend` resets `otherSubmissionSinceOwn` before each send and `onCommittedBusy` classifies a busy flip as keep-alive only when `awaitingSentAt` is set and that flag is clear; after a first stretch made real by another submission, a second send followed by its busy flip should classify as keep-alive again, but without the reset it would stay real, and no case asserts `isKeepAliveTurn()` for a second stretch.

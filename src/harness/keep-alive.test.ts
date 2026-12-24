@@ -375,6 +375,28 @@ describe('createKeepAlive', () => {
     expect(parkedOnly.states).toEqual(['waiting', 'active']);
   });
 
+  it('a gate fact sets the ready latch for a bare Enter once the gate clears', () => {
+    const { handle, states } = make();
+    handle.onCapture(GATE);
+    expect(states).toEqual(['waiting']);
+    handle.onCapture(NO_FACTS);
+    emitHuman('\r');
+    expect(states).toEqual(['waiting']);
+    handle.onCommittedBusy(false);
+    expect(states).toEqual(['waiting', 'active']);
+  });
+
+  it('a usage-limit fact sets the ready latch for a bare Enter once the limit clears', () => {
+    const { handle, states } = make();
+    handle.onCapture(USAGE);
+    expect(states).toEqual(['waiting']);
+    handle.onCapture(NO_FACTS);
+    emitHuman('\r');
+    expect(states).toEqual(['waiting']);
+    handle.onCommittedBusy(false);
+    expect(states).toEqual(['waiting', 'active']);
+  });
+
   it('ignores repeated feeds of the same committed busy value', () => {
     const { handle, input, states } = make();
     activate(handle);
