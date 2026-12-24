@@ -190,6 +190,14 @@ describe('listTasks', () => {
     ]);
   });
 
+  it.each(['shared/task.md', 'shared/review/task.md'])('omits a module named shared or inside a shared directory: %s', (sharedModule) => {
+    writeTask(root, sharedModule);
+    writeTask(root, 'build/task.md');
+    expect(listTasks(root, janissary)).toEqual([
+      { path: 'build/task.md', name: 'build', depth: 0, dir: false, source: 'project', module: true },
+    ]);
+  });
+
   it('omits shared Janissary files and a Janissary folder that holds nothing else', () => {
     writeTask(janissary, 'built-in.md');
     writeTask(janissary, 'shared.md');
