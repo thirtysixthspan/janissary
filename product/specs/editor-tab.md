@@ -384,7 +384,8 @@ not apply to a new file's first save or to an explicitly confirmed overwrite.
   attempt shows the same prompt again.
 
 Either answer returns keyboard focus to the buffer, so typing continues and the next Ctrl+S / Cmd+S
-reaches the editor, without the buffer scrolling.
+reaches the editor, without the buffer scrolling. This holds however soon the answer comes: the
+prompt has keyboard focus from the moment it appears.
 
 Reaching this prompt through the close dialog's **Save** does not close the tab: the question is
 still open and nothing has been written. The close dialog steps aside so this one can be answered,

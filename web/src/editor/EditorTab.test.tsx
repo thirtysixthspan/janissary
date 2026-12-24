@@ -1081,6 +1081,20 @@ describe('EditorTab', () => {
     expect(document.activeElement).toBe(textarea());
   });
 
+  it('returns focus to the buffer when Cancel is clicked the moment the prompt appears', async () => {
+    const { client } = makeClient(SAVE_CONFLICT_ERROR);
+    await renderLoaded(client);
+    type('x');
+    fireEvent.keyDown(textarea(), { key: 's', metaKey: true });
+
+    // `waitFor` checks again as soon as the page changes, so this click lands before any effect React
+    // left for after the commit.
+    await waitFor(() => { fireEvent.click(screen.getByRole('button', { name: 'Cancel (Esc)' })); });
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(textarea());
+  });
+
   it('overwriting from the conflict dialog saves the buffer and closes the dialog', async () => {
     const { client, saveFile } = makeClient();
     const view = makeView({ mtimeMs: 1 });
