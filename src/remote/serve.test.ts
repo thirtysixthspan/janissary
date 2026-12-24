@@ -1979,6 +1979,19 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
       } finally { socket.destroy(); peer.dispose(); }
     });
 
+    it('drops a keep-alive-state frame emitted while detached rather than queuing it', async () => {
+      const peer = new DetachedPeer(repoDir, randomUUID(), vi.fn(), vi.fn());
+      await peer.start(vi.fn());
+      peer.detach();
+      peer.emit({ type: 'keep-alive-state', id: 'r1', state: 'ended' });
+      const output: string[] = [];
+      const socket = relayPeer(repoDir, peer.session, (data) => { output.push(data); }, vi.fn())!;
+      try {
+        await vi.waitFor(() => expect(output.join('')).toContain('attach-result'));
+        expect(output.join('')).not.toContain('keep-alive-state');
+      } finally { socket.destroy(); peer.dispose(); }
+    });
+
     it('sends exactly one busy-transition frame on attach, reflecting the current value rather than a replay of every flip', async () => {
       let currentBusy = true;
       const peer = new DetachedPeer(

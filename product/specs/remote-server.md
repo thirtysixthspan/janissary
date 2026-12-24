@@ -763,6 +763,13 @@ the baseline and carries legacy `unread: true`.
 Delegated terminal delivery reads current readiness without taking an attach snapshot, so
 polling leaves the duplicate-suppression baseline in place.
 
+A live keep-alive state report likewise carries the harness's current keep-alive state and updates
+the tab's keep-alive indicator on the near side when it changes. The far side discards a keep-alive
+state report raised while detached rather than queuing it, just as it discards live busy reports; a
+report for a tab with no keep-alive setting, or already holding that state, changes nothing. A
+missing, empty, or non-string process id, or a missing, unknown, or non-string state, makes the
+report malformed.
+
 MCP calls a remote harness makes through the far-side server hold through a lost link for a 60-second
 grace window, whether or not a call is pending when the link drops. An intentional Detach starts the
 same window. A call made during an outage has the time remaining in that window. If the link returns

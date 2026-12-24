@@ -84,6 +84,14 @@ export function decodeResumeAddressed(type: 'resume-ack' | 'resume-cancel', reco
   return { type, id };
 }
 
+export function decodeKeepAliveState(record: Record<string, unknown>): DecodeResult {
+  const { id, state } = record;
+  if (!nonEmptyString(id) || (state !== 'waiting' && state !== 'active' && state !== 'paused' && state !== 'ended')) {
+    return malformed('keep-alive-state');
+  }
+  return { type: 'keep-alive-state', id, state };
+}
+
 export function decodeBusyTransition(record: Record<string, unknown>): DecodeResult {
   const { id, busy, unread, unreadIfClear, keepUnread } = record;
   if (!nonEmptyString(id) || typeof busy !== 'boolean' || typeof unread !== 'boolean') return malformed('busy-transition');

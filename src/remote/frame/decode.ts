@@ -14,7 +14,7 @@ import {
   decodeCloneAnswer, decodeCloneOffer, decodeRootRefused,
 } from './decode-root.js';
 import {
-  decodeCaptureRequest, decodeCaptureReply, decodeGateEvent, decodeBusyTransition, decodeResumeEvent, decodeResumeAddressed,
+  decodeCaptureRequest, decodeCaptureReply, decodeGateEvent, decodeBusyTransition, decodeKeepAliveState, decodeResumeEvent, decodeResumeAddressed,
 } from './decode-detect.js';
 import {
   decodeArtifactAck, decodeArtifactChunk, decodeArtifactRequest, decodeSqlReply, decodeSqlRequest, decodeStoreReady,
@@ -61,6 +61,7 @@ export function decodeKnownFrame(type: RemoteFrame['type'], record: Record<strin
   case 'capture-reply': { return decodeCaptureReply(record); }
   case 'gate-event': { return decodeGateEvent(record); }
   case 'busy-transition': { return decodeBusyTransition(record); }
+  case 'keep-alive-state': { return decodeKeepAliveState(record); }
   case 'resume-event': { return decodeResumeEvent(record); }
   case 'resume-ack':
   case 'resume-cancel': { return decodeResumeAddressed(type, record); }

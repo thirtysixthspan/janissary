@@ -2,6 +2,7 @@ import { messageBus } from '../bus.js';
 import { notify } from '../notifications/index.js';
 import { writeCaptureFile } from '../harness/capture/file.js';
 import { applyBusyTransition } from '../harness/busy-status.js';
+import { reportKeepAliveState } from '../harness/keep-alive-state.js';
 import { reportAutoApproved } from '../harness/auto-approved.js';
 import { AUTO_APPROVED_MESSAGE } from '../harness/auto-approve.js';
 import { reportAutoResumeScheduled, reportAutoResumed } from '../harness/auto-resume-state.js';
@@ -101,6 +102,10 @@ export function createRemotePtySession(
         busy, unread, ...(unreadIfClear && { unreadIfClear }), ...(keepUnread && { keepUnread }),
       });
       messageBus.emit('state', { type: 'dirty' });
+    }),
+    onKeepAliveState: (state) => deliver(() => {
+      const label = agentName ?? '';
+      reportKeepAliveState(managers, label, state);
     }),
     // A recognized limit, which the far side reports but cannot act on: the resume belongs to this
     // side's scheduler and clock, so the entry is appended here exactly as a local detector would

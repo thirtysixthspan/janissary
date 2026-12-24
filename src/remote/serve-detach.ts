@@ -76,10 +76,10 @@ export class DetachedPeer {
     if (frame.type === 'transcript' || frame.type === 'output') this.history.record(frame);
     else if (frame.type === 'exit') { this.pipes.delete(frame.id); this.history.forget(frame.id); }
     if (this.sink) { this.sink(`${encodeFrame(frame)}\n`); return; }
-    // A snapshot of current state, not a log entry — see decision 20 of the auto-accept-while-detached
-    // plan. Queuing it would replay every intermediate busy/ready flip on the next attach; `accept()`
-    // sends one fresh frame from the classifier's retained value instead.
-    if (frame.type === 'busy-transition') return;
+    // Snapshots of current state, not log entries — see decision 20 of the auto-accept-while-detached
+    // plan. Queuing either would replay every intermediate busy/ready or keep-alive flip on the
+    // next attach; `accept()` sends one fresh snapshot from retained current state instead.
+    if (frame.type === 'busy-transition' || frame.type === 'keep-alive-state') return;
     if (frame.type === 'output' && !this.pipes.has(frame.id)) return;
     this.pending.push(frame);
   }

@@ -475,6 +475,47 @@ describe('createRemotePtySession', () => {
     } finally { subscription.unsubscribe(); }
   });
 
+  describe('the tab\'s keep-alive state', () => {
+    function keepAliveTab(withSetting: boolean): { channel: RemoteChannel; tab: Tab } {
+      const { channel } = attachedChannel();
+      const tab = makeTab('claude', 'red');
+      tab.harness = {
+        name: 'claude', program: 'claude', ptyId: 'r1', status: 'running',
+        ...(withSetting && { keepAlive: { setting: { minutes: 5 }, state: 'waiting' as const } }),
+      };
+      createRemotePtySession(channel, makeManagers([tab]), {
+        id: 'r1', program: 'claude', command: 'claude', harness: 'claude', cols: 80, rows: 24, agentName: 'claude',
+      }, vi.fn());
+      return { channel, tab };
+    }
+
+    it('applies a keep-alive-state frame through the setter with a state-dirty push', () => {
+      const { channel, tab } = keepAliveTab(true);
+      const dirty = vi.fn();
+      const subscription = messageBus.on('state', 'dirty', dirty);
+      try {
+        channel.receive(`${encodeFrame({ type: 'keep-alive-state', id: 'r1', state: 'active' })}\n`);
+        expect(tab.harness?.keepAlive).toEqual({ setting: { minutes: 5 }, state: 'active' });
+        expect(dirty).toHaveBeenCalledTimes(1);
+
+        channel.receive(`${encodeFrame({ type: 'keep-alive-state', id: 'r1', state: 'active' })}\n`);
+        expect(tab.harness?.keepAlive?.state).toBe('active');
+        expect(dirty).toHaveBeenCalledTimes(1);
+      } finally { subscription.unsubscribe(); }
+    });
+
+    it('is a no-op for a tab with no keep-alive setting', () => {
+      const { channel, tab } = keepAliveTab(false);
+      const dirty = vi.fn();
+      const subscription = messageBus.on('state', 'dirty', dirty);
+      try {
+        channel.receive(`${encodeFrame({ type: 'keep-alive-state', id: 'r1', state: 'active' })}\n`);
+        expect(tab.harness?.keepAlive).toBeUndefined();
+        expect(dirty).not.toHaveBeenCalled();
+      } finally { subscription.unsubscribe(); }
+    });
+  });
+
   it('clears the unread badge when the harness reports busy again', () => {
     const { channel } = attachedChannel();
     const managers = makeManagers([makeTab('claude', 'red')]);

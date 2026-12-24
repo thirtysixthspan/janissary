@@ -13,7 +13,7 @@ import type { RemoteFrame, ServerFrame } from '../protocol-frames.js';
 // replays a megabyte into a janissary whose tabs never arrive must not grow this without limit. The
 // oldest frames go first, which is what the truncation line the local side already has reports.
 
-export type PendingFrame = Extract<ServerFrame, { type: 'output' | 'exit' | 'shell-history' | 'gate-event' | 'busy-transition' | 'resume-event' | 'resume-cancel' | 'child-created' | 'child-state' | 'child-closed' }>;
+export type PendingFrame = Extract<ServerFrame, { type: 'output' | 'exit' | 'shell-history' | 'gate-event' | 'busy-transition' | 'keep-alive-state' | 'resume-event' | 'resume-cancel' | 'child-created' | 'child-state' | 'child-closed' }>;
 
 export type PendingChildFrame = Extract<PendingFrame, { type: 'child-created' | 'child-state' | 'child-closed' }>;
 
@@ -25,7 +25,7 @@ export function isChildFrame(frame: PendingFrame): frame is PendingChildFrame {
 
 // Keyed by every `PendingFrame` kind, so a kind added to the union without a row here fails to compile.
 const PROCESS_FRAME_TYPES: Record<PendingFrame['type'], true> = {
-  'output': true, 'exit': true, 'shell-history': true, 'gate-event': true, 'busy-transition': true,
+  'output': true, 'exit': true, 'shell-history': true, 'gate-event': true, 'busy-transition': true, 'keep-alive-state': true,
   'resume-event': true, 'resume-cancel': true, 'child-created': true, 'child-state': true, 'child-closed': true,
 };
 

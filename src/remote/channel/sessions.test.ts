@@ -6,9 +6,9 @@ import { SessionRouter, type SessionListener } from './sessions.js';
 // covers the gate-event/busy-transition routing the auto-accept-while-detached plan adds, following
 // the same hold-until-listener contract `output`/`shell-history`/`exit` already have.
 
-function listener(): SessionListener & { onOutput: ReturnType<typeof vi.fn>; onExit: ReturnType<typeof vi.fn>; onGateEvent: ReturnType<typeof vi.fn>; onBusyTransition: ReturnType<typeof vi.fn>; onResumeEvent: ReturnType<typeof vi.fn>; onResumeCancel: ReturnType<typeof vi.fn>; onChildCreated: ReturnType<typeof vi.fn>; onChildState: ReturnType<typeof vi.fn>; onChildClosed: ReturnType<typeof vi.fn> } {
+function listener(): SessionListener & { onOutput: ReturnType<typeof vi.fn>; onExit: ReturnType<typeof vi.fn>; onGateEvent: ReturnType<typeof vi.fn>; onBusyTransition: ReturnType<typeof vi.fn>; onKeepAliveState: ReturnType<typeof vi.fn>; onResumeEvent: ReturnType<typeof vi.fn>; onResumeCancel: ReturnType<typeof vi.fn>; onChildCreated: ReturnType<typeof vi.fn>; onChildState: ReturnType<typeof vi.fn>; onChildClosed: ReturnType<typeof vi.fn> } {
   return {
-    onOutput: vi.fn(), onExit: vi.fn(), onGateEvent: vi.fn(), onBusyTransition: vi.fn(), onResumeEvent: vi.fn(), onResumeCancel: vi.fn(),
+    onOutput: vi.fn(), onExit: vi.fn(), onGateEvent: vi.fn(), onBusyTransition: vi.fn(), onKeepAliveState: vi.fn(), onResumeEvent: vi.fn(), onResumeCancel: vi.fn(),
     onChildCreated: vi.fn(), onChildState: vi.fn(), onChildClosed: vi.fn(),
   };
 }
@@ -185,6 +185,43 @@ describe('SessionRouter — busy-transition', () => {
     const l = listener();
     router.attach('r1', l);
     expect(l.onBusyTransition).not.toHaveBeenCalled();
+  });
+});
+
+describe('SessionRouter — keep-alive-state', () => {
+  it('delivers live to a registered listener', () => {
+    const router = new SessionRouter({});
+    const l = listener();
+    router.attach('r1', l);
+    router.route({ type: 'keep-alive-state', id: 'r1', state: 'active' });
+    expect(l.onKeepAliveState).toHaveBeenCalledWith('active');
+  });
+
+  it('is held for an id whose tab is still being built, then delivered on attach', () => {
+    const router = new SessionRouter({});
+    router.openHold();
+    router.route({ type: 'keep-alive-state', id: 'r1', state: 'paused' });
+    const l = listener();
+    router.attach('r1', l);
+    expect(l.onKeepAliveState).toHaveBeenCalledWith('paused');
+  });
+
+  it('is dropped for an unregistered id on an ordinary channel (not mid-attach)', () => {
+    const router = new SessionRouter({});
+    router.route({ type: 'keep-alive-state', id: 'r1', state: 'active' });
+    const l = listener();
+    router.attach('r1', l);
+    expect(l.onKeepAliveState).not.toHaveBeenCalled();
+  });
+
+  it('is dropped once discardUnclaimed closes the hold window', () => {
+    const router = new SessionRouter({});
+    router.openHold();
+    router.route({ type: 'keep-alive-state', id: 'r1', state: 'active' });
+    router.discardUnclaimed();
+    const l = listener();
+    router.attach('r1', l);
+    expect(l.onKeepAliveState).not.toHaveBeenCalled();
   });
 });
 

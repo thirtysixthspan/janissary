@@ -58,6 +58,7 @@ export const BINARY_FIELDS: Record<RemoteFrame['type'], readonly BinaryField[]> 
   'shell-history': [{ field: 'runs', shape: 'records', inner: 'text' }],
   'gate-event': [{ field: 'capture', shape: 'text' }],
   'busy-transition': [],
+  'keep-alive-state': [],
   'capture-reply': [{ field: 'text', shape: 'text' }],
   'resume-event': [{ field: 'capture', shape: 'text' }],
   'resume-cancel': [],

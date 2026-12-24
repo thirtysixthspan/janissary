@@ -16,6 +16,7 @@ const processFrames: PendingFrame[] = [
   { type: 'shell-history', id: 'p1', runs: [{ source: 'input', text: 'ls' }] },
   { type: 'gate-event', id: 'p1', message: 'gate', capturedAt: 1 },
   { type: 'busy-transition', id: 'p1', busy: true, unread: false },
+  { type: 'keep-alive-state', id: 'p1', state: 'waiting' },
   { type: 'resume-event', id: 'p1', reset: { kind: 'in', ms: 60_000 }, capturedAt: 1 },
   { type: 'resume-cancel', id: 'p1' },
   { type: 'child-created', id: 'p1', runId: 'run-1', title: 'Child', harness: 'opencode', caller: 'build' },
