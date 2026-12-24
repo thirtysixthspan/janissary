@@ -903,7 +903,8 @@ is sent before the harness has answered its first real prompt, and none is typed
 working.
 
 A prompt that comes due is held rather than typed while the user has unsent text in the harness, at a
-permission prompt or pending question, at a usage limit, or while another writer holds the terminal, so
+permission prompt or pending question, at a usage limit, while parked on a scheduled resume, or while
+another writer holds or waits for the terminal, so
 the user's words and any answer in progress are never changed or submitted by it. If it is still unsent
 one minute after it came due — or a sent prompt is never followed by the harness working within a
 minute, including after the machine sleeps past its due time — it is dropped and never sent late as a
