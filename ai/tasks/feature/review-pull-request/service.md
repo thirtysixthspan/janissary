@@ -88,7 +88,9 @@ A reviewer has three attempts for each request. It has used one when:
 
 Cancel that run if it is still live, then launch the reviewer fresh for this request, under the relaunch rule in Step 3 of `task.md`. The new child takes its place for later requests. After a third failure the dimension is unfinished for this request only, and the next request that has it in scope starts with a new launch.
 
-Reviewers stay open between requests. Never replace one because of its age or the size of its history.
+**Never reuse a reviewer whose envelope says `Pushed: yes`,** even when its result is complete or carries an earlier request's ID. Cancel its run, and don't relaunch it for this request, because “Confirm the checkout” in `task.md` blocks the request whatever the others return. The next request that has its dimension in scope starts with a new launch.
+
+The other reviewers stay open between requests. Never replace one because of its age or the size of its history.
 
 ## Answer a request
 
