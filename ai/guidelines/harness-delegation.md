@@ -133,7 +133,8 @@ Leave the scope out for a full review. Publish everything first and read the hea
 **A dead service** is one whose terminal event arrives before you stopped it, whatever the run's status.
 
 - **It completed with a full review report.** It has answered the request you're waiting for, even without a `Request:` line. This happens when `master` or the installation still holds a review task that doesn't know `service:`. Use that report, judged as any one-time review, and launch again with `service: start` at the next review.
-- **A request is unanswered.** Follow [Recover from a failed delegation](#recover-from-a-failed-delegation), and start a new service with that review as its first request, under the next ID. The limit of three relaunches counts for that review, not for the whole service.
+- **It completed with `Status: blocked — <reason>` while a request was waiting.** That is a blocked answer to the request, even without a `Request:` line, and not a failed delegation. Handle it as **A blocked answer** above says. The repeat starts a new service as its first request, because this one is gone.
+- **A request is still unanswered,** because the run ended without either answer above. Follow [Recover from a failed delegation](#recover-from-a-failed-delegation), and start a new service with that review as its first request, under the next ID. The limit of three relaunches counts for that review, not for the whole service.
 - **Nothing is unanswered.** Start a new service at the next review.
 
 **Stop it when no review is left.** Send `service: stop` and wait for the run's terminal event. If that event shows the run failed or timed out instead, it needs no recovery, because every answer already arrived. Any blocker that ends the build stops a running service too, before you report it.
