@@ -23,12 +23,12 @@ A prompt from your caller that is neither a review request for this service's pu
 
 ## Take a request
 
-**The first request** runs `task.md` from Step 1 as written. After Step 1 item 2, confirm that `git rev-parse HEAD` prints the `head:` SHA. If it doesn't, the request is blocked.
+**The first request** starts by noting the SHA `git rev-parse origin/master` prints, before Step 1 fetches again. That is your **rules commit**, the `master` commit your rules are current with. Then run `task.md` from Step 1 as written. After Step 1 item 2, confirm that `git rev-parse HEAD` prints the `head:` SHA. If it doesn't, the request is blocked.
 
 **For every later request,** put your clone at the named commit first:
 
 1. Confirm that the pull request number is this service's own, and that `gh pr view <number> --json state,headRefOid` shows it `OPEN`.
-2. Note the SHA `git rev-parse origin/master` prints. Then run `git fetch origin master`, and `git fetch` with no arguments, which uses the upstream `gh pr checkout` configured. When `git rev-parse --is-shallow-repository` prints `true`, also run `git fetch --unshallow origin`.
+2. Run `git fetch origin master`, and `git fetch` with no arguments, which uses the upstream `gh pr checkout` configured. When `git rev-parse --is-shallow-repository` prints `true`, also run `git fetch --unshallow origin`.
 3. Discard whatever an earlier request left behind. When `git status` reports a rebase in progress, run `git rebase --abort`. Then run `git checkout --force '<branch>'`, `git reset --hard '<head>'`, and `git clean -fd`. `task.md` doesn't list these commands, and this file allows them here only. The clone belongs to this run alone, so nobody's work is lost. The reset also covers a branch that a rebase rewrote.
 4. Confirm that `git rev-parse HEAD` prints the `head:` SHA, and that `headRefOid` from item 1 is the same SHA. When only `headRefOid` differs, read it again every 10 seconds, at most three times, as Step 3 of `task.md` allows for a slow GitHub update.
 
@@ -40,7 +40,7 @@ A feature map your caller handed over is still looked up once, for the life of t
 
 ### Bring your rules up to date
 
-When the fetch moved `origin/master`, list what changed with `git diff --name-only '<SHA you noted>' origin/master`. Reread each listed file that you have read as a rule, `task.md` and this file included, and follow the new text from here on. If your conversation was compacted since you read your rules, reread all of them, whether or not `master` moved. Otherwise reread nothing.
+When `origin/master` is no longer at your rules commit, whichever fetch moved it, list what changed with `git diff --name-only '<rules commit>' origin/master`. Reread each listed file that you have read as a rule, `task.md` and this file included, and follow the new text from here on. If your conversation was compacted since you read your rules, reread all of them, whether or not `master` moved. Otherwise reread nothing. Once this is done, and not before, the SHA `origin/master` is at becomes your rules commit. A request blocked earlier leaves it unchanged.
 
 A reviewer can have sat out some requests, so its rules can be older than yours. Record in the review memory every rule file, project guideline, and lint or test runner configuration that changed on `master` since the oldest `origin/master` that any reviewer in this request's scope last worked from. Say that the reviewers must reread those files.
 
