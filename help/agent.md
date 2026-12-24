@@ -21,6 +21,6 @@ Without `using model`, the agent prefers `google/gemini-3.1-flash-lite` when ena
 
 **Notes**
 
-- Every headed or headless run has a retained row in the connections tab, named `agent:<tab name>` after the tab that started it. The row's tooltip carries the run's title, `Agent: <task filename>`. Open that row for the run's connection tab, which takes the same `agent:<tab name>` title.
+- Every headed or headless run has a retained row in the connections tab, named `agent:<tab name>` after the tab that started it. The row's tooltip carries the run's title, `Agent: <task name>`. The task name is the task's file name, or the directory name for a task module, a directory under `ai/tasks/` that holds a `task.md`. Open that row for the run's connection tab, which takes the same `agent:<tab name>` title.
 - The record tab's **Terminate** stops only that run and behaves like the monitor's Terminate. Closing an optional monitor only closes its view; the run continues.
 - The record survives the caller and an application restart and opens read-only once the run has finished.
