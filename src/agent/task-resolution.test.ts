@@ -89,6 +89,14 @@ describe('resolveAgentTask', () => {
     expect(() => resolveAgentTask(request, options())).toThrow(`Agent: unknown task "${request}".`);
   });
 
+  it('finds a module by its bare name and not by the path of its directory', () => {
+    writeTask(workspace, 'feature/review/task.md', 'module');
+
+    expect(resolveAgentTask('review', options()).text).toBe('module');
+    expect(() => resolveAgentTask('./ai/tasks/feature/review', options()))
+      .toThrow('Agent: unknown task "./ai/tasks/feature/review".');
+  });
+
   it('reports two modules with the same directory name in one source as ambiguous', () => {
     writeTask(workspace, 'two/review/task.md', 'two');
     writeTask(workspace, 'one/review/task.md', 'one');

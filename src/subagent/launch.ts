@@ -124,13 +124,14 @@ export function launchSubagent(options: SubagentLaunchOptions, managers: Manager
   const channel = managers.remote.get(label);
   const host = managers.remote.addressOf(label)?.host;
   const remote = channel ? prepareRemoteSubagentWorkspace(managers, channel, label) : undefined;
+  const inlineTask = task === undefined && { inlineTask: true as const };
   let run: AgentRun;
   let workspace: AgentWorkspace | undefined;
   try {
     if (remote) {
       run = managers.agent.create({
         caller,
-        snapshot: { taskPath: task ?? INLINE_TASK_TITLE, taskText: '', skills: [], grants: [] },
+        snapshot: { ...inlineTask, taskPath: task ?? INLINE_TASK_TITLE, taskText: '', skills: [], grants: [] },
         executionHost: host,
         command: line,
         model: first.model,
@@ -141,7 +142,7 @@ export function launchSubagent(options: SubagentLaunchOptions, managers: Manager
       });
     } else {
       const local = startLocalAgentRun(managers, caller, line, task ?? INLINE_TASK_TITLE, first.model, first.effort ?? 'default', {
-        fresh: true, subagentRole: settings.name, ...(acpCaller && { acpCaller }),
+        fresh: true, subagentRole: settings.name, ...inlineTask, ...(acpCaller && { acpCaller }),
       });
       run = local.run;
       workspace = local.workspace;

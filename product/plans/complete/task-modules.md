@@ -116,7 +116,7 @@ The move and the guideline:
 ## Existing functionality
 
 1. The directory walk that was extended: `src/tasks.ts:29` `function walk(`.
-2. The rule that a project file hides the built-in file at the same path: `src/tasks.ts:111` `!projectFiles.has(row.path)`.
+2. The rule that a project file hides the built-in file at the same path: `src/tasks.ts:114` `!projectFiles.has(row.path)`.
 3. The ambiguous-task error: `src/agent/task-resolution.ts:74` `ambiguous task "${filename}"`.
 4. The places that shortened a task path to its file name, which now use the helper: `src/acp-records/model.ts:11`, `src/agent/manager.ts:54`, `src/agent/run.ts:72`, and `src/agent/run.ts:101`, each a call of `taskDisplayName(`. The monitor tab takes its name from the last one.
 5. Containment of an absolute path in a root, reused for the workspace-relative path: `src/path-containment.ts:18` `export function containedAbsolute(`.
@@ -215,6 +215,7 @@ No test covers the files under `ai/`, as the testing practices require.
 
 - Turning any other task into a module.
 - A marker on module rows, and a mention of modules in `help/tasks.md`. The user declined both.
+- Telling apart a task file and a module of the same name in one folder. The two read the same in the picker.
 - Matching a single-file task in one source with a module in the other.
 - A forwarding file at the review's old path. The user declined it.
 - Changing how the review chooses between `master` and the installation, file by file.

@@ -82,6 +82,9 @@ export function listTasksFromRoot(root: string, source: TaskRow['source'], stric
 }
 
 export function taskDisplayName(taskPath: string): string {
+  // Judges the path alone, because a run's title is captured before its workspace exists. So it can
+  // differ from the listing: a directory whose `task.md` is a symlink is listed as a folder, but a
+  // run of that `task.md` is named after the directory.
   const name = path.posix.basename(taskPath);
   const rooted = `/${path.posix.normalize(taskPath)}`;
   const tasksAt = rooted.lastIndexOf(TASKS_FOLDER);

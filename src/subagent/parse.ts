@@ -1,6 +1,6 @@
 import { readToken, skipSpaces } from '../command/quoted-token.js';
 
-export const SUBAGENT_FLAG_USAGE = 'Usage: subagent --role <role> [--task <file.md>] [--context <text>]';
+export const SUBAGENT_FLAG_USAGE = 'Usage: subagent --role <role> [--task <task>] [--context <text>]';
 export const SUBAGENT_JSON_USAGE = 'Usage: subagent {"role":"<role>","context":"<text>"}';
 
 type SubagentFields = { role: string; task?: string; context?: string };
