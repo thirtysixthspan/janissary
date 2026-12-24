@@ -5,7 +5,7 @@ A directory beneath `ai/tasks/` that directly holds a file named exactly `task.m
 ## When to use a module
 
 - **Use a module for a task with files no other task needs,** such as the instructions for one of its parts, a script, or an asset. A task that fits in one file stays one file.
-- **Keep guidance that several tasks share out of a module.** It belongs in `ai/shared/`, or in a `shared.md` beside the ordinary tasks that use it. A `shared.md` inside a module, like the review's, serves only that module's files.
+- **Keep guidance that several tasks share out of a module.** It belongs in `ai/shared/`. If only the ordinary tasks in one folder use it, it can sit beside them instead, as `shared.md` or in a `shared/` folder. The [agent guidance spec](../../product/specs/agent-guidance.md#shared-instruction-templates) owns this rule. A `shared.md` inside a module, like the review's, serves only that module's files.
 
 ## What `task.md` holds
 
