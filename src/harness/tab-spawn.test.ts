@@ -744,14 +744,47 @@ describe('keep-alive view state at tab creation', () => {
     expect(harness && 'keepAlive' in harness).toBe(false);
   });
 
-  it('carries the setting at waiting for a remote launch through the same open', () => {
+  it('carries the setting at waiting for a remote launch through the same open', async () => {
     const { managers, tabs } = makeManagers();
     withMcp(managers, MCP);
-    remoteManagers(managers);
+    const { registerRemotePty, ready } = remoteManagers(managers);
 
     expect(new HarnessManager(managers).run('harness claude on devbox --no-browser --keep-alive 5 --keep-alive-limit 20')).toBeUndefined();
 
     expect(tabs.at(-1)!.harness?.keepAlive).toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
+
+    ready('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    expect((args[2] as { keepAlive: unknown }).keepAlive).toEqual({ minutes: 5, limitMinutes: 20 });
+  });
+
+  it('sends a bare keep-alive setting on a remote launch\'s registration options', async () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    const { registerRemotePty, ready } = remoteManagers(managers);
+
+    expect(new HarnessManager(managers).run('harness claude on devbox --no-browser --keep-alive 5')).toBeUndefined();
+
+    ready('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    const keepAlive = (args[2] as { keepAlive: { minutes: number; limitMinutes?: number } }).keepAlive;
+    expect(keepAlive).toEqual({ minutes: 5 });
+    expect(Object.hasOwn(keepAlive, 'limitMinutes')).toBe(false);
+  });
+
+  it('sends no keep-alive field on a remote launch\'s registration options when none is given', async () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    const { registerRemotePty, ready } = remoteManagers(managers);
+
+    expect(new HarnessManager(managers).run('harness claude on devbox --no-browser')).toBeUndefined();
+
+    ready('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    expect(Object.hasOwn(args[2] as object, 'keepAlive')).toBe(false);
   });
 
   it('carries the setting at waiting for a role attempt under its returned label', () => {
