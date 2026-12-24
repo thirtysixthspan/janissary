@@ -559,6 +559,36 @@ describe('BusyTracker', () => {
     expect(tracker.recheck(false, false)).toBeUndefined();
   });
 
+  it('discards the restored baseline at a parked capture inside a keep-alive turn', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, true);
+    expect(observeReady(tracker, true)).toEqual({ busy: false, unread: false });
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture('waiting'), 'claude', { stuck: false, parked: true, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: true, unread: false, keepUnread: true });
+    tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
+
+  it('discards the restored baseline at a plain busy capture interrupting a keep-alive turn', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, true);
+    expect(observeReady(tracker, true)).toEqual({ busy: false, unread: false });
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false }))
+      .toEqual({ busy: true, unread: false });
+    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: true, unread: false, keepUnread: true });
+    tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, keepAliveTurn: true }))
+      .toEqual({ busy: false, unread: false });
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
+
   it('carries the marker on a mid-quiet-turn snapshot and none at the ready prompt before or after the turn', () => {
     const tracker = new BusyTracker();
     observeReady(tracker, true);
