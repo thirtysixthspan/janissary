@@ -151,7 +151,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function launch(mcp = false) {
+async function launch(mcp = false, command = 'harness claude on devbox') {
   const fixture = harness();
   if (mcp) {
     managers.mcp = {
@@ -160,7 +160,7 @@ async function launch(mcp = false) {
       localLaunch: () => ({ url: 'http://127.0.0.1:51235/mcp', token: 'local-test-token' }),
     } as unknown as Managers['mcp'];
   }
-  expect(managers.harness.run('harness claude on devbox')).toBeUndefined();
+  expect(managers.harness.run(command)).toBeUndefined();
   await vi.advanceTimersByTimeAsync(10);
   expect(managers.tab.harnessTab('claude')?.harness.status).toBe('running');
   expect(managers.sessions.view()).toMatchObject([{ state: 'active', kind: 'harness' }]);
@@ -257,6 +257,23 @@ describe('harness sessions round trip', () => {
       await vi.advanceTimersByTimeAsync(PROVISION_FAILURE_CLOSE_DELAY_MS + 10);
       expect(managers.tab.harnessTab('claude')?.harness.status).toBe('running');
       expect(managers.tab.byLabel('claude')?.memory).toBe(true);
+    }
+    expect(h.remoteSpawns).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a harness launched with a keep-alive setting through two detach and attach cycles', async () => {
+    const h = await launch(false, 'harness claude on devbox --keep-alive 5 --keep-alive-limit 20');
+    expect(managers.tab.harnessTab('claude')?.harness.keepAlive)
+      .toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
+    expect(h.processes.states()[0]).toMatchObject({ keepAlive: { minutes: 5, limitMinutes: 20 } });
+    for (let cycle = 0; cycle < 2; cycle++) {
+      expect(managers.sessions.detach('claude')).toBe(true);
+      expect(saved.records[0]?.processes[0]).toMatchObject({ kind: 'harness', keepAlive: { minutes: 5, limitMinutes: 20 } });
+      expect(managers.sessions.attach(SESSION)).toBe(true);
+      await vi.advanceTimersByTimeAsync(PROVISION_FAILURE_CLOSE_DELAY_MS + 10);
+      expect(managers.tab.harnessTab('claude')?.harness.status).toBe('running');
+      expect(managers.tab.harnessTab('claude')?.harness.keepAlive)
+        .toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
     }
     expect(h.remoteSpawns).toHaveBeenCalledOnce();
   });

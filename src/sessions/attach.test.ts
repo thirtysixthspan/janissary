@@ -130,6 +130,23 @@ describe('startSessionAttach', () => {
     expect(h.managers.harness.attachRemote).toHaveBeenCalledWith(expect.objectContaining({ autoApprove: true, autoResume: true }));
   });
 
+  it('passes a recorded keep-alive setting to the harness attach', async () => {
+    const h = harness();
+    const saved = {
+      ...record(),
+      processes: [{ id: 'rpty1', label: 'claude', kind: 'harness' as const, harness: 'claude', keepAlive: { minutes: 5, limitMinutes: 20 } }],
+    };
+    await startSessionAttach(h.managers, saved);
+    expect(h.managers.harness.attachRemote).toHaveBeenCalledWith(expect.objectContaining({ keepAlive: { minutes: 5, limitMinutes: 20 } }));
+  });
+
+  it('passes no keep-alive key when the record has no setting', async () => {
+    const h = harness();
+    await startSessionAttach(h.managers, record());
+    const options = (h.managers.harness.attachRemote as ReturnType<typeof vi.fn>).mock.calls[0][0] as Record<string, unknown>;
+    expect(Object.hasOwn(options, 'keepAlive')).toBe(false);
+  });
+
   it('passes the recorded harness MCP decision and offline mode to the harness attach', async () => {
     const h = harness();
     const saved = {

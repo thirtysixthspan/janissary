@@ -6,6 +6,7 @@ import { tabRuntime } from '../tab/runtime.js';
 import { isFilesTab, isSshTab } from '../tab/view-guards.js';
 import type { SessionChannel, SessionMember, SessionSsh } from './rows.js';
 import type { RemoteProcessKind, RemoteSessionProcess, RemoteSessionRecord } from './store.js';
+import type { KeepAliveSetting } from '../harness/keep-alive-setting.js';
 
 // Reading the live world: `RemoteManager`'s channels and `TabManager`'s tabs, turned into the plain
 // snapshot `composeSessionRows` consumes and the record the store writes. Everything effectful about
@@ -79,7 +80,7 @@ function processOf(
   managers: Managers,
   state: {
     id: string; mode: 'pty' | 'pipe'; harness?: string; agentName?: string; autoApprove?: boolean;
-    autoResume?: boolean; mcp?: boolean; mcpScope?: string; memory?: boolean; shell?: { nonce: string }; offline?: boolean; cwd?: string;
+    autoResume?: boolean; keepAlive?: KeepAliveSetting; mcp?: boolean; mcpScope?: string; memory?: boolean; shell?: { nonce: string }; offline?: boolean; cwd?: string;
   },
   launchLabel: string,
 ): RemoteSessionProcess | undefined {
@@ -88,6 +89,7 @@ function processOf(
       id: state.id, label: state.agentName ?? launchLabel, kind: 'harness' as RemoteProcessKind, harness: state.harness,
       ...(state.autoApprove !== undefined && { autoApprove: state.autoApprove }),
       ...(state.autoResume !== undefined && { autoResume: state.autoResume }),
+      ...(state.keepAlive !== undefined && { keepAlive: state.keepAlive }),
       ...(state.mcp !== undefined && { mcp: state.mcp }),
       ...(state.mcpScope !== undefined && { mcpScope: state.mcpScope }),
       ...(state.memory !== undefined && { memory: state.memory }),
