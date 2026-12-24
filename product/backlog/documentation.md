@@ -6,6 +6,11 @@
 
 * roles (2/10) — stale tell-role grant count and command list after `tts text` and `tts file` joined the native vocabulary: both pages say the built-in tell role grants thirty-four of the thirty-six native commands, but it now grants thirty-six of thirty-eight, still leaving out `tab` and `memory export`, and neither page's list of what tell starts with mentions speaking text or a text file into an audio file with `tts text` and `tts file`. Fix the count and add the two commands to tell's list in `documentation/user-documentation/tab-types/roles.md` and `documentation/user-documentation/advanced-agents/acp-agent.md`, matching the wording of `help/roles.md` and `product/specs/roles.md`, evidenced by `NATIVE_ACP_COMMANDS` in `src/plugins/roles/shared.ts`, the tell defaults in `src/plugins/roles/default-roles.ts`, and `help/tell.md`.
 
+
+* The pull request review page gives the review task's old path in its example commands, which stops working once pull request #2717 merges and the review becomes a task module.
+Complexity: 1/10
+In `documentation/user-documentation/workflows/pull-request-review.md`, change `./ai/tasks/feature/review-pull-request.md` to `./ai/tasks/feature/review-pull-request/task.md` in both example commands, the first one on the page and the one under “Review a specific scope”. The page is right until pull request #2717 merges, so make this change only after the merge. Leave the sentence about picking `review-pull-request` from the task picker, because the task keeps that name there.
+
 ## development
 
 ## deferred
