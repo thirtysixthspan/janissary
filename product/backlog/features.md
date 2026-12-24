@@ -4,6 +4,8 @@
 
 ## ready
 
+* add a harness command and mcp harness tool parameter called `keep-alive` that accepts a duration in minutes. At the specified interval, a minimal prompt will be sent to the harness to prevent the cache from expiring. add an icon to the metadata bar to denote keep-alive status, showing green when active. 
+
 
 ## development
 
