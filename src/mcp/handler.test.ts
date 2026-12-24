@@ -425,14 +425,14 @@ describe('harness tool', () => {
     expect(harnessInputSchema.safeParse({}).success).toBe(false);
     expect(Object.keys(harnessInputSchema.shape)).toEqual([
       'action', 'harness', 'role', 'context', 'command', 'model', 'effort', 'memoryId', 'timeoutMs',
-      'requestId', 'events', 'runId', 'message', 'questionId', 'answer', 'waitMs',
+      'requestId', 'events', 'keepAlive', 'keepAliveLimit', 'runId', 'message', 'questionId', 'answer', 'waitMs',
     ]);
     expect(harnessInputSchema.parse({
       action: 'launch', harness: 'claude', context: 'c', command: 'go', model: 'm', effort: 'high',
-      memoryId: 'memory', timeoutMs: 1000, requestId: 'req-1', events: true,
+      memoryId: 'memory', timeoutMs: 1000, requestId: 'req-1', events: true, keepAlive: 5, keepAliveLimit: 20,
     })).toMatchObject({
       harness: 'claude', context: 'c', command: 'go', model: 'm', effort: 'high', memoryId: 'memory',
-      timeoutMs: 1000, requestId: 'req-1', events: true,
+      timeoutMs: 1000, requestId: 'req-1', events: true, keepAlive: 5, keepAliveLimit: 20,
     });
     expect(harnessInputSchema.parse({
       action: 'launch', harness: 'claude', command: 'go', events: false,
@@ -466,6 +466,21 @@ describe('harness tool', () => {
       .toEqual({ error: 'Invalid harness request. launch requires a harness name, a nonblank command, and typed optional fields.' });
   });
 
+  it('refuses a non-number keepAlive or keepAliveLimit with its exact sentence for harness and role launches', () => {
+    const interval = 'Invalid harness request. keepAlive must be a whole number of minutes, 1 or more.';
+    const limit = 'Invalid harness request. keepAliveLimit must be a whole number of minutes, 1 or more.';
+    for (const value of ['5', null]) {
+      expect(definition.validate({ action: 'launch', harness: 'claude', command: 'go', keepAlive: value }))
+        .toEqual({ error: interval });
+      expect(definition.validate({ action: 'launch', harness: 'claude', command: 'go', keepAliveLimit: value }))
+        .toEqual({ error: limit });
+      expect(definition.validate({ action: 'launch', role: 'planning', command: 'go', keepAlive: value }))
+        .toEqual({ error: interval });
+      expect(definition.validate({ action: 'launch', role: 'planning', command: 'go', keepAliveLimit: value }))
+        .toEqual({ error: limit });
+    }
+  });
+
   it('refuses a non-string role and a role beside harness with the exact generic launch text', () => {
     const generic = 'Invalid harness request. launch requires a harness name, a nonblank command, and typed optional fields.';
     expect(definition.validate({ action: 'launch', role: 123, command: 'go' })).toEqual({ error: generic });
@@ -490,8 +505,18 @@ describe('harness tool', () => {
         action: 'launch',
         launch: { harness: 'claude', command: 'go', events: false },
       });
+    expect(definition.validate({ action: 'launch', harness: 'claude', command: 'go', keepAlive: 5, keepAliveLimit: 20 }))
+      .toEqual({
+        action: 'launch',
+        launch: { harness: 'claude', command: 'go', keepAlive: 5, keepAliveLimit: 20 },
+      });
+    expect(definition.validate({ action: 'launch', role: 'planning', command: 'go', keepAlive: 5, keepAliveLimit: 20 }))
+      .toEqual({
+        action: 'launch',
+        launch: { role: 'planning', command: 'go', keepAlive: 5, keepAliveLimit: 20 },
+      });
     expect(definition.description).toContain(
-      'launch starts a child from harness or role, command, and optional context, model, effort, memoryId, timeoutMs, requestId, and events.',
+      'launch starts a child from harness or role, command, and optional context, model, effort, memoryId, timeoutMs, requestId, events, keepAlive, and keepAliveLimit.',
     );
   });
 
@@ -512,6 +537,22 @@ describe('harness tool', () => {
     );
     expect(harnessInputSchema.parse({ action: 'list' })).toEqual({ action: 'list' });
     expect(harnessInputSchema.parse({ action: 'status', runId: 'run-1' })).toEqual({ action: 'status', runId: 'run-1' });
+  });
+
+  it('advertises the keep-alive descriptions, adds no default, and ignores them off launch', () => {
+    const advertised = z.toJSONSchema(harnessInputSchema) as {
+      properties: Record<string, { description?: string }>;
+    };
+    expect(advertised.properties.keepAlive?.description).toBe(
+      'For launch, the keep-alive interval in minutes (whole number, 1 or more).',
+    );
+    expect(advertised.properties.keepAliveLimit?.description).toBe(
+      'For launch, the keep-alive limit in minutes (whole number, 1 or more); requires keepAlive.',
+    );
+    expect(harnessInputSchema.parse({ action: 'list' })).toEqual({ action: 'list' });
+    expect(harnessInputSchema.parse({ action: 'status', runId: 'r' })).toEqual({ action: 'status', runId: 'r' });
+    expect(definition.validate({ action: 'list', keepAlive: 5, keepAliveLimit: 20 })).toEqual({ action: 'list' });
+    expect(definition.validate({ action: 'status', runId: 'r', keepAlive: 5 })).toEqual({ action: 'status', runId: 'r' });
   });
 
   it('advertises the role description in place of harness, model, and effort', () => {

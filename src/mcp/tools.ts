@@ -96,6 +96,8 @@ export const harnessInputSchema = z.object({
   events: lenient(z.boolean()).optional().describe(
     'For launch, whether the run writes started, blocked, resumed, progress, and terminal event prompts into your terminal. Defaults to true; pass false when you will read the outcome with result or status.',
   ),
+  keepAlive: lenient(z.number()).optional().describe('For launch, the keep-alive interval in minutes (whole number, 1 or more).'),
+  keepAliveLimit: lenient(z.number()).optional().describe('For launch, the keep-alive limit in minutes (whole number, 1 or more); requires keepAlive.'),
   runId: lenient(z.string()).optional().describe('For every action except launch and list, the run to address.'),
   message: lenient(z.string()).optional().describe('For send and progress, the text to deliver or record.'),
   questionId: lenient(z.string()).optional().describe('For answer, the pending question being answered.'),

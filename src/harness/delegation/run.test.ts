@@ -686,6 +686,54 @@ describe('launch admission', () => {
     }
   });
 
+  it('normalizes a keep-alive pair into a setting object for harness and role launches', () => {
+    expect(admitLaunch({ harness: 'claude', command: 'go', keepAlive: 5, keepAliveLimit: 20 }))
+      .toEqual({ launch: { harness: 'claude', command: 'go', keepAlive: { minutes: 5, limitMinutes: 20 } } });
+    const snapshot: RoleSnapshot = { name: 'planning', entries: [{ harness: 'claude', model: 'model-one' }] };
+    const resolveRole = vi.fn((): RoleResolution => snapshot);
+    const capabilities: LaunchCapabilities = { ...launchCapabilities(), resolveRole };
+    expect(admitLaunch({ role: 'planning', command: 'go', keepAlive: 5, keepAliveLimit: 20 }, capabilities)).toEqual({
+      launch: { role: 'planning', command: 'go', keepAlive: { minutes: 5, limitMinutes: 20 } },
+      snapshot,
+    });
+    expect(resolveRole).toHaveBeenCalledWith('planning');
+  });
+
+  it('admits an interval alone without a limit and a limit equal to the interval', () => {
+    expect(admitLaunch({ harness: 'claude', command: 'go', keepAlive: 5 }))
+      .toEqual({ launch: { harness: 'claude', command: 'go', keepAlive: { minutes: 5 } } });
+    expect(admitLaunch({ harness: 'claude', command: 'go', keepAlive: 5, keepAliveLimit: 5 }))
+      .toEqual({ launch: { harness: 'claude', command: 'go', keepAlive: { minutes: 5, limitMinutes: 5 } } });
+  });
+
+  it('refuses each bad keep-alive rule with its exact reason for harness and role launches', () => {
+    const intervalReason = 'keepAlive must be a whole number of minutes, 1 or more.';
+    const limitReason = 'keepAliveLimit must be a whole number of minutes, 1 or more.';
+    const badValues = [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, '5' as unknown as number, null as unknown as number];
+    const cases: Array<{ fields: Partial<LaunchRequest>; reason: string }> = [
+      ...badValues.map((keepAlive) => ({ fields: { keepAlive }, reason: intervalReason })),
+      ...badValues.map((keepAliveLimit) => ({ fields: { keepAlive: 5, keepAliveLimit }, reason: limitReason })),
+      { fields: { keepAliveLimit: 0 }, reason: limitReason },
+      { fields: { keepAliveLimit: 10 }, reason: 'keepAliveLimit requires keepAlive.' },
+      { fields: { keepAlive: 10, keepAliveLimit: 5 }, reason: 'keepAliveLimit must be at least the keepAlive interval.' },
+    ];
+    for (const { fields, reason } of cases) {
+      const expected = {
+        refusal: { error: 'invalid_request', message: REFUSAL_MESSAGES.invalid_request, reason },
+      };
+      expect(admitLaunch({ harness: 'claude', command: 'go', ...fields })).toEqual(expected);
+      const resolveRole = vi.fn((): RoleResolution => ({
+        name: 'planning', entries: [{ harness: 'claude', model: 'model-one' }],
+      }));
+      const capabilities: LaunchCapabilities = { ...launchCapabilities(), resolveRole };
+      const refused = admitLaunch({ role: 'planning', command: 'go', ...fields }, capabilities);
+      expect(refused).toEqual(expected);
+      assert('refusal' in refused, 'Expected a refusal.');
+      expect(refusalText(refused.refusal)).toBe(`Invalid harness request. ${reason}`);
+      expect(resolveRole).not.toHaveBeenCalled();
+    }
+  });
+
   it('admits a role launch with its snapshot beside a verbatim supplied role and no harness', () => {
     const snapshot: RoleSnapshot = {
       name: 'planning',
@@ -897,6 +945,52 @@ describe('run service launch and retries', () => {
     expect(workspaceRequests).toHaveLength(0);
     expect(startRun).not.toHaveBeenCalled();
     expect(service.launch(caller, { harness: 'claude', command: 'go', requestId: 'req-1' }))
+      .toHaveProperty('receipt');
+    await Promise.resolve();
+    expect(startRun).toHaveBeenCalledOnce();
+    service.dispose();
+  });
+
+  it('refuses a bad keep-alive launch before a record, workspace, startRun, or retry entry exists', async () => {
+    const startRun = vi.fn();
+    const resolveRole = vi.fn((): RoleResolution => ({
+      name: 'planning', entries: [{ harness: 'claude', model: 'model-one' }],
+    }));
+    const capabilities: LaunchCapabilities = { ...launchCapabilities(), resolveRole };
+    const { service, workspaceRequests } = launchService({ startRun, capabilities });
+    const refused: Array<{ request: LaunchRequest; reason: string }> = [
+      {
+        request: { harness: 'claude', command: 'go', keepAlive: '5' as unknown as number, requestId: 'req-interval' },
+        reason: 'keepAlive must be a whole number of minutes, 1 or more.',
+      },
+      {
+        request: { harness: 'claude', command: 'go', keepAlive: 0, requestId: 'req-interval-zero' },
+        reason: 'keepAlive must be a whole number of minutes, 1 or more.',
+      },
+      {
+        request: { role: 'planning', command: 'go', keepAliveLimit: 10, requestId: 'req-role-limit-alone' },
+        reason: 'keepAliveLimit requires keepAlive.',
+      },
+      {
+        request: { role: 'planning', command: 'go', keepAlive: 10, keepAliveLimit: 5, requestId: 'req-role-short' },
+        reason: 'keepAliveLimit must be at least the keepAlive interval.',
+      },
+      {
+        request: { role: 'planning', command: 'go', keepAliveLimit: null as unknown as number, requestId: 'req-role-limit-null' },
+        reason: 'keepAliveLimit must be a whole number of minutes, 1 or more.',
+      },
+    ];
+    for (const { request, reason } of refused) {
+      expect(service.launch(caller, request)).toEqual({
+        refusal: { error: 'invalid_request', message: REFUSAL_MESSAGES.invalid_request, reason },
+      });
+    }
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    expect(startRun).not.toHaveBeenCalled();
+    expect(resolveRole).not.toHaveBeenCalled();
+    expect(service.launch(caller, { harness: 'claude', command: 'go', requestId: 'req-interval' }))
       .toHaveProperty('receipt');
     await Promise.resolve();
     expect(startRun).toHaveBeenCalledOnce();
@@ -1138,6 +1232,33 @@ describe('run service launch and retries', () => {
       },
     });
     expect(service.list(caller).runs).toHaveLength(1);
+  });
+
+  it('returns the original receipt for a same-setting retry and conflicts on a changed keep-alive setting', () => {
+    const { service } = launchService();
+    const conflict = {
+      refusal: {
+        error: 'request_conflict',
+        message: REFUSAL_MESSAGES.request_conflict,
+        reason: 'The same requestId was used with different launch arguments.',
+      },
+    };
+    const request: LaunchRequest = {
+      harness: 'claude', command: 'go', keepAlive: 5, keepAliveLimit: 20, requestId: 'req-keep-alive',
+    };
+    const first = service.launch(caller, request);
+    assert('receipt' in first, 'Expected a receipt.');
+    expect(service.launch(caller, { ...request })).toEqual(first);
+    expect(service.launch(caller, { ...request, keepAlive: 6 })).toEqual(conflict);
+    expect(service.launch(caller, { ...request, keepAliveLimit: 30 })).toEqual(conflict);
+    expect(service.launch(caller, { harness: 'claude', command: 'go', requestId: 'req-keep-alive' })).toEqual(conflict);
+    expect(service.list(caller).runs).toHaveLength(1);
+    const bare: LaunchRequest = { harness: 'claude', command: 'go', requestId: 'req-no-keep-alive' };
+    const bareFirst = service.launch(caller, bare);
+    assert('receipt' in bareFirst, 'Expected a receipt.');
+    expect(service.launch(caller, { ...bare })).toEqual(bareFirst);
+    expect(service.launch(caller, { ...bare, keepAlive: 5 })).toEqual(conflict);
+    expect(service.list(caller).runs).toHaveLength(2);
   });
 
   it('returns a copy of a retried receipt so a caller cannot mutate the retry index through it', () => {

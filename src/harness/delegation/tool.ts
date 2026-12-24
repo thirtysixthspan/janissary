@@ -21,7 +21,7 @@ const ACTIONS = HARNESS_ACTIONS.join(', ');
 export const HARNESS_DESCRIPTION = [
   'Launch and manage a delegated harness child.',
   `action is one of ${ACTIONS}.`,
-  'launch starts a child from harness or role, command, and optional context, model, effort, memoryId, timeoutMs, requestId, and events.',
+  'launch starts a child from harness or role, command, and optional context, model, effort, memoryId, timeoutMs, requestId, events, keepAlive, and keepAliveLimit.',
   'Your own harness, model, and effort are in JANISSARY_HARNESS, JANISSARY_MODEL, and JANISSARY_EFFORT; pass them as harness, model, and effort, omitting any that is unset.',
   'list returns the runs you own; every other action addresses one run by runId.',
   'status and result read a run, send and progress take message, answer takes questionId and answer, and complete takes answer.',
@@ -73,6 +73,12 @@ function readLaunch(args: Args): HarnessRequest | ArgsRefusal {
   }
   if (args.timeoutMs !== undefined && typeof args.timeoutMs !== 'number') return invalidArgs(HARNESS_ERROR.launch);
   if (args.events !== undefined && typeof args.events !== 'boolean') return invalidArgs(HARNESS_ERROR.launch);
+  if (args.keepAlive !== undefined && typeof args.keepAlive !== 'number') {
+    return invalidArgs('keepAlive must be a whole number of minutes, 1 or more.');
+  }
+  if (args.keepAliveLimit !== undefined && typeof args.keepAliveLimit !== 'number') {
+    return invalidArgs('keepAliveLimit must be a whole number of minutes, 1 or more.');
+  }
   return {
     action: 'launch',
     launch: {
@@ -85,6 +91,8 @@ function readLaunch(args: Args): HarnessRequest | ArgsRefusal {
       ...(args.timeoutMs !== undefined && { timeoutMs: args.timeoutMs }),
       ...(args.requestId !== undefined && { requestId: args.requestId as string }),
       ...(args.events !== undefined && { events: args.events }),
+      ...(args.keepAlive !== undefined && { keepAlive: args.keepAlive }),
+      ...(args.keepAliveLimit !== undefined && { keepAliveLimit: args.keepAliveLimit }),
     },
   };
 }
