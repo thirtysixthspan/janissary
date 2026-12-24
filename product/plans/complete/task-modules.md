@@ -29,7 +29,7 @@ Listing and finding a module:
 Titles:
 
 14. A run of a module's `task.md` is titled with the module's directory name, as in `Agent: review-pull-request`, in the monitor tab, connection rows, and saved records (user answer: "The module's directory name").
-15. A run of any other task file keeps its file name as its title (user answer: "Ordinary tasks keep their file name"). That includes a `task.md` outside the task folder of a project that itself sits beneath some other `ai/tasks` directory.
+15. A run of any other task file keeps its file name as its title (user answer: "Ordinary tasks keep their file name"). Once the run is resolved, that includes a `task.md` outside the task folder of a project that itself sits beneath some other `ai/tasks` directory, in the monitor tab and the live connection row. A saved record is titled from the selector typed at launch, so when that selector is an absolute path to such a file, the record can be titled after the file's folder.
 
 What a subagent is told:
 

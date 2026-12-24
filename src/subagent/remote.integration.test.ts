@@ -30,6 +30,9 @@ const RESEARCH: Role = {
   commands: ['file read', 'file write', 'subagent'],
 };
 
+const LEAD_IN_END = 'only the contents reach the caller.\n\n';
+const ABSOLUTE_PATH_REASON = 'The task path below is absolute, and your file commands accept only paths relative to your workspace, so you may not be able to open the other files that belong with this task. A project file that only shares a name with one of them is not a substitute. ';
+
 let scratch: string;
 let controller: ReturnType<typeof project.create>;
 let caller: ReturnType<typeof seedRootTab>;
@@ -152,9 +155,9 @@ describe('subagent remote integration — established channel clone lifecycle', 
   });
 
   it.each([
-    ['the workspace-relative path, without saying that other task files may not open,', { workspaceTaskPath: 'ai/tasks/review/task.md' }, 'ai/tasks/review/task.md', false],
-    ['the absolute path, with a note that other task files may not open,', {}, '/remote/clone/research/ai/tasks/review/task.md', true],
-  ])('names %s that the remote host sent above the task text', async (_label, sent, named, noted) => {
+    ['the workspace-relative path, without saying that other task files may not open,', { workspaceTaskPath: 'ai/tasks/review/task.md' }, 'ai/tasks/review/task.md', LEAD_IN_END],
+    ['the absolute path, with the reason that file commands refuse such a path,', {}, '/remote/clone/research/ai/tasks/review/task.md', `${LEAD_IN_END}${ABSOLUTE_PATH_REASON}`],
+  ])('names %s that the remote host sent above the task text', async (_label, sent, named, beforeRequest) => {
     vi.mocked(channel.resolveAgentSnapshot).mockResolvedValue({
       taskPath: '/remote/clone/research/ai/tasks/review/task.md', taskText: 'REMOTE TASK', skills: [], grants: [], ...sent,
     });
@@ -163,7 +166,7 @@ describe('subagent remote integration — established channel clone lifecycle', 
     const session = mocks.createRemoteAcpSession.mock.results[0]!.value as ControlledRemote;
     const prompt = vi.mocked(session.run).mock.calls[0]![0];
     expect(prompt).toContain(`\n\nTask (${named}):\nREMOTE TASK\n\nremote query`);
-    expect(prompt.includes('you may not be able to open the other files that belong with this task.')).toBe(noted);
+    expect(prompt).toContain(`${beforeRequest}If the task tells you to follow an instruction file you cannot open`);
   });
 
   it('retains a ready clone when execution reports a cleanup warning, releasing only the lease', async () => {

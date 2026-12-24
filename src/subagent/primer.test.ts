@@ -35,6 +35,10 @@ describe('SUBAGENT_PRIMER', () => {
     expect(primer).toContain('carries the whole assignment');
   });
 
+  it('says that a task goes by its file name and a module by its directory name', () => {
+    expect(SUBAGENT_PRIMER).toContain(`"task" (an existing task file's name, or a task module's directory name)`);
+  });
+
   it('teaches empty immediate output and later JSON prompts', () => {
     expect(primer).toContain('no output immediately');
     expect(primer).toContain('does not block you');
@@ -92,6 +96,7 @@ describe('subagentTaskPrompt', () => {
   const LEAD_IN = 'You are a subagent. Complete the task below and finish with a self-contained final result for the agent that launched you.\n\n'
     + 'Write only that final result between <final_result> and </final_result> tags. Keep reasoning, thoughts, and tool calls outside the tags, and write nothing after the closing tag. The tags and everything outside them are discarded; only the contents reach the caller.\n\n';
   const REPORT_REQUEST = 'If the task tells you to follow an instruction file you cannot open, name that file in your final result, and do not report the work as complete without saying so.\n\n';
+  const ABSOLUTE_PATH_REASON = 'The task path below is absolute, and your file commands accept only paths relative to your workspace, so you may not be able to open the other files that belong with this task. A project file that only shares a name with one of them is not a substitute. ';
 
   it('orders the lead-in, reporting request, task text and context verbatim', () => {
     const task = { ...TASK, workspaceTaskPath: 'ai/tasks/review/task.md', taskText: '\n    TASK\n\n\n  BODY  \n' };
@@ -103,19 +108,11 @@ describe('subagentTaskPrompt', () => {
     );
   });
 
-  it('teaches the final result delimiter contract', () => {
-    const prompt = subagentTaskPrompt(TASK);
-    expect(prompt).toContain('<final_result>');
-    expect(prompt).toContain('</final_result>');
-    expect(prompt).toContain('Keep reasoning, thoughts, and tool calls outside the tags');
-    expect(prompt).toContain('The tags and everything outside them are discarded');
-    expect(prompt.indexOf('Write only that final result')).toBeLessThan(prompt.indexOf('TASK BODY'));
-  });
-
   it('says the files beside a task named by its absolute path may not open, then names the path directly above the text', () => {
     expect(subagentTaskPrompt(TASK)).toBe(
       LEAD_IN
-      + 'The task path below is absolute, and your file commands accept only paths relative to your workspace, so you may not be able to open the other files that belong with this task. A project file that only shares a name with one of them is not a substitute. If the task tells you to follow an instruction file you cannot open, name that file in your final result, and do not report the work as complete without saying so.\n\n'
+      + ABSOLUTE_PATH_REASON
+      + REPORT_REQUEST
       + 'Task (/clone/ai/tasks/review/task.md):\nTASK BODY',
     );
   });
@@ -132,7 +129,8 @@ describe('subagentTaskPrompt', () => {
   ])('says the files beside a workspace task may not open when its relative path contains %s', (_whitespace, workspaceTaskPath) => {
     expect(subagentTaskPrompt({ ...TASK, workspaceTaskPath })).toBe(
       LEAD_IN
-      + 'The task path below contains whitespace, and your commands for reading, listing, and searching files do not accept a path that contains whitespace, even quoted or escaped, so you may not be able to open the other files that belong with this task. If the task tells you to follow an instruction file you cannot open, name that file in your final result, and do not report the work as complete without saying so.\n\n'
+      + 'The task path below contains whitespace, and your commands for reading, listing, and searching files do not accept a path that contains whitespace, even quoted or escaped, so you may not be able to open the other files that belong with this task. '
+      + REPORT_REQUEST
       + `Task (${workspaceTaskPath}):\nTASK BODY`,
     );
   });
@@ -145,7 +143,8 @@ describe('subagentTaskPrompt', () => {
   it('gives a task outside the workspace only the absolute-path note when its path contains whitespace', () => {
     expect(subagentTaskPrompt({ ...TASK, taskPath: '/opt/janissary/ai/tasks/code review/task.md' })).toBe(
       LEAD_IN
-      + 'The task path below is absolute, and your file commands accept only paths relative to your workspace, so you may not be able to open the other files that belong with this task. A project file that only shares a name with one of them is not a substitute. If the task tells you to follow an instruction file you cannot open, name that file in your final result, and do not report the work as complete without saying so.\n\n'
+      + ABSOLUTE_PATH_REASON
+      + REPORT_REQUEST
       + 'Task (/opt/janissary/ai/tasks/code review/task.md):\nTASK BODY',
     );
   });
@@ -158,9 +157,5 @@ describe('subagentTaskPrompt', () => {
 
   it('names a task file whose path reads like the inline title', () => {
     expect(subagentTaskPrompt({ taskPath: 'inline', taskText: 'TASK BODY' })).toMatch(/\n\nTask \(inline\):\nTASK BODY$/);
-  });
-
-  it('does not repeat the command primer', () => {
-    expect(subagentTaskPrompt(TASK, 'EXTRA')).not.toContain('How commands work');
   });
 });

@@ -330,9 +330,12 @@ describe('listTasks', () => {
     writeTask(janissary, 'feature/review/task.md');
     writeTask(janissary, 'feature/review/security.md');
     writeTask(janissary, 'feature/review/parts/deep.md');
+    writeTask(janissary, 'feature/audit.md');
     expect(listTasks(root, janissary)).toEqual([
       { path: 'feature', name: 'feature', depth: 0, dir: true, source: 'project' },
       { path: 'feature/review/task.md', name: 'review', depth: 1, dir: false, source: 'project', module: true },
+      { path: 'feature', name: 'feature', depth: 0, dir: true, source: 'janissary' },
+      { path: 'feature/audit.md', name: 'audit.md', depth: 1, dir: false, source: 'janissary' },
     ]);
   });
 
