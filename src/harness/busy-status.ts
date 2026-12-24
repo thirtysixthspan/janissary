@@ -11,6 +11,7 @@ import { tabIncarnation, tabRuntime } from '../tab/runtime.js';
 import { isHarnessTab } from '../tab/view-guards.js';
 import { subscribeBusyDelegation } from './busy-delegation.js';
 import { delegationServiceFor } from './delegation/local-service.js';
+import type { KeepAliveHandle } from './keep-alive.js';
 
 export type BusyTransition = { busy: boolean; unread: boolean; unreadIfClear?: true; keepUnread?: true };
 type BusyObservation = {
@@ -196,7 +197,7 @@ export function applyBusyTransition(managers: Managers, label: string, transitio
 // unread badge, `state: dirty` is emitted so clients see the change immediately — without it, a
 // backgrounded tab's dot would sit stale until the next unrelated state push.
 export function busyStatusHandler(
-  name: string, label: string, managers: Managers, ptyId?: string,
+  name: string, label: string, managers: Managers, ptyId?: string, keepAlive?: KeepAliveHandle,
 ): ((capture: ScreenCapture, observation: CaptureObservation) => void) | undefined {
   if (!Object.hasOwn(BUSY_TABLE, name)) return undefined;
   const tracker = new BusyTracker();
@@ -243,11 +244,16 @@ export function busyStatusHandler(
     const { gate, stuck, parked } = observation;
     const needsUser = gate && !parked && stuck;
     const hasUnread = managers.tab.byLabel(label)?.hasUnread ?? false;
-    const transition = tracker.observe(capture, name, { ...observation, delegating: isDelegating(), hasUnread });
+    const keepAliveTurn = keepAlive?.isKeepAliveTurn();
+    const transition = tracker.observe(capture, name, {
+      ...observation, delegating: isDelegating(), hasUnread,
+      ...(keepAliveTurn !== undefined && { keepAliveTurn }),
+    });
     // A gate is a screen state the tab has to remember, because nothing downstream can re-read the
     // capture it was seen in — the launcher's needs-input tier asks whether this tab is waiting on the
     // user long after the frame is gone. Detection stays pure in auto-approve; this is the record of
     // what the last capture meant.
     report(transition, needsUser);
+    keepAlive?.onCommittedBusy(tracker.current());
   };
 }

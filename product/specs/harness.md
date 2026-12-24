@@ -882,6 +882,34 @@ types the prompt; cancelling it clears the pending state without sending anythin
 A limit detected while the tab is detached queues and replays on the next attach like any other
 report, and its reset has usually passed by then, so the tab rejoins on reattach. See [[remote-server]].
 
+### Keep-alive (`--keep-alive` / `--keep-alive-limit`)
+
+A local harness tab launched with a keep-alive setting (see [Command](#command) for the flags) keeps
+its provider's prompt cache warm by Janissary's own hand: at the set interval it types the fixed prompt
+`Keep-alive ping. Do no work and use no tools. Reply with exactly: OK` into the harness, counting from
+the moment the harness last stopped working — whether that turn was real or a keep-alive reply. Nothing
+is sent before the harness has answered its first real prompt, and none is typed while the harness is
+working.
+
+A prompt that comes due is held rather than typed while the user has unsent text in the harness, at a
+permission prompt or pending question, at a usage limit, or while another writer holds the terminal, so
+the user's words and any answer in progress are never changed or submitted by it. If it is still unsent
+one minute after it came due — or a sent prompt is never followed by the harness working within a
+minute, including after the machine sleeps past its due time — it is dropped and never sent late as a
+catch-up. Keep-alive then stays paused until the harness's next real turn ends, which restarts the
+countdown.
+
+The optional limit ends keep-alive for good once it passes, counted from when the harness process
+starts; time spent preparing the tab's workspace before the process starts does not count. A keep-alive
+turn that simply finishes is quiet, as described under [Busy/ready status](#busyready-status), and a
+permission prompt or question a keep-alive prompt leads to is treated exactly as one a real prompt
+leads to.
+
+A tab launched with keep-alive shows the `waiting` state from launch, then `active` while counting down
+or being answered, `paused` after a dropped prompt, and `ended` once the limit passes. Closing the tab,
+its process exiting, or Janissary shutting down ends keep-alive with the tab: no timer, subscription, or
+later write survives it.
+
 ## Harness tab data
 
 A harness tab is distinguished by `view: 'harness'` and carries a **harness payload**:

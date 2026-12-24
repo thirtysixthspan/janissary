@@ -162,7 +162,7 @@ export class HarnessTabSpawn {
     mcp: McpDecision,
     remoteNotice?: string,
   ): void {
-    const { name, label, cwd, workspaceDir, offline, autoApprove, autoResume, browser, model, effort, remote } = options;
+    const { name, label, cwd, workspaceDir, offline, autoApprove, autoResume, browser, model, effort, keepAlive, remote } = options;
     const program = HARNESS_COMMANDS[name];
     const command = buildHarnessCommand(name, model, effort, {
       mcp: mcp.enabled, delegated: options.background !== undefined, session: options.openCodeSessionId,
@@ -196,6 +196,7 @@ export class HarnessTabSpawn {
          harnessRuntime({
            managers: this.managers, name, label, id, cwd, autoApprove, autoResume, channel, browser: spawnEnv.handle,
            ...(options.openCodeSessionId !== undefined && { sessionId: options.openCodeSessionId }),
+           ...(keepAlive !== undefined && { keepAlive }),
          }),
        );
       this.markRunning(label, id);

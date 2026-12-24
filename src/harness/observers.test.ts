@@ -8,6 +8,8 @@ import * as config from '../config.js';
 import type { Managers } from '../managers.js';
 import type { RemoteChannel } from '../remote/channel/index.js';
 import { notify } from '../notifications/index.js';
+import { HarnessRuntime } from './runtime.js';
+import type { KeepAliveHandle } from './keep-alive.js';
 
 // `harnessRuntime()` has no dedicated test file today (`observers.test.ts` — the wiring it does is
 // only exercised indirectly through `harness/manager.test.ts`). This covers the one branch the
@@ -49,7 +51,7 @@ describe('harnessRuntime', () => {
   beforeEach(() => {
     recorderMock.instances.length = 0;
     tailerMock.instances.length = 0;
-    vi.mocked(captureWiring).mockClear();
+    vi.mocked(captureWiring).mockClear().mockReturnValue({} as never);
     vi.mocked(HarnessTranscriptTailer).mockClear();
   });
 
@@ -64,7 +66,7 @@ describe('harnessRuntime', () => {
     });
     try {
       expect(runtime.reader).toBeInstanceOf(HarnessScreenReader);
-      expect(captureWiring).toHaveBeenCalledWith(managers, 'claude', 'claude', 'pty-1', false, true);
+      expect(captureWiring).toHaveBeenCalledWith(managers, 'claude', 'claude', 'pty-1', false, true, undefined);
       expect(recorderMock.instances).toHaveLength(1);
     } finally { runtime.dispose(); }
   });
@@ -73,11 +75,12 @@ describe('harnessRuntime', () => {
     const managers = makeManagers('remote transcript source');
     const runtime = harnessRuntime({
       managers, name: 'claude', label: 'claude', id: 'r1', cwd: '/repo', autoApprove: true, autoResume: false,
-      channel: {} as unknown as RemoteChannel,
+      keepAlive: { minutes: 5 }, channel: {} as unknown as RemoteChannel,
     });
     try {
       expect(runtime.reader).toBeUndefined();
       expect(runtime.autoApprover).toBeUndefined();
+      expect(runtime.keepAlive).toBeUndefined();
       expect(captureWiring).not.toHaveBeenCalled();
       // The recorder and transcript tailer are unaffected — a remote tab still asciicast-records
       // locally and still tails a transcript, just from the far side's channel instead of a local
@@ -86,6 +89,49 @@ describe('harnessRuntime', () => {
       expect(tailerMock.instances).toHaveLength(1);
       expect(managers.remote.transcriptSource).toHaveBeenCalledWith('claude', 'r1');
     } finally { runtime.dispose(); }
+  });
+
+  it('passes a local tab’s keep-alive setting to captureWiring and owns the built module', () => {
+    const managers = makeManagers();
+    const setting = { minutes: 5, limitMinutes: 20 };
+    const keepAliveHandle = {
+      isKeepAliveTurn: vi.fn(() => false),
+      onCapture: vi.fn(),
+      onCommittedBusy: vi.fn(),
+      state: vi.fn(() => 'waiting' as const),
+      dispose: vi.fn(),
+    } satisfies KeepAliveHandle;
+    vi.mocked(captureWiring).mockReturnValue({ keepAlive: keepAliveHandle } as never);
+    const runtime = harnessRuntime({
+      managers, name: 'claude', label: 'claude', id: 'pty-1', cwd: '/repo', autoApprove: false, autoResume: true,
+      keepAlive: setting, channel: undefined,
+    });
+    try {
+      expect(captureWiring).toHaveBeenCalledWith(managers, 'claude', 'claude', 'pty-1', false, true, setting);
+      expect(runtime.keepAlive).toBe(keepAliveHandle);
+    } finally { runtime.dispose(); }
+    expect(keepAliveHandle.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('disposes a directly built runtime’s keep-alive module before its reader, exactly once across two dispose calls', () => {
+    const order: string[] = [];
+    const reader = { dispose: vi.fn(() => { order.push('reader'); }) };
+    const keepAliveHandle: KeepAliveHandle = {
+      isKeepAliveTurn: vi.fn(() => false),
+      onCapture: vi.fn(),
+      onCommittedBusy: vi.fn(),
+      state: vi.fn(() => 'active' as const),
+      dispose: vi.fn(() => { order.push('keepAlive'); }),
+    };
+    const runtime = new HarnessRuntime(
+      reader as never, undefined, undefined, undefined, undefined, undefined, keepAliveHandle);
+
+    runtime.dispose();
+    runtime.dispose();
+
+    expect(order).toEqual(['keepAlive', 'reader']);
+    expect(reader.dispose).toHaveBeenCalledOnce();
+    expect(keepAliveHandle.dispose).toHaveBeenCalledOnce();
   });
 
   it('passes the owning workspace to the local transcript reader', () => {

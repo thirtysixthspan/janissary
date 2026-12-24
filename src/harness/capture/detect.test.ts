@@ -59,7 +59,7 @@ describe('detectCapture', () => {
   });
 
   it('reads the gate from the screen and counts it stuck when there is no approver', () => {
-    expect(detectCapture(capture(GATE), 'claude', undefined, undefined)).toEqual({ gate: true, stuck: true, parked: false });
+    expect(detectCapture(capture(GATE), 'claude', undefined, undefined)).toEqual({ gate: true, stuck: true, parked: false, usageLimit: false });
     expect(detectCapture(capture('no prompt here'), 'claude', undefined, undefined).gate).toBe(false);
   });
 
@@ -78,5 +78,56 @@ describe('detectCapture', () => {
 
   it('is never parked without a resumer', () => {
     expect(detectCapture(capture('limit'), 'codex', undefined, undefined).parked).toBe(false);
+  });
+
+  // The limit fact exists whether or not auto-resume is on: with no resumer at all, the harness's own
+  // recognizer decides it from the capture text.
+  it.each([
+    {
+      name: 'codex', harness: 'codex',
+      text: '■ You’ve hit your usage limit. Upgrade to Pro, or try again at 1:20 PM.',
+    },
+    { name: 'codex stating no reset', harness: 'codex', text: '■ You’ve hit your usage limit. Try again later.' },
+    { name: 'opencode notice', harness: 'opencode', text: 'Usage limit reached. It will reset in 1 hour.' },
+    { name: 'opencode stating no reset', harness: 'opencode', text: 'Usage limit reached. Try again later.' },
+    {
+      name: 'claude', harness: 'claude',
+      text: 'Claude usage limit reached. Your limit will reset at 1:20 PM.',
+    },
+    {
+      name: 'claude native wait', harness: 'claude',
+      text: 'Claude usage limit reached. Your limit will reset at 1:20 PM.\nWaiting for the limit to reset…',
+    },
+    { name: 'claude stating no reset', harness: 'claude', text: 'Claude usage limit reached. Try again later.\n❯ ' },
+  ])('reads a usage limit with no resumer for $name', ({ harness, text }) => {
+    expect(detectCapture(capture(text), harness, undefined, undefined).usageLimit).toBe(true);
+  });
+
+  it('reads a usage limit from parked alone over an ordinary screen', () => {
+    const resumer = fakeResumer();
+    resumer.onCapture.mockImplementation(() => { resumer.isParked = true; });
+
+    expect(detectCapture(capture('an ordinary screen'), 'codex', undefined, asResumer(resumer)).usageLimit).toBe(true);
+  });
+
+  it('reads a usage limit on a settled capture, feeding neither consumer', () => {
+    const approver = fakeApprover(false);
+    const resumer = fakeResumer();
+    const text = '■ You’ve hit your usage limit. Try again later.';
+
+    const observation = detectCapture(capture(text, true), 'codex', asApprover(approver), asResumer(resumer));
+
+    expect(approver.onCapture).not.toHaveBeenCalled();
+    expect(resumer.onCapture).not.toHaveBeenCalled();
+    expect(observation.usageLimit).toBe(true);
+  });
+
+  it.each([
+    { name: 'claude', harness: 'claude', text: 'an ordinary screen' },
+    { name: 'codex', harness: 'codex', text: 'an ordinary screen' },
+    { name: 'opencode', harness: 'opencode', text: 'an ordinary screen' },
+    { name: 'claude approaching-limit warning', harness: 'claude', text: 'Approaching usage limit · resets at 9pm\n❯ ' },
+  ])('reads no usage limit on an ordinary $name screen', ({ harness, text }) => {
+    expect(detectCapture(capture(text), harness, undefined, undefined).usageLimit).toBe(false);
   });
 });

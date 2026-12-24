@@ -713,6 +713,27 @@ describe('keep-alive view state at tab creation', () => {
     expect(tabs.at(-1)!.harness?.keepAlive).toEqual({ setting: { minutes: 5, limitMinutes: 20 }, state: 'waiting' });
   });
 
+  it('installs a runtime carrying a waiting keep-alive module for a spawn with a setting', () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+
+    expect(new HarnessManager(managers).run('harness claude --no-workspace --no-browser --keep-alive 5')).toBeUndefined();
+
+    const keepAlive = managers.terminalRuntime.get('pty-1')?.keepAlive;
+    expect(keepAlive).toBeDefined();
+    expect(keepAlive?.state()).toBe('waiting');
+    expect(keepAlive?.isKeepAliveTurn()).toBe(false);
+  });
+
+  it('installs a runtime with no keep-alive module for a spawn without a setting', () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+
+    expect(new HarnessManager(managers).run('harness claude --no-workspace --no-browser')).toBeUndefined();
+
+    expect(managers.terminalRuntime.get('pty-1')?.keepAlive).toBeUndefined();
+  });
+
   it('leaves no keepAlive property on a harness view launched without the setting', () => {
     const { managers, tabs } = makeManagers();
     withMcp(managers, MCP);

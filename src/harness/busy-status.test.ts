@@ -24,6 +24,7 @@ import { pauseForUsageLimit } from './delegation/run-pause.js';
 import { attachRunChild, settleRun, transitionRun } from './delegation/run-settlement.js';
 import { ENTER_DELAY_MS } from './input.js';
 import { UNSCHEDULED_LIMITS } from './usage-limit-test-fixture.js';
+import type { KeepAliveHandle } from './keep-alive.js';
 
 // Title fixtures from the live spot-checks (claude 2.1.210, codex-cli 0.144.4).
 const CLAUDE_BUSY_TITLE = '⠂ Write a haiku about the sea';
@@ -743,6 +744,70 @@ describe('busyStatusHandler debounce', () => {
     handler(opencodeRecap);
     handler(opencodeRecap);
     expect(tab.markUnread).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('busyStatusHandler with a keep-alive module', () => {
+  function makeWithKeepAlive(isKeepAliveTurn: () => boolean) {
+    const busy = new Set<string>();
+    const tabList = [{ label: 'claude', hasUnread: false }];
+    const busyAtFeed: boolean[] = [];
+    const tab = {
+      tabs: tabList,
+      byLabel: (label: string) => tabList.find((t) => t.label === label),
+      isBusy: (label: string) => busy.has(label),
+      addBusy: vi.fn((label: string) => { busy.add(label); }),
+      deleteBusy: vi.fn((label: string) => { busy.delete(label); }),
+      markUnread: vi.fn(),
+      clearUnread: vi.fn(),
+    };
+    const keepAlive: KeepAliveHandle = {
+      isKeepAliveTurn: vi.fn(isKeepAliveTurn),
+      onCapture: vi.fn(),
+      onCommittedBusy: vi.fn(() => { busyAtFeed.push(busy.has('claude')); }),
+      state: vi.fn(() => 'active' as const),
+      dispose: vi.fn(),
+    };
+    const busyHandler = busyStatusHandler('claude', 'claude', { tab } as unknown as Managers, undefined, keepAlive);
+    if (!busyHandler) throw new Error('no busy entry for claude');
+    const handler = (next: ScreenCapture) => { busyHandler(next, detectCapture(next, 'claude', undefined, undefined)); };
+    return { tab, handler, keepAlive, busyAtFeed };
+  }
+
+  it('passes a keep-alive turn into observe and feeds committed busy after reporting, including an undefined transition', () => {
+    const { tab, handler, keepAlive, busyAtFeed } = makeWithKeepAlive(() => true);
+
+    handler(capture('anything', CLAUDE_BUSY_TITLE));
+    // The keepUnread busy decision: the dot shows, and the badge is left alone.
+    expect(tab.addBusy).toHaveBeenCalledOnce();
+    expect(tab.clearUnread).not.toHaveBeenCalled();
+    expect(keepAlive.isKeepAliveTurn).toHaveBeenCalledWith();
+    expect(keepAlive.onCommittedBusy).toHaveBeenCalledExactlyOnceWith(true);
+    expect(busyAtFeed).toEqual([true]);
+
+    // The first ready capture only starts the debounce, so its transition is undefined — the committed
+    // busy feed still reaches the module, still reporting busy.
+    handler(capture('anything', CLAUDE_IDLE_TITLE));
+    expect(tab.deleteBusy).not.toHaveBeenCalled();
+    expect(keepAlive.onCommittedBusy).toHaveBeenCalledTimes(2);
+    expect(keepAlive.onCommittedBusy).toHaveBeenLastCalledWith(true);
+
+    handler(capture('anything', CLAUDE_IDLE_TITLE));
+    expect(tab.deleteBusy).toHaveBeenCalledTimes(1);
+    expect(tab.markUnread).not.toHaveBeenCalled();
+    expect(keepAlive.onCommittedBusy).toHaveBeenLastCalledWith(false);
+    expect(busyAtFeed).toEqual([true, true, false]);
+  });
+
+  it('passes a real (non-keep-alive) turn into observe unchanged', () => {
+    const { tab, handler, keepAlive } = makeWithKeepAlive(() => false);
+
+    handler(capture('anything', CLAUDE_BUSY_TITLE));
+    expect(tab.clearUnread).toHaveBeenCalledOnce();
+    handler(capture('anything', CLAUDE_IDLE_TITLE));
+    handler(capture('anything', CLAUDE_IDLE_TITLE));
+    expect(tab.markUnread).toHaveBeenCalledTimes(1);
+    expect(keepAlive.onCommittedBusy).toHaveBeenLastCalledWith(false);
   });
 });
 
