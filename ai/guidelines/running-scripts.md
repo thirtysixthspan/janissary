@@ -13,3 +13,5 @@ The scripts load from the installation but act on your working directory. So `ch
 The one exception is testing a change to a script itself. `$janissary/scripts/` is the installed copy, which may not be your working tree. A Janissary workspace, for example, points `$janissary` at the main checkout. When you edit a file under `scripts/`, run your edited copy with `./scripts/run.mjs <name>`. For example, after editing the diff checker, run `./scripts/run.mjs check-diff`.
 
 All scripts in `scripts/` are considered trusted. Do not invoke them directly with `bash scripts/foo.sh` or `node scripts/foo.mjs`.
+
+A [task module](task-modules.md) can hold its own script, which you run by the exact command its task gives and never through `$janissary/scripts/run.mjs`. See [Running a module's script](task-modules.md#running-a-modules-script) for the rest of the rules.
