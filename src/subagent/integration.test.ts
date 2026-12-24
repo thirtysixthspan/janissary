@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getConfig } from '../config.js';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { initWorkspaceDir, workspacePath } from '../workspace/index.js';
@@ -177,6 +177,34 @@ function acpInvocation(role: 'ask' | 'tell' = 'tell'): CommandInvocationContext 
   };
 }
 
+// Resolves tasks for real, and puts a module of two files in the installation or in the clone a launch
+// creates. A symlinked clone is a real directory that the workspace path only links to.
+async function useRealModule(moduleName: string, home: 'clone' | 'symlinked clone' | 'installation'): Promise<void> {
+  const actual = await vi.importActual<typeof TaskResolution>('../agent/task-resolution.js');
+  const installation = path.join(scratch, 'installation');
+  const writeModule = (root: string): void => {
+    const module = path.join(root, 'ai', 'tasks', moduleName);
+    mkdirSync(module, { recursive: true });
+    writeFileSync(path.join(module, 'task.md'), 'Follow part.md beside this file.');
+    writeFileSync(path.join(module, 'part.md'), 'Second file of the module.');
+  };
+  if (home === 'installation') writeModule(installation);
+  mocks.resolve.mockImplementation((...args: Parameters<typeof actual.resolveAgentSnapshot>) => (
+    actual.resolveAgentSnapshot(args[0], args[1], { ...args[2], installationDir: installation }, args[3])
+  ));
+  vi.mocked(controller.managers.workspace.create).mockImplementation((name: string) => {
+    const dir = workspacePath(name);
+    const clone = home === 'symlinked clone' ? path.join(scratch, 'real-clone') : dir;
+    mkdirSync(clone, { recursive: true });
+    if (clone !== dir) {
+      mkdirSync(path.dirname(dir), { recursive: true });
+      symlinkSync(clone, dir);
+    }
+    if (home !== 'installation') writeModule(clone);
+    return { dir, ready: provisioning.promise, cancel: () => provisioning.resolve() };
+  });
+}
+
 describe('subagent integration — local command to human reply', () => {
   it('publishes the durable record and receipt synchronously, before provisioning', async () => {
     await withRealLoop(async () => {
@@ -217,6 +245,64 @@ describe('subagent integration — local command to human reply', () => {
       expect(replies[1]!.background).toBe(receipt.replyId);
       expect(replies[1]!.backgroundRecord).toMatchObject({ id: receipt.recordId, name: 'subagent:research' });
       expect(replies[1]!.output).not.toContain('provider-A');
+    });
+  });
+
+  it('names a module launched by its bare name by a path that opens its second file', async () => {
+    await useRealModule('review', 'symlinked clone');
+    await withRealLoop(async () => {
+      launch('subagent --role research --task review');
+      await drain();
+      const entry = /\n\nTask \((.+)\):\nFollow part\.md beside this file\.$/.exec(loopPrompt(0))?.[1] ?? '';
+      expect(entry).toBe('ai/tasks/review/task.md');
+
+      answer(0, block(`file read ${path.posix.join(path.posix.dirname(entry), 'part.md')}`));
+      await vi.waitFor(() => expect(sessionPrompts[0]).toHaveBeenCalledTimes(2));
+      expect(sessionPrompts[0]!.mock.calls[1]![0]).toContain('Second file of the module.');
+    });
+  });
+
+  it('launches a module in a directory named with a space with a note that its other files may not open', async () => {
+    await useRealModule('code review', 'clone');
+    await withRealLoop(async () => {
+      launch('subagent --role research --task "code review"');
+      await drain();
+      expect(loopPrompt(0)).toContain('The task path below contains whitespace');
+      expect(loopPrompt(0).endsWith('\n\nTask (ai/tasks/code review/task.md):\nFollow part.md beside this file.')).toBe(true);
+
+      answer(0, block('file read ai/tasks/code review/part.md'));
+      await vi.waitFor(() => expect(sessionPrompts[0]).toHaveBeenCalledTimes(2));
+      const reply = sessionPrompts[0]!.mock.calls[1]![0];
+      expect(reply).toContain('Usage: file read <path>');
+      expect(reply).not.toContain('Second file of the module.');
+    });
+  });
+
+  it('launches an installed module with a note that its other files may not open, and refuses its second file', async () => {
+    await useRealModule('review', 'installation');
+    await withRealLoop(async () => {
+      launch('subagent --role research --task review');
+      await drain();
+      const entry = realpathSync(path.join(scratch, 'installation', 'ai', 'tasks', 'review', 'task.md'));
+      expect(loopPrompt(0)).toContain(
+        'The task path below is absolute, and your file commands accept only paths relative to your workspace, so you may not be able to open the other files that belong with this task.',
+      );
+      expect(loopPrompt(0).endsWith(`\n\nTask (${entry}):\nFollow part.md beside this file.`)).toBe(true);
+
+      const part = path.join(path.dirname(entry), 'part.md');
+      answer(0, block(`file read ${part}`));
+      await vi.waitFor(() => expect(sessionPrompts[0]).toHaveBeenCalledTimes(2));
+      const reply = sessionPrompts[0]!.mock.calls[1]![0];
+      expect(reply).toContain(`Outside the workspace: ${part}.`);
+      expect(reply).not.toContain('Second file of the module.');
+    });
+  });
+
+  it('names no task path when the context carries the whole assignment', async () => {
+    await withRealLoop(async () => {
+      launch('subagent --role research --context "Investigate the parser"');
+      await drain();
+      expect(loopPrompt(0)).toMatch(/only the contents reach the caller\.\n\nInvestigate the parser$/);
     });
   });
 
@@ -351,7 +437,7 @@ describe('subagent integration — local command to human reply', () => {
   it('returns the exact flag usage for a malformed person form and starts nothing', async () => {
     await withRealLoop(async () => {
       runSubagentCommand('subagent --role research', caller, controller.managers);
-      expect(humanReplies()[0]!.output).toBe('Usage: subagent --role <role> [--task <file.md>] [--context <text>]');
+      expect(humanReplies()[0]!.output).toBe('Usage: subagent --role <role> [--task <task>] [--context <text>]');
       expect(runs()).toHaveLength(0);
     });
   });

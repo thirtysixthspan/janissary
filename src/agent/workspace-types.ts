@@ -11,6 +11,7 @@ export type LocalAgentRunOptions = Readonly<{
   workspaceName?: string;
   fresh?: boolean;
   subagentRole?: string;
+  inlineTask?: true;
   acpCaller?: AgentAcpCaller;
 }>;
 

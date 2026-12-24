@@ -148,7 +148,7 @@ describe('runSubagentEntry', () => {
         rows: coreSnapshotRows(settings), withoutTools: false,
       } as Extract<AcpRunSnapshot, { kind: 'core' }>;
       const primer = corePrimer(expected, createAcpToolTable(expected.grants));
-      const taskPrompt = subagentTaskPrompt(TASK, CONTEXT);
+      const taskPrompt = subagentTaskPrompt({ taskPath: 'task.md', taskText: TASK }, CONTEXT);
       const fullPrompt = `${primer}\n\n${taskPrompt}`;
       expect(record.prompt.mock.calls).toEqual([[taskPrompt, primer]]);
       expect(prompts).toHaveLength(1);
@@ -169,7 +169,7 @@ describe('runSubagentEntry', () => {
         rows: coreSnapshotRows(settings), withoutTools: false,
       } as Extract<AcpRunSnapshot, { kind: 'core' }>;
       const primer = corePrimer(expected, createAcpToolTable(expected.grants));
-      expect(record.prompt.mock.calls).toEqual([[subagentTaskPrompt(TASK), primer]]);
+      expect(record.prompt.mock.calls).toEqual([[subagentTaskPrompt({ taskPath: 'task.md', taskText: TASK }), primer]]);
     });
   });
 
@@ -182,7 +182,7 @@ describe('runSubagentEntry', () => {
       grants: ['file read', 'file write', 'db sqlite query'],
       rows: coreSnapshotRows(settings), withoutTools: false,
     });
-    expect(prompt).toBe(subagentTaskPrompt(TASK, CONTEXT));
+    expect(prompt).toBe(subagentTaskPrompt({ taskPath: 'task.md', taskText: TASK }, CONTEXT));
     expect(snapshot.grants).not.toContain('subagent');
     expect(corePrimer(snapshot, createAcpToolTable(snapshot.grants))).not.toContain('subagent');
     expect(createAcpToolTable(snapshot.grants).some((tool) => tool.name === 'subagent')).toBe(false);

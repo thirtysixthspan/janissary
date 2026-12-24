@@ -3,7 +3,7 @@ import { parseSubagentCommand, SUBAGENT_FLAG_USAGE, SUBAGENT_JSON_USAGE } from '
 
 describe('usage exports', () => {
   it('exposes the exact usage lines', () => {
-    expect(SUBAGENT_FLAG_USAGE).toBe('Usage: subagent --role <role> [--task <file.md>] [--context <text>]');
+    expect(SUBAGENT_FLAG_USAGE).toBe('Usage: subagent --role <role> [--task <task>] [--context <text>]');
     expect(SUBAGENT_JSON_USAGE).toBe('Usage: subagent {"role":"<role>","context":"<text>"}');
   });
 });

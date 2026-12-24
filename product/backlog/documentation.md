@@ -6,6 +6,16 @@
 
 * roles (2/10) — stale tell-role grant count and command list after `tts text` and `tts file` joined the native vocabulary: both pages say the built-in tell role grants thirty-four of the thirty-six native commands, but it now grants thirty-six of thirty-eight, still leaving out `tab` and `memory export`, and neither page's list of what tell starts with mentions speaking text or a text file into an audio file with `tts text` and `tts file`. Fix the count and add the two commands to tell's list in `documentation/user-documentation/tab-types/roles.md` and `documentation/user-documentation/advanced-agents/acp-agent.md`, matching the wording of `help/roles.md` and `product/specs/roles.md`, evidenced by `NATIVE_ACP_COMMANDS` in `src/plugins/roles/shared.ts`, the tell defaults in `src/plugins/roles/default-roles.ts`, and `help/tell.md`.
 
+
+* The pull request review page gives the review task's old path in its example commands, which stops working once pull request #2717 merges and the review becomes a task module.
+Complexity: 1/10
+In `documentation/user-documentation/workflows/pull-request-review.md`, change `./ai/tasks/feature/review-pull-request.md` to `./ai/tasks/feature/review-pull-request/task.md` in both example commands, the first one on the page and the one under “Review a specific scope”. The page is right until pull request #2717 merges, so make this change only after the merge. Leave the sentence about picking `review-pull-request` from the task picker, because the task keeps that name there.
+
+
+* Three user pages still title every agent and subagent run with its task's file name, and one of them looks a bare task name up by file name alone, which stops being right for task modules once pull request #2717 merges.
+Complexity: 2/10
+A task module is a directory under `ai/tasks/` that holds a `task.md`, and its runs are titled with the directory name, as in `Agent: review-pull-request`. Every other task keeps its file name. Replace `<task filename>` with `<task name>` in each run title, and say once on each page what the task name is, matching `help/agent.md`, `help/subagent.md`, and `help/connections.md`. The titles are in `documentation/user-documentation/advanced-agents/acp-agent.md` (the `agent in a tab` row in the connections window), `documentation/user-documentation/advanced-agents/agent-command.md` (the monitor tab, the retained record, and the record's provenance), and `documentation/user-documentation/command-bar/connections.md` (record titles, the connection tab's tooltip, and the live row). In `agent-command.md`, also correct the two passages about a bare task filename. An ordinary task matches by its file name, a module matches by its directory name, and no file inside a module matches a bare name. An explicit path must name the module's `task.md`, because the path of its directory is an unknown task. The “Task resolution” and “Durable run records” sections of `product/specs/agent-command.md` have the rules. No page under `documentation/` shows the `subagent` usage line, whose `--task <file.md>` became `--task <task>`. The generated command reference takes it from `help/subagent.md`, so it needs no edit. The pages are right until pull request #2717 merges, so make this change only after the merge.
+
 ## development
 
 ## deferred

@@ -161,26 +161,39 @@ two are shown as two labeled sections — a **Project** section first, then a **
 each introduced by a non-selectable section header, so the origin of every task is always clear.
 
 Within each section the `.md` files inside `ai/tasks/` are listed, recursing into subdirectories.
-Any subdirectory appears as a row of its own, collapsed by default; its task files become visible
-once it is expanded (see "Picker behavior" below). Every directory lists its own task files first
-and its subdirectories last, each of the two groups sorted alphabetically — so a section opens on
-its directly runnable tasks, with the expandable subdirectories collected beneath them, and the
-same ordering repeats inside each subdirectory once it is expanded. The list travels with the
+A subdirectory that isn't a task module appears as a folder row of its own, collapsed by default; its
+tasks become visible once it is expanded (see "Picker behavior" below). Every folder lists its own
+tasks first, task files and task modules together, and its subfolders last, each of the two groups
+sorted alphabetically — so a section opens on its directly runnable tasks, with the expandable
+folders collected beneath them, and the same ordering repeats inside each folder once it is
+expanded. The list travels with the
 app's state updates, and the server re-reads it from disk at most once per second rather than on
 every update, because updates fire on every chunk of shell and agent output and each re-read
 walks both task trees. So
 adding, renaming, or removing a task file (or subdirectory) reaches the picker within about a
-second, not instantly. Each file row displays its name with the `.md` extension hidden
+second, not instantly. A task file's row displays its name with the `.md` extension hidden
 (`work-an-issue`, not `work-an-issue.md`); the extension is still present in the command
-inserted when the row is picked. Directory rows show a caret-icon chevron indicating their expand state (pointing
+inserted when the row is picked. A module's row displays its directory name in full,
+even when that name ends in `.md`. Directory rows show a caret-icon chevron indicating their expand state (pointing
 right when collapsed, down when expanded) and are indented one level deeper than their parent.
 There is a small space between the chevron and the directory name.
 
+A directory beneath `ai/tasks/` that directly holds a regular file named exactly `task.md` is a **task
+module**: one task made of several files. It is listed as a single task row, sorted by its directory
+name among its folder's tasks, with no chevron. Nothing else inside it is listed, at any depth: no
+other task file, script, asset, or subdirectory. Picking a module inserts the command for its
+`task.md`, such as `execute ./ai/tasks/feature/review/task.md`. A `task.md` directly in `ai/tasks/` is
+an ordinary task and doesn't make the whole tree a module. A `Task.md` or a symlink named `task.md`
+doesn't make a module either. When a directory gains or loses its `task.md`, the next refresh turns
+it into a task row or back into a folder. Each refresh shows a directory as it was at one moment, so
+a `task.md` that appears during a refresh never shows up as a task inside a folder.
+
 Guidance that several tasks share isn't a task, so the picker leaves it out. A file named `shared.md`
 and a directory named `shared`, with everything beneath it, are never listed, at any depth and in
-either section. A Janissary folder that holds nothing else has no row. Only those exact names are
+either section. A module named `shared`, or one inside a `shared` directory, stays hidden too. A
+Janissary folder that holds nothing else has no row. Only those exact names are
 left out: `shared-notes.md` is listed like any other task. The `agent` command's search for a bare
-task filename isn't affected ([[agent-command]]).
+task name isn't affected ([[agent-command]]).
 
 When the same task path exists in both sources, the **project copy wins** and the built-in copy is
 hidden — a project can override a shipped task by giving a file the same name. A section whose
@@ -188,7 +201,10 @@ source contributes no tasks is omitted entirely (no empty header): a project wit
 shows only the Janissary section, and running inside the Janissary repository itself (where the two
 sources are the same directory) shows only the Project section.
 
-Shadowing applies to files, not directory rows. If a project task overrides one built-in file in a
+Shadowing applies to task files and whole modules, not folder rows. A project module hides the
+built-in module at the same path as a whole, even when the built-in one holds files the project's
+doesn't. A task file and a module of the same name don't hide each other, so a project `review.md`
+and a built-in `review/task.md` are both listed, each in its own section. If a project task overrides one built-in file in a
 folder that still contains other built-in tasks, that folder and its remaining built-in children stay
 in the Janissary section. The same relative folder can therefore appear in both sections; each copy
 expands independently, and navigation stays within the section where it started.

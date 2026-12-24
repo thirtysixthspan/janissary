@@ -130,6 +130,18 @@ describe('resolveRemoteAgentRequest', () => {
     expect(snapshot.taskPath).toBe(path.join(clone, 'ai', 'tasks', 'shared-task.md'));
   });
 
+  it('answers with the task path relative to a selected clone reached through a symlink', () => {
+    const link = path.join(main, 'linked-clone');
+    symlinkSync(clone, link);
+    const frames: ServerFrame[] = [];
+    resolveRemoteAgentRequest({ type: 'agent-resolve', id: 'run-8', task: 'shared-task.md', skills: [], workspace: 'the-clone' },
+      main, (frame) => { frames.push(frame); }, (label) => label === 'the-clone' ? link : undefined);
+
+    expect(frames).toEqual([expect.objectContaining({
+      snapshot: expect.objectContaining({ taskText: 'shared from clone', workspaceTaskPath: 'ai/tasks/shared-task.md' }),
+    })]);
+  });
+
   it('resolves an explicit installed task in the installation', () => {
     const snapshot = resolve(clone, '$janissary/ai/tasks/installed-task.md', [], (label) => label === 'the-clone' ? clone : undefined);
 

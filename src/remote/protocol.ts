@@ -335,6 +335,9 @@
 // `tts` command to the far side to run `runTts` there against the session's root and merged tokens.
 // A version-55 remote would refuse it as unknown after the handshake had already passed, so the
 // exact-version handshake refuses that pairing first.
+// The snapshot in `agent-resolve-result` also carries the task's path relative to the workspace it
+// was resolved in as an optional field, which extends this note without moving the constant: a peer
+// that never heard of it leaves a subagent's prompt naming the task by its absolute path.
 export const REMOTE_PROTOCOL_VERSION = 56;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it

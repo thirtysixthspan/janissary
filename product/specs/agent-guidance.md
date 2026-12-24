@@ -6,7 +6,7 @@
 
 ### Shared instruction templates
 
-Repeated task guidance is extracted into a file under `ai/shared/`, and every task cites that file instead of copying the block. This keeps one owner for a template several tasks reproduce, such as the empty pull request backlog skeleton. Guidance that only the tasks in one folder follow can sit beside them instead, as `shared.md` or in a `shared/` folder, which the [[task-picker]] doesn't list. The rules the pull request analysis tasks share are kept that way.
+Repeated task guidance is extracted into a file under `ai/shared/`, and every task cites that file instead of copying the block. This keeps one owner for a template several tasks reproduce, such as the empty pull request backlog skeleton. Guidance that only the tasks in one folder follow can sit beside them instead, as `shared.md` or in a `shared/` folder, which the [[task-picker]] doesn't list. The rules the pull request analysis tasks share are kept that way, in the review’s own task module.
 
 ### Backlog entries
 

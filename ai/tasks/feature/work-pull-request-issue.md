@@ -49,7 +49,7 @@ Validate the explicit invocation target first as described above, then:
 2. Run `gh pr checkout '<reference>'` to check out the PR's head branch. Do not create a new branch.
 3. Run `git pull --rebase` to bring the checked-out branch up to date through the upstream configured by `gh pr checkout`. If the checkout or pull cannot complete, report the error and stop rather than working on another branch.
 4. Confirm `git branch --show-current` is the head branch recorded in step 1.
-5. Execute only Steps 2 and 3 of `ai/tasks/workspace/prepare-workspace.md` so dependencies match the PR branch. Do not execute its Step 1, which would switch back to master. Unlike `review-pull-request.md`, this task builds, tests, and lints, so it does need `node_modules`.
+5. Execute only Steps 2 and 3 of `ai/tasks/workspace/prepare-workspace.md` so dependencies match the PR branch. Do not execute its Step 1, which would switch back to master. Unlike `ai/tasks/feature/review-pull-request/task.md`, this task builds, tests, and lints, so it does need `node_modules`.
 
 ---
 

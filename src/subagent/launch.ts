@@ -19,7 +19,7 @@ import { prepareRemoteSubagentWorkspace, type RemoteSubagentWorkspace } from './
 import { createSubagentReplySink, type SubagentReplySink } from './replies.js';
 import { settleSubagentRun } from './settle.js';
 
-const SUBAGENT_INLINE_TASK_PATH = 'inline';
+const INLINE_TASK_TITLE = 'inline';
 
 export type SubagentLaunchOptions = Readonly<{
   label: string;
@@ -67,7 +67,7 @@ async function continueLaunch(ctx: Continuation): Promise<void> {
       const inline = task === undefined;
       let snapshot: AgentSnapshot;
       if (inline) {
-        snapshot = { taskPath: SUBAGENT_INLINE_TASK_PATH, taskText: context ?? '', skills: [], grants: [] };
+        snapshot = { inlineTask: true, taskPath: INLINE_TASK_TITLE, taskText: context ?? '', skills: [], grants: [] };
       } else if (remote && channel) {
         snapshot = await channel.resolveAgentSnapshot(task, [], `subagent-${run.id}`);
         if (run.outcome !== undefined || run.abortController.signal.aborted) return terminatedResult(ctx.firstProviderId);
@@ -124,13 +124,14 @@ export function launchSubagent(options: SubagentLaunchOptions, managers: Manager
   const channel = managers.remote.get(label);
   const host = managers.remote.addressOf(label)?.host;
   const remote = channel ? prepareRemoteSubagentWorkspace(managers, channel, label) : undefined;
+  const inlineTask = task === undefined && { inlineTask: true as const };
   let run: AgentRun;
   let workspace: AgentWorkspace | undefined;
   try {
     if (remote) {
       run = managers.agent.create({
         caller,
-        snapshot: { taskPath: task ?? SUBAGENT_INLINE_TASK_PATH, taskText: '', skills: [], grants: [] },
+        snapshot: { ...inlineTask, taskPath: task ?? INLINE_TASK_TITLE, taskText: '', skills: [], grants: [] },
         executionHost: host,
         command: line,
         model: first.model,
@@ -140,8 +141,8 @@ export function launchSubagent(options: SubagentLaunchOptions, managers: Manager
         ...(acpCaller && { acpCaller }),
       });
     } else {
-      const local = startLocalAgentRun(managers, caller, line, task ?? SUBAGENT_INLINE_TASK_PATH, first.model, first.effort ?? 'default', {
-        fresh: true, subagentRole: settings.name, ...(acpCaller && { acpCaller }),
+      const local = startLocalAgentRun(managers, caller, line, task ?? INLINE_TASK_TITLE, first.model, first.effort ?? 'default', {
+        fresh: true, subagentRole: settings.name, ...inlineTask, ...(acpCaller && { acpCaller }),
       });
       run = local.run;
       workspace = local.workspace;

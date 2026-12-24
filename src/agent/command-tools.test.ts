@@ -3,7 +3,7 @@ import { commands } from '../commands/index.js';
 import type { Managers } from '../managers.js';
 import type { CommandInvocationContext } from '../commands/types.js';
 import type { AgentSnapshot } from './types.js';
-import { runGrantedAgentCommand } from './command-tools.js';
+import { agentPrimer, runGrantedAgentCommand } from './command-tools.js';
 
 const snapshot: AgentSnapshot = Object.freeze({
   taskPath: '/task.md', taskText: 'task', skills: [{ name: 'ask-user', path: '/skill.md', instructions: 'ask' }], grants: Object.freeze(['question']),
@@ -17,6 +17,20 @@ function invocation(id: string): CommandInvocationContext {
     signal: new AbortController().signal,
   };
 }
+
+describe('agentPrimer', () => {
+  it('names the task by its absolute path directly above its text, even when a workspace-relative path is known', () => {
+    expect(agentPrimer({
+      ...snapshot, taskPath: '/clone/ai/tasks/review/task.md', workspaceTaskPath: 'ai/tasks/review/task.md', taskText: 'TASK BODY',
+    })).toBe(
+      'Complete the task below in the current project. Use native workspace tools for files and shell.\n\n'
+      + 'Use only the selected skill instructions. To invoke a Janissary application command, put it inside a final fenced block whose info string is exactly `janissary`. Write the command in the block without a `janissary` prefix; arguments can span several lines, and prose may follow the block. A command on a bare line outside the block is just your answer, not a command.\n\n'
+      + 'Only commands granted by the selected skills are permitted. A question requires the ask-user skill and the question grant.\n\n'
+      + 'Task (/clone/ai/tasks/review/task.md):\nTASK BODY\n\n'
+      + 'Selected skills:\n## ask-user\nask',
+    );
+  });
+});
 
 describe('agent command tools', () => {
   it('denies ungranted commands before invoking the canonical dispatcher', async () => {

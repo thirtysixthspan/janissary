@@ -1444,7 +1444,9 @@ const FULLY_POPULATED_FRAMES: { [K in RemoteFrame['type']]: Extract<RemoteFrame,
   'filesystem-event': { type: 'filesystem-event', session: 'files1', path: 'src' },
   'agent-resolve-result': {
     type: 'agent-resolve-result', id: 'run1',
-    snapshot: { taskPath: '/remote/ai/tasks/fix.md', taskText: 'Fix the issue.', skills: [], grants: [] },
+    snapshot: {
+      taskPath: '/remote/ai/tasks/fix.md', workspaceTaskPath: 'ai/tasks/fix.md', taskText: 'Fix the issue.', skills: [], grants: [],
+    },
   },
   'run-clone-result': { type: 'run-clone-result', id: 'run1', dir: '/srv/ws/subagent-run1' },
   'acp-ready': { type: 'acp-ready', id: 'racp1', sandboxed: true, sessionId: 'provider-abc' },
@@ -1477,6 +1479,15 @@ describe('optional frame fields', () => {
     const raw = JSON.stringify({ type: 'filesystem-reply', session: 'files1', request: 'q1', result: { entries: [] } });
 
     expect(decodeFrame(raw)).toEqual({ error: 'Malformed remote frame "filesystem-reply".' });
+  });
+
+  it.each([7, ''])('refuses an agent-resolve-result whose workspace task path is %j', (workspaceTaskPath) => {
+    const raw = JSON.stringify({
+      type: 'agent-resolve-result', id: 'run1',
+      snapshot: { taskPath: '/remote/ai/tasks/fix.md', workspaceTaskPath, taskText: 'Fix.', skills: [], grants: [] },
+    });
+
+    expect(decodeFrame(raw)).toEqual({ error: 'Malformed remote frame "agent-resolve-result".' });
   });
 
   it('refuses a session-state-result process whose autoApprove is not a boolean', () => {

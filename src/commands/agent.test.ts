@@ -47,11 +47,7 @@ beforeEach(() => {
   tab.runtime!.cwd = workspace;
   managers = controller.managers;
   workspaceRelease = vi.fn(async () => {});
-  vi.spyOn(managers.workspace, 'acquireAgentLease').mockImplementation((dir) => {
-    if (dir === cloneWorkspace) return workspaceRelease;
-    throw new Error(`Cannot borrow untracked workspace: ${dir}`);
-  });
-  vi.spyOn(managers.workspace, 'create').mockReturnValue({ dir: cloneWorkspace, ready: Promise.resolve() });
+  stubClone(cloneWorkspace);
   vi.spyOn(managers.workspace, 'release').mockImplementation(() => {});
   callerAbort = new AbortController();
   invocation = {
@@ -85,6 +81,29 @@ afterEach(async () => {
 
 async function run(line = 'agent execute task.md', context = invocation): Promise<AgentResult> {
   return await command.run(line, { label: 'janus', index: 0 }, managers, context) as AgentResult;
+}
+
+// A new workspace is cloned into `cloneDir`, the only directory a run can then borrow.
+function stubClone(cloneDir: string): void {
+  vi.spyOn(managers.workspace, 'create').mockReturnValue({ dir: cloneDir, ready: Promise.resolve() });
+  vi.spyOn(managers.workspace, 'acquireAgentLease').mockImplementation((dir) => {
+    if (dir === cloneDir) return workspaceRelease;
+    throw new Error(`Cannot borrow untracked workspace: ${dir}`);
+  });
+}
+
+// The run stays live, with its monitor open, until `finish` completes it.
+async function openHeadedRun(line: string) {
+  const gate = Promise.withResolvers<AgentResult>();
+  execute.mockReturnValue(gate.promise);
+  const pending = run(line);
+  await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce());
+  const monitor = managers.tab.tabs.find((tab) => tab.plugin?.id === 'agent-monitor');
+  const finish = async (): Promise<void> => {
+    gate.resolve({ status: 'completed', response: 'Finished.', cleanupWarnings: [] });
+    await expect(pending).resolves.toMatchObject({ status: 'completed' });
+  };
+  return { monitor, finish };
 }
 
 function establishedRemoteEntry(
@@ -447,11 +466,7 @@ describe('agent command', () => {
   });
 
   it('opens a run-bound monitor for headed local runs and detaches it when closed', async () => {
-    const gate = Promise.withResolvers<AgentResult>();
-    execute.mockReturnValue(gate.promise);
-    const pending = run('agent in a tab execute task.md');
-    await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce());
-    const monitor = managers.tab.tabs.find((tab) => tab.plugin?.id === 'agent-monitor');
+    const { monitor, finish } = await openHeadedRun('agent in a tab execute task.md');
     expect(monitor).toBeDefined();
     expect(monitor?.title).toBe('Agent: task.md');
     const runId = monitor?.plugin?.agentRunId;
@@ -459,9 +474,26 @@ describe('agent command', () => {
     expect(managers.agent.runs.get(runId!)?.view()).toMatchObject({ host: 'Local', workspace: cloneWorkspace });
     managers.tab.closeTab(managers.tab.tabs.indexOf(monitor!));
     expect(managers.agent.runs.has(runId!)).toBe(true);
-    gate.resolve({ status: 'completed', response: 'Finished.', cleanupWarnings: [] });
-    await expect(pending).resolves.toMatchObject({ status: 'completed' });
+    await finish();
     expect(managers.tab.tabs.some((tab) => tab.plugin?.id === 'agent-monitor')).toBe(false);
+  });
+
+  it('titles the monitor of a task module with its directory name', async () => {
+    mkdirSync(path.join(cloneWorkspace, 'ai', 'tasks', 'demo'));
+    writeFileSync(path.join(cloneWorkspace, 'ai', 'tasks', 'demo', 'task.md'), 'Module task.');
+    const { monitor, finish } = await openHeadedRun('agent in a tab execute ai/tasks/demo/task.md');
+    expect(monitor?.title).toBe('Agent: demo');
+    await finish();
+  });
+
+  it('titles the monitor of a task.md outside the task folder by its file name when the clone is beneath another ai/tasks', async () => {
+    const nestedClone = path.join(cloneWorkspace, 'ai', 'tasks', 'proj');
+    mkdirSync(path.join(nestedClone, 'docs'), { recursive: true });
+    writeFileSync(path.join(nestedClone, 'docs', 'task.md'), 'Ordinary task.');
+    stubClone(nestedClone);
+    const { monitor, finish } = await openHeadedRun('agent in a tab execute ./docs/task.md');
+    expect(monitor?.title).toBe('Agent: task.md');
+    await finish();
   });
 
   it('keeps monitor termination visible after pending execution and cleanup settle', async () => {

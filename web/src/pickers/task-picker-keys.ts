@@ -12,6 +12,11 @@ export function taskRowKey(source: TaskRow['source'], path: string): string {
   return JSON.stringify([source, path]);
 }
 
+// A task file hides its `.md`; a folder or a task module shows its directory name whole.
+export function taskRowLabel({ name, dir, module }: TaskRow): string {
+  return dir || module ? name : name.replace(/\.md$/, '');
+}
+
 function rowIdentity(row: TaskRow): TaskRowIdentity {
   return { path: row.path, source: row.source };
 }

@@ -43,7 +43,10 @@ function createLocalAgentRun(
   workspace: AgentWorkspace,
   options: LocalAgentRunOptions,
 ): AgentRun {
-  const placeholder: AgentSnapshot = { taskPath: task, taskText: '', skills: [], grants: [] };
+  const placeholder: AgentSnapshot = {
+    ...(options.inlineTask === true && { inlineTask: true }),
+    taskPath: task, taskText: '', skills: [], grants: [],
+  };
   return managers.agent.create({
     caller,
     snapshot: placeholder,

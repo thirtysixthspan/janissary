@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { resolveAgentSnapshot, resolveAgentTask } from './task-resolution.js';
@@ -51,11 +51,11 @@ describe('resolveAgentTask', () => {
   });
 
   it('resolves a project task without walking an unreadable installed task root', () => {
-    writeTask(workspace, 'local/task.md', 'workspace task');
+    writeTask(workspace, 'local/build.md', 'workspace task');
     rmSync(path.join(installation, 'ai', 'tasks'), { recursive: true });
     writeFileSync(path.join(installation, 'ai', 'tasks'), 'not a directory');
 
-    expect(resolveAgentTask('task.md', options()).text).toBe('workspace task');
+    expect(resolveAgentTask('build.md', options()).text).toBe('workspace task');
   });
 
   it('does not fall back to an installed match when the project task root is inaccessible', () => {
@@ -71,6 +71,38 @@ describe('resolveAgentTask', () => {
     writeTask(workspace, 'two/build.md', 'two');
     writeTask(installation, 'build.md', 'installed');
     expect(() => resolveAgentTask('build.md', options())).toThrow('Agent: ambiguous task "build.md": one/build.md, two/build.md.');
+  });
+
+  it('resolves a bare directory name to its module, project first and then the installation', () => {
+    const project = writeTask(workspace, 'feature/review/task.md', 'project module');
+    writeTask(installation, 'feature/review/task.md', 'installed module');
+    writeTask(installation, 'feature/ship/task.md', 'installed only');
+
+    expect(resolveAgentTask('review', options())).toEqual({ path: realpathSync(project), text: 'project module' });
+    expect(resolveAgentTask('ship', options()).text).toBe('installed only');
+  });
+
+  it.each(['task.md', 'security.md'])('does not find %s inside a module by its bare name', (request) => {
+    writeTask(workspace, 'feature/review/task.md', 'module');
+    writeTask(workspace, 'feature/review/security.md', 'module part');
+
+    expect(() => resolveAgentTask(request, options())).toThrow(`Agent: unknown task "${request}".`);
+  });
+
+  it('finds a module by its bare name and not by the path of its directory', () => {
+    writeTask(workspace, 'feature/review/task.md', 'module');
+
+    expect(resolveAgentTask('review', options()).text).toBe('module');
+    expect(() => resolveAgentTask('./ai/tasks/feature/review', options()))
+      .toThrow('Agent: unknown task "./ai/tasks/feature/review".');
+  });
+
+  it('reports two modules with the same directory name in one source as ambiguous', () => {
+    writeTask(workspace, 'two/review/task.md', 'two');
+    writeTask(workspace, 'one/review/task.md', 'one');
+
+    expect(() => resolveAgentTask('review', options()))
+      .toThrow('Agent: ambiguous task "review": one/review/task.md, two/review/task.md.');
   });
 
   it('rejects a project task root symlinked outside the workspace before discovery', () => {
@@ -228,6 +260,26 @@ describe('resolveAgentSnapshot', () => {
     expect(snapshot.taskText).toBe('execution task');
     expect(snapshot.taskPath).toContain(executionWorkspace);
     expect(snapshot.skills[0]?.instructions).toBe('execution skill');
+  });
+
+  it('gives the workspace-relative path of a task in a workspace reached through a symlink', () => {
+    const task = writeTask(workspace, 'review/task.md', 'module');
+    const link = path.join(outside, 'linked-workspace');
+    symlinkSync(workspace, link);
+
+    const snapshot = resolveAgentSnapshot('review', [], { workspaceDir: link, installationDir: installation }, []);
+
+    expect(snapshot.workspaceTaskPath).toBe('ai/tasks/review/task.md');
+    expect(snapshot.taskPath).toBe(realpathSync(task));
+  });
+
+  it('gives no workspace-relative path for an installed task outside the workspace', () => {
+    const task = writeTask(installation, 'review/task.md', 'installed module');
+
+    const snapshot = resolveAgentSnapshot('review', [], options(), []);
+
+    expect(snapshot).not.toHaveProperty('workspaceTaskPath');
+    expect(snapshot.taskPath).toBe(realpathSync(task));
   });
 
   it('freezes task text, skill instructions, and grants before later file edits', () => {

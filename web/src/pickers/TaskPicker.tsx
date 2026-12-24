@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { taskRowKey, type TaskRowIdentity, type VisibleTaskRow } from './task-picker-keys';
+import { taskRowKey, taskRowLabel, type TaskRowIdentity, type VisibleTaskRow } from './task-picker-keys';
 import { expandedIcon, collapsedIcon } from '../shared/icons';
 
 // The Ctrl+A / `tasks` overlay listing the executable `ai/tasks/*.md` task files, recursively
@@ -35,7 +35,7 @@ export function TaskPicker({ rows, selected, onPick, onToggleDir }: Properties) 
             onClick={() => (row.dir ? onToggleDir({ path: row.path, source: row.source }) : onPick({ path: row.path, source: row.source }))}
           >
             {row.dir && <span className="picker-chevron"><FontAwesomeIcon icon={row.expanded ? expandedIcon : collapsedIcon} /></span>}
-            {row.dir ? row.name : row.name.replace(/\.md$/, '')}
+            {taskRowLabel(row)}
           </div>
         )))
       )}

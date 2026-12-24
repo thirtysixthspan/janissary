@@ -137,7 +137,7 @@
 | `shell` | `shell [name] [-w\|--workspace\|--no-workspace] [--offline] [on <address>]` opens a shell with a fresh workspace; `on <address>` opens a remote shell |
 | `sql` | `sql file <path>` opens a database by path, `sql database <name>` by name; bare `sql` reopens the last one; no form docks |
 | `ssh` | Open an SSH session to a remote host in a full-tab terminal; a bare saved host name uses its stored destination, port and path |
-| `subagent` | `subagent --role <role> [--task <file.md>] [--context <text>]` runs a background agent; omit task when context carries the assignment; an ACP caller uses `subagent <json>` with no immediate output |
+| `subagent` | `subagent --role <role> [--task <task>] [--context <text>]` runs a background agent; omit task when context carries the assignment; an ACP caller uses `subagent <json>` with no immediate output |
 | `syntax` | Manage the syntax-highlighting theme used by editors and diff tabs |
 | `syntax theme` | `syntax theme <name>` sets the syntax theme; bare `syntax theme` opens a theme-picker modal |
 | `tab` | Arrange tabs; bare `tab` and unknown forms print the available subcommands |

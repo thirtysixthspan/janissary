@@ -98,6 +98,12 @@ describe('record model', () => {
     expect(recordTitle(agent)).toBe('Agent: execute.md');
   });
 
+  it('titles agent and subagent records of a task module with its directory name', () => {
+    const taskPath = 'ai/tasks/demo/task.md';
+    expect(recordTitle({ ...agent, taskPath })).toBe('Agent: demo');
+    expect(recordTitle({ ...subagent, taskPath })).toBe('Subagent: demo');
+  });
+
   it('copies the subagent role onto agent rows and window sources only when defined', () => {
     const [subagentRow, agentRow, coreRow] = recordRows([
       { ...record(), id: 'sub', source: subagent, updatedAt: 300 },

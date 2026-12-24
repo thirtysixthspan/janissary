@@ -859,7 +859,9 @@ without `on` selects another established remote workspace.
 The selected execution host resolves the task and requested skills from its workspace and its
 installed Janissary tasks and skills, then returns an immutable snapshot before ACP starts. The
 `agent-resolve` request carries a correlation id, task and skill names; its `agent-resolve-result`
-reply carries that id and either the snapshot or an error. Resolution waits at most 15 seconds and
+reply carries that id and either the snapshot or an error. The snapshot gives the task's absolute path
+on that host and, when the task is inside the workspace it was resolved in, its path relative to that
+workspace as an optional field that does not move the protocol version. Resolution waits at most 15 seconds and
 fails if the connection is lost before the reply arrives. The ACP process and its tool loop run on
 the execution host, inside the run's workspace clone, so workspace commands resolve there; granted
 `db`, `browser`, and `question` commands still execute on the machine running Janissary and travel

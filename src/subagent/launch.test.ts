@@ -336,6 +336,20 @@ describe('launchSubagent — resolution and execution', () => {
     expect(run.snapshot.taskText).toBe('Investigate the parser');
   });
 
+  it.each([
+    ['local', () => {}],
+    ['remote', () => { fakeRemote(); }],
+  ])('marks the snapshot a %s run is created with as inline only when no task file is named', (_host, prepareHost) => {
+    prepareHost();
+    launch({ task: undefined, context: 'Investigate the parser' });
+    launch({ task: 'inline' });
+    const snapshots = [...controller.managers.agent.runs.values()].map((run) => run.snapshot);
+    expect(snapshots).toEqual([
+      { inlineTask: true, taskPath: 'inline', taskText: '', skills: [], grants: [] },
+      { taskPath: 'inline', taskText: '', skills: [], grants: [] },
+    ]);
+  });
+
   it('turns a resolver failure into one failed completion with no started reply', async () => {
     mocks.resolve.mockImplementation(() => { throw new Error('Agent: unknown task "task.md".'); });
     launch();

@@ -78,7 +78,7 @@ The workspace is prepared from the primary branch first, so `node_modules/` star
 
 ## Step 3 — Update the packages the branch changes
 
-Testing means running code from the branch, which [`review-pull-request.md`](review-pull-request.md) avoids on purpose. This step contains the part that can be contained: install-time code. `node_modules/` already matches `master`. So install only the packages where the branch differs from it, and only behind the supply-chain gate.
+Testing means running code from the branch, which [`ai/tasks/feature/review-pull-request/task.md`](review-pull-request/task.md) avoids on purpose. This step contains the part that can be contained: install-time code. `node_modules/` already matches `master`. So install only the packages where the branch differs from it, and only behind the supply-chain gate.
 
 1. **Find the difference.** Run `git diff --stat master HEAD -- package.json package-lock.json`. Compare against `master`'s tip, not the merge base, because that tip is what Step 2 installed. A branch that is behind `master` differs from it in the packages `master` has changed since, and those have to be put back to the branch's versions too. **If the diff is empty, install nothing** and go to Step 4. The branch runs on `master`'s install as it is.
 2. **Audit the branch's lockfile** through the installation's runner:
@@ -178,7 +178,7 @@ A failure whose root cause you cannot locate is still filed. Say plainly that th
 
 ## Step 10 — Record the failures
 
-1. **Dedupe first.** Read `./product/backlog/pull-request.md` if it exists and treat **every** entry in it as the dedupe set, identifying each by its lead `*` bullet — including entries [`review-pull-request.md`](review-pull-request.md) wrote and entries inherited from `master`. Match on underlying behavior and cause, not wording.
+1. **Dedupe first.** Read `./product/backlog/pull-request.md` if it exists and treat **every** entry in it as the dedupe set, identifying each by its lead `*` bullet — including entries [`ai/tasks/feature/review-pull-request/task.md`](review-pull-request/task.md) wrote and entries inherited from `master`. Match on underlying behavior and cause, not wording.
 2. **A failure an entry already covers gets evidence, not a new entry.** Append one sentence beginning `re-observed on <YYYY-MM-DD>:` to the end of that entry's evidence paragraph, or of its last paragraph when an older entry has no evidence paragraph, carrying only the reproduction or root-cause detail it lacked. Leave the rest of the entry byte-for-byte untouched. When the entry already holds all of it, change nothing.
 3. **Every other finding is appended to the end of the file** as a new entry: a failing step from the description or the plan, a failing generated step, a step correction, and the missing-steps finding from Step 4. Leave every existing entry byte-for-byte untouched, and never add headings or sections.
 4. **If nothing is new and no entry needs evidence, write nothing** and go to Step 11. Otherwise, if the file does not exist, create it with exactly the content of `ai/shared/pull-request-backlog-template.md`.

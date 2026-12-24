@@ -2,13 +2,13 @@
 
 Your job: answer one question about the current branch. **Does the diff deliver everything its plan promised, and deliver it correctly?** Return each broken promise as a Problem Item and change nothing.
 
-Invocation: `execute ./ai/tasks/analysis/plan-fidelity.md`. It judges the checked-out branch and prints its findings. `review-pull-request.md` runs it with a brief instead.
+Invocation: `execute ./ai/tasks/feature/review-pull-request/plan-fidelity.md`. It judges the checked-out branch and prints its findings. `ai/tasks/feature/review-pull-request/task.md` runs it with a brief instead.
 
-Without a brief from a caller, first run `git fetch origin master`. Then follow this file and every section of `ai/tasks/analysis/shared.md` as they stand on `master`, read with `git show 'origin/master:<path>'`, or under `$janissary/` when `master` has no copy.
+Without a brief from a caller, first run `git fetch origin master`. Then follow this file and every section of `ai/tasks/feature/review-pull-request/shared.md` as they stand on `master`, read with `git show 'origin/master:<path>'`, or under `$janissary/` when `master` has no copy.
 
 ## What you need
 
-Every promise the branch's own plan and its fix plans make. The brief numbers them for you. In a direct run, list them yourself as Step 2, item 5, of `ai/tasks/feature/review-pull-request.md` describes, leaving out the description's claims.
+Every promise the branch's own plan and its fix plans make. The brief numbers them for you. In a direct run, list them yourself as Step 2, item 5, of `ai/tasks/feature/review-pull-request/task.md` describes, leaving out the description's claims.
 
 **A branch with no plan of its own is still judged.** Its promises are then the claims in the pull request's description and its commit subjects, along with any fix plan's promises. With no pull request either, use the commit subjects from `git log --format=%s '<base>..<head>'` in place of the description.
 
