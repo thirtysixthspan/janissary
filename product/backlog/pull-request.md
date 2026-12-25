@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No failure case uses a multi-line or multi-space error message, so the one-line collapsing of take and entry errors is never discriminated.
-Severity: 2/10, Risk: 1/10
-This misses *Covers boundaries*: `oneLine` in `scripts/demo-video/recorder.mjs` collapses whitespace runs in `failure.message` for the take `error` field, and the duplicate helper in `scripts/demo-video.mjs` does the same for caught entry messages. Every failure case in `scripts/demo-video/recorder.test.mjs` and the entry catch cases in `scripts/demo-video.test.mjs` uses a single-line, single-spaced message ('driver blew up', 'early blowup', the ffprobe message), asserted exactly in take.json or on stdout; no case throws an error whose message contains newlines or runs of spaces, whose promised result is the collapsed single-line text. Returning the message unchanged from `oneLine` passes every case.
-A multi-line driver or browser error would be written verbatim into take.json and printed across lines at the entry point instead of the collapsed one-line error the take format uses.
-
-
 * No entry record case succeeds or fails after the screencast, so the success lines and the take-path suffix are never discriminated.
 Severity: 3/10, Risk: 2/10
 This misses *Covers error and empty cases*: `runRecord` in `scripts/demo-video.mjs` prints `Recorded take with --log` or `--url`, the frame count and the take length on success, and appends `(take: temp/demos/<name>/take.json)` when a caught error carries the `takePath` that `recordTake` in `scripts/demo-video/recorder.mjs` assigns on post-screencast failures. The entry record cases in `scripts/demo-video.test.mjs` cover usage, address forms, shared loading refusals, the no-measured-duration refusal (whose error has no takePath, pinning only the empty suffix) and the ffprobe planning catch; the success takes and failure takes themselves are pinned only at the `recordTake` unit level in `scripts/demo-video/recorder.test.mjs`, which never asserts the thrown error's `takePath`. Swapping the `--log`/`--url` label, misprinting the frame count or length, dropping the suffix or its path, or deleting the `takePath` assignment passes every case.

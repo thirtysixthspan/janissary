@@ -691,6 +691,30 @@ describe('demo-video record through the runner', () => {
     expect(existsSync(path.join(root, 'temp', 'demos', 'example', 'take.json'))).toBe(false);
   });
 
+  it('prints a collapsed one-line message when the record failure message is multi-line', () => {
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    writeFixture('record-bin/ffprobe', '#!/bin/sh\necho 1\n', 0o755);
+    writeFixture(
+      'record-fixture/playwright/client.cjs',
+      String.raw`module.exports = { chromium: { connect: async () => { throw new Error('  entry\n  blew   up\t badly  '); } } };` + '\n',
+    );
+    const result = spawnSync(process.execPath, [runner, 'demo-video', 'record', 'example', '--url', 'http://127.0.0.1:59400/'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${path.join(root, 'record-bin')}:${process.env.PATH}`,
+        JANISSARY_BROWSER_WS_ENDPOINT: 'ws://127.0.0.1:9/fake-attached-browser',
+        JANISSARY_PLAYWRIGHT: path.join(root, 'record-fixture', 'playwright', 'client.cjs'),
+      },
+      timeout: 30_000,
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('entry blew up badly\n');
+    expect(existsSync(path.join(root, 'temp', 'demos', 'example', 'take.json'))).toBe(false);
+  }, 30_000);
+
   it('applies the shared demo loading refusals to a name starting with a hyphen', () => {
     const missing = runDemoVideo('record', '-abc', '--url', 'http://127.0.0.1:59400/');
     expect(missing.status).toBe(1);

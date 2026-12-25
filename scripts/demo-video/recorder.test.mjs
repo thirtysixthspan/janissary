@@ -363,6 +363,35 @@ describe('recordTake post-screencast failures', () => {
     expect(state.driverCalls).toBe(1);
   });
 
+  it('collapses a multi-line, multi-space driver error to one line in the take', async () => {
+    writeDriverBody([
+      '  await say(1);',
+      `  await page.emitFrame('jpeg-1', ${EPOCH});`,
+      String.raw`  throw new Error('  driver\n  blew   up\t badly  ');`,
+    ].join('\n'));
+
+    let error;
+    try {
+      await recordTake(takeInput());
+    } catch (error_) {
+      error = error_;
+    }
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe('  driver\n  blew   up\t badly  ');
+    expect(error.takePath).toBe(path.join(outputDirectory, 'take.json'));
+    expect(readTake()).toEqual({
+      start: EPOCH,
+      end: EPOCH,
+      clips: [0],
+      frames: [{ file: 'frame-0001.jpg', timestamp: EPOCH }],
+      error: 'driver blew up badly',
+    });
+    expect(methods().indexOf('screencast.stop')).toBeLessThan(methods().indexOf('session.close'));
+    expect(opener.calls).toHaveLength(1);
+    expect(state.driverCalls).toBe(1);
+  });
+
   it('leaves a null-start snapshot take when the driver throws before any say or hold', async () => {
     writeDriverBody([
       `  await page.emitFrame('early', ${EPOCH + 50});`,
