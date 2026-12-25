@@ -44,6 +44,21 @@ describe('parseScript passages', () => {
     expect(result.problems).toEqual([{ line: 2, message: 'unmarked line directly under a passage' }]);
   });
 
+  it('accepts a quote marker with no following space', () => {
+    const result = parse('>spoken');
+    expect(result.passages).toEqual([
+      { number: 1, line: 1, clips: [{ text: 'spoken', line: 1, precedingHold: 0 }], trailingHold: 0 },
+    ]);
+    expect(result.problems).toEqual([]);
+  });
+
+  it('accepts no following space after up to three leading spaces', () => {
+    const result = parse('   >spoken', '    >not spoken');
+    expect(result.passages).toHaveLength(1);
+    expect(result.passages[0].clips[0].text).toBe('spoken');
+    expect(result.problems).toEqual([{ line: 2, message: 'unmarked line directly under a passage' }]);
+  });
+
   it('recognises a passage on a first line beginning with a byte-order mark', () => {
     const result = parse(`${BOM}> spoken`);
     expect(result.passages).toEqual([
