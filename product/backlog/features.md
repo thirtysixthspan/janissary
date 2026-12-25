@@ -4,6 +4,11 @@
 
 ## ready
 
+* Add an agent lint rule, `missing-script-reference`, that reports a task or guideline naming a script that doesn't exist.
+Complexity: 4/10, Risk: 3/10
+Add the rule under `agent-lint/src/rules/` and register it beside `missing-task-reference`, reusing that rule's path resolution, `$janissary/` handling, and letter-case hints. It checks `.mjs` and `.sh` paths, including the `./` and `$janissary/` forms, in prose, inline code, and fenced code blocks, because commands often sit in fences. It also checks each name passed to `run.mjs`, resolved as the runner does: `scripts/<name>.mjs`, then `scripts/<name>.sh`, then the exact name. It ignores placeholder paths such as `<script>.mjs` and files a task creates while it runs, such as `temp/demos/<name>/driver.mjs`. Start it at `warn` in `agent-lint.config.json`, fix or exempt what it reports on the current tree, then raise it to `error`. Cover it with tests, describe it in `agent-lint/README.md`, and update the sentence in `ai/guidelines/task-modules.md` that says the lint doesn't check script paths.
+Tasks run scripts by path or by runner name, and task modules now hold their own scripts, but no rule checks either form. `missing-task-reference` covers only `.md` paths outside fenced code, and `missing-package-script` covers only `npm run` names. A moved or renamed script therefore passes the lint, and the task fails only when an agent runs it. `product/research/lint-rules.md` describes the same check under "Missing referenced script file".
+The main risk is false reports on example commands, generated files, and scripts that belong to a user's project rather than this repository. Too many would teach people to ignore the rule, or block CI once it is an error, which is why it starts as a warning.
 
 
 ## development
