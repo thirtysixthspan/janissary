@@ -347,18 +347,18 @@ describe('demo-video check through the runner', () => {
     expect(result.stderr).toBe('');
   });
 
-  it('lists check and pull when no subcommand is given', () => {
+  it('lists check, pull and narration when no subcommand is given', () => {
     const result = runDemoVideo();
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('usage: demo-video <check|pull>\n');
+    expect(result.stderr).toBe('usage: demo-video <check|pull|narration>\n');
   });
 
-  it('lists check and pull for an unknown subcommand', () => {
+  it('lists check, pull and narration for an unknown subcommand', () => {
     const result = runDemoVideo('frobnicate');
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check, pull)\n');
+    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check, pull, narration)\n');
   });
 
   it('reports the pull usage line for an extra argument', () => {
