@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FIXTURES, png, quadrantAt, writeFixtures } from './fixtures.mjs';
-import { attachedBrowserFromEnv, readAppUrl } from './session.mjs';
+import { attachedBrowserFromEnv, openSession, readAppUrl } from './session.mjs';
 
 const ENDPOINT = 'ws://127.0.0.1:41234/secret';
 const CLIENT_PATH = '/app/node_modules/playwright/index.js';
@@ -11,7 +11,10 @@ const CLIENT_PATH = '/app/node_modules/playwright/index.js';
 let scratch = '';
 
 beforeEach(() => { scratch = mkdtempSync(path.join(tmpdir(), 'janus-e2e-')); });
-afterEach(() => rmSync(scratch, { recursive: true, force: true }));
+afterEach(() => {
+  rmSync(scratch, { recursive: true, force: true });
+  delete globalThis.__openSessionFakeCalls;
+});
 
 const logWith = (...lines) => {
   const file = path.join(scratch, 'server.log');
@@ -83,5 +86,163 @@ describe('the image fixtures', () => {
       quadrantAt(width - 1, height - 1, width, height),
     ];
     expect(new Set(corners.map((corner) => corner.join(','))).size).toBe(4);
+  });
+});
+
+const APP_URL = 'http://127.0.0.1:59400/?token=fake';
+
+const FAKE_CLIENT_SOURCE = `
+globalThis.__openSessionFakeCalls = [];
+const calls = globalThis.__openSessionFakeCalls;
+const page = {
+  on(event) { calls.push({ method: 'on', event }); },
+  goto: async (url, options) => { calls.push({ method: 'goto', url, options }); },
+  waitForSelector: async (selector, options) => { calls.push({ method: 'waitForSelector', selector, options }); },
+  waitForLoadState: async (state, options) => { calls.push({ method: 'waitForLoadState', state, options }); },
+  close: async () => { calls.push({ method: 'page.close' }); },
+};
+const context = {
+  newPage: async () => { calls.push({ method: 'newPage' }); return page; },
+  close: async () => { calls.push({ method: 'context.close' }); },
+};
+const browser = {
+  newContext: async (options) => { calls.push({ method: 'newContext', options }); return context; },
+};
+module.exports = {
+  chromium: {
+    connect: async (endpoint) => { calls.push({ method: 'connect', endpoint }); return browser; },
+  },
+};
+`;
+
+function fakeEnv() {
+  const clientPath = path.join(scratch, 'fake-playwright.cjs');
+  writeFileSync(clientPath, FAKE_CLIENT_SOURCE);
+  return { JANISSARY_BROWSER_WS_ENDPOINT: ENDPOINT, JANISSARY_PLAYWRIGHT: clientPath };
+}
+
+const fakeCalls = () => globalThis.__openSessionFakeCalls ?? [];
+const callsNamed = (method) => fakeCalls().filter((call) => call.method === method);
+
+describe('openSession', () => {
+  it('opens with exactly the 1280x800 default viewport, the tabstrip wait and the domcontentloaded navigation', async () => {
+    const session = await openSession({
+      appUrl: APP_URL, scratchDir: path.join(scratch, 'work'), env: fakeEnv(),
+    });
+
+    expect(callsNamed('connect')).toEqual([{ method: 'connect', endpoint: ENDPOINT }]);
+    expect(callsNamed('newContext')).toEqual([
+      { method: 'newContext', options: { viewport: { width: 1280, height: 800 } } },
+    ]);
+    expect(callsNamed('goto')).toEqual([
+      { method: 'goto', url: APP_URL, options: { waitUntil: 'domcontentloaded' } },
+    ]);
+    expect(callsNamed('waitForSelector')).toEqual([
+      { method: 'waitForSelector', selector: '.tabstrip', options: { timeout: 15_000 } },
+    ]);
+    expect(callsNamed('waitForLoadState')).toEqual([]);
+    expect(session.viewport).toEqual({ width: 1280, height: 800 });
+
+    await session.close();
+    expect(callsNamed('page.close')).toEqual([{ method: 'page.close' }]);
+    expect(callsNamed('context.close')).toEqual([{ method: 'context.close' }]);
+  });
+
+  it('merges contextOptions after the viewport, wins a conflicting viewport and returns the effective one', async () => {
+    const session = await openSession({
+      appUrl: APP_URL,
+      viewport: { width: 111, height: 222 },
+      contextOptions: { viewport: { width: 2560, height: 1600 }, isMobile: true },
+      scratchDir: path.join(scratch, 'work'),
+      env: fakeEnv(),
+    });
+
+    expect(callsNamed('newContext')).toEqual([
+      { method: 'newContext', options: { viewport: { width: 2560, height: 1600 }, isMobile: true } },
+    ]);
+    expect(session.viewport).toEqual({ width: 2560, height: 1600 });
+  });
+
+  it('keeps the default viewport when contextOptions adds other keys', async () => {
+    const session = await openSession({
+      appUrl: APP_URL,
+      contextOptions: { isMobile: true },
+      scratchDir: path.join(scratch, 'work'),
+      env: fakeEnv(),
+    });
+
+    expect(callsNamed('newContext')).toEqual([
+      { method: 'newContext', options: { viewport: { width: 1280, height: 800 }, isMobile: true } },
+    ]);
+    expect(session.viewport).toEqual({ width: 1280, height: 800 });
+  });
+
+  it('waits for a named selector at the given timeout and never for the tabstrip or a load state', async () => {
+    await openSession({
+      appUrl: APP_URL,
+      ready: { selector: '.ready-marker', timeoutMs: 4321 },
+      scratchDir: path.join(scratch, 'work'),
+      env: fakeEnv(),
+    });
+
+    expect(callsNamed('waitForSelector')).toEqual([
+      { method: 'waitForSelector', selector: '.ready-marker', options: { timeout: 4321 } },
+    ]);
+    expect(callsNamed('waitForLoadState')).toEqual([]);
+  });
+
+  it('waits for the load state at the given timeout and never for a selector', async () => {
+    await openSession({
+      appUrl: APP_URL,
+      ready: { load: 'load', timeoutMs: 9876 },
+      scratchDir: path.join(scratch, 'work'),
+      env: fakeEnv(),
+    });
+
+    expect(callsNamed('waitForLoadState')).toEqual([
+      { method: 'waitForLoadState', state: 'load', options: { timeout: 9876 } },
+    ]);
+    expect(callsNamed('waitForSelector')).toEqual([]);
+  });
+
+  it('defaults both replacement readiness forms to the 15_000 ms timeout', async () => {
+    await openSession({
+      appUrl: APP_URL,
+      ready: { selector: '.ready-marker' },
+      scratchDir: path.join(scratch, 'work'),
+      env: fakeEnv(),
+    });
+    expect(callsNamed('waitForSelector')).toEqual([
+      { method: 'waitForSelector', selector: '.ready-marker', options: { timeout: 15_000 } },
+    ]);
+  });
+
+  it('defaults a load ready with no timeout to 15_000 ms', async () => {
+    await openSession({
+      appUrl: APP_URL,
+      ready: { load: 'load' },
+      scratchDir: path.join(scratch, 'work'),
+      env: fakeEnv(),
+    });
+    expect(callsNamed('waitForLoadState')).toEqual([
+      { method: 'waitForLoadState', state: 'load', options: { timeout: 15_000 } },
+    ]);
+  });
+
+  it.each([
+    ['both targets', { selector: '.ready-marker', load: 'load' }, /exactly one of a selector or a load state/],
+    ['neither target', {}, /exactly one of a selector or a load state/],
+    ['unknown load state', { load: 'banana' }, /unknown load state banana/],
+    ['zero timeout', { selector: '.ready-marker', timeoutMs: 0 }, /timeoutMs must be a positive finite/],
+    ['negative timeout', { load: 'load', timeoutMs: -5 }, /timeoutMs must be a positive finite/],
+  ])('fails before connecting on %s in ready', async (_label, ready, message) => {
+    await expect(openSession({
+      appUrl: APP_URL,
+      ready,
+      scratchDir: path.join(scratch, 'work'),
+      env: fakeEnv(),
+    })).rejects.toThrow(message);
+    expect(callsNamed('connect')).toEqual([]);
+    expect(callsNamed('newContext')).toEqual([]);
   });
 });
