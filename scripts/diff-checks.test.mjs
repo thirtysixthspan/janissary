@@ -33,6 +33,14 @@ describe('selectChecks', () => {
 
   it('selects no checks for files no check covers', () => {
     expect(selectChecks(['product/plans/ready/x.md'], 'origin/master')).toEqual([]);
+    expect(selectChecks(['ai/tasks/documentation/demo/task.md'], 'origin/master')).toEqual([]);
+  });
+
+  it('selects lint and the server tests for a script inside a task module', () => {
+    expect(displays(selectChecks(['ai/tasks/documentation/demo/run.mjs']))).toEqual({
+      lint: '$janissary/scripts/run.mjs lint-files',
+      'test:server': 'npm run test:diff:server',
+    });
   });
 
   it('keeps the original arguments in verbose mode', () => {

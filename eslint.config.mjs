@@ -117,9 +117,10 @@ export default ts.config(
     files: ['**/*.test.ts', '**/*.test.tsx', '**/*.test-d.ts'],
     rules: { 'max-lines': 'off' },
   },
-  // Scripts are one-off tooling, not application code; the application line limit doesn't apply.
+  // Scripts, a task module's included, are one-off tooling, not application code; the application line
+  // limit doesn't apply.
   {
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'ai/tasks/**/*.mjs'],
     rules: { 'max-lines': 'off' },
   },
   // Import extension discipline. `src/` is NodeNext: relative imports must carry `.js` (and

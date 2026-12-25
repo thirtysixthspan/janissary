@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createRepo, git, gitEnv } from '../git-fixture.mjs';
+import { createRepo, git, gitEnv } from '../../../../../scripts/git-fixture.mjs';
 import { releaseDemo } from './release.mjs';
 
 const REPO = 'owner/demos-test';

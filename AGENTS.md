@@ -41,7 +41,7 @@ Read each guideline below before starting work matching its trigger, and also be
 - `product/specs/` — functional specs, one file per feature; when a change alters behavior, update the matching spec
 - `product/plans/` — implementation plans by status (see [Plan storage](ai/guidelines/product-management.md#plan-storage))
 - `product/backlog/` — prioritized bugs, chores, documentation work, features, issues, and technical debt
-- `ai/` — agent workflow playbooks (`ai/tasks/**/*.md`, also shipped under `$janissary/ai/tasks/`; see [`$janissary`](ai/guidelines/shortcuts.md#janissary)), binding guidelines (`ai/guidelines/`), and personas (`ai/personas/`)
+- `ai/` — agent workflow playbooks (`ai/tasks/**/*.md`, some with their own scripts and colocated `*.test.mjs` tests, also shipped under `$janissary/ai/tasks/`; see [`$janissary`](ai/guidelines/shortcuts.md#janissary)), binding guidelines (`ai/guidelines/`), and personas (`ai/personas/`)
 - `documentation/` — VitePress docs site (`npm run docs:dev` / `npm run docs:build`), with user and contributor sections
 - `scripts/` — checked-in maintenance scripts and their `scripts/**/*.test.mjs` tests; invoke scripts through `$janissary/scripts/run.mjs` (see [Running scripts](ai/guidelines/running-scripts.md#running-scripts))
 - `profiles/` — harness profiles (see `product/specs/profiles.md`)

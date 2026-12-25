@@ -2,13 +2,13 @@
 
 Your job: build one demo — `<name>/script.md` in the project's demo repository — into a narrated, captioned video and release it, without asking a question on any path. You run the `demo-video` pipeline in order, write one throwaway driver from the script, start the app seeded, record exactly one take, stop the app, assemble and release the video, and close with the fixed report. A failed step stops the build before the release, and the output stays in `temp/demos/<name>/`.
 
-**Invocation.** `record-demo-from-script.md <name>`, with `<name>` optional only so the missing-name stop below is reachable. Resolve every `ai/...` path below in the project first, and use the shipped copy at `$janissary/ai/...` when the project has no copy at that path.
+**Invocation.** `ai/tasks/documentation/record-demo-from-script/task.md <name>`, with `<name>` optional only so the missing-name stop below is reachable. Resolve every `ai/...` path below in the project first, and use the shipped copy at `$janissary/ai/...` when the project has no copy at that path. If you can't open a file this task sends you to at either path, stop and report it, under the failure handling below.
 
 Read `ai/shared/agents.md` in full and follow the “Run autonomously” and “No AI attribution” sections at this point. This task runs unattended: ask no question, stop only for the conditions it names, and name no documentation page as a requirement.
 
 **Project directory.** Every path below refers to the current working directory — the project being worked on — never to the Janissary codebase's own tree, even when this task file was launched from an absolute path inside the Janissary installation.
 
-**The runner.** Run every `demo-video` subcommand through the project's own script runner: `./scripts/run.mjs demo-video …` when the project ships `scripts/run.mjs`, otherwise `$janissary/scripts/run.mjs demo-video …`.
+**The pipeline script.** This module holds the `demo-video` script. Wherever a step says to run `demo-video <subcommand> …`, run `node ai/tasks/documentation/record-demo-from-script/demo-video.mjs <subcommand> …` from the project root, or `node $janissary/ai/tasks/documentation/record-demo-from-script/demo-video.mjs <subcommand> …` when the project has no copy at that path. Use the same copy for the whole build. When you can't run the script, for example because approval is missing, stop and report it as a failure of that step. Never skip a subcommand or make up its result.
 
 ## What you may and may not do
 
@@ -57,7 +57,7 @@ Run `demo-video narration <name>` again to confirm every clip is now present and
 
 ## Step 4 — Write the throwaway driver
 
-Read the whole script at `demos/<name>/script.md` first, then read the project's own code or pages for the controls it names. Write `temp/demos/<name>/driver.mjs`: a module whose default export is one function receiving a single object with `page`, `say`, and `hold` — and, for a Janissary app recorded with the `--log` form in Step 6, the helpers from `scripts/e2e/inspect.mjs`, which that form spreads into the same object.
+Read the whole script at `demos/<name>/script.md` first, then read the project's own code or pages for the controls it names. Write `temp/demos/<name>/driver.mjs`: a module whose default export is one function receiving a single object with `page`, `say`, and `hold` — and, for a Janissary app recorded with the `--log` form in Step 6, the helpers from the project's own `scripts/e2e/inspect.mjs`, which that form spreads into the same object.
 
 `say(<passage>)` takes the passage number counted from 1, waits for the previous passage's narration to end, and the actions that follow it in the driver run under the new passage's narration. `hold(<seconds>)` waits for the narration and actions before it to finish, then holds the picture in silence. Speak every passage exactly once, in order, and perform the script's direction between and around them. Use no selector the code or pages you read did not show you.
 

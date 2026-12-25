@@ -70,7 +70,7 @@ A distributed install does not carry the shared HTTP fixture used by the MCP con
 
 ### Diff-scoped check runner
 
-The diff-scoped check picks its checks from the changed paths: lint for lintable files, typecheck for `src/` or `web/`, server tests for `src/` or `scripts/`, web tests for `web/`, and the help tests for changed help Markdown. A check the diff does not need never runs. On a clean tree it prints `check:diff: no changes`; when files changed but no check applies, it prints `check:diff: no checks apply to the changed files`. Both exit 0.
+The diff-scoped check picks its checks from the changed paths: lint for lintable files, typecheck for `src/` or `web/`, server tests for `src/`, `scripts/`, or an `.mjs` script under `ai/`, web tests for `web/`, and the help tests for changed help Markdown. A check the diff does not need never runs. On a clean tree it prints `check:diff: no changes`; when files changed but no check applies, it prints `check:diff: no checks apply to the changed files`. Both exit 0.
 
 Otherwise it prints one start line naming the checks in run order, such as `check:diff: running lint, tsc, test:server`. By default it starts all selected checks concurrently. Passing checks stay silent. Each failing check prints one block when it finishes, under a header such as `--- tsc ✗ exit 2: npm run typecheck:diff ---`. The block combines stdout and stderr in arrival order and shows up to the last 200 lines, with a `(… N earlier lines omitted)` marker when lines were dropped. Empty or whitespace-only output appears as `(no output)`.
 

@@ -88,58 +88,23 @@ export async function shot(scratchDir, page, name) {
   process.stdout.write(`wrote ${target}\n`);
 }
 
-function resolveReady(ready) {
-  if (ready === undefined) {
-    return { kind: 'selector', selector: APP_READY, timeoutMs: READY_TIMEOUT_MS };
-  }
-  if (ready === null || typeof ready !== 'object' || Array.isArray(ready)) {
-    throw new TypeError('ready needs exactly one of a selector or a load state');
-  }
-  const hasSelector = ready.selector !== undefined;
-  const hasLoad = ready.load !== undefined;
-  if (hasSelector === hasLoad) {
-    throw new Error('ready needs exactly one of a selector or a load state');
-  }
-  const timeoutMs = ready.timeoutMs ?? READY_TIMEOUT_MS;
-  if (typeof timeoutMs !== 'number' || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    throw new Error('ready timeoutMs must be a positive finite number');
-  }
-  if (hasSelector) {
-    if (typeof ready.selector !== 'string' || ready.selector === '') {
-      throw new TypeError('ready selector must be a non-empty string');
-    }
-    return { kind: 'selector', selector: ready.selector, timeoutMs };
-  }
-  if (ready.load !== 'load') {
-    throw new Error(`unknown load state ${String(ready.load)} in ready`);
-  }
-  return { kind: 'load', loadState: ready.load, timeoutMs };
-}
-
 export async function openSession({
   appUrl, viewport = DEFAULT_VIEWPORT, scratchDir = DEFAULT_SCRATCH, env = process.env,
-  contextOptions, ready,
 } = {}) {
   if (!appUrl) throw new Error('openSession needs the app address (see readAppUrl)');
-  const readiness = resolveReady(ready);
   const { endpoint, clientPath } = attachedBrowserFromEnv(env);
   const chromium = createRequire(import.meta.url)(clientPath).chromium;
   const browser = await connect(chromium, endpoint);
-  const effectiveContextOptions = { viewport, ...contextOptions };
-  const context = await browser.newContext(effectiveContextOptions);
+  const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   const logs = [];
   page.on('console', (message) => { logs.push(`[${message.type()}] ${message.text()}`); });
   page.on('pageerror', (error) => { logs.push(`[pageerror] ${error.message}`); });
   mkdirSync(scratchDir, { recursive: true });
   await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
-  if (readiness.kind === 'selector') {
-    await page.waitForSelector(readiness.selector, { timeout: readiness.timeoutMs });
-  } else {
-    await page.waitForLoadState(readiness.loadState, { timeout: readiness.timeoutMs });
-  }
+  await page.waitForSelector(APP_READY, { timeout: READY_TIMEOUT_MS });
   return {
-    browser, context, page, logs, viewport: effectiveContextOptions.viewport, scratchDir,
+    browser, context, page, logs, viewport, scratchDir,
     out: (name, value) => out(scratchDir, name, value),
     shot: (name) => shot(scratchDir, page, name),
     // Deliberately not closing the browser: it belongs to the tab, and asking the browser itself to
