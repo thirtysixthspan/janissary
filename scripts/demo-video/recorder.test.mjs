@@ -104,7 +104,7 @@ function makeFakePage({ width = 1280, stopError = null } = {}) {
   return fakePage;
 }
 
-function makeOpener() {
+function makeOpener({ browserCloseError = null } = {}) {
   const fakeOpener = async (options) => {
     fakeOpener.calls.push(options);
     calls.push({ method: 'openSession' });
@@ -113,6 +113,7 @@ function makeOpener() {
       browser: {
         close: async () => {
           calls.push({ method: 'browser.close' });
+          if (browserCloseError !== null) throw browserCloseError;
         },
       },
       close: async () => {
@@ -124,10 +125,10 @@ function makeOpener() {
   return fakeOpener;
 }
 
-function setupFake({ existingMeta = true, width = 1280, stopError = null } = {}) {
+function setupFake({ existingMeta = true, width = 1280, stopError = null, browserCloseError = null } = {}) {
   doc = fakeMetaDocument(existingMeta);
   page = makeFakePage({ width, stopError });
-  opener = makeOpener();
+  opener = makeOpener({ browserCloseError });
 }
 
 function writeDriver(source) {
@@ -344,6 +345,32 @@ describe('recordTake happy paths', () => {
     expect(opener.calls).toHaveLength(1);
     expect(state.driverCalls).toBe(1);
   });
+
+  it('returns the successful take when browser.close rejects during cleanup', async () => {
+    setupFake({ browserCloseError: new Error('browser close failed: connection already gone') });
+    writeDriverBody([
+      '  await say(1);',
+      `  await page.emitFrame('jpeg-1', ${EPOCH});`,
+      '  await say(2);',
+      `  await page.emitFrame('jpeg-2', ${EPOCH + 2000});`,
+    ].join('\n'));
+
+    const take = await recordTake(takeInput());
+
+    expect(take).toEqual({
+      start: EPOCH,
+      end: EPOCH + 3000,
+      clips: [0, 2000],
+      frames: [
+        { file: 'frame-0001.jpg', timestamp: EPOCH },
+        { file: 'frame-0002.jpg', timestamp: EPOCH + 2000 },
+      ],
+    });
+    expect(readTake()).toEqual(take);
+    expect(methods().indexOf('session.close')).toBeLessThan(methods().indexOf('browser.close'));
+    expect(opener.calls).toHaveLength(1);
+    expect(state.driverCalls).toBe(1);
+  });
 });
 
 describe('recordTake post-screencast failures', () => {
@@ -356,6 +383,38 @@ describe('recordTake post-screencast failures', () => {
 
     await expect(recordTake(takeInput())).rejects.toThrow('driver blew up');
 
+    expect(readTake()).toEqual({
+      start: EPOCH,
+      end: EPOCH,
+      clips: [0],
+      frames: [{ file: 'frame-0001.jpg', timestamp: EPOCH }],
+      error: 'driver blew up',
+    });
+    expect(readFileSync(path.join(outputDirectory, 'frame-0001.jpg'), 'utf8')).toBe('jpeg-1');
+    expect(methods().indexOf('screencast.stop')).toBeLessThan(methods().indexOf('session.close'));
+    expect(methods().indexOf('session.close')).toBeLessThan(methods().indexOf('browser.close'));
+    expect(opener.calls).toHaveLength(1);
+    expect(state.driverCalls).toBe(1);
+  });
+
+  it('keeps the driver error when browser.close rejects during cleanup', async () => {
+    setupFake({ browserCloseError: new Error('browser close failed: connection already gone') });
+    writeDriverBody([
+      '  await say(1);',
+      `  await page.emitFrame('jpeg-1', ${EPOCH});`,
+      "  throw new Error('driver blew up');",
+    ].join('\n'));
+
+    let error;
+    try {
+      await recordTake(takeInput());
+    } catch (error_) {
+      error = error_;
+    }
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe('driver blew up');
+    expect(error.takePath).toBe(path.join(outputDirectory, 'take.json'));
     expect(readTake()).toEqual({
       start: EPOCH,
       end: EPOCH,
