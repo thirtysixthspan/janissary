@@ -53,7 +53,7 @@ A run never closes an attached browser. Closing it would close the browser at th
 
 ### Regenerating from a task
 
-`ai/tasks/take-documentation-screenshots.md` is the unattended version of a capture run: it prepares the workspace, builds the bundle, captures, checks what changed, and ships the images through the ordinary merge workflow. Unlike a run started by hand it requires an attached browser and stops when the tab was not launched with `-b`, rather than falling back to launching one — inside a workspace that fallback can never work, and stopping before the build costs nothing.
+`ai/tasks/documentation/take-documentation-screenshots.md` is the unattended version of a capture run: it prepares the workspace, builds the bundle, captures, checks what changed, and ships the images through the ordinary merge workflow. Unlike a run started by hand it requires an attached browser and stops when the tab was not launched with `-b`, rather than falling back to launching one — inside a workspace that fallback can never work, and stopping before the build costs nothing.
 
 The task ships PNGs and nothing else. It writes no documentation prose and adds no manifest entry; declaring a new shot belongs to the documentation-writing task that needs it. A skipped shot is a success it reports and continues past, a failed shot earns one retry, and a run that changed no bytes ships nothing at all.
 
