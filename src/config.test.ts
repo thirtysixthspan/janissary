@@ -628,6 +628,24 @@ describe('loadConfig', () => {
     expect(loadConfig(tmpDir).demos).toEqual({ repository: 'Owner-1/name_2.x' });
   });
 
+  it.each([
+    'own.er/name',
+    'own_er/name',
+    'owner/my-repo',
+    'owner/Name',
+    'a/name',
+    'owner/b',
+  ])('reads the valid demos repository %p', (repository) => {
+    const configDir = path.join(tmpDir, '.janissary');
+    mkdirSync(configDir, { recursive: true });
+    writeFileSync(
+      path.join(configDir, 'config.json'),
+      JSON.stringify({ demos: { repository } }) + '\n',
+    );
+
+    expect(loadConfig(tmpDir).demos).toEqual({ repository });
+  });
+
   it('reads a valid demos repository and ignores an extra key in demos', () => {
     const configDir = path.join(tmpDir, '.janissary');
     mkdirSync(configDir, { recursive: true });
