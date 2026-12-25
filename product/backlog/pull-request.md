@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No executable-script case puts an executable under a nested data directory below the demo root, so the top-level-only data exemption is never discriminated.
-Severity: 3/10, Risk: 2/10
-This misses *Covers boundaries*: `collectExecutableProblems` in `scripts/demo-video/files.mjs` descends into every directory except the one whose demo-relative path is exactly `data`. In `scripts/demo-video/files.test.mjs`, 'allows executable and shebang files nested under data' places executable and shebang files at `data/run.sh` and `data/deep/tool` and expects no problems, and 'flags an executable-bit file outside data' plus 'reports nested executables sorted by demo-relative path' flag `run.sh` and `a/tool.sh`; no case places an executable under a nested directory also named `data`, such as `sub/data/tool.sh`, whose promised result is a problem at that path. Skipping descent by directory name at any depth passes every case.
-An executable script placed under a nested `data` directory below the demo root would escape the executable-script check, and `demo-video check` could pass a demo directory carrying a runnable script outside the top-level data directory the check is meant to confine it to.
-
-
 * The Setup heading case never tests a heading above the Setup level closing the section, despite its title claiming same-or-higher closures.
 Severity: 4/10, Risk: 2/10
 This misses *Covers boundaries* and *Tests what its title claims*: `parseScript` in `scripts/demo-video/script.mjs` closes the Setup span when `heading.level <= setupLevel`. In `scripts/demo-video/script.test.mjs`, 'closes Setup at a heading of the same or higher level' uses `## Setup`, then `### Detail`, after which `Voice: George` is still read, then `## Demo`, after which `Model: m1` is reported outside Setup; that covers a deeper heading not closing and a same-level heading closing, but no heading above the Setup level, such as `# Appendix` after `## Setup`, whose promised result is that a following `Model:` line is outside Setup. Changing `<=` to `===` passes the case.

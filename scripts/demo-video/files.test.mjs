@@ -136,6 +136,13 @@ describe('checkFiles executable scripts', () => {
     expect(checkFiles(demo, []).executableProblems).toEqual([]);
   });
 
+  it('flags an executable under a nested data directory', () => {
+    write('sub/data/tool.sh', '#!/bin/sh\necho hi\n', 0o755);
+    expect(checkFiles(demo, []).executableProblems).toEqual([
+      { path: 'sub/data/tool.sh', message: 'executable script in demo directory' },
+    ]);
+  });
+
   it('passes a script-named file with neither bit nor shebang', () => {
     write('run.sh', 'echo not-a-script\n');
     expect(checkFiles(demo, []).executableProblems).toEqual([]);

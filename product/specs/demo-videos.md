@@ -14,4 +14,6 @@ A symbolic link to a regular file is read through the link. A failed read report
 
 A bare link destination may contain balanced parentheses, and the whole destination is checked against the files in the demo directory.
 
+An executable script in the demo directory is a problem unless it is under the demo's top-level `data` directory, at any depth below that directory. A directory named `data` nested below another directory is not exempt, so an executable script there is still reported.
+
 A fenced block in a script continues until a fence line with the same marker, at least as many markers as the opening fence, and nothing after the markers but trailing spaces or tabs. A shorter fence line, or a fence line carrying info text, stays inside the block, so a script may show a shorter fence example inside a longer outer fence without its contents being read as passages, holds, links or overrides.
