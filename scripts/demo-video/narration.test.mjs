@@ -13,6 +13,7 @@ const MODEL = 'eleven_multilingual_v2';
 const SPOKEN_HASH = '53eeefce9ed023cb';
 const FIRST_HASH = '90891a68a69e3bef';
 const SECOND_HASH = '72ec08e7c1a6d330';
+const BOTH_OVERRIDES_HASH = '9d9774969ffa1969';
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
 const hasFfprobe = spawnSync('ffprobe', ['-version']).status === 0;
 
@@ -145,6 +146,26 @@ describe('planNarration', () => {
     expect(plan.clips[0].hash).not.toBe(SPOKEN_HASH);
   });
 
+  it('to-makes a clip with both Voice and Model overrides under voiceName with the given model', () => {
+    const plan = planNarration(
+      parsedFor(['Spoken words.'], { voice: 'George', model: 'other_model' }),
+      'example',
+      root,
+      () => null,
+    );
+
+    expect(plan.clips[0]).toEqual(expect.objectContaining({
+      classification: 'to-make',
+      hash: BOTH_OVERRIDES_HASH,
+      model: 'other_model',
+      voiceField: 'voiceName',
+      voiceValue: 'George',
+    }));
+    expect(plan.clips[0].hash).not.toBe('1e4147222e8b683f');
+    expect(plan.clips[0].hash).not.toBe('7c4a21f4974a86af');
+    expect(plan.clips[0].hash).not.toBe(SPOKEN_HASH);
+  });
+
   it('names the two clips of a passage split by an inner hold separately', () => {
     const parsed = parseScript('> First part. [hold 1s] Second part.\n');
 
@@ -257,6 +278,24 @@ describe.skipIf(!hasFfmpeg || !hasFfprobe)('demo-video narration through the run
       `missing temp/demos/example/narration/${SECOND_HASH}.mp3 voiceId ${VOICE_ID} model ${MODEL}`,
       'Second spoken sentence.',
       '2 clips to make, 0 reused',
+      '',
+    ].join('\n'));
+  });
+
+  it('prints a missing block with both Voice and Model overrides from Setup', () => {
+    writeFixture(
+      'demos/example/script.md',
+      ['## Setup', 'Voice: George', 'Model: other_model', '', '> Spoken words.', ''].join('\n'),
+    );
+
+    const result = runNarration('example');
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe([
+      `missing temp/demos/example/narration/${BOTH_OVERRIDES_HASH}.mp3 voiceName George model other_model`,
+      'Spoken words.',
+      '1 clips to make, 0 reused',
       '',
     ].join('\n'));
   });

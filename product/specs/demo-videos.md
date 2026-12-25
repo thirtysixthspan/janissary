@@ -14,6 +14,8 @@ A symbolic link to a regular file is read through the link. A failed read report
 
 `demo-video narration <name>` applies the same invalid-name, unreadable-script, parser-problem and passageless reporting before planning any clips: an invalid name or an unreadable script prints the same one line `check` prints, parser problems print in the same `script.md:<line>: <problem>` shape with the passageless line appended when there is no spoken passage, and in every such case `narration` lists no clips and exits non-zero.
 
+A script that sets both `Voice:` and `Model:` in Setup is planned with both overrides together: its clips are printed under the given voice name and given model and named by the hash of voice, model and text together, with neither override falling back to the shared default.
+
 A bare link destination may contain balanced parentheses, and backslash escapes in a destination are resolved to the literal punctuation they escape, so a destination spelled with escaped parentheses is checked against the file whose name holds those parentheses themselves. The whole destination is checked against the files in the demo directory.
 
 A link in spoken passage text is spoken as its flattened text: emphasis markers, code-span backticks and backslash escapes inside the link text contribute only their plain contents, and a nested, escaped or code-spanned closing bracket inside the link text does not end the link early, so its destination is still collected and checked.
