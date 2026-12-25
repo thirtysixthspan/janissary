@@ -282,6 +282,26 @@ describe('passage order', () => {
 
     expect(timeline.finish()).toEqual({ start: EPOCH, endOffset: 1000, clips: [0] });
   });
+
+  it('fails the expected number past the last passage of a completed take and still finishes', async () => {
+    const clock = makeClock();
+    const timeline = createTimeline(
+      [spoken([clip(), clip()]), spoken([clip()])],
+      [1000, 500, 2000],
+      clock,
+    );
+
+    await timeline.say(1);
+    await timeline.say(2);
+    const callsBefore = clock.nowCalls;
+    await expect(timeline.say(3)).rejects.toThrow(/passage 3 is out of range/);
+    await expect(timeline.say(3)).rejects.toThrow(/passage 3 is out of range/);
+    expect(clock.nowCalls).toBe(callsBefore);
+    expect(clock.reading).toBe(1_700_000_001_500);
+    expect(timeline.snapshot()).toEqual({ start: EPOCH, clips: [0, 1000, 1500] });
+
+    expect(timeline.finish()).toEqual({ start: EPOCH, endOffset: 3500, clips: [0, 1000, 1500] });
+  });
 });
 
 describe('finish', () => {

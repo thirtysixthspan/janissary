@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No say case calls the passage number equal to the expected one past the last passage, so the out-of-range boundary at the expected value is never discriminated.
-Severity: 3/10, Risk: 2/10
-This misses *Covers boundaries*: `say` in `scripts/demo-video/timeline.mjs` checks the integer and expected-passage conditions before reading the passage at `normalized[passageNumber - 1]`, so a number equal to `expectedPassage` when all passages are spoken indexes one past the normalized array. In `scripts/demo-video/timeline.test.mjs`, 'fails out-of-range and non-integer passage numbers before waiting' calls `say(0)` and `say(3)` while passage 1 is expected (both rejected by the expected check, with the clock reading and snapshot asserted unchanged), and the order cases repeat or skip within range; no case speaks every passage and then calls `say` with the next number, whose promised result by the pattern of those cases is a clean expected-passage rejection with the snapshot unchanged and `finish` still reporting the completed take. The current code instead reads the clock and dereferences the missing passage, so removing any range guard at that boundary passes every case.
-A driver that calls `say` once too many gets an opaque TypeError from dereferencing a missing passage instead of the expected-passage error every other out-of-order call produces, after the take is otherwise complete.
-
-
 * No openSession case passes an empty or non-string ready selector, so the selector validation before connecting is never discriminated.
 Severity: 3/10, Risk: 2/10
 This misses *Covers error and empty cases*: `resolveReady` in `scripts/e2e/session.mjs` accepts a selector readiness only when `ready.selector` is a non-empty string, throwing a TypeError before `openSession` connects, while a load readiness must be exactly `load`. In `scripts/e2e/session.test.mjs` the invalid-ready `it.each` rows pin both-targets and neither-target (exactly-one message), an unknown load state, and zero and negative timeouts, each asserting no connect or new-context calls, and the valid selector cases use `.ready-marker` and the default `.tabstrip`; no row passes `selector: ''` or a non-string selector, whose promised result is the selector TypeError with no connect calls. Deleting the selector check passes every case, with the failure surfacing only later inside the browser wait.
