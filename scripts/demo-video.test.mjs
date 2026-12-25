@@ -398,18 +398,18 @@ describe('demo-video check through the runner', () => {
     expect(result.stderr).toBe('');
   });
 
-  it('lists check, pull, narration, push, record and assemble when no subcommand is given', () => {
+  it('lists check, pull, narration, push, record, assemble and release when no subcommand is given', () => {
     const result = runDemoVideo();
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('usage: demo-video <check|pull|narration|push|record|assemble>\n');
+    expect(result.stderr).toBe('usage: demo-video <check|pull|narration|push|record|assemble|release>\n');
   });
 
-  it('lists check, pull, narration, push, record and assemble for an unknown subcommand', () => {
+  it('lists check, pull, narration, push, record, assemble and release for an unknown subcommand', () => {
     const result = runDemoVideo('frobnicate');
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check, pull, narration, push, record, assemble)\n');
+    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check, pull, narration, push, record, assemble, release)\n');
   });
 
   it('reports the pull usage line for an extra argument', () => {
@@ -1035,4 +1035,168 @@ describe('demo-video assemble through the runner', () => {
     expect(existsSync(path.join(root, 'temp/demos/example/frame-0001.jpg'))).toBe(true);
     expect(existsSync(path.join(root, 'temp/demos/example/frame-0002.jpg'))).toBe(true);
   });
+});
+
+describe('demo-video release through the runner', () => {
+  const RELEASE_REPOSITORY = 'owner/demos-test';
+  const RELEASE_URL = `https://github.com/${RELEASE_REPOSITORY}/releases/tag/example`;
+  const FAKE_GH = [
+    '#!/usr/bin/env node',
+    "import { createHash } from 'node:crypto';",
+    "import { readFileSync, writeFileSync } from 'node:fs';",
+    "import path from 'node:path';",
+    'const statePath = process.env.FAKE_GH_STATE;',
+    "const state = JSON.parse(readFileSync(statePath, 'utf8'));",
+    "function save() { writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\\n`); }",
+    "function fail(message) { process.stderr.write(`${message}\\n`); process.exit(1); }",
+    'const args = process.argv.slice(2);',
+    "if (args[0] === 'release' && args[1] === 'view') {",
+    '  if (!state.exists) fail(\'release not found\');',
+    '  console.log(JSON.stringify({ url: state.url, assets: state.assets.map((asset) => ({ id: asset.id, name: asset.name, digest: asset.digest })) }));',
+    "} else if (args[0] === 'release' && args[1] === 'create') {",
+    "  if (state.exists) fail('release already exists');",
+    '  state.exists = true;',
+    "  state.notes = '';",
+    '  save();',
+    '  console.log(state.url);',
+    "} else if (args[0] === 'release' && args[1] === 'upload') {",
+    '  const assetName = path.basename(args[3]);',
+    "  const realName = assetName.endsWith('.tmp') ? assetName.slice(0, -4) : assetName;",
+    '  if (process.env.FAKE_GH_FAIL_UPLOAD === realName) fail(`upload exploded for ${realName}`);',
+    "  const content = readFileSync(args[3], 'utf8');",
+    "  const digest = `sha256:${createHash('sha256').update(content).digest('hex')}`;",
+    '  state.assets.push({ id: state.nextId, name: assetName, content, digest });',
+    '  state.nextId += 1;',
+    '  save();',
+    "} else if (args[0] === 'release' && args[1] === 'delete-asset') {",
+    '  const index = state.assets.findIndex((asset) => asset.name === args[3]);',
+    "  if (index < 0) fail(`${args[3]} not found`);",
+    '  state.assets.splice(index, 1);',
+    '  save();',
+    "} else if (args[0] === 'release' && args[1] === 'edit') {",
+    "  state.notes = args[args.indexOf('--notes') + 1];",
+    '  save();',
+    "} else if (args[0] === 'api') {",
+    "  const assetId = Number(args[3].split('/').at(-1));",
+    '  const asset = state.assets.find((candidate) => candidate.id === assetId);',
+    "  if (asset === undefined) fail('asset not found');",
+    "  asset.name = args[5].slice('name='.length);",
+    '  save();',
+    "  console.log('{}');",
+    '} else {',
+    "  fail(`unexpected gh ${args.join(' ')}`);",
+    '}',
+    '',
+  ].join('\n');
+
+  function writeReleaseFixture({ failUpload = false } = {}) {
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    const demos = path.join(root, 'demos');
+    git(demos, ['init', '--quiet', '--initial-branch=master']);
+    commitFiles(demos, ['README.md'], 'chore: initial commit');
+    const demosSha = git(demos, ['rev-parse', 'HEAD']).trim();
+    writeFixture('temp/demos/example/example.mp4', 'new video bytes\n');
+    writeFixture('temp/demos/example/captions.vtt', 'WEBVTT\n\nnew captions\n');
+    const state = {
+      exists: true,
+      notes: 'old-notes',
+      nextId: 3,
+      url: RELEASE_URL,
+      assets: [
+        { id: 1, name: 'example.mp4', content: 'old mp4\n', digest: 'sha256:old-mp4' },
+        { id: 2, name: 'example.vtt', content: 'old vtt\n', digest: 'sha256:old-vtt' },
+      ],
+    };
+    writeFixture('release-fixture/state.json', `${JSON.stringify(state, null, 2)}\n`);
+    writeFixture('release-bin/gh.mjs', FAKE_GH, 0o755);
+    symlinkSync(path.join(root, 'release-bin', 'gh.mjs'), path.join(root, 'release-bin', 'gh'));
+    return {
+      demosSha,
+      env: {
+        ...process.env,
+        PATH: `${path.join(root, 'release-bin')}:${process.env.PATH}`,
+        JANISSARY_DEMOS_REPOSITORY: RELEASE_REPOSITORY,
+        FAKE_GH_STATE: path.join(root, 'release-fixture', 'state.json'),
+        ...(failUpload && { FAKE_GH_FAIL_UPLOAD: 'example.mp4' }),
+      },
+    };
+  }
+
+  function readReleaseState() {
+    return JSON.parse(readFileSync(path.join(root, 'release-fixture', 'state.json'), 'utf8'));
+  }
+
+  function runReleaseWithEnv(env, ...args) {
+    return spawnSync(process.execPath, [runner, 'demo-video', 'release', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      env,
+      timeout: 30_000,
+    });
+  }
+
+  it('reports the release usage line for a missing name and an extra argument', () => {
+    const missing = runDemoVideo('release');
+    expect(missing.status).toBe(1);
+    expect(missing.stdout).toBe('');
+    expect(missing.stderr).toBe('usage: demo-video release <name>\n');
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    const extra = runDemoVideo('release', 'example', 'extra');
+    expect(extra.status).toBe(1);
+    expect(extra.stdout).toBe('');
+    expect(extra.stderr).toBe('usage: demo-video release <name>\n');
+  });
+
+  it('applies the shared demo loading refusals before releasing', () => {
+    writeFixture('secret/script.md', '# Secret\n\n> Spoken words.\n');
+    const unknown = runDemoVideo('release', '../secret');
+    expect(unknown.status).toBe(1);
+    expect(unknown.stderr).toBe('');
+    expect(unknown.stdout).toBe('../secret: unknown demo\n');
+    const missing = runDemoVideo('release', 'example');
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toBe('');
+    expect(missing.stdout).toBe('demos/example/script.md: no such file\n');
+    writeFixture(
+      'demos/example/script.md',
+      ['> Spoken words.', 'Direction under the passage.', ''].join('\n'),
+    );
+    const problem = runDemoVideo('release', 'example');
+    expect(problem.status).toBe(1);
+    expect(problem.stderr).toBe('');
+    expect(problem.stdout).toBe('script.md:2: unmarked line directly under a passage\n');
+    writeFixture('demos/example/script.md', '# Example\n\nOpen the thing.\n');
+    const passageless = runDemoVideo('release', 'example');
+    expect(passageless.status).toBe(1);
+    expect(passageless.stderr).toBe('');
+    expect(passageless.stdout).toBe('script.md:1: no spoken passage\n');
+  });
+
+  it('prints exactly the release URL and sets the notes to the demos HEAD on success', () => {
+    const { demosSha, env } = writeReleaseFixture();
+
+    const result = runReleaseWithEnv(env, 'example');
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe(`${RELEASE_URL}\n`);
+    const state = readReleaseState();
+    expect(state.notes).toBe(demosSha);
+    const contents = Object.fromEntries(state.assets.map((asset) => [asset.name, asset.content]));
+    expect(contents).toEqual({ 'example.mp4': 'new video bytes\n', 'example.vtt': 'WEBVTT\n\nnew captions\n' });
+  }, 30_000);
+
+  it('prints one problem line and leaves the notes unchanged when the upload fails', () => {
+    const { env } = writeReleaseFixture({ failUpload: true });
+
+    const result = runReleaseWithEnv(env, 'example');
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('failed to upload example.mp4.tmp: upload exploded for example.mp4\n');
+    const state = readReleaseState();
+    expect(state.notes).toBe('old-notes');
+    const contents = Object.fromEntries(state.assets.map((asset) => [asset.name, asset.content]));
+    expect(contents).toEqual({ 'example.mp4': 'old mp4\n', 'example.vtt': 'old vtt\n' });
+  }, 30_000);
 });

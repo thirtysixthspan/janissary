@@ -7,6 +7,7 @@ import { checkFiles } from './demo-video/files.mjs';
 import { planNarration } from './demo-video/narration.mjs';
 import { pullDemos, pushDemos } from './demo-video/repository.mjs';
 import { recordTake } from './demo-video/recorder.mjs';
+import { releaseDemo } from './demo-video/release.mjs';
 import { parseScript } from './demo-video/script.mjs';
 
 const DEMO_NAME = /^[a-z0-9-]+$/;
@@ -255,7 +256,29 @@ async function runAssemble(args) {
   }
 }
 
-const handlers = new Map([['check', runCheck], ['pull', runPull], ['narration', runNarration], ['push', runPush], ['record', runRecord], ['assemble', runAssemble]]);
+function runRelease(args) {
+  if (args.length !== 1) {
+    console.error('usage: demo-video release <name>');
+    return 1;
+  }
+  const name = args[0];
+  const loaded = loadParsedDemo(name);
+  if (loaded === null) return 1;
+  if (loaded.problemLines.length > 0) {
+    for (const line of loaded.problemLines) console.log(line);
+    return 1;
+  }
+  try {
+    const result = releaseDemo(process.cwd(), process.env, runCommand, name);
+    console.log(result.url);
+    return 0;
+  } catch (error) {
+    console.log(error instanceof Error ? oneLine(error.message) : 'release failed');
+    return 1;
+  }
+}
+
+const handlers = new Map([['check', runCheck], ['pull', runPull], ['narration', runNarration], ['push', runPush], ['record', runRecord], ['assemble', runAssemble], ['release', runRelease]]);
 
 async function main(argv) {
   const subcommand = argv[0];
