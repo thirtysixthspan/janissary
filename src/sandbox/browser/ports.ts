@@ -32,11 +32,11 @@ const bandFilters = Array.from(
   (_, offset) => `  (remote ip "localhost:${BROWSER_PORT_BAND_FIRST + offset}")`,
 ).join('\n');
 
-export const BROWSER_PORT_BAND_DENY = `; Every e2e browser binds its private Playwright port inside this band, and Playwright serves its
-; own websocket path from an unauthenticated discovery route on that port. Deny the whole band last,
-; after the general network rule, so no confined harness can reach any browser — its own tab's or
-; another tab's — and the protocol guard is the only transport route. Applied to every workspaced
-; spawn rather than only browser-enabled ones: a harness with no browser of its own could otherwise
-; reach every browser on the host.
+export const BROWSER_PORT_BAND_DENY = `; Every e2e browser binds its private Playwright port inside this band, and Playwright releases
+; before 1.66 serve their own websocket path from an unauthenticated discovery route on that port.
+; Deny the whole band last, after the general network rule, so no confined harness can reach any
+; browser — its own tab's or another tab's — and the protocol guard is the only transport route.
+; Applied to every workspaced spawn rather than only browser-enabled ones: a harness with no browser
+; of its own could otherwise reach every browser on the host.
 (deny network-outbound
 ${bandFilters})`;

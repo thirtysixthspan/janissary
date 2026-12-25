@@ -55,6 +55,11 @@ describe('installed dependencies', () => {
     expectAtLeast('parse5', '8.1.1');
   });
 
+  it('has playwright and playwright-core at least 1.66.1 everywhere, so a recording can hide the action label and keep its frames', () => {
+    expectAtLeast('playwright', '1.66.1');
+    expectAtLeast('playwright-core', '1.66.1');
+  });
+
   it('has semver at least the fixed release of each major line, so GHSA-rfgr-cjwv-66j6 stays fixed', () => {
     const installed = installedVersions('semver');
     expect(installed.length).toBeGreaterThan(0);
