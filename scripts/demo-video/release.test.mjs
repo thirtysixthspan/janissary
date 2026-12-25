@@ -34,6 +34,11 @@ function makeFakeGh(config = {}) {
     state.nextId += 1;
     state.assets.set(id, { id, name, content, digest: `sha256:${sha256(content)}` });
   };
+  const listedAsset = (asset) => {
+    if (config.omitApiUrl) return { id: asset.id, name: asset.name, digest: asset.digest };
+    if (config.nonNumericApiUrl) return { id: asset.id, apiUrl: `https://api.github.com/repos/${REPO}/releases/assets/pending`, name: asset.name, digest: asset.digest };
+    return { id: `RA_fake${asset.id}`, apiUrl: `https://api.github.com/repos/${REPO}/releases/assets/${asset.id}`, name: asset.name, digest: asset.digest };
+  };
   if (state.exists && config.seedOld !== false) {
     addAsset('example.mp4', OLD_MP4);
     addAsset('example.vtt', OLD_VTT);
@@ -57,7 +62,7 @@ function makeFakeGh(config = {}) {
         if (config.failViewOnCall === viewCalls) return { status: 1, stdout: '', stderr: `view exploded on call ${viewCalls}\n` };
         if (config.corruptViewOnCall === viewCalls) return { status: 0, stdout: 'not json\n', stderr: '' };
         if (!state.exists) return { status: 1, stdout: '', stderr: 'release not found\n' };
-        const assets = [...state.assets.values()].filter((asset) => asset.name !== config.omitFromListing).map((asset) => ({ id: `RA_fake${asset.id}`, apiUrl: `https://api.github.com/repos/${REPO}/releases/assets/${asset.id}`, name: asset.name, digest: asset.digest }));
+        const assets = [...state.assets.values()].filter((asset) => asset.name !== config.omitFromListing).map((asset) => listedAsset(asset));
         return { status: 0, stdout: `${JSON.stringify({ url: RELEASE_URL, assets })}\n`, stderr: '' };
       }
       if (subcommand === 'create') {
@@ -189,6 +194,54 @@ describe('releaseDemo', () => {
 
     expect(result.url).toBe(RELEASE_URL);
     expect(result.commit).toBe(demosSha);
+    expect(fake.assetContents()).toEqual({ 'example.mp4': NEW_MP4, 'example.vtt': NEW_VTT });
+    expect(fake.state.notes).toBe(demosSha);
+    expect(fake.calls).toEqual([
+      'view:example',
+      'upload:example.mp4.tmp',
+      'view:example',
+      'rename-asset:example.mp4->example.mp4.old',
+      'rename-asset:example.mp4.tmp->example.mp4',
+      'delete-asset:example.mp4.old',
+      'upload:example.vtt.tmp',
+      'view:example',
+      'rename-asset:example.vtt->example.vtt.old',
+      'rename-asset:example.vtt.tmp->example.vtt',
+      'delete-asset:example.vtt.old',
+      `edit:example:${demosSha}`,
+    ]);
+  });
+
+  it('falls back to the listed id for every rename when listings omit apiUrl', () => {
+    const fake = makeFakeGh({ omitApiUrl: true });
+
+    const result = releaseWith(fake);
+
+    expect(result).toEqual({ name: 'example', repository: REPO, url: RELEASE_URL, commit: demosSha });
+    expect(fake.assetContents()).toEqual({ 'example.mp4': NEW_MP4, 'example.vtt': NEW_VTT });
+    expect(fake.state.notes).toBe(demosSha);
+    expect(fake.calls).toEqual([
+      'view:example',
+      'upload:example.mp4.tmp',
+      'view:example',
+      'rename-asset:example.mp4->example.mp4.old',
+      'rename-asset:example.mp4.tmp->example.mp4',
+      'delete-asset:example.mp4.old',
+      'upload:example.vtt.tmp',
+      'view:example',
+      'rename-asset:example.vtt->example.vtt.old',
+      'rename-asset:example.vtt.tmp->example.vtt',
+      'delete-asset:example.vtt.old',
+      `edit:example:${demosSha}`,
+    ]);
+  });
+
+  it('falls back to the listed id for every rename when listings give apiUrl a non-numeric ending', () => {
+    const fake = makeFakeGh({ nonNumericApiUrl: true });
+
+    const result = releaseWith(fake);
+
+    expect(result).toEqual({ name: 'example', repository: REPO, url: RELEASE_URL, commit: demosSha });
     expect(fake.assetContents()).toEqual({ 'example.mp4': NEW_MP4, 'example.vtt': NEW_VTT });
     expect(fake.state.notes).toBe(demosSha);
     expect(fake.calls).toEqual([
