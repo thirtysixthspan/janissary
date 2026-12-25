@@ -2,12 +2,6 @@
 
 # pull-request
 
-* A closing code fence shorter than the opening fence, or carrying an info string, ends the block early and misparses nested fence examples.
-Severity: 3/10, Risk: 2/10
-The fence classification in `parseScript` in `scripts/demo-video/script.mjs` records only the opening fence character, so any later line starting with three or more of the same character closes the block regardless of run length or trailing info text: a four-backtick block showing a three-backtick example closes at the example's fence line, the four-backtick closer then opens a new unclosed fence, links inside the intended example are collected and checked, and following passages are swallowed as fence content, while a `spoiler` line such as ```js after code likewise ends the block for the lines after it. `scripts/demo-video/script.test.mjs` covers backtick and tilde fences and an unclosed fence, and no case uses a shorter closer, an info-tagged closer, or a nested fence example.
-A demo script that shows a fence example, or closes a block with an info-tagged delimiter, gets false missing-file and unclosed-fence problems and loses the passages after the example, so `check` rejects a correctly written script and the later build would narrate from the same misparse.
-
-
 * A script file saved with a UTF-8 byte-order mark loses its first line's construct, because the script parser strips carriage returns for CRLF files but not a leading byte-order mark.
 Severity: 4/10, Risk: 3/10
 `scripts/demo-video/script.mjs`'s `parseScript` normalizes each line by stripping a trailing carriage return, so a CRLF script parses like an LF one, but it never strips a leading U+FEFF, and `scripts/demo-video.mjs`'s `runCheck` passes the file's UTF-8 text (which retains a byte-order mark) straight to it; every line classifier is anchored at the start (`^ {0,3}>` for passages, the heading, fence and label patterns likewise), so a BOM on the first line defeats them all — exercised directly, a BOM-prefixed passage line returns no passages and no problems, so `check` still prints `ok`, while a BOM before a Setup heading leaves the heading unrecognized and flags the following `Voice:` line as outside Setup; `scripts/demo-video/script.test.mjs` covers passage, Setup and fence cases and `scripts/demo-video.test.mjs`'s clean fixture likewise, and no case feeds a leading byte-order mark.

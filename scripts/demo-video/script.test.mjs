@@ -65,6 +65,52 @@ describe('parseScript passages', () => {
     expect(result.problems).toEqual([]);
   });
 
+  it('keeps a longer fence open past a shorter nested fence example', () => {
+    const result = parse(
+      '````markdown',
+      '```js',
+      '> hidden',
+      '[hold 1s]',
+      '[x](y.md)',
+      '```',
+      'Voice: George',
+      '````',
+      '> spoken',
+    );
+    expect(result.passages).toEqual([
+      { number: 1, line: 9, clips: [{ text: 'spoken', line: 9, precedingHold: 0 }], trailingHold: 0 },
+    ]);
+    expect(result.standaloneHolds).toEqual([]);
+    expect(result.links).toEqual([]);
+    expect(result.voice).toBeUndefined();
+    expect(result.problems).toEqual([]);
+  });
+
+  it('does not close a fence at a fence line carrying an info string', () => {
+    const result = parse('```', '```js', '> hidden', '[x](y.md)', '```', '> spoken');
+    expect(result.passages).toEqual([
+      { number: 1, line: 6, clips: [{ text: 'spoken', line: 6, precedingHold: 0 }], trailingHold: 0 },
+    ]);
+    expect(result.links).toEqual([]);
+    expect(result.problems).toEqual([]);
+  });
+
+  it('closes a fence at a longer run of the same character', () => {
+    const result = parse('```', '> hidden', '````', '> spoken');
+    expect(result.passages).toEqual([
+      { number: 1, line: 4, clips: [{ text: 'spoken', line: 4, precedingHold: 0 }], trailingHold: 0 },
+    ]);
+    expect(result.problems).toEqual([]);
+  });
+
+  it('closes a fence at a run followed only by trailing whitespace', () => {
+    const result = parse('```', '> hidden', '``` \t', '> spoken');
+    expect(result.passages).toEqual([
+      { number: 1, line: 4, clips: [{ text: 'spoken', line: 4, precedingHold: 0 }], trailingHold: 0 },
+    ]);
+    expect(result.problems).toEqual([]);
+  });
+
   it('flags an unmarked line under a passage and still parses it', () => {
     const result = parse('> spoken', 'direction [hold 1s] [notes](data/notes.md)');
     expect(result.problems).toEqual([{ line: 2, message: 'unmarked line directly under a passage' }]);

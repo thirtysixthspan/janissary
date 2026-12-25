@@ -13,3 +13,5 @@ A readable script with no spoken passage — empty, holding only holds or direct
 A symbolic link to a regular file is read through the link. A failed read reports only that one line, and `check` creates and modifies nothing.
 
 A bare link destination may contain balanced parentheses, and the whole destination is checked against the files in the demo directory.
+
+A fenced block in a script continues until a fence line with the same marker, at least as many markers as the opening fence, and nothing after the markers but trailing spaces or tabs. A shorter fence line, or a fence line carrying info text, stays inside the block, so a script may show a shorter fence example inside a longer outer fence without its contents being read as passages, holds, links or overrides.

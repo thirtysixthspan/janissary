@@ -227,17 +227,26 @@ export function parseScript(text) {
   const links = [];
   const classified = [];
   let fenceCharacter = null;
+  let fenceLength = 0;
   let fenceLine = 0;
 
   for (const [offset, raw] of lines.entries()) {
     const line = offset + 1;
     if (fenceCharacter !== null) {
       const marker = FENCE_MARKER.exec(raw);
-      if (marker !== null && marker[1][0] === fenceCharacter) fenceCharacter = null;
+      if (
+        marker !== null &&
+        marker[1][0] === fenceCharacter &&
+        marker[1].length >= fenceLength &&
+        /^[ \t]*$/.test(raw.slice(marker[0].length))
+      ) {
+        fenceCharacter = null;
+      }
       classified.push({ line, raw, kind: 'fence' });
     } else if (FENCE_MARKER.test(raw) && !PASSAGE_LINE.test(raw)) {
       const marker = FENCE_MARKER.exec(raw)[1];
       fenceCharacter = marker[0];
+      fenceLength = marker.length;
       fenceLine = line;
       classified.push({ line, raw, kind: 'fence' });
     } else if (BLANK_LINE.test(raw)) {
