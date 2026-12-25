@@ -233,6 +233,13 @@ describe('parseScript voice and model overrides', () => {
     expect(result.problems).toEqual([{ line: 5, message: 'Model: line outside Setup' }]);
   });
 
+  it('closes Setup at a heading above the Setup level', () => {
+    const result = parse('## Setup', 'Voice: George', '# Appendix', 'Model: m1');
+    expect(result.voice).toBe('George');
+    expect(result.model).toBeUndefined();
+    expect(result.problems).toEqual([{ line: 4, message: 'Model: line outside Setup' }]);
+  });
+
   it('treats labelled words in a passage as ordinary text', () => {
     const result = parse('## Setup', '> Voice: George', 'Seed it.');
     expect(result.problems).toEqual([{ line: 3, message: 'unmarked line directly under a passage' }]);

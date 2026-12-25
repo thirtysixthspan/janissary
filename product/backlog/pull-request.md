@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The Setup heading case never tests a heading above the Setup level closing the section, despite its title claiming same-or-higher closures.
-Severity: 4/10, Risk: 2/10
-This misses *Covers boundaries* and *Tests what its title claims*: `parseScript` in `scripts/demo-video/script.mjs` closes the Setup span when `heading.level <= setupLevel`. In `scripts/demo-video/script.test.mjs`, 'closes Setup at a heading of the same or higher level' uses `## Setup`, then `### Detail`, after which `Voice: George` is still read, then `## Demo`, after which `Model: m1` is reported outside Setup; that covers a deeper heading not closing and a same-level heading closing, but no heading above the Setup level, such as `# Appendix` after `## Setup`, whose promised result is that a following `Model:` line is outside Setup. Changing `<=` to `===` passes the case.
-A top-level heading following a Setup section would fail to close it, so a `Voice:` or `Model:` line in the following section would be silently accepted as an override, and the demo would be voiced with an override the script placed outside Setup instead of the Setup one or the default.
-
-
 * No passage case puts emphasis, code, an escape, or nested brackets inside link text, so the link-text flattening path is never discriminated.
 Severity: 3/10, Risk: 2/10
 This misses *Covers boundaries* and *Rejects a wrong implementation*: `flattenInline` in `scripts/demo-video/script.mjs` is called only on link inner text, and `linkTextClose` tracks nested brackets, escapes and code spans while finding the end of that text. In `scripts/demo-video/script.test.mjs`, 'flattens emphasis code links and images in passage text' and the other link cases use plain link and image text such as `linked`, `alt words` and `x`, asserted through the flattened passage text and the collected destinations; no case puts emphasis, a code span, an escaped character or a nested bracket inside link text, for example a link whose text is a filename in backticks. Returning the inner text unchanged from `flattenInline`, or closing link text at the first `]` regardless of nesting, passes every case.
