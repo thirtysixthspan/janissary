@@ -232,8 +232,12 @@ function verifyCloneIdentity(demosDirectory, repository, env, run) {
   if (canonicalPath(stdoutOf(topLevel).trim()) !== canonicalPath(demosDirectory)) throw foreign();
   const shallow = gitIn(demosDirectory, ['rev-parse', '--is-shallow-repository'], env, run);
   if (!succeeded(shallow) || stdoutOf(shallow).trim() !== 'true') throw foreign();
-  const originResult = gitIn(demosDirectory, ['config', '--get', 'remote.origin.url'], env, run);
-  const parsedOrigin = succeeded(originResult) ? parseGitHubRepository(stdoutOf(originResult).trim()) : null;
+  const expandedResult = gitIn(demosDirectory, ['remote', 'get-url', 'origin'], env, run);
+  let parsedOrigin = succeeded(expandedResult) ? parseGitHubRepository(stdoutOf(expandedResult).trim()) : null;
+  if (parsedOrigin === null) {
+    const originResult = gitIn(demosDirectory, ['config', '--get', 'remote.origin.url'], env, run);
+    parsedOrigin = succeeded(originResult) ? parseGitHubRepository(stdoutOf(originResult).trim()) : null;
+  }
   if (parsedOrigin === null || parsedOrigin.owner.toLowerCase() !== repository.owner.toLowerCase() || parsedOrigin.name.toLowerCase() !== repository.name.toLowerCase()) throw foreign();
   const headResult = gitIn(demosDirectory, ['rev-parse', 'HEAD'], env, run);
   if (!succeeded(headResult) || stdoutOf(headResult).trim() === '') throw foreign();

@@ -99,7 +99,8 @@ function makeRunner(config = {}) {
     }
     if (args.includes('remote') && args.includes('get-url')) {
       if (args.includes('-C')) {
-        return config.demosOrigin === null ? { status: 1, stdout: '', stderr: '' } : { status: 0, stdout: `${config.demosOrigin ?? CANONICAL_URL}\n`, stderr: '' };
+        const expandedOrigin = config.demosExpandedOrigin ?? config.demosOrigin;
+        return expandedOrigin === null ? { status: 1, stdout: '', stderr: '' } : { status: 0, stdout: `${expandedOrigin ?? CANONICAL_URL}\n`, stderr: '' };
       }
       return config.workspaceOrigin ? { status: 0, stdout: `${config.workspaceOrigin}\n`, stderr: '' } : { status: 1, stdout: '', stderr: '' };
     }
@@ -435,6 +436,31 @@ describe('pull with a local bare remote', () => {
       expect(pushCall.args).toContain(CANONICAL_URL);
       expect(pushCall.args).not.toContain('origin');
     }
+  });
+
+  it('pulls a clean shallow clone whose origin is stored through an insteadOf alias', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const demos = cloneInto(root, remote.bare);
+    const before = headOf(demos);
+    const runner = makeRunner({ bare: remote.bare, demosOrigin: 'gh:testowner/testdemos.git', demosExpandedOrigin: CANONICAL_URL });
+    const result = pullDemos(root, baseEnv(), runner);
+    expect(result.action).toBe('current');
+    expect(result.demos).toEqual(['alpha']);
+    expect(headOf(demos)).toBe(before);
+    expect(git(demos, ['remote', 'get-url', 'origin']).trim()).toBe(CANONICAL_URL);
+  });
+
+  it('stops untouched when the expanded origin names another repository', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const demos = cloneInto(root, remote.bare);
+    const before = headOf(demos);
+    const runner = makeRunner({ bare: remote.bare, demosOrigin: CANONICAL_URL, demosExpandedOrigin: 'https://github.com/someone/other.git' });
+    const error = thrownBy(() => pullDemos(root, baseEnv(), runner));
+    expect(error.message).toBe(`demos/ is not a shallow clone of ${REPOSITORY}. Leaving it untouched.`);
+    expect(headOf(demos)).toBe(before);
+    expect(runner.calls.filter((call) => call.args.includes('fetch') || call.args.includes('clone'))).toEqual([]);
   });
 
   it('leaves the remote refs unchanged on a successful pull of an existing clone', () => {
@@ -1042,6 +1068,28 @@ describe('push with a local bare remote', () => {
     expect(existsSync(path.join(demos, 'example', 'narration', CLIP))).toBe(false);
     expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
     expect(runner.calls.filter((call) => call.args.includes('push'))).toEqual([]);
+  });
+
+  it('pushes from a clone whose origin is stored through an insteadOf alias', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md']);
+    const demos = cloneInto(root, remote.bare);
+    waitingClip(root, CLIP, 'clip audio\n');
+    const runner = makeRunner({ bare: remote.bare, demosOrigin: 'gh:testowner/testdemos.git', demosExpandedOrigin: CANONICAL_URL });
+    const result = pushDemos(root, baseEnv(), runner, 'example', [CLIP]);
+    expect(result).toEqual({
+      action: 'pushed',
+      files: [`example/narration/${CLIP}`],
+      name: 'example',
+      subject: 'chore(example): add narration',
+    });
+    expect(latestFiles(demos)).toEqual([`example/narration/${CLIP}`]);
+    expect(readFileSync(path.join(demos, 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
+    expect(git(demos, ['status', '--porcelain'])).toBe('');
+    const pushCalls = runner.calls.filter((call) => call.args.includes('push'));
+    expect(pushCalls).toHaveLength(1);
+    expect(pushCalls[0].args).toContain('origin');
   });
 
   it('refuses before copying for a full non-shallow demos/ clone', () => {
