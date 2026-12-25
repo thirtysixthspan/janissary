@@ -8,4 +8,6 @@
 - A script that is a directory, a FIFO, or a symbolic link to either prints `demos/<name>/script.md: not a regular file` and returns promptly instead of crashing or hanging.
 - A regular script that cannot be read prints `demos/<name>/script.md: cannot be read`.
 
+A readable script with no spoken passage — empty, holding only holds or direction, or whose quote lines flatten to nothing — prints `script.md:1: no spoken passage` to stdout and exits non-zero, after any parser problems and before any link or executable problems.
+
 A symbolic link to a regular file is read through the link. A failed read reports only that one line, and `check` creates and modifies nothing.

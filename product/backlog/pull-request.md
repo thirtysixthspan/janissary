@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The check command reports ok for an empty script, a script with only holds or direction, or a script whose passages flatten to nothing.
-Severity: 4/10, Risk: 3/10
-`parseScript` in `scripts/demo-video/script.mjs` returns zero passages and zero problems for an empty file, a holds-only file, and blank quote lines (empty runs are dropped when clips are built), and `runCheck` in `scripts/demo-video.mjs` never inspects `parsed.passages`, printing `<name>: ok` whenever the problem lines are empty, so a placeholder or emptied `script.md` validates clean. `scripts/demo-video.test.mjs` covers a missing script and an empty demo directory, and `scripts/demo-video/script.test.mjs` has no empty-input or passageless case.
-An empty or passageless script passes the gate that is supposed to validate a demo before it is built, so the failure only surfaces later as an empty narration or a build with nothing to say, with no pointer back to the empty `script.md` the check already read.
-
-
 * A bare link destination containing balanced parentheses is truncated, so an existing file is reported missing.
 Severity: 3/10, Risk: 2/10
 `parseLinkAt` in `scripts/demo-video/script.mjs` finds the destination's closing parenthesis at the first unescaped `)`, with no depth tracking, even though `linkTextClose` in the same file tracks bracket depth for the link text, so `[x](data/a(1).md)` collects the destination `data/a(1` and `checkFiles` in `scripts/demo-video/files.mjs` reports that truncated path missing although `data/a(1).md` exists. `scripts/demo-video/script.test.mjs` covers angle destinations, titles, and plain destinations, and no case puts a parenthesis in a bare destination.

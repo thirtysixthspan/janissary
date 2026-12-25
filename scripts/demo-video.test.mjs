@@ -80,6 +80,52 @@ describe('demo-video check through the runner', () => {
     expect(result.stderr).toBe('');
   });
 
+  it('rejects an empty script', () => {
+    writeFixture('demos/example/script.md', '');
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('script.md:1: no spoken passage\n');
+    expect(result.stderr).toBe('');
+  });
+
+  it('rejects a script with only holds', () => {
+    writeFixture('demos/example/script.md', '[hold 1s]\n\n[hold 2s]\n');
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('script.md:1: no spoken passage\n');
+    expect(result.stderr).toBe('');
+  });
+
+  it('rejects a script with only direction', () => {
+    writeFixture('demos/example/script.md', '# Example\n\nOpen the thing.\n');
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('script.md:1: no spoken passage\n');
+    expect(result.stderr).toBe('');
+  });
+
+  it('rejects a script whose passages flatten to nothing', () => {
+    writeFixture('demos/example/script.md', '> \n> **\n> [hold 1s]\n');
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('script.md:1: no spoken passage\n');
+    expect(result.stderr).toBe('');
+  });
+
+  it('reports a passageless script alongside link and executable problems', () => {
+    writeFixture('demos/example/script.md', '# Example\n\nSeed [notes](data/missing.md).\n');
+    writeFixture('demos/example/run.sh', 'echo run\n', 0o755);
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe([
+      'script.md:1: no spoken passage',
+      'script.md:3: data/missing.md: missing or outside demo directory',
+      'run.sh: executable script in demo directory',
+      '',
+    ].join('\n'));
+    expect(result.stderr).toBe('');
+  });
+
   it('prints parser link and executable problems in pinned order', () => {
     writeFixture('demos/example/script.md', [
       '# Example',

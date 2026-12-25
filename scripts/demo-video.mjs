@@ -46,6 +46,7 @@ function runCheck(args) {
   const files = checkFiles(demoDirectory, parsed.links);
   const lines = [
     ...parsed.problems.map((problem) => `script.md:${problem.line}: ${problem.message}`),
+    ...(parsed.passages.length === 0 ? ['script.md:1: no spoken passage'] : []),
     ...files.linkProblems.map((problem) => `script.md:${problem.line}: ${problem.message}`),
     ...files.executableProblems.map((problem) => `${problem.path}: ${problem.message}`),
   ];
