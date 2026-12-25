@@ -115,18 +115,18 @@ function fakeOriginRunner(origin) {
   return runner;
 }
 
-function makeBareRemote(files = ['README.md', 'alpha/script.md']) {
+function makeBareRemote(files = ['README.md', 'alpha/script.md'], branch = 'master') {
   const src = track(createRepo('demo-video-remote-src-', files));
   const parent = track(mkdtempSync(path.join(os.tmpdir(), 'demo-video-remote-')));
   const bare = path.join(parent, 'bare.git');
-  git(parent, ['init', '--bare', '--quiet', '--initial-branch=master', bare]);
-  git(src, ['push', '--quiet', bare, 'master']);
-  return { bare, src };
+  git(parent, ['init', '--bare', '--quiet', `--initial-branch=${branch}`, bare]);
+  git(src, ['push', '--quiet', bare, `master:${branch}`]);
+  return { bare, branch, src };
 }
 
 function advanceRemote(remote, files) {
   commitFiles(remote.src, files, 'feat: advance remote');
-  git(remote.src, ['push', '--quiet', remote.bare, 'master']);
+  git(remote.src, ['push', '--quiet', remote.bare, `master:${remote.branch}`]);
   return git(remote.bare, ['rev-parse', 'HEAD']).trim();
 }
 
@@ -428,6 +428,45 @@ describe('pull with a local bare remote', () => {
     expect(result.action).toBe('current');
     expect(headOf(demos)).toBe(before);
     expect(git(demos, ['status', '--porcelain'])).toBe('');
+  });
+
+  it('updates a clean shallow clone of a remote whose default branch is main', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'alpha/script.md'], 'main');
+    const demos = cloneInto(root, remote.bare);
+    expect(git(demos, ['branch', '--show-current']).trim()).toBe('main');
+    const before = headOf(demos);
+    const newer = advanceRemote(remote, ['beta/script.md']);
+    expect(newer).not.toBe(before);
+    const runner = makeRunner({ bare: remote.bare });
+    const result = pullDemos(root, baseEnv(), runner);
+    expect(result.action).toBe('updated');
+    expect(result.demos).toEqual(['alpha', 'beta']);
+    expect(headOf(demos)).toBe(newer);
+    expect(headOf(demos)).toBe(headOf(remote.bare));
+    expect(isShallow(demos)).toBe(true);
+    expect(git(demos, ['branch', '--show-current']).trim()).toBe('main');
+    const fetchCall = runner.calls.find((call) => call.args.includes('fetch'));
+    expect(fetchCall.args).toContain('main');
+    expect(fetchCall.args).not.toContain('master');
+  });
+
+  it('reports current for a shallow clone of a remote whose default branch is main at the remote HEAD', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'alpha/script.md'], 'main');
+    const demos = cloneInto(root, remote.bare);
+    const before = headOf(demos);
+    expect(before).toBe(headOf(remote.bare));
+    const runner = makeRunner({ bare: remote.bare });
+    const result = pullDemos(root, baseEnv(), runner);
+    expect(result.action).toBe('current');
+    expect(headOf(demos)).toBe(before);
+    expect(isShallow(demos)).toBe(true);
+    expect(git(demos, ['branch', '--show-current']).trim()).toBe('main');
+    expect(git(demos, ['status', '--porcelain'])).toBe('');
+    const fetchCall = runner.calls.find((call) => call.args.includes('fetch'));
+    expect(fetchCall.args).toContain('main');
+    expect(fetchCall.args).not.toContain('master');
   });
 
   it('stops untouched for a wrong-origin clone', () => {

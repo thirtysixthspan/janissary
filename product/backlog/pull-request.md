@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No pull case uses a demos remote whose default branch is not master, so deriving the fetch branch from the upstream ref is never discriminated.
-Severity: 4/10, Risk: 3/10
-This misses *Covers boundaries*: `classifyExisting` in `scripts/demo-video/repository.mjs` derives the branch to fetch and reset to from the `@{upstream}` abbrev-ref (the text after the first slash), and `pullDemos` fetches `origin <branch>` at depth 1 before resetting. In `scripts/demo-video/repository.test.mjs`, `makeBareRemote` always initializes `--initial-branch=master` and every clone, update, current and behind-tracking case runs against `master` (the behind case even fetches `origin master` by hand); no case initializes the bare remote with `main`, whose promised result is action `updated` (or `current` at the same head) with `demos/` HEAD at the `main` remote head. Fetching a hardcoded `master` passes every case, because the fake runner maps `origin` to a local bare remote that only has `master`.
-A demos repository whose default branch is `main` would stop working if the fetch branch were ever hardcoded, failing with a fetch error on a valid clone, while the whole suite stayed green on `master` fixtures.
-
-
 * No pull case discriminates the dry-run write-access push, so removing `--dry-run` passes every case while mutating the remote.
 Severity: 4/10, Risk: 3/10
 This misses *Rejects a wrong implementation*: `assertWriteAccess` in `scripts/demo-video/repository.mjs` probes write access with `push --dry-run origin HEAD:refs/heads/demo-video-access-check`. In `scripts/demo-video/repository.test.mjs` the fake runner intercepts any `push` call and returns a configured status without executing git, and the access cases ('stops naming the repository when the dry-run push has no write access' and 'leaves a fresh clone in place when the dry-run push has no write access') assert the access message, secret absence, clone HEAD and credential config, plus no fetch calls; no case asserts the recorded push arguments contain `--dry-run` or that the bare remote refs are unchanged after a successful pull (the `show-ref` assertions cover only the `demos/` clone itself in the uncommitted and unpushed cases). Deleting `--dry-run` passes every case under the fake.
