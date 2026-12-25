@@ -620,6 +620,54 @@ describe('demo-video narration and push failure catches through the runner', () 
 describe('demo-video record through the runner', () => {
   const usage = 'usage: demo-video record <name> (--log <server log> | --url <address>)\n';
 
+  function writeFakeRecordTake(driverSource) {
+    writeFixture('record-bin/ffprobe', '#!/bin/sh\necho 30\n', 0o755);
+    writeFixture(
+      'record-fixture/playwright/client.cjs',
+      [
+        'let onFrame = null;',
+        'const page = {',
+        '  on() {},',
+        '  async goto() {},',
+        '  async waitForSelector() {},',
+        '  async waitForLoadState() {},',
+        '  async evaluate() {},',
+        '  async waitForFunction() {},',
+        '  async close() {},',
+        '  emitFrame(data, timestamp) {',
+        "    if (onFrame === null) throw new Error('screencast has not started');",
+        '    return onFrame({ data, timestamp, viewportWidth: 2560, viewportHeight: 1600 });',
+        '  },',
+        '  screencast: {',
+        '    async showActions() { return {}; },',
+        '    async start(options) { onFrame = options.onFrame; return {}; },',
+        '    async stop() { return {}; },',
+        '  },',
+        '};',
+        'const context = { async newPage() { return page; }, async close() {} };',
+        'const browser = { async newContext() { return context; } };',
+        'module.exports = { chromium: { async connect() { return browser; } } };',
+        '',
+      ].join('\n'),
+    );
+    writeFixture('temp/demos/example/driver.mjs', driverSource);
+    return {
+      ...process.env,
+      PATH: `${path.join(root, 'record-bin')}:${process.env.PATH}`,
+      JANISSARY_BROWSER_WS_ENDPOINT: 'ws://127.0.0.1:9/fake-attached-browser',
+      JANISSARY_PLAYWRIGHT: path.join(root, 'record-fixture', 'playwright', 'client.cjs'),
+    };
+  }
+
+  function runRecordWithFakeTake(env, ...args) {
+    return spawnSync(process.execPath, [runner, 'demo-video', 'record', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      env,
+      timeout: 30_000,
+    });
+  }
+
   it('reports the record usage line for a missing name, a missing flag value, an extra argument and an unknown option', () => {
     const missingName = runDemoVideo('record', '--url', 'http://127.0.0.1:59400/');
     expect(missingName.status).toBe(1);
@@ -713,6 +761,82 @@ describe('demo-video record through the runner', () => {
     expect(result.stderr).toBe('');
     expect(result.stdout).toBe('entry blew up badly\n');
     expect(existsSync(path.join(root, 'temp', 'demos', 'example', 'take.json'))).toBe(false);
+  }, 30_000);
+
+  it('prints the recorded take lines for a successful --log record', () => {
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    writeFixture('server.log', '__JANUS_URL__ http://127.0.0.1:59400/?token=secret-token\n');
+    const env = writeFakeRecordTake([
+      'export default async ({ page, say }) => {',
+      '  await say(1);',
+      "  await page.emitFrame('jpeg-1', 1_700_000_000_000);",
+      "  await page.emitFrame('jpeg-2', 1_700_000_001_000);",
+      '};',
+      '',
+    ].join('\n'));
+    const result = runRecordWithFakeTake(env, 'example', '--log', 'server.log');
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe([
+      'Recorded take with --log',
+      'Frames written: 2',
+      'Take length: 30000 ms',
+      '',
+    ].join('\n'));
+    const take = JSON.parse(readFileSync(path.join(root, 'temp', 'demos', 'example', 'take.json'), 'utf8'));
+    expect(take.frames).toEqual([
+      { file: 'frame-0001.jpg', timestamp: 1_700_000_000_000 },
+      { file: 'frame-0002.jpg', timestamp: 1_700_000_001_000 },
+    ]);
+    expect(take.end - take.start).toBe(30_000);
+    expect(take).not.toHaveProperty('error');
+  }, 30_000);
+
+  it('prints the recorded take lines for a successful --url record', () => {
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    const env = writeFakeRecordTake([
+      'export default async ({ page, say }) => {',
+      '  await say(1);',
+      "  await page.emitFrame('jpeg-1', 1_700_000_000_000);",
+      "  await page.emitFrame('jpeg-2', 1_700_000_001_000);",
+      '};',
+      '',
+    ].join('\n'));
+    const result = runRecordWithFakeTake(env, 'example', '--url', 'http://127.0.0.1:59400/');
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe([
+      'Recorded take with --url',
+      'Frames written: 2',
+      'Take length: 30000 ms',
+      '',
+    ].join('\n'));
+    const take = JSON.parse(readFileSync(path.join(root, 'temp', 'demos', 'example', 'take.json'), 'utf8'));
+    expect(take.frames).toEqual([
+      { file: 'frame-0001.jpg', timestamp: 1_700_000_000_000 },
+      { file: 'frame-0002.jpg', timestamp: 1_700_000_001_000 },
+    ]);
+    expect(take.end - take.start).toBe(30_000);
+    expect(take).not.toHaveProperty('error');
+  }, 30_000);
+
+  it('prints the take path suffix when the driver fails after the screencast', () => {
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    const env = writeFakeRecordTake([
+      'export default async ({ page, say }) => {',
+      '  await say(1);',
+      "  await page.emitFrame('jpeg-1', 1_700_000_000_000);",
+      "  throw new Error('driver blew up');",
+      '};',
+      '',
+    ].join('\n'));
+    const result = runRecordWithFakeTake(env, 'example', '--url', 'http://127.0.0.1:59400/');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('driver blew up (take: temp/demos/example/take.json)\n');
+    const take = JSON.parse(readFileSync(path.join(root, 'temp', 'demos', 'example', 'take.json'), 'utf8'));
+    expect(take.error).toBe('driver blew up');
+    expect(take.frames).toEqual([{ file: 'frame-0001.jpg', timestamp: 1_700_000_000_000 }]);
   }, 30_000);
 
   it('applies the shared demo loading refusals to a name starting with a hyphen', () => {
