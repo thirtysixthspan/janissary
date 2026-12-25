@@ -4,6 +4,15 @@
 
 ## ready
 
+* the goal is to build a demo video build system for adding videos to the documentation. the videos
+  should be of a demo application being used. we want to trigger a build of a particular video from
+  an ai/tasks/documentation/record-demo-from-script.md task file. the task file will launch the
+  application with ai/tasks/workspace/start-application.md  and stop it with
+  ai/tasks/workspace/stop-application.md. Assets for a demo should be contained within a directory
+  at documentation/demos/<name>. It must contain a script.md file. The script file should give the
+  relevant voiceover text, event timings, steps to drive the application as required, and links to
+  data files in the same directory to be used for seeding the demonstration and instructions on how
+  to seed those data in the demo application. The demo directory should not contain custom scripts.
 
 ## development
 
