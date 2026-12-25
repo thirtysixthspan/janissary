@@ -423,3 +423,55 @@ describe('demo-video check through the runner', () => {
     expect(treeSnapshot()).toEqual(before);
   });
 });
+
+describe('demo-video check and narration shared demo loading through the runner', () => {
+  it('prints the same unknown demo line for check and narration', () => {
+    writeFixture('secret/script.md', '# Secret\n\n> Spoken words.\n');
+    const check = runDemoVideo('check', '../secret');
+    const narration = runDemoVideo('narration', '../secret');
+    expect(check.status).toBe(1);
+    expect(check.stderr).toBe('');
+    expect(check.stdout).toBe('../secret: unknown demo\n');
+    expect(narration.status).toBe(1);
+    expect(narration.stderr).toBe('');
+    expect(narration.stdout).toBe('../secret: unknown demo\n');
+  });
+
+  it('prints the same missing script line for check and narration', () => {
+    const check = runDemoVideo('check', 'example');
+    const narration = runDemoVideo('narration', 'example');
+    expect(check.status).toBe(1);
+    expect(check.stderr).toBe('');
+    expect(check.stdout).toBe('demos/example/script.md: no such file\n');
+    expect(narration.status).toBe(1);
+    expect(narration.stderr).toBe('');
+    expect(narration.stdout).toBe('demos/example/script.md: no such file\n');
+  });
+
+  it('prints the same parser problem line for check and narration', () => {
+    writeFixture(
+      'demos/example/script.md',
+      ['> Spoken words.', 'Direction under the passage.', ''].join('\n'),
+    );
+    const check = runDemoVideo('check', 'example');
+    const narration = runDemoVideo('narration', 'example');
+    expect(check.status).toBe(1);
+    expect(check.stderr).toBe('');
+    expect(check.stdout).toBe('script.md:2: unmarked line directly under a passage\n');
+    expect(narration.status).toBe(1);
+    expect(narration.stderr).toBe('');
+    expect(narration.stdout).toBe('script.md:2: unmarked line directly under a passage\n');
+  });
+
+  it('prints the same passageless line for check and narration', () => {
+    writeFixture('demos/example/script.md', '# Example\n\nOpen the thing.\n');
+    const check = runDemoVideo('check', 'example');
+    const narration = runDemoVideo('narration', 'example');
+    expect(check.status).toBe(1);
+    expect(check.stderr).toBe('');
+    expect(check.stdout).toBe('script.md:1: no spoken passage\n');
+    expect(narration.status).toBe(1);
+    expect(narration.stderr).toBe('');
+    expect(narration.stdout).toBe('script.md:1: no spoken passage\n');
+  });
+});

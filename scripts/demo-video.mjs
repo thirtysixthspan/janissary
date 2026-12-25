@@ -28,28 +28,35 @@ function readScript(scriptPath) {
   }
 }
 
-function runCheck(args) {
-  if (args.length !== 1) {
-    console.error('usage: demo-video check <name>');
-    return 1;
-  }
-  const name = args[0];
+function loadParsedDemo(name) {
   if (!DEMO_NAME.test(name)) {
     console.log(`${name}: unknown demo`);
-    return 1;
+    return null;
   }
   const demoDirectory = path.join(process.cwd(), 'demos', name);
   const scriptPath = path.join(demoDirectory, 'script.md');
   const script = readScript(scriptPath);
   if (script.problem !== undefined) {
     console.log(`demos/${name}/script.md: ${script.problem}`);
-    return 1;
+    return null;
   }
   const parsed = parseScript(script.text);
-  const files = checkFiles(demoDirectory, parsed.links);
+  const problemLines = parsed.problems.map((problem) => `script.md:${problem.line}: ${problem.message}`);
+  if (parsed.passages.length === 0) problemLines.push('script.md:1: no spoken passage');
+  return { demoDirectory, parsed, problemLines };
+}
+
+function runCheck(args) {
+  if (args.length !== 1) {
+    console.error('usage: demo-video check <name>');
+    return 1;
+  }
+  const name = args[0];
+  const loaded = loadParsedDemo(name);
+  if (loaded === null) return 1;
+  const files = checkFiles(loaded.demoDirectory, loaded.parsed.links);
   const lines = [
-    ...parsed.problems.map((problem) => `script.md:${problem.line}: ${problem.message}`),
-    ...(parsed.passages.length === 0 ? ['script.md:1: no spoken passage'] : []),
+    ...loaded.problemLines,
     ...files.linkProblems.map((problem) => `script.md:${problem.line}: ${problem.message}`),
     ...files.executableProblems.map((problem) => `${problem.path}: ${problem.message}`),
   ];
@@ -90,27 +97,15 @@ function runNarration(args) {
     return 1;
   }
   const name = args[0];
-  if (!DEMO_NAME.test(name)) {
-    console.log(`${name}: unknown demo`);
-    return 1;
-  }
-  const demoDirectory = path.join(process.cwd(), 'demos', name);
-  const scriptPath = path.join(demoDirectory, 'script.md');
-  const script = readScript(scriptPath);
-  if (script.problem !== undefined) {
-    console.log(`demos/${name}/script.md: ${script.problem}`);
-    return 1;
-  }
-  const parsed = parseScript(script.text);
-  const problemLines = parsed.problems.map((problem) => `script.md:${problem.line}: ${problem.message}`);
-  if (parsed.passages.length === 0) problemLines.push('script.md:1: no spoken passage');
-  if (problemLines.length > 0) {
-    for (const line of problemLines) console.log(line);
+  const loaded = loadParsedDemo(name);
+  if (loaded === null) return 1;
+  if (loaded.problemLines.length > 0) {
+    for (const line of loaded.problemLines) console.log(line);
     return 1;
   }
   let plan;
   try {
-    plan = planNarration(parsed, name, process.cwd());
+    plan = planNarration(loaded.parsed, name, process.cwd());
   } catch (error) {
     console.log(error instanceof Error ? error.message : 'narration failed');
     return 1;
