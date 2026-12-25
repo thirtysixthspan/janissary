@@ -111,15 +111,26 @@ function parseLinkAt(text, start) {
   const bracketIndex = text[start] === '!' ? start + 1 : start;
   const closeBracket = linkTextClose(text, bracketIndex);
   if (closeBracket === -1 || text[closeBracket + 1] !== '(') return null;
+  let destinationStart = closeBracket + 2;
+  while (text[destinationStart] === ' ' || text[destinationStart] === '\t') destinationStart += 1;
+  let inAngle = text[destinationStart] === '<' && text.includes('>', destinationStart + 1);
+  let depth = 0;
   let closeParen = closeBracket + 2;
   while (closeParen < text.length) {
-    if (text[closeParen] === '\\' && PUNCTUATION.has(text[closeParen + 1] ?? '')) {
+    const char = text[closeParen];
+    if (char === '\\' && PUNCTUATION.has(text[closeParen + 1] ?? '')) {
       closeParen += 2;
-    } else if (text[closeParen] === ')') {
-      break;
-    } else {
-      closeParen += 1;
+      continue;
     }
+    if (inAngle) {
+      if (char === '>') inAngle = false;
+    } else if (char === '(') {
+      depth += 1;
+    } else if (char === ')') {
+      if (depth === 0) break;
+      depth -= 1;
+    }
+    closeParen += 1;
   }
   if (closeParen >= text.length) return null;
   return {

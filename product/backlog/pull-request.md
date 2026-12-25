@@ -2,12 +2,6 @@
 
 # pull-request
 
-* A bare link destination containing balanced parentheses is truncated, so an existing file is reported missing.
-Severity: 3/10, Risk: 2/10
-`parseLinkAt` in `scripts/demo-video/script.mjs` finds the destination's closing parenthesis at the first unescaped `)`, with no depth tracking, even though `linkTextClose` in the same file tracks bracket depth for the link text, so `[x](data/a(1).md)` collects the destination `data/a(1` and `checkFiles` in `scripts/demo-video/files.mjs` reports that truncated path missing although `data/a(1).md` exists. `scripts/demo-video/script.test.mjs` covers angle destinations, titles, and plain destinations, and no case puts a parenthesis in a bare destination.
-A seed file whose name contains parentheses, a common shape for exported or downloaded assets, makes `check` fail with a missing-file problem for a file that is present, and the author is sent hunting for a file the truncated destination never named.
-
-
 * A closing code fence shorter than the opening fence, or carrying an info string, ends the block early and misparses nested fence examples.
 Severity: 3/10, Risk: 2/10
 The fence classification in `parseScript` in `scripts/demo-video/script.mjs` records only the opening fence character, so any later line starting with three or more of the same character closes the block regardless of run length or trailing info text: a four-backtick block showing a three-backtick example closes at the example's fence line, the four-backtick closer then opens a new unclosed fence, links inside the intended example are collected and checked, and following passages are swallowed as fence content, while a `spoiler` line such as ```js after code likewise ends the block for the lines after it. `scripts/demo-video/script.test.mjs` covers backtick and tilde fences and an unclosed fence, and no case uses a shorter closer, an info-tagged closer, or a nested fence example.

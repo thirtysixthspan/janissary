@@ -11,3 +11,5 @@
 A readable script with no spoken passage — empty, holding only holds or direction, or whose quote lines flatten to nothing — prints `script.md:1: no spoken passage` to stdout and exits non-zero, after any parser problems and before any link or executable problems.
 
 A symbolic link to a regular file is read through the link. A failed read reports only that one line, and `check` creates and modifies nothing.
+
+A bare link destination may contain balanced parentheses, and the whole destination is checked against the files in the demo directory.

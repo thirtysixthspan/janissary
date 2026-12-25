@@ -295,4 +295,46 @@ describe('parseScript links', () => {
     const result = parse('![map](data/map.png)');
     expect(result.links).toEqual([{ destination: 'data/map.png', line: 1 }]);
   });
+
+  it('collects a bare destination containing balanced parentheses whole', () => {
+    const result = parse('[x](data/a(1).md)');
+    expect(result.links).toEqual([{ destination: 'data/a(1).md', line: 1 }]);
+    expect(result.problems).toEqual([]);
+  });
+
+  it('collects nested balanced parentheses and resumes after the outer close', () => {
+    const result = parse('> See [x](data/a(b(c)d).md) then [y](data/b.md).');
+    expect(result.passages[0].clips[0].text).toBe('See x then y.');
+    expect(result.links).toEqual([
+      { destination: 'data/a(b(c)d).md', line: 1 },
+      { destination: 'data/b.md', line: 1 },
+    ]);
+  });
+
+  it('collects a balanced bare destination followed by a title', () => {
+    const result = parse('[x](data/a(1).md "the title")');
+    expect(result.links).toEqual([{ destination: 'data/a(1).md', line: 1 }]);
+  });
+
+  it('does not let an escaped parenthesis end a bare destination', () => {
+    const result = parse(String.raw`[x](data/a\(1\).md) [y](data/b.md)`);
+    expect(result.links).toEqual([
+      { destination: String.raw`data/a\(1\).md`, line: 1 },
+      { destination: 'data/b.md', line: 1 },
+    ]);
+  });
+
+  it('unwraps an angle destination containing parentheses whole', () => {
+    const result = parse('[a](<data/a).md>) [b](<data/b(1).md>)');
+    expect(result.links).toEqual([
+      { destination: 'data/a).md', line: 1 },
+      { destination: 'data/b(1).md', line: 1 },
+    ]);
+  });
+
+  it('collects no link for a bare destination with unbalanced parentheses', () => {
+    const result = parse('[x](data/a(1.md)');
+    expect(result.links).toEqual([]);
+    expect(result.problems).toEqual([]);
+  });
 });
