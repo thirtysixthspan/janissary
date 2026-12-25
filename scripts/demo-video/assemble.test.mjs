@@ -36,9 +36,11 @@ function outputPath(relative) {
   return path.join(root, 'temp', 'demos', 'example', relative);
 }
 
-function writeTake({ clips = [250, 1750], end = EPOCH + 3000, frames = DEFAULT_FRAMES, start = EPOCH } = {}) {
+function writeTake({ clips = [250, 1750], end = EPOCH + 3000, error, frames = DEFAULT_FRAMES, start = EPOCH } = {}) {
   for (const frame of frames) writeFixture(`temp/demos/example/${frame.file}`, `jpeg ${frame.file}\n`);
-  writeFixture('temp/demos/example/take.json', `${JSON.stringify({ start, end, clips, frames }, null, 2)}\n`);
+  const take = { start, end, clips, frames };
+  if (error !== undefined) take.error = error;
+  writeFixture('temp/demos/example/take.json', `${JSON.stringify(take, null, 2)}\n`);
 }
 
 function writeScript(text = DEFAULT_SCRIPT) {
@@ -240,6 +242,72 @@ describe('assembleDemo success', () => {
 });
 
 describe('assembleDemo input resolution failures', () => {
+  it('fails a count-matching take carrying a recorded error before any call, keeping frames and writing nothing', async () => {
+    writeScript();
+    writeClips();
+    writeTake({ error: 'driver blew\n  up   badly' });
+    const { calls, run } = makeRunner();
+
+    let error;
+    try {
+      await assemble(run);
+    } catch (error_) {
+      error = error_;
+    }
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe('temp/demos/example/take.json: recording failed: driver blew up badly');
+    expect(calls).toEqual([]);
+    expectFramesRemain();
+    expect(existsSync(outputPath('take.json'))).toBe(true);
+    expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+    expect(existsSync(outputPath('concat.txt'))).toBe(false);
+    expect(existsSync(outputPath('example.mp4'))).toBe(false);
+  });
+
+  it('fails a take whose error field is empty before any call, keeping frames', async () => {
+    writeScript();
+    writeClips();
+    writeTake({ error: '' });
+    const { calls, run } = makeRunner();
+
+    let error;
+    try {
+      await assemble(run);
+    } catch (error_) {
+      error = error_;
+    }
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe('temp/demos/example/take.json: recording failed');
+    expect(calls).toEqual([]);
+    expectFramesRemain();
+    expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+    expect(existsSync(outputPath('example.mp4'))).toBe(false);
+  });
+
+  it('fails an early failed take with no start naming the recorded error, keeping frames', async () => {
+    writeScript();
+    writeClips();
+    const frames = [{ file: 'frame-0001.jpg', timestamp: EPOCH + 100 }];
+    writeTake({ clips: [], end: EPOCH + 500, error: 'driver blew up', frames, start: null });
+    const { calls, run } = makeRunner();
+
+    let error;
+    try {
+      await assemble(run);
+    } catch (error_) {
+      error = error_;
+    }
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe('temp/demos/example/take.json: recording failed: driver blew up');
+    expect(calls).toEqual([]);
+    expectFramesRemain(frames);
+    expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+    expect(existsSync(outputPath('example.mp4'))).toBe(false);
+  });
+
   it('fails naming a missing clip file while keeping frames and making no encode call', async () => {
     writeScript();
     writeFixture(`demos/example/narration/${FIRST_HASH}.mp3`, 'first clip audio\n');

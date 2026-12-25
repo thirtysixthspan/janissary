@@ -898,24 +898,23 @@ describe('demo-video record through the runner', () => {
 describe('demo-video assemble through the runner', () => {
   const ASSEMBLE_EPOCH = 1_700_000_000_000;
 
-  function writeAssembleTake() {
+  function writeAssembleTake({ error } = {}) {
     const hash = clipHash(SHARED_VOICE_ID, SHARED_MODEL, 'First clip.');
     writeFixture('demos/example/script.md', '> First clip.\n');
     writeFixture(`demos/example/narration/${hash}.mp3`, 'clip audio\n');
     writeFixture('temp/demos/example/frame-0001.jpg', 'jpeg-1\n');
     writeFixture('temp/demos/example/frame-0002.jpg', 'jpeg-2\n');
-    writeFixture(
-      'temp/demos/example/take.json',
-      `${JSON.stringify({
-        start: ASSEMBLE_EPOCH,
-        end: ASSEMBLE_EPOCH + 1000,
-        clips: [100],
-        frames: [
-          { file: 'frame-0001.jpg', timestamp: ASSEMBLE_EPOCH - 100 },
-          { file: 'frame-0002.jpg', timestamp: ASSEMBLE_EPOCH + 500 },
-        ],
-      }, null, 2)}\n`,
-    );
+    const take = {
+      start: ASSEMBLE_EPOCH,
+      end: ASSEMBLE_EPOCH + 1000,
+      clips: [100],
+      frames: [
+        { file: 'frame-0001.jpg', timestamp: ASSEMBLE_EPOCH - 100 },
+        { file: 'frame-0002.jpg', timestamp: ASSEMBLE_EPOCH + 500 },
+      ],
+    };
+    if (error !== undefined) take.error = error;
+    writeFixture('temp/demos/example/take.json', `${JSON.stringify(take, null, 2)}\n`);
     return hash;
   }
 
@@ -1008,6 +1007,21 @@ describe('demo-video assemble through the runner', () => {
     expect(result.stdout).toBe('ffmpeg encode failed: encode exploded\n');
     expect(existsSync(path.join(root, 'temp/demos/example/frame-0001.jpg'))).toBe(true);
     expect(existsSync(path.join(root, 'temp/demos/example/frame-0002.jpg'))).toBe(true);
+  }, 30_000);
+
+  it('prints one problem line and keeps frames when the take carrying an error is assembled through the runner', () => {
+    writeAssembleTake({ error: 'driver blew up' });
+    const env = writeAssembleBin('#!/bin/sh\nfor last; do :; done\nprintf \'fake mp4\\n\' > "$last"\n');
+
+    const result = runAssembleWithEnv(env, 'example');
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('temp/demos/example/take.json: recording failed: driver blew up\n');
+    expect(existsSync(path.join(root, 'temp/demos/example/frame-0001.jpg'))).toBe(true);
+    expect(existsSync(path.join(root, 'temp/demos/example/frame-0002.jpg'))).toBe(true);
+    expect(existsSync(path.join(root, 'temp/demos/example/example.mp4'))).toBe(false);
+    expect(existsSync(path.join(root, 'temp/demos/example/captions.vtt'))).toBe(false);
   }, 30_000);
 
   it('prints the missing ffprobe line when ffprobe cannot run', () => {

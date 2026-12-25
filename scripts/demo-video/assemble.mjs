@@ -65,6 +65,10 @@ function readTake(outputDirectory, name) {
   if (take === null || typeof take !== 'object' || Array.isArray(take)) {
     throw new Error(`temp/demos/${name}/take.json: invalid take`);
   }
+  if ('error' in take) {
+    const detail = typeof take.error === 'string' ? oneLine(take.error) : '';
+    throw new Error(`temp/demos/${name}/take.json: recording failed${detail ? `: ${detail}` : ''}`);
+  }
   if (!Number.isFinite(take.start) || !Number.isFinite(take.end) || take.end <= take.start) {
     throw new Error(`temp/demos/${name}/take.json: no usable start and end`);
   }
