@@ -67,6 +67,75 @@ describe('buildCaptions', () => {
     ].join('\n'));
   });
 
+  it('does not split a sentence at a period followed by a non-space', () => {
+    expect(buildCaptions([{ text: 'Hello.World', startMs: 0, durationMs: 2000 }])).toBe([
+      'WEBVTT',
+      '',
+      '00:00:00.000 --> 00:00:02.000',
+      'Hello.World',
+      '',
+    ].join('\n'));
+  });
+
+  it('does not split a sentence at exclamation or question marks followed by a non-space', () => {
+    expect(buildCaptions([{ text: 'Stop!Go?Wait.', startMs: 0, durationMs: 2200 }])).toBe([
+      'WEBVTT',
+      '',
+      '00:00:00.000 --> 00:00:02.200',
+      'Stop!Go?Wait.',
+      '',
+    ].join('\n'));
+  });
+
+  it('splits after an abbreviation at the period followed by a space, not its internal periods', () => {
+    expect(buildCaptions([{ text: 'Use e.g. this.', startMs: 0, durationMs: 1300 }])).toBe([
+      'WEBVTT',
+      '',
+      '00:00:00.000 --> 00:00:00.800',
+      'Use e.g.',
+      '',
+      '00:00:00.800 --> 00:00:01.300',
+      'this.',
+      '',
+    ].join('\n'));
+  });
+
+  it('rounds fractional cue boundaries to the nearest millisecond', () => {
+    expect(buildCaptions([{ text: 'Aa. Bb. Cc.', startMs: 0, durationMs: 2000 }])).toBe([
+      'WEBVTT',
+      '',
+      '00:00:00.000 --> 00:00:00.667',
+      'Aa.',
+      '',
+      '00:00:00.667 --> 00:00:01.333',
+      'Bb.',
+      '',
+      '00:00:01.333 --> 00:00:02.000',
+      'Cc.',
+      '',
+    ].join('\n'));
+  });
+
+  it('prints the minute field for a cue at sixty seconds', () => {
+    expect(buildCaptions([{ text: 'Hello.', startMs: 60_000, durationMs: 2000 }])).toBe([
+      'WEBVTT',
+      '',
+      '00:01:00.000 --> 00:01:02.000',
+      'Hello.',
+      '',
+    ].join('\n'));
+  });
+
+  it('prints the hour and minute fields for a cue past an hour', () => {
+    expect(buildCaptions([{ text: 'Hello.', startMs: 3_661_000, durationMs: 1000 }])).toBe([
+      'WEBVTT',
+      '',
+      '01:01:01.000 --> 01:01:02.000',
+      'Hello.',
+      '',
+    ].join('\n'));
+  });
+
   it('collapses multi-line flattened text to single-line cue text', () => {
     expect(buildCaptions([{ text: 'Hello\n   world.  Next\tline.', startMs: 500, durationMs: 2200 }])).toBe([
       'WEBVTT',
