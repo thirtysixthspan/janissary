@@ -297,18 +297,37 @@ describe('demo-video check through the runner', () => {
     expect(result.stderr).toBe('');
   });
 
-  it('lists only check when no subcommand is given', () => {
+  it('lists check and pull when no subcommand is given', () => {
     const result = runDemoVideo();
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('usage: demo-video <check>\n');
+    expect(result.stderr).toBe('usage: demo-video <check|pull>\n');
   });
 
-  it('lists only check for an unknown subcommand', () => {
+  it('lists check and pull for an unknown subcommand', () => {
     const result = runDemoVideo('frobnicate');
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check)\n');
+    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check, pull)\n');
+  });
+
+  it('reports the pull usage line for an extra argument', () => {
+    const result = runDemoVideo('pull', 'extra');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe('usage: demo-video pull\n');
+  });
+
+  it('prints the no-demo-repository refusal for pull when origin cannot give a default', () => {
+    const result = spawnSync(process.execPath, [runner, 'demo-video', 'pull'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, JANISSARY_DEMOS_REPOSITORY: '', JANISSARY_PLAYWRIGHT: '' },
+      timeout: 5000,
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('No demo repository is set, and this project\'s origin isn\'t on GitHub. Add "demos": { "repository": "owner/name" } to .janissary/config.json and restart Janissary.\n');
+    expect(result.stderr).toBe('');
   });
 
   it('creates nothing on a clean run in the fixture', () => {

@@ -1,0 +1,516 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { commitFiles, createRepo, git, gitEnv, writeFile } from '../git-fixture.mjs';
+import { checkPrerequisites, ensureDemosIgnored, listDemos, pullDemos, resolveRepository } from './repository.mjs';
+
+const REPOSITORY = 'testowner/testdemos';
+const CANONICAL_URL = `https://github.com/${REPOSITORY}.git`;
+const ENDPOINT_SECRET = 'browser-endpoint-secret-value';
+const NO_DEFAULT_MESSAGE = 'No demo repository is set, and this project\'s origin isn\'t on GitHub. Add "demos": { "repository": "owner/name" } to .janissary/config.json and restart Janissary.';
+const ACCESS_MESSAGE = `Can't read and write ${REPOSITORY}. Create it if it doesn't exist, and give the project's GitHub token read and write access to its contents.`;
+
+const cleanups = [];
+
+function track(root) {
+  cleanups.push(root);
+  return root;
+}
+
+function makePlaywrightClient(version) {
+  const root = track(mkdtempSync(path.join(os.tmpdir(), 'demo-video-playwright-')));
+  const packageDirectory = path.join(root, 'node_modules', 'playwright');
+  mkdirSync(packageDirectory, { recursive: true });
+  writeFileSync(path.join(packageDirectory, 'package.json'), `${JSON.stringify({ name: 'playwright', version })}\n`);
+  const entry = path.join(packageDirectory, 'index.js');
+  writeFileSync(entry, '// playwright client entry\n');
+  return entry;
+}
+
+function baseEnv(overrides = {}) {
+  return {
+    ...gitEnv,
+    JANISSARY_BROWSER_WS_ENDPOINT: `ws://127.0.0.1:9/${ENDPOINT_SECRET}`,
+    JANISSARY_DEMOS_REPOSITORY: REPOSITORY,
+    JANISSARY_PLAYWRIGHT: makePlaywrightClient('1.66.1'),
+    ...overrides,
+  };
+}
+
+function withoutEnv(env, key) {
+  const copy = { ...env };
+  delete copy[key];
+  return copy;
+}
+
+function thrownBy(action) {
+  try {
+    action();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('expected the action to throw');
+}
+
+function realGit(args, options = {}) {
+  const result = spawnSync('git', args, { cwd: options.cwd, env: gitEnv, encoding: 'utf8' });
+  return { status: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '', error: result.error };
+}
+
+function makeRunner(config = {}) {
+  const calls = [];
+  const runner = (command, args, options = {}) => {
+    calls.push({ args: [...args], command, cwd: options.cwd });
+    if (command === 'ffmpeg' || command === 'ffprobe') {
+      const status = config.tools?.[command];
+      return { status: status ?? 0, stdout: `${command} version fake\n`, stderr: '' };
+    }
+    if (command !== 'git') return { status: 0, stdout: '', stderr: '' };
+    if (args.includes('ls-remote')) return config.lsRemote ?? { status: 0, stdout: '0123456789abcdef0123456789abcdef01234567\tHEAD\n', stderr: '' };
+    if (args.includes('push')) return config.push ?? { status: 0, stdout: '', stderr: '' };
+    if (args.includes('clone')) {
+      if (config.cloneFails) return { status: 128, stdout: '', stderr: 'clone failed with secret stderr' };
+      return realGit(args.map((arg) => (arg === CANONICAL_URL ? `file://${config.bare}` : arg)), options);
+    }
+    if (args.includes('fetch')) return realGit(args.map((arg) => (arg === 'origin' ? `file://${config.bare}` : arg)), options);
+    if (args.includes('remote') && args.includes('get-url')) {
+      if (args.includes('-C')) {
+        return config.demosOrigin === null ? { status: 1, stdout: '', stderr: '' } : { status: 0, stdout: `${config.demosOrigin ?? CANONICAL_URL}\n`, stderr: '' };
+      }
+      return config.workspaceOrigin ? { status: 0, stdout: `${config.workspaceOrigin}\n`, stderr: '' } : { status: 1, stdout: '', stderr: '' };
+    }
+    return realGit(args, options);
+  };
+  runner.calls = calls;
+  return runner;
+}
+
+function fakeOriginRunner(origin) {
+  const calls = [];
+  const runner = (command, args) => {
+    calls.push({ args: [...args], command });
+    if (command === 'git' && args.includes('get-url')) {
+      return origin === null ? { status: 1, stdout: '', stderr: '' } : { status: 0, stdout: `${origin}\n`, stderr: '' };
+    }
+    return { status: 0, stdout: '', stderr: '' };
+  };
+  runner.calls = calls;
+  return runner;
+}
+
+function makeBareRemote(files = ['README.md', 'alpha/script.md']) {
+  const src = track(createRepo('demo-video-remote-src-', files));
+  const parent = track(mkdtempSync(path.join(os.tmpdir(), 'demo-video-remote-')));
+  const bare = path.join(parent, 'bare.git');
+  git(parent, ['init', '--bare', '--quiet', '--initial-branch=master', bare]);
+  git(src, ['push', '--quiet', bare, 'master']);
+  return { bare, src };
+}
+
+function advanceRemote(remote, files) {
+  commitFiles(remote.src, files, 'feat: advance remote');
+  git(remote.src, ['push', '--quiet', remote.bare, 'master']);
+  return git(remote.bare, ['rev-parse', 'HEAD']).trim();
+}
+
+function makeWorkspace() {
+  return track(createRepo('demo-video-workspace-', ['README.md']));
+}
+
+function plainRoot() {
+  return track(mkdtempSync(path.join(os.tmpdir(), 'demo-video-root-')));
+}
+
+function cloneInto(root, bare, shallow = true) {
+  const demos = path.join(root, 'demos');
+  git(root, shallow ? ['clone', '--depth', '1', '--quiet', `file://${bare}`, demos] : ['clone', '--quiet', `file://${bare}`, demos]);
+  return demos;
+}
+
+function headOf(directory) {
+  return git(directory, ['rev-parse', 'HEAD']).trim();
+}
+
+function isShallow(directory) {
+  return git(directory, ['rev-parse', '--is-shallow-repository']).trim() === 'true';
+}
+
+afterEach(() => {
+  for (const root of cleanups) rmSync(root, { force: true, recursive: true });
+  cleanups.length = 0;
+});
+
+describe('repository resolution', () => {
+  it('lets the set repository win over an absent origin', () => {
+    const runner = fakeOriginRunner(null);
+    const resolved = resolveRepository(plainRoot(), baseEnv(), runner);
+    expect(resolved).toEqual({ name: 'testdemos', owner: 'testowner', repository: REPOSITORY, url: CANONICAL_URL });
+    expect(runner.calls.filter((call) => call.args.includes('get-url'))).toEqual([]);
+  });
+
+  it('lets the set repository win over an off-GitHub origin', () => {
+    const runner = fakeOriginRunner('https://gitlab.com/someone/project.git');
+    const resolved = resolveRepository(plainRoot(), baseEnv(), runner);
+    expect(resolved.repository).toBe(REPOSITORY);
+  });
+
+  it('treats a malformed setting as absent and derives from origin', () => {
+    const runner = fakeOriginRunner('git@github.com:downowner/down-project.git');
+    const resolved = resolveRepository(plainRoot(), baseEnv({ JANISSARY_DEMOS_REPOSITORY: 'not-a-repository' }), runner);
+    expect(resolved).toEqual({ name: 'down-project-demos', owner: 'downowner', repository: 'downowner/down-project-demos', url: 'https://github.com/downowner/down-project-demos.git' });
+  });
+
+  it('derives the default from an HTTPS origin with .git stripped', () => {
+    const runner = fakeOriginRunner('https://github.com/DownOwner/down-project.git');
+    const resolved = resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), runner);
+    expect(resolved).toEqual({ name: 'down-project-demos', owner: 'DownOwner', repository: 'DownOwner/down-project-demos', url: 'https://github.com/DownOwner/down-project-demos.git' });
+  });
+
+  it('derives the default from an HTTPS origin with a trailing slash', () => {
+    const runner = fakeOriginRunner('https://github.com/owner/project.git/');
+    const resolved = resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), runner);
+    expect(resolved.repository).toBe('owner/project-demos');
+  });
+
+  it('derives the default from a scp-like SSH origin', () => {
+    const runner = fakeOriginRunner('git@github.com:owner/project.git');
+    const resolved = resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), runner);
+    expect(resolved.repository).toBe('owner/project-demos');
+  });
+
+  it('derives the default from an ssh:// origin', () => {
+    const runner = fakeOriginRunner('ssh://git@github.com/owner/project.git');
+    const resolved = resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), runner);
+    expect(resolved.repository).toBe('owner/project-demos');
+  });
+
+  it('stops with the pinned message when origin is absent', () => {
+    const error = thrownBy(() => resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), fakeOriginRunner(null)));
+    expect(error.message).toBe(NO_DEFAULT_MESSAGE);
+  });
+
+  it('stops with the pinned message for a non-GitHub host', () => {
+    const error = thrownBy(() => resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), fakeOriginRunner('https://gitlab.com/owner/project.git')));
+    expect(error.message).toBe(NO_DEFAULT_MESSAGE);
+  });
+
+  it('stops with the pinned message for extra origin path segments', () => {
+    const error = thrownBy(() => resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), fakeOriginRunner('https://github.com/owner/project/extra')));
+    expect(error.message).toBe(NO_DEFAULT_MESSAGE);
+  });
+});
+
+describe('pull prerequisites', () => {
+  it('stops naming a missing ffmpeg and clones nothing', () => {
+    const root = plainRoot();
+    const remote = makeBareRemote();
+    const runner = makeRunner({ bare: remote.bare, tools: { ffmpeg: 1 } });
+    const error = thrownBy(() => pullDemos(root, baseEnv(), runner));
+    expect(error.message).toBe('ffmpeg is missing from PATH. Install ffmpeg and try again.');
+    expect(existsSync(path.join(root, 'demos'))).toBe(false);
+    expect(runner.calls.filter((call) => call.args.includes('clone'))).toEqual([]);
+  });
+
+  it('stops naming a missing ffprobe and clones nothing', () => {
+    const root = plainRoot();
+    const remote = makeBareRemote();
+    const runner = makeRunner({ bare: remote.bare, tools: { ffprobe: 127 } });
+    const error = thrownBy(() => pullDemos(root, baseEnv(), runner));
+    expect(error.message).toBe('ffprobe is missing from PATH. Install ffprobe and try again.');
+    expect(existsSync(path.join(root, 'demos'))).toBe(false);
+  });
+
+  it('stops with the relaunch remedy when JANISSARY_PLAYWRIGHT is missing and never prints the endpoint', () => {
+    const root = plainRoot();
+    const runner = makeRunner({ bare: makeBareRemote().bare });
+    const error = thrownBy(() => pullDemos(root, withoutEnv(baseEnv(), 'JANISSARY_PLAYWRIGHT'), runner));
+    expect(error.message).toContain('JANISSARY_BROWSER_WS_ENDPOINT');
+    expect(error.message).toContain('JANISSARY_PLAYWRIGHT');
+    expect(error.message).toContain('Relaunch this tab with -b');
+    expect(error.message).not.toContain(ENDPOINT_SECRET);
+    expect(existsSync(path.join(root, 'demos'))).toBe(false);
+  });
+
+  it('stops with the relaunch remedy when the browser endpoint is missing', () => {
+    const root = plainRoot();
+    const runner = makeRunner({ bare: makeBareRemote().bare });
+    const error = thrownBy(() => pullDemos(root, withoutEnv(baseEnv(), 'JANISSARY_BROWSER_WS_ENDPOINT'), runner));
+    expect(error.message).toContain('Relaunch this tab with -b');
+    expect(existsSync(path.join(root, 'demos'))).toBe(false);
+  });
+
+  it('stops naming an attached Playwright below 1.64 with the update remedy', () => {
+    const root = plainRoot();
+    const runner = makeRunner({ bare: makeBareRemote().bare });
+    const env = baseEnv({ JANISSARY_PLAYWRIGHT: makePlaywrightClient('1.63.0') });
+    const error = thrownBy(() => pullDemos(root, env, runner));
+    expect(error.message).toBe('Attached Playwright version 1.63.0 is below 1.64. Update Janissary, install the matching Chromium and restart.');
+    expect(error.message).not.toContain(ENDPOINT_SECRET);
+    expect(existsSync(path.join(root, 'demos'))).toBe(false);
+  });
+
+  it('accepts an attached Playwright at the 1.64 boundary', () => {
+    const runner = (command) => ({ status: 0, stdout: `${command} version\n`, stderr: '' });
+    const env = baseEnv({ JANISSARY_PLAYWRIGHT: makePlaywrightClient('1.64.0') });
+    expect(checkPrerequisites(env, runner).version).toBe('1.64.0');
+  });
+});
+
+describe('pull with a local bare remote', () => {
+  it('shallow-clones a missing demos/ at the bare remote HEAD with the credential pair', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const runner = makeRunner({ bare: remote.bare });
+    const result = pullDemos(root, baseEnv(), runner);
+    const demos = path.join(root, 'demos');
+    expect(result.action).toBe('cloned');
+    expect(result.repository).toBe(REPOSITORY);
+    expect(result.demos).toEqual(['alpha']);
+    expect(headOf(demos)).toBe(headOf(remote.bare));
+    expect(isShallow(demos)).toBe(true);
+    expect(readFileSync(path.join(demos, 'alpha', 'script.md'), 'utf8')).toContain('alpha/script.md');
+    expect(git(demos, ['config', '--local', '--get-all', 'credential.helper'])).toBe('\n!gh auth git-credential\n');
+    const cloneCall = runner.calls.find((call) => call.args.includes('clone'));
+    expect(cloneCall.args.slice(0, 5)).toEqual(['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', 'clone']);
+    expect(JSON.stringify(result)).not.toContain(ENDPOINT_SECRET);
+  });
+
+  it('updates a clean shallow clone to a newer remote HEAD and stays shallow', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const demos = cloneInto(root, remote.bare);
+    const before = headOf(demos);
+    const newer = advanceRemote(remote, ['beta/script.md']);
+    expect(newer).not.toBe(before);
+    const runner = makeRunner({ bare: remote.bare });
+    const result = pullDemos(root, baseEnv(), runner);
+    expect(result.action).toBe('updated');
+    expect(result.demos).toEqual(['alpha', 'beta']);
+    expect(headOf(demos)).toBe(newer);
+    expect(isShallow(demos)).toBe(true);
+    expect(git(demos, ['remote', 'get-url', 'origin']).trim()).toBe(CANONICAL_URL);
+    const fetchCall = runner.calls.find((call) => call.args.includes('fetch'));
+    expect(fetchCall.args.slice(0, 4)).toEqual(['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential']);
+  });
+
+  it('reports current and moves nothing on a rerun at the remote HEAD', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const demos = cloneInto(root, remote.bare);
+    const before = headOf(demos);
+    const result = pullDemos(root, baseEnv(), makeRunner({ bare: remote.bare }));
+    expect(result.action).toBe('current');
+    expect(headOf(demos)).toBe(before);
+    expect(git(demos, ['status', '--porcelain'])).toBe('');
+  });
+
+  it('stops untouched for a wrong-origin clone', () => {
+    const root = makeWorkspace();
+    const expectedRemote = makeBareRemote();
+    const otherRemote = makeBareRemote();
+    const demos = cloneInto(root, otherRemote.bare);
+    const before = headOf(demos);
+    const runner = makeRunner({ bare: expectedRemote.bare, demosOrigin: 'https://github.com/someone/other.git' });
+    const error = thrownBy(() => pullDemos(root, baseEnv(), runner));
+    expect(error.message).toBe(`demos/ is not a shallow clone of ${REPOSITORY}. Leaving it untouched.`);
+    expect(headOf(demos)).toBe(before);
+    expect(runner.calls.filter((call) => call.args.includes('fetch') || call.args.includes('clone'))).toEqual([]);
+  });
+
+  it('stops untouched for a plain non-git demos/ directory', () => {
+    const root = makeWorkspace();
+    const demos = path.join(root, 'demos');
+    mkdirSync(demos, { recursive: true });
+    writeFileSync(path.join(demos, 'keep.txt'), 'keep me\n');
+    const runner = makeRunner({ bare: makeBareRemote().bare });
+    const error = thrownBy(() => pullDemos(root, baseEnv(), runner));
+    expect(error.message).toBe(`demos/ is not a shallow clone of ${REPOSITORY}. Leaving it untouched.`);
+    expect(readFileSync(path.join(demos, 'keep.txt'), 'utf8')).toBe('keep me\n');
+    expect(existsSync(path.join(demos, '.git'))).toBe(false);
+    expect(runner.calls.filter((call) => call.args.includes('clone') || call.args.includes('fetch'))).toEqual([]);
+  });
+
+  it('stops untouched for a full non-shallow clone', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const demos = cloneInto(root, remote.bare, false);
+    expect(isShallow(demos)).toBe(false);
+    const before = headOf(demos);
+    const runner = makeRunner({ bare: remote.bare });
+    const error = thrownBy(() => pullDemos(root, baseEnv(), runner));
+    expect(error.message).toContain('not a shallow clone');
+    expect(headOf(demos)).toBe(before);
+    expect(runner.calls.filter((call) => call.args.includes('fetch'))).toEqual([]);
+  });
+
+  it('stops naming an uncommitted file with clone refs unchanged', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const demos = cloneInto(root, remote.bare);
+    writeFile(demos, 'uncommitted.txt', 'hello\n');
+    const beforeHead = headOf(demos);
+    const beforeRefs = git(demos, ['show-ref']);
+    const runner = makeRunner({ bare: remote.bare });
+    const error = thrownBy(() => pullDemos(root, baseEnv(), runner));
+    expect(error.message).toBe('demos/uncommitted.txt has uncommitted changes. Commit, stash or remove it before pulling demos.');
+    expect(headOf(demos)).toBe(beforeHead);
+    expect(git(demos, ['show-ref'])).toBe(beforeRefs);
+    expect(existsSync(path.join(demos, 'uncommitted.txt'))).toBe(true);
+    expect(runner.calls.filter((call) => call.args.includes('fetch'))).toEqual([]);
+  });
+
+  it('stops for an unpushed local commit with nothing fetched', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const demos = cloneInto(root, remote.bare);
+    commitFiles(demos, ['local-only.txt'], 'feat: local only');
+    const beforeHead = headOf(demos);
+    const beforeRefs = git(demos, ['show-ref']);
+    const runner = makeRunner({ bare: remote.bare });
+    const error = thrownBy(() => pullDemos(root, baseEnv(), runner));
+    expect(error.message).toBe('demos/ has unpushed commits. Push them before pulling demos.');
+    expect(headOf(demos)).toBe(beforeHead);
+    expect(git(demos, ['show-ref'])).toBe(beforeRefs);
+    expect(runner.calls.filter((call) => call.args.includes('fetch'))).toEqual([]);
+  });
+
+  it('does not treat a clone behind its upstream tracking ref as unpushed', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const demos = cloneInto(root, remote.bare);
+    const newer = advanceRemote(remote, ['beta/script.md']);
+    git(demos, ['fetch', '--depth', '2', 'origin', 'master']);
+    expect(git(demos, ['rev-parse', 'origin/master']).trim()).toBe(newer);
+    const result = pullDemos(root, baseEnv(), makeRunner({ bare: remote.bare }));
+    expect(result.action).toBe('updated');
+    expect(headOf(demos)).toBe(newer);
+  });
+
+  it('stops naming the repository when there is no read access', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const demos = cloneInto(root, remote.bare);
+    const before = headOf(demos);
+    const runner = makeRunner({ bare: remote.bare, lsRemote: { status: 128, stdout: '', stderr: 'fatal: secret-token-stderr' } });
+    const error = thrownBy(() => pullDemos(root, baseEnv(), runner));
+    expect(error.message).toBe(ACCESS_MESSAGE);
+    expect(error.message).not.toContain('secret-token-stderr');
+    expect(headOf(demos)).toBe(before);
+    expect(runner.calls.filter((call) => call.args.includes('fetch') || call.args.includes('push'))).toEqual([]);
+  });
+
+  it('stops naming the repository when ls-remote reports no HEAD', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const demos = cloneInto(root, remote.bare);
+    const before = headOf(demos);
+    const runner = makeRunner({ bare: remote.bare, lsRemote: { status: 0, stdout: '', stderr: '' } });
+    const error = thrownBy(() => pullDemos(root, baseEnv(), runner));
+    expect(error.message).toBe(ACCESS_MESSAGE);
+    expect(headOf(demos)).toBe(before);
+  });
+
+  it('stops naming the repository when the dry-run push has no write access', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const demos = cloneInto(root, remote.bare);
+    const before = headOf(demos);
+    const runner = makeRunner({ bare: remote.bare, push: { status: 1, stdout: '', stderr: 'remote: token-secret rejected' } });
+    const error = thrownBy(() => pullDemos(root, baseEnv(), runner));
+    expect(error.message).toBe(ACCESS_MESSAGE);
+    expect(error.message).not.toContain('token-secret');
+    expect(headOf(demos)).toBe(before);
+    expect(git(demos, ['remote', 'get-url', 'origin']).trim()).toBe(`file://${remote.bare}`);
+    expect(runner.calls.filter((call) => call.args.includes('fetch'))).toEqual([]);
+  });
+
+  it('leaves a fresh clone in place when the dry-run push has no write access', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const runner = makeRunner({ bare: remote.bare, push: { status: 1, stdout: '', stderr: 'remote: token-secret rejected' } });
+    const error = thrownBy(() => pullDemos(root, baseEnv(), runner));
+    expect(error.message).toBe(ACCESS_MESSAGE);
+    const demos = path.join(root, 'demos');
+    expect(isShallow(demos)).toBe(true);
+    expect(headOf(demos)).toBe(headOf(remote.bare));
+    expect(git(demos, ['config', '--local', '--get-all', 'credential.helper'])).toBe('\n!gh auth git-credential\n');
+  });
+
+  it('stops naming the repository when a missing clone fails on read', () => {
+    const root = makeWorkspace();
+    const runner = makeRunner({ bare: makeBareRemote().bare, cloneFails: true });
+    const error = thrownBy(() => pullDemos(root, baseEnv(), runner));
+    expect(error.message).toBe(ACCESS_MESSAGE);
+    expect(error.message).not.toContain('secret stderr');
+    expect(existsSync(path.join(root, 'demos'))).toBe(false);
+  });
+});
+
+describe('containing-repository ignore fallback', () => {
+  it('writes the anchored line only to the containing exclude file', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const demos = cloneInto(root, remote.bare);
+    expect(() => git(root, ['check-ignore', '--quiet', '--', 'demos/'])).toThrow();
+    const result = pullDemos(root, baseEnv(), makeRunner({ bare: remote.bare }));
+    expect(result.action).toBe('current');
+    const containingExclude = readFileSync(path.join(root, '.git', 'info', 'exclude'), 'utf8');
+    expect(containingExclude.split('\n')).toContain('/demos/');
+    expect(readFileSync(path.join(demos, '.git', 'info', 'exclude'), 'utf8')).not.toContain('/demos/');
+    expect(existsSync(path.join(root, '.gitignore'))).toBe(false);
+    expect(git(root, ['ls-files', '--', 'demos'])).toBe('');
+    expect(git(root, ['status', '--porcelain'])).toBe('');
+  });
+
+  it('adds no duplicate line when demos/ is already ignored', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    cloneInto(root, remote.bare);
+    const exclude = path.join(root, '.git', 'info', 'exclude');
+    writeFileSync(exclude, `${readFileSync(exclude, 'utf8')}/demos/\n`);
+    const result = pullDemos(root, baseEnv(), makeRunner({ bare: remote.bare }));
+    expect(result.action).toBe('current');
+    expect(readFileSync(exclude, 'utf8').split('\n').filter((line) => line === '/demos/')).toHaveLength(1);
+  });
+
+  it('skips the ignore step when the root is in no Git worktree', () => {
+    const root = plainRoot();
+    const remote = makeBareRemote();
+    const result = pullDemos(root, baseEnv(), makeRunner({ bare: remote.bare }));
+    expect(result.action).toBe('cloned');
+    expect(existsSync(path.join(root, '.git'))).toBe(false);
+    expect(readFileSync(path.join(root, 'demos', '.git', 'info', 'exclude'), 'utf8')).not.toContain('/demos/');
+  });
+
+  it('stops when the containing repository already tracks demos/', () => {
+    const root = makeWorkspace();
+    commitFiles(root, ['demos/tracked.txt'], 'feat: tracked demo file');
+    const exclude = path.join(root, '.git', 'info', 'exclude');
+    const before = readFileSync(exclude, 'utf8');
+    const error = thrownBy(() => ensureDemosIgnored(root, baseEnv(), makeRunner({})));
+    expect(error.message).toBe('demos/ is tracked by the containing repository. Untrack demos/ before pulling the demo repository.');
+    expect(readFileSync(exclude, 'utf8')).toBe(before);
+  });
+});
+
+describe('demo listing', () => {
+  it('returns sorted valid demo directories holding script.md only', () => {
+    const demos = track(mkdtempSync(path.join(os.tmpdir(), 'demo-video-list-')));
+    writeFile(demos, 'beta/script.md', '# Beta\n');
+    writeFile(demos, 'alpha/script.md', '# Alpha\n');
+    writeFile(demos, 'demo2/script.md', '# Demo2\n');
+    writeFile(demos, 'invalid_name/script.md', '# Invalid\n');
+    writeFile(demos, 'Gamma/script.md', '# Gamma\n');
+    writeFile(demos, 'no-script/readme.md', '# No script\n');
+    writeFileSync(path.join(demos, 'delta'), 'plain file\n');
+    symlinkSync(path.join(demos, 'beta'), path.join(demos, 'linked'), 'dir');
+    expect(listDemos(demos)).toEqual(['alpha', 'beta', 'demo2']);
+  });
+
+  it('returns none for an empty clone', () => {
+    const demos = track(mkdtempSync(path.join(os.tmpdir(), 'demo-video-list-empty-')));
+    expect(listDemos(demos)).toEqual([]);
+  });
+});

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
 import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { checkFiles } from './demo-video/files.mjs';
+import { pullDemos } from './demo-video/repository.mjs';
 import { parseScript } from './demo-video/script.mjs';
 
 const DEMO_NAME = /^[a-z0-9-]+$/;
@@ -59,7 +61,29 @@ function runCheck(args) {
   return 0;
 }
 
-const handlers = new Map([['check', runCheck]]);
+function runCommand(command, args, options = {}) {
+  const result = spawnSync(command, args, { cwd: options.cwd, env: options.env ?? process.env, encoding: 'utf8' });
+  return { status: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '', error: result.error };
+}
+
+function runPull(args) {
+  if (args.length > 0) {
+    console.error('usage: demo-video pull');
+    return 1;
+  }
+  try {
+    const result = pullDemos(process.cwd(), process.env, runCommand);
+    const firstLine = result.action === 'cloned' ? `Cloned ${result.repository} into demos/` : result.action === 'updated' ? 'Updated demos/ to the latest commit' : 'demos/ is already current';
+    console.log(firstLine);
+    console.log(result.demos.length > 0 ? `Demos: ${result.demos.join(', ')}` : 'Demos: none');
+    return 0;
+  } catch (error) {
+    console.log(error instanceof Error ? error.message : 'pull failed');
+    return 1;
+  }
+}
+
+const handlers = new Map([['check', runCheck], ['pull', runPull]]);
 
 function main(argv) {
   const subcommand = argv[0];
