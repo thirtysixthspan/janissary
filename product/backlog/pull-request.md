@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No assemble case has the same clip measurable in both committed and waiting files, so the committed-first choice is never discriminated.
-Severity: 3/10, Risk: 2/10
-This misses *Covers boundaries*: `resolveClips` in `scripts/demo-video/assemble.mjs` probes the committed narration file first and records it when measurable, probing the waiting file only when the committed file is absent or unmeasurable. In `scripts/demo-video/assemble.test.mjs` the success case gives the first clip only a committed file and the second only a waiting file, and the fallback case gives one clip an unmeasurable committed file with a measurable waiting file; no case writes both files for one clip with different durations, whose promised result is the committed path and duration in the encode arguments and captions and no probe of the waiting file for that clip. Checking waiting first passes every case.
-Regenerating a clip into temp/ and then assembling would mix the waiting version into the MP4 while the committed version is the one the code intends to prefer, with its duration driving the captions, and no case would notice the swap.
-
-
 * No assemble case feeds a missing, corrupt or structurally invalid take.json, so the take guards are never discriminated.
 Severity: 3/10, Risk: 2/10
 This misses *Covers error and empty cases*: `readTake` in `scripts/demo-video/assemble.mjs` rejects an unreadable or unparseable take.json, a non-object take, non-finite or non-positive start/end, an empty frames list, a frame file that is not a basename and a frame without a finite timestamp, and `resolveClips` rejects a non-finite clip offset. Every assemble case in `scripts/demo-video/assemble.test.mjs` and the entry fixture in `scripts/demo-video.test.mjs` writes a valid take via `writeTake`/`writeAssembleTake`; no case omits take.json, writes invalid JSON or a non-object, sets `end <= start`, empties `frames`, uses a frame file such as `../outside.jpg`, omits a frame timestamp, or puts a non-finite clip offset in the take, whose promised results are the corresponding take.json errors with frames kept and no encode. Deleting these guards passes every case, and the frame cleanup loop deletes by the unvalidated take file names.

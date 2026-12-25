@@ -257,6 +257,32 @@ describe('assembleDemo success', () => {
     expect(ffmpeg.args).not.toContain(committedPath(FIRST_HASH));
   });
 
+  it('uses the committed clip and its duration when both committed and waiting files are measurable', async () => {
+    writeScript('> First clip.\n');
+    writeFixture(`demos/example/narration/${FIRST_HASH}.mp3`, 'committed audio\n');
+    writeFixture(`temp/demos/example/narration/${FIRST_HASH}.mp3`, 'waiting audio\n');
+    writeTake({ clips: [250] });
+    const durations = new Map([[committedPath(FIRST_HASH), 1], [waitingPath(FIRST_HASH), 2]]);
+    const { calls, run } = makeRunner({ durations });
+
+    await assemble(run);
+
+    const ffmpeg = calls.find((call) => call.command === 'ffmpeg');
+    expect(ffmpeg.args).toContain(committedPath(FIRST_HASH));
+    expect(ffmpeg.args).not.toContain(waitingPath(FIRST_HASH));
+    expect(readFileSync(outputPath('captions.vtt'), 'utf8')).toBe([
+      'WEBVTT',
+      '',
+      '00:00:00.250 --> 00:00:01.250',
+      'First clip.',
+      '',
+    ].join('\n'));
+    const durationProbePaths = calls
+      .filter((call) => call.command === 'ffprobe' && call.args.includes('format=duration') && call.args.every((arg) => !arg.startsWith('stream=')))
+      .map((call) => call.args.at(-1));
+    expect(durationProbePaths).toEqual([committedPath(FIRST_HASH)]);
+  });
+
   it('passes a probe exactly 100 ms from the take duration', async () => {
     writeScript();
     writeClips();
