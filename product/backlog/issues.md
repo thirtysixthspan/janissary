@@ -10,6 +10,8 @@
 
 * janus init should ask if the init files should be committed to the repo.
 
+* janus init should install .janissary/known-models.json
+
 ## deferred
 
 ## declined
