@@ -80,6 +80,18 @@ describe('demo-video check through the runner', () => {
     expect(result.stderr).toBe('');
   });
 
+  it('accepts a link whose destination escapes parentheses to an existing file', () => {
+    writeFixture('demos/example/data/a(1).md', 'seed notes\n');
+    writeFixture(
+      'demos/example/script.md',
+      ['# Example', '', '## Setup', '', String.raw`Seed [notes](data/a\(1\).md).`, '', '> Spoken words.', ''].join('\n'),
+    );
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('example: ok\n');
+    expect(result.stderr).toBe('');
+  });
+
   it('prints exactly the ok line for a script beginning with a byte-order mark', () => {
     writeFixture('demos/example/script.md', '\u{FEFF}> Spoken words.\n');
     const result = runDemoVideo('check', 'example');

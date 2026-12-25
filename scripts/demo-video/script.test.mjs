@@ -476,8 +476,22 @@ describe('parseScript links', () => {
   it('does not let an escaped parenthesis end a bare destination', () => {
     const result = parse(String.raw`[x](data/a\(1\).md) [y](data/b.md)`);
     expect(result.links).toEqual([
-      { destination: String.raw`data/a\(1\).md`, line: 1 },
+      { destination: 'data/a(1).md', line: 1 },
       { destination: 'data/b.md', line: 1 },
+    ]);
+  });
+
+  it('resolves escaped parentheses in an angle destination', () => {
+    const result = parse(String.raw`[x](<data/a\(1\).md>)`);
+    expect(result.links).toEqual([{ destination: 'data/a(1).md', line: 1 }]);
+  });
+
+  it('resolves destination escapes in a single pass', () => {
+    const result = parse(String.raw`[x](data/a\\b\(1\).md) [y](data/a\b.md) [z](data/c\\(x)).md)`);
+    expect(result.links).toEqual([
+      { destination: String.raw`data/a\b(1).md`, line: 1 },
+      { destination: String.raw`data/a\b.md`, line: 1 },
+      { destination: String.raw`data/c\(x)`, line: 1 },
     ]);
   });
 

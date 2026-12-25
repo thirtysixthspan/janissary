@@ -97,14 +97,29 @@ function linkTextClose(text, bracketIndex) {
   return -1;
 }
 
+function resolveDestinationEscapes(text) {
+  let out = '';
+  let index = 0;
+  while (index < text.length) {
+    if (text[index] === '\\' && PUNCTUATION.has(text[index + 1] ?? '')) {
+      out += text[index + 1];
+      index += 2;
+    } else {
+      out += text[index];
+      index += 1;
+    }
+  }
+  return out;
+}
+
 function parseDestination(inside) {
   const trimmed = inside.trimStart();
   if (trimmed.startsWith('<')) {
     const angleEnd = trimmed.indexOf('>');
-    if (angleEnd !== -1) return trimmed.slice(1, angleEnd);
+    if (angleEnd !== -1) return resolveDestinationEscapes(trimmed.slice(1, angleEnd));
   }
   const token = /^\S*/.exec(trimmed);
-  return token === null ? '' : token[0];
+  return resolveDestinationEscapes(token === null ? '' : token[0]);
 }
 
 function parseLinkAt(text, start) {
