@@ -1,0 +1,169 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { scriptPath } from './script-path.mjs';
+
+const runner = scriptPath('run.mjs');
+
+let root;
+
+function runDemoVideo(...args) {
+  return spawnSync(process.execPath, [runner, 'demo-video', ...args], { cwd: root, encoding: 'utf8' });
+}
+
+function writeFixture(relative, content, mode) {
+  const full = path.join(root, relative);
+  mkdirSync(path.dirname(full), { recursive: true });
+  writeFileSync(full, content, { mode });
+}
+
+function snapshotTree(directory, relative, snapshot) {
+  const entries = readdirSync(directory, { withFileTypes: true });
+  entries.sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of entries) {
+    const full = path.join(directory, entry.name);
+    const rel = relative === '' ? entry.name : `${relative}/${entry.name}`;
+    if (entry.isDirectory()) {
+      snapshotTree(full, rel, snapshot);
+    } else if (entry.isFile()) {
+      snapshot[rel] = [readFileSync(full, 'utf8'), statSync(full).mode & 0o777];
+    }
+  }
+}
+
+function treeSnapshot() {
+  const snapshot = {};
+  snapshotTree(root, '', snapshot);
+  return snapshot;
+}
+
+function writeCleanDemo() {
+  writeFixture('demos/example/data/notes.md', 'seed notes\n');
+  writeFixture('demos/example/script.md', [
+    '# Example',
+    '',
+    '## Setup',
+    '',
+    'Seed the project with [notes.md](data/notes.md).',
+    '',
+    'Voice: George',
+    '',
+    '## Demo',
+    '',
+    'Open the thing.',
+    '',
+    '[hold 1s]',
+    '',
+    '> First part. [hold 1s] Second part.',
+    '',
+    'Click `notes.md`.',
+    '',
+  ].join('\n'));
+}
+
+beforeEach(() => {
+  root = mkdtempSync(path.join(os.tmpdir(), 'demo-video-entry-'));
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('demo-video check through the runner', () => {
+  it('prints exactly the ok line for a clean script', () => {
+    writeCleanDemo();
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('example: ok\n');
+    expect(result.stderr).toBe('');
+  });
+
+  it('prints parser link and executable problems in pinned order', () => {
+    writeFixture('demos/example/script.md', [
+      '# Example',
+      '',
+      '## Setup',
+      'Seed [notes](data/missing.md).',
+      '',
+      '> Spoken words.',
+      'Direction under the passage.',
+      '',
+    ].join('\n'));
+    writeFixture('demos/example/run.sh', 'echo run\n', 0o755);
+    const before = treeSnapshot();
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe([
+      'script.md:7: unmarked line directly under a passage',
+      'script.md:4: data/missing.md: missing or outside demo directory',
+      'run.sh: executable script in demo directory',
+      '',
+    ].join('\n'));
+    expect(treeSnapshot()).toEqual(before);
+  });
+
+  it('treats a path-shaped name as an unknown demo', () => {
+    writeFixture('secret/script.md', '# Secret\n');
+    const result = runDemoVideo('check', '../secret');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('../secret: unknown demo\n');
+  });
+
+  it('treats an uppercase name as an unknown demo', () => {
+    const result = runDemoVideo('check', 'Example');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('Example: unknown demo\n');
+  });
+
+  it('reports a missing name with the usage line on stderr', () => {
+    const result = runDemoVideo('check');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe('usage: demo-video check <name>\n');
+  });
+
+  it('reports an extra argument with the usage line on stderr', () => {
+    writeCleanDemo();
+    const result = runDemoVideo('check', 'example', 'extra');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe('usage: demo-video check <name>\n');
+  });
+
+  it('reports the missing script when no demos clone exists', () => {
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('demos/example/script.md: no such file\n');
+  });
+
+  it('reports the missing script when the demo directory is empty', () => {
+    mkdirSync(path.join(root, 'demos', 'example'), { recursive: true });
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('demos/example/script.md: no such file\n');
+  });
+
+  it('lists only check when no subcommand is given', () => {
+    const result = runDemoVideo();
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe('usage: demo-video <check>\n');
+  });
+
+  it('lists only check for an unknown subcommand', () => {
+    const result = runDemoVideo('frobnicate');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check)\n');
+  });
+
+  it('creates nothing on a clean run in the fixture', () => {
+    writeCleanDemo();
+    const before = treeSnapshot();
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).toBe(0);
+    expect(treeSnapshot()).toEqual(before);
+  });
+});
