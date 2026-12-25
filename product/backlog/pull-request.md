@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No demo-video check case uses a valid name with a digit or hyphen, a one-character name, or an invalid name distinguished only by an underscore, a dot, or emptiness.
-Severity: 4/10, Risk: 3/10
-This misses *Covers boundaries*: `DEMO_NAME` in `scripts/demo-video.mjs` is `/^[a-z0-9-]+$/`, so a valid name may be a single character and may contain digits and hyphens. In `scripts/demo-video.test.mjs` every valid name passed to the check subcommand is `example`, in 'prints exactly the ok line for a clean script', 'creates nothing on a clean run in the fixture' and the missing-script cases, while the invalid cases are `../secret` in 'treats a path-shaped name as an unknown demo' and `Example` in 'treats an uppercase name as an unknown demo', each expecting `<name>: unknown demo` on stdout with a nonzero status. No case passes a valid name containing a digit or hyphen or of one character, or an invalid name whose only flaw is an underscore, a dot or emptiness, so a narrowed pattern such as `/^[a-z]+$/` passes every case.
-If the name pattern is narrowed to letters only, real demo names such as `getting-started` or `demo2` are reported as unknown demos even though their directories exist, and `check` fails before reading the script; a pattern requiring two or more characters likewise rejects a one-character demo name that the current pattern accepts.
-
-
 * No executable-script case puts an executable under a nested data directory below the demo root, so the top-level-only data exemption is never discriminated.
 Severity: 3/10, Risk: 2/10
 This misses *Covers boundaries*: `collectExecutableProblems` in `scripts/demo-video/files.mjs` descends into every directory except the one whose demo-relative path is exactly `data`. In `scripts/demo-video/files.test.mjs`, 'allows executable and shebang files nested under data' places executable and shebang files at `data/run.sh` and `data/deep/tool` and expects no problems, and 'flags an executable-bit file outside data' plus 'reports nested executables sorted by demo-relative path' flag `run.sh` and `a/tool.sh`; no case places an executable under a nested directory also named `data`, such as `sub/data/tool.sh`, whose promised result is a problem at that path. Skipping descent by directory name at any depth passes every case.

@@ -2,7 +2,7 @@
 
 ### Checking a demo script
 
-`demo-video check <name>` reads the named demo's script before reporting any other problem. A clean script prints exactly `<name>: ok` to stdout and exits zero. A script beginning with a UTF-8 byte-order mark is checked as the same script without the mark, so a first-line passage, Setup heading or fence opening is recognized. When the script cannot be read as a regular file, `check` prints one problem line to stdout, prints nothing to stderr, and exits non-zero:
+`demo-video check <name>` reads the named demo's script before reporting any other problem. A demo name is one or more lowercase letters, digits, or hyphens and nothing else; any other name, including an empty name or one containing an underscore or a dot, prints `<name>: unknown demo` to stdout and exits non-zero without reading a script. A clean script prints exactly `<name>: ok` to stdout and exits zero. A script beginning with a UTF-8 byte-order mark is checked as the same script without the mark, so a first-line passage, Setup heading or fence opening is recognized. When the script cannot be read as a regular file, `check` prints one problem line to stdout, prints nothing to stderr, and exits non-zero:
 
 - A missing script prints `demos/<name>/script.md: no such file`.
 - A script that is a directory, a FIFO, or a symbolic link to either prints `demos/<name>/script.md: not a regular file` and returns promptly instead of crashing or hanging.

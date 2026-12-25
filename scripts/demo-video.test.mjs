@@ -171,6 +171,51 @@ describe('demo-video check through the runner', () => {
     expect(result.stdout).toBe('Example: unknown demo\n');
   });
 
+  it('accepts a demo name with a digit', () => {
+    writeFixture('demos/demo2/script.md', '> Spoken words.\n');
+    const result = runDemoVideo('check', 'demo2');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('demo2: ok\n');
+    expect(result.stderr).toBe('');
+  });
+
+  it('accepts a demo name with a hyphen', () => {
+    writeFixture('demos/getting-started/script.md', '> Spoken words.\n');
+    const result = runDemoVideo('check', 'getting-started');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('getting-started: ok\n');
+    expect(result.stderr).toBe('');
+  });
+
+  it('accepts a one-character demo name', () => {
+    writeFixture('demos/a/script.md', '> Spoken words.\n');
+    const result = runDemoVideo('check', 'a');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('a: ok\n');
+    expect(result.stderr).toBe('');
+  });
+
+  it('treats an underscored name as an unknown demo', () => {
+    const result = runDemoVideo('check', 'demo_one');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('demo_one: unknown demo\n');
+    expect(result.stderr).toBe('');
+  });
+
+  it('treats a dotted name as an unknown demo', () => {
+    const result = runDemoVideo('check', 'demo.one');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('demo.one: unknown demo\n');
+    expect(result.stderr).toBe('');
+  });
+
+  it('treats an empty name as an unknown demo', () => {
+    const result = runDemoVideo('check', '');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe(': unknown demo\n');
+    expect(result.stderr).toBe('');
+  });
+
   it('reports a missing name with the usage line on stderr', () => {
     const result = runDemoVideo('check');
     expect(result.status).not.toBe(0);
