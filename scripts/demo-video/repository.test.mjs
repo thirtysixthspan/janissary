@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { commitFiles, createRepo, git, gitEnv, writeFile } from '../git-fixture.mjs';
-import { checkPrerequisites, ensureDemosIgnored, listDemos, pullDemos, resolveRepository } from './repository.mjs';
+import { checkPrerequisites, ensureDemosIgnored, listDemos, pullDemos, pushDemos, resolveRepository } from './repository.mjs';
 
 const REPOSITORY = 'testowner/testdemos';
 const CANONICAL_URL = `https://github.com/${REPOSITORY}.git`;
@@ -150,6 +150,14 @@ function cloneInto(root, bare, shallow = true) {
 
 function headOf(directory) {
   return git(directory, ['rev-parse', 'HEAD']).trim();
+}
+
+function latestSubject(directory) {
+  return git(directory, ['log', '-1', '--format=%s']).trim();
+}
+
+function latestFiles(directory) {
+  return git(directory, ['show', '--name-only', '--format=', 'HEAD']).split('\n').map((line) => line.trim()).filter((line) => line !== '');
 }
 
 function isShallow(directory) {
@@ -744,5 +752,173 @@ describe('demo listing', () => {
   it('returns none for an empty clone', () => {
     const demos = track(mkdtempSync(path.join(os.tmpdir(), 'demo-video-list-empty-')));
     expect(listDemos(demos)).toEqual([]);
+  });
+});
+
+describe('push with a local bare remote', () => {
+  const CLIP = 'aaaaaaaaaaaaaaaa.mp3';
+  const UNUSED_CLIP = 'bbbbbbbbbbbbbbbb.mp3';
+  const MISSING_CLIP = 'cccccccccccccccc.mp3';
+
+  function waitingClip(root, fileName, content) {
+    writeFile(root, `temp/demos/example/narration/${fileName}`, content);
+  }
+
+  function waitingCaptions(root, content) {
+    writeFile(root, 'temp/demos/example/captions.vtt', content);
+  }
+
+  it('commits and pushes an in-use waiting clip with no captions waiting, containing only that path', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md']);
+    const demos = cloneInto(root, remote.bare);
+    waitingClip(root, CLIP, 'clip audio\n');
+    const bareBefore = headOf(remote.bare);
+    const runner = makeRunner({ bare: remote.bare, realPush: true });
+    const result = pushDemos(root, baseEnv(), runner, 'example', [CLIP]);
+    expect(result).toEqual({
+      action: 'pushed',
+      files: [`example/narration/${CLIP}`],
+      name: 'example',
+      subject: 'chore(example): add narration',
+    });
+    expect(headOf(remote.bare)).not.toBe(bareBefore);
+    expect(headOf(demos)).toBe(headOf(remote.bare));
+    expect(latestSubject(demos)).toBe('chore(example): add narration');
+    expect(latestFiles(demos)).toEqual([`example/narration/${CLIP}`]);
+    expect(readFileSync(path.join(demos, 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
+    expect(git(remote.bare, ['show', `HEAD:example/narration/${CLIP}`])).toBe('clip audio\n');
+    expect(git(demos, ['status', '--porcelain'])).toBe('');
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
+    const pushCalls = runner.calls.filter((call) => call.args.includes('push'));
+    expect(pushCalls).toHaveLength(1);
+    expect(pushCalls[0].args).toContain('origin');
+    expect(pushCalls[0].args).not.toContain('--force');
+    expect(pushCalls[0].args).not.toContain('-f');
+  });
+
+  it('does not copy an unused waiting clip and leaves it in temp/', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md']);
+    const demos = cloneInto(root, remote.bare);
+    waitingClip(root, CLIP, 'clip audio\n');
+    waitingClip(root, UNUSED_CLIP, 'unused audio\n');
+    const result = pushDemos(root, baseEnv(), makeRunner({ bare: remote.bare, realPush: true }), 'example', [CLIP]);
+    expect(result.files).toEqual([`example/narration/${CLIP}`]);
+    expect(latestFiles(demos)).not.toContain(`example/narration/${UNUSED_CLIP}`);
+    expect(existsSync(path.join(demos, 'example', 'narration', UNUSED_CLIP))).toBe(false);
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', UNUSED_CLIP), 'utf8')).toBe('unused audio\n');
+  });
+
+  it('commits and pushes a waiting captions file with the captions-only subject when no clip changed', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md', `example/narration/${CLIP}`]);
+    const demos = cloneInto(root, remote.bare);
+    waitingCaptions(root, 'WEBVTT\n\ncaptions\n');
+    const runner = makeRunner({ bare: remote.bare, realPush: true });
+    const result = pushDemos(root, baseEnv(), runner, 'example', [CLIP]);
+    expect(result).toEqual({
+      action: 'pushed',
+      files: ['example/captions.vtt'],
+      name: 'example',
+      subject: 'chore(example): add captions',
+    });
+    expect(latestSubject(demos)).toBe('chore(example): add captions');
+    expect(latestFiles(demos)).toEqual(['example/captions.vtt']);
+    expect(readFileSync(path.join(demos, 'example', 'captions.vtt'), 'utf8')).toBe('WEBVTT\n\ncaptions\n');
+    expect(git(remote.bare, ['show', 'HEAD:example/captions.vtt'])).toBe('WEBVTT\n\ncaptions\n');
+    expect(existsSync(path.join(demos, 'example', 'narration', CLIP))).toBe(true);
+    expect(runner.calls.filter((call) => call.args.includes('push'))).toHaveLength(1);
+  });
+
+  it('lands a new clip and new captions together in one commit with the combined subject', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md']);
+    const demos = cloneInto(root, remote.bare);
+    waitingClip(root, CLIP, 'clip audio\n');
+    waitingCaptions(root, 'WEBVTT\n\ncaptions\n');
+    const countBefore = git(remote.bare, ['rev-list', '--count', 'HEAD']).trim();
+    const runner = makeRunner({ bare: remote.bare, realPush: true });
+    const result = pushDemos(root, baseEnv(), runner, 'example', [CLIP]);
+    expect(result.subject).toBe('chore(example): add narration and captions');
+    expect(result.files).toEqual(['example/captions.vtt', `example/narration/${CLIP}`]);
+    expect(git(remote.bare, ['rev-list', '--count', 'HEAD']).trim()).toBe(String(Number(countBefore) + 1));
+    expect(latestSubject(demos)).toBe('chore(example): add narration and captions');
+    expect(latestFiles(demos)).toEqual(['example/captions.vtt', `example/narration/${CLIP}`]);
+    expect(runner.calls.filter((call) => call.args.includes('push'))).toHaveLength(1);
+  });
+
+  it('makes no commit and no push on a second run whose waiting files are identical', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md']);
+    const demos = cloneInto(root, remote.bare);
+    waitingClip(root, CLIP, 'clip audio\n');
+    waitingCaptions(root, 'WEBVTT\n\ncaptions\n');
+    pushDemos(root, baseEnv(), makeRunner({ bare: remote.bare, realPush: true }), 'example', [CLIP]);
+    const bareAfterFirst = headOf(remote.bare);
+    const demosAfterFirst = headOf(demos);
+    const runner = makeRunner({ bare: remote.bare, realPush: true });
+    const result = pushDemos(root, baseEnv(), runner, 'example', [CLIP]);
+    expect(result).toEqual({ action: 'nothing-to-push', files: [], name: 'example' });
+    expect(headOf(remote.bare)).toBe(bareAfterFirst);
+    expect(headOf(demos)).toBe(demosAfterFirst);
+    expect(runner.calls.filter((call) => call.args.includes('push'))).toEqual([]);
+    expect(git(demos, ['status', '--porcelain'])).toBe('');
+  });
+
+  it('restores the clone and fails when the push fails, leaving the waiting files in temp/', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md']);
+    const demos = cloneInto(root, remote.bare);
+    waitingClip(root, CLIP, 'clip audio\n');
+    const startingSha = headOf(demos);
+    const bareBefore = headOf(remote.bare);
+    git(demos, ['remote', 'set-url', 'origin', '/nonexistent/demo-video-bare.git']);
+    const runner = makeRunner({ bare: remote.bare, realPush: true });
+    const error = thrownBy(() => pushDemos(root, baseEnv(), runner, 'example', [CLIP]));
+    expect(error.message).toBe("Can't push example to the demo repository. The waiting files remain in temp/demos/example/.");
+    expect(headOf(demos)).toBe(startingSha);
+    expect(git(demos, ['status', '--porcelain'])).toBe('');
+    expect(existsSync(path.join(demos, 'example', 'narration', CLIP))).toBe(false);
+    expect(headOf(remote.bare)).toBe(bareBefore);
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
+  });
+
+  it('refuses before copying when a needed clip is in neither temp/ nor the committed narration directory', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md']);
+    const demos = cloneInto(root, remote.bare);
+    waitingClip(root, CLIP, 'clip audio\n');
+    const startingSha = headOf(demos);
+    const bareBefore = headOf(remote.bare);
+    const runner = makeRunner({ bare: remote.bare, realPush: true });
+    const error = thrownBy(() => pushDemos(root, baseEnv(), runner, 'example', [CLIP, MISSING_CLIP]));
+    expect(error.message).toBe(`narration clip ${MISSING_CLIP} is in neither temp/demos/example/narration/ nor demos/example/narration/`);
+    expect(existsSync(path.join(demos, 'example', 'narration', CLIP))).toBe(false);
+    expect(existsSync(path.join(demos, 'example', 'narration', MISSING_CLIP))).toBe(false);
+    expect(headOf(demos)).toBe(startingSha);
+    expect(headOf(remote.bare)).toBe(bareBefore);
+    expect(git(demos, ['status', '--porcelain'])).toBe('');
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
+    expect(runner.calls.filter((call) => call.args.includes('push'))).toEqual([]);
+  });
+
+  it('refuses a dirty clone with the dirty file, the clone, and temp/ all untouched', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md']);
+    const demos = cloneInto(root, remote.bare);
+    writeFile(demos, 'example/dirty.txt', 'dirty\n');
+    waitingClip(root, CLIP, 'clip audio\n');
+    const startingSha = headOf(demos);
+    const bareBefore = headOf(remote.bare);
+    const runner = makeRunner({ bare: remote.bare, realPush: true });
+    const error = thrownBy(() => pushDemos(root, baseEnv(), runner, 'example', [CLIP]));
+    expect(error.message).toBe('demos/example/dirty.txt has uncommitted changes. Commit, stash or remove it before pushing.');
+    expect(readFileSync(path.join(demos, 'example', 'dirty.txt'), 'utf8')).toBe('dirty\n');
+    expect(existsSync(path.join(demos, 'example', 'narration', CLIP))).toBe(false);
+    expect(headOf(demos)).toBe(startingSha);
+    expect(headOf(remote.bare)).toBe(bareBefore);
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
+    expect(runner.calls.filter((call) => call.args.includes('push'))).toEqual([]);
   });
 });

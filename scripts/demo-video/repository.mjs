@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { attachedBrowserFromEnv } from '../e2e/session.mjs';
 
@@ -283,4 +283,100 @@ export function pullDemos(root, env, run) {
     action = 'cloned';
   }
   return { action, demos: listDemos(demosDirectory), name: repository.name, owner: repository.owner, repository: repository.repository };
+}
+
+export function pushDemos(root, env, run, name, clipFileNames) {
+  const workspaceRoot = path.resolve(root);
+  const demosDirectory = path.join(workspaceRoot, 'demos');
+  if (!pathExists(demosDirectory)) {
+    throw new Error('demos/ does not exist. Pull the demo repository before pushing.');
+  }
+  if (!succeeded(gitIn(demosDirectory, ['rev-parse', '--is-inside-work-tree'], env, run))) {
+    throw new Error('demos/ is not a git clone. Pull the demo repository before pushing.');
+  }
+  const headResult = gitIn(demosDirectory, ['rev-parse', 'HEAD'], env, run);
+  if (!succeeded(headResult) || stdoutOf(headResult).trim() === '') {
+    throw new Error('demos/ is not a git clone. Pull the demo repository before pushing.');
+  }
+  const startingSha = stdoutOf(headResult).trim();
+  const status = gitIn(demosDirectory, ['status', '--porcelain'], env, run);
+  if (!succeeded(status)) {
+    throw new Error('demos/ is not a git clone. Pull the demo repository before pushing.');
+  }
+  const firstStatusLine = stdoutOf(status).split('\n').find((line) => line.trim() !== '');
+  if (firstStatusLine !== undefined) {
+    throw new Error(`demos/${statusPath(firstStatusLine)} has uncommitted changes. Commit, stash or remove it before pushing.`);
+  }
+  const narrationDirectory = path.join(demosDirectory, name, 'narration');
+  const waitingNarrationDirectory = path.join(workspaceRoot, 'temp', 'demos', name, 'narration');
+  const copies = [];
+  const seenFileNames = new Set();
+  for (const fileName of clipFileNames) {
+    if (seenFileNames.has(fileName)) continue;
+    seenFileNames.add(fileName);
+    const waitingPath = path.join(waitingNarrationDirectory, fileName);
+    const committedPath = path.join(narrationDirectory, fileName);
+    const waitingExists = pathExists(waitingPath);
+    if (!waitingExists && !pathExists(committedPath)) {
+      throw new Error(`narration clip ${fileName} is in neither temp/demos/${name}/narration/ nor demos/${name}/narration/`);
+    }
+    if (waitingExists) {
+      copies.push({
+        destination: committedPath,
+        preexisting: pathExists(committedPath),
+        relative: `${name}/narration/${fileName}`,
+        source: waitingPath,
+      });
+    }
+  }
+  const waitingCaptionsPath = path.join(workspaceRoot, 'temp', 'demos', name, 'captions.vtt');
+  if (pathExists(waitingCaptionsPath)) {
+    const committedCaptionsPath = path.join(demosDirectory, name, 'captions.vtt');
+    copies.push({
+      destination: committedCaptionsPath,
+      preexisting: pathExists(committedCaptionsPath),
+      relative: `${name}/captions.vtt`,
+      source: waitingCaptionsPath,
+    });
+  }
+  if (copies.length === 0) return { action: 'nothing-to-push', files: [], name };
+  const copied = [];
+  const restoreClone = () => {
+    gitIn(demosDirectory, ['reset', '--hard', startingSha], env, run);
+    for (const copy of copied) {
+      if (!copy.preexisting) rmSync(copy.destination, { force: true });
+    }
+  };
+  const relativePaths = copies.map((copy) => copy.relative);
+  try {
+    for (const copy of copies) {
+      copied.push(copy);
+      mkdirSync(path.dirname(copy.destination), { recursive: true });
+      copyFileSync(copy.source, copy.destination);
+    }
+    if (!succeeded(gitIn(demosDirectory, ['add', '--', ...relativePaths], env, run))) {
+      throw new Error(`Can't stage the waiting files for ${name} in demos/.`);
+    }
+    const staged = gitIn(demosDirectory, ['diff', '--cached', '--name-only', '--', ...relativePaths], env, run);
+    if (!succeeded(staged)) throw new Error(`Can't check the staged files for ${name} in demos/.`);
+    const stagedFiles = stdoutOf(staged).split('\n').map((line) => line.trim()).filter((line) => line !== '');
+    if (stagedFiles.length === 0) return { action: 'nothing-to-push', files: [], name };
+    const hasNarration = stagedFiles.some((file) => file.startsWith(`${name}/narration/`));
+    const hasCaptions = stagedFiles.includes(`${name}/captions.vtt`);
+    const subject = hasNarration && hasCaptions
+      ? `chore(${name}): add narration and captions`
+      : hasNarration
+        ? `chore(${name}): add narration`
+        : `chore(${name}): add captions`;
+    if (!succeeded(gitIn(demosDirectory, ['commit', '--quiet', '--message', subject], env, run))) {
+      throw new Error(`Can't commit the waiting files for ${name} in demos/.`);
+    }
+    if (!succeeded(gitIn(demosDirectory, ['push', 'origin', 'HEAD'], env, run))) {
+      throw new Error(`Can't push ${name} to the demo repository. The waiting files remain in temp/demos/${name}/.`);
+    }
+    return { action: 'pushed', files: stagedFiles, name, subject };
+  } catch (error) {
+    restoreClone();
+    throw error;
+  }
 }

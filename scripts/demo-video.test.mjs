@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, sy
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { clipHash, SHARED_MODEL, SHARED_VOICE_ID } from './demo-video/narration.mjs';
 import { commitFiles, git, gitEnv } from './git-fixture.mjs';
 import { scriptPath } from './script-path.mjs';
 
@@ -109,6 +110,36 @@ function runSuccessfulPull(remote) {
       GIT_CONFIG_GLOBAL: path.join(root, 'pull-fixture', 'gitconfig'),
       GIT_CONFIG_NOSYSTEM: '1',
     },
+    timeout: 30_000,
+  });
+}
+
+function makePushBareRemote() {
+  const fixture = path.join(root, 'push-fixture');
+  const src = path.join(fixture, 'src');
+  const bare = path.join(fixture, 'bare.git');
+  mkdirSync(src, { recursive: true });
+  git(src, ['init', '--quiet', '--initial-branch=master']);
+  writeFixture('push-fixture/src/example/script.md', '# Example\n\n> Spoken words.\n');
+  git(src, ['add', '--all']);
+  git(src, ['commit', '--quiet', '--no-verify', '--message', 'chore: initial commit']);
+  git(fixture, ['init', '--bare', '--quiet', '--initial-branch=master', bare]);
+  git(src, ['push', '--quiet', bare, 'master']);
+  return { bare, src };
+}
+
+function clonePushDemos(remote) {
+  const demos = path.join(root, 'demos');
+  git(root, ['clone', '--depth', '1', '--quiet', `file://${remote.bare}`, demos]);
+  return demos;
+}
+
+function runSuccessfulPush() {
+  writeFixture('push-bin/ffprobe', '#!/bin/sh\nexit 0\n', 0o755);
+  return spawnSync(process.execPath, [runner, 'demo-video', 'push', 'example'], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...gitEnv, PATH: `${path.join(root, 'push-bin')}:${process.env.PATH}` },
     timeout: 30_000,
   });
 }
@@ -347,18 +378,18 @@ describe('demo-video check through the runner', () => {
     expect(result.stderr).toBe('');
   });
 
-  it('lists check, pull and narration when no subcommand is given', () => {
+  it('lists check, pull, narration and push when no subcommand is given', () => {
     const result = runDemoVideo();
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('usage: demo-video <check|pull|narration>\n');
+    expect(result.stderr).toBe('usage: demo-video <check|pull|narration|push>\n');
   });
 
-  it('lists check, pull and narration for an unknown subcommand', () => {
+  it('lists check, pull, narration and push for an unknown subcommand', () => {
     const result = runDemoVideo('frobnicate');
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check, pull, narration)\n');
+    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check, pull, narration, push)\n');
   });
 
   it('reports the pull usage line for an extra argument', () => {
@@ -424,54 +455,107 @@ describe('demo-video check through the runner', () => {
   });
 });
 
-describe('demo-video check and narration shared demo loading through the runner', () => {
-  it('prints the same unknown demo line for check and narration', () => {
+describe('demo-video check, narration and push shared demo loading through the runner', () => {
+  it('prints the same unknown demo line for check, narration and push', () => {
     writeFixture('secret/script.md', '# Secret\n\n> Spoken words.\n');
     const check = runDemoVideo('check', '../secret');
     const narration = runDemoVideo('narration', '../secret');
+    const push = runDemoVideo('push', '../secret');
     expect(check.status).toBe(1);
     expect(check.stderr).toBe('');
     expect(check.stdout).toBe('../secret: unknown demo\n');
     expect(narration.status).toBe(1);
     expect(narration.stderr).toBe('');
     expect(narration.stdout).toBe('../secret: unknown demo\n');
+    expect(push.status).toBe(1);
+    expect(push.stderr).toBe('');
+    expect(push.stdout).toBe('../secret: unknown demo\n');
   });
 
-  it('prints the same missing script line for check and narration', () => {
+  it('prints the same missing script line for check, narration and push', () => {
     const check = runDemoVideo('check', 'example');
     const narration = runDemoVideo('narration', 'example');
+    const push = runDemoVideo('push', 'example');
     expect(check.status).toBe(1);
     expect(check.stderr).toBe('');
     expect(check.stdout).toBe('demos/example/script.md: no such file\n');
     expect(narration.status).toBe(1);
     expect(narration.stderr).toBe('');
     expect(narration.stdout).toBe('demos/example/script.md: no such file\n');
+    expect(push.status).toBe(1);
+    expect(push.stderr).toBe('');
+    expect(push.stdout).toBe('demos/example/script.md: no such file\n');
   });
 
-  it('prints the same parser problem line for check and narration', () => {
+  it('prints the same parser problem line for check, narration and push', () => {
     writeFixture(
       'demos/example/script.md',
       ['> Spoken words.', 'Direction under the passage.', ''].join('\n'),
     );
     const check = runDemoVideo('check', 'example');
     const narration = runDemoVideo('narration', 'example');
+    const push = runDemoVideo('push', 'example');
     expect(check.status).toBe(1);
     expect(check.stderr).toBe('');
     expect(check.stdout).toBe('script.md:2: unmarked line directly under a passage\n');
     expect(narration.status).toBe(1);
     expect(narration.stderr).toBe('');
     expect(narration.stdout).toBe('script.md:2: unmarked line directly under a passage\n');
+    expect(push.status).toBe(1);
+    expect(push.stderr).toBe('');
+    expect(push.stdout).toBe('script.md:2: unmarked line directly under a passage\n');
   });
 
-  it('prints the same passageless line for check and narration', () => {
+  it('prints the same passageless line for check, narration and push', () => {
     writeFixture('demos/example/script.md', '# Example\n\nOpen the thing.\n');
     const check = runDemoVideo('check', 'example');
     const narration = runDemoVideo('narration', 'example');
+    const push = runDemoVideo('push', 'example');
     expect(check.status).toBe(1);
     expect(check.stderr).toBe('');
     expect(check.stdout).toBe('script.md:1: no spoken passage\n');
     expect(narration.status).toBe(1);
     expect(narration.stderr).toBe('');
     expect(narration.stdout).toBe('script.md:1: no spoken passage\n');
+    expect(push.status).toBe(1);
+    expect(push.stderr).toBe('');
+    expect(push.stdout).toBe('script.md:1: no spoken passage\n');
   });
+});
+
+describe('demo-video push through the runner', () => {
+  it('reports the push usage line for a missing or extra argument', () => {
+    const missing = runDemoVideo('push');
+    expect(missing.status).not.toBe(0);
+    expect(missing.stdout).toBe('');
+    expect(missing.stderr).toBe('usage: demo-video push <name>\n');
+    const extra = runDemoVideo('push', 'example', 'extra');
+    expect(extra.status).not.toBe(0);
+    expect(extra.stdout).toBe('');
+    expect(extra.stderr).toBe('usage: demo-video push <name>\n');
+  });
+
+  it('prints the pushed file for an in-use clip beside an unused one, then nothing to push on a rerun', () => {
+    const remote = makePushBareRemote();
+    clonePushDemos(remote);
+    const hash = clipHash(SHARED_VOICE_ID, SHARED_MODEL, 'Spoken words.');
+    writeFixture(`temp/demos/example/narration/${hash}.mp3`, 'clip audio\n');
+    writeFixture('temp/demos/example/narration/ffffffffffffffff.mp3', 'unused audio\n');
+    const bareBefore = git(remote.bare, ['rev-parse', 'HEAD']).trim();
+    const result = runSuccessfulPush();
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe(`example/narration/${hash}.mp3\n`);
+    expect(git(remote.bare, ['rev-parse', 'HEAD']).trim()).not.toBe(bareBefore);
+    expect(git(remote.bare, ['log', '-1', '--format=%s']).trim()).toBe('chore(example): add narration');
+    expect(git(remote.bare, ['show', '--name-only', '--format=', 'HEAD']).trim()).toBe(`example/narration/${hash}.mp3`);
+    expect(git(remote.bare, ['show', `HEAD:example/narration/${hash}.mp3`])).toBe('clip audio\n');
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', 'ffffffffffffffff.mp3'), 'utf8')).toBe('unused audio\n');
+    const bareAfter = git(remote.bare, ['rev-parse', 'HEAD']).trim();
+    const rerun = runSuccessfulPush();
+    expect(rerun.status).toBe(0);
+    expect(rerun.stderr).toBe('');
+    expect(rerun.stdout).toBe('nothing to push\n');
+    expect(git(remote.bare, ['rev-parse', 'HEAD']).trim()).toBe(bareAfter);
+  }, 30_000);
 });

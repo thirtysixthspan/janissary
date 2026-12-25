@@ -4,7 +4,7 @@ import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs
 import path from 'node:path';
 import { checkFiles } from './demo-video/files.mjs';
 import { planNarration } from './demo-video/narration.mjs';
-import { pullDemos } from './demo-video/repository.mjs';
+import { pullDemos, pushDemos } from './demo-video/repository.mjs';
 import { parseScript } from './demo-video/script.mjs';
 
 const DEMO_NAME = /^[a-z0-9-]+$/;
@@ -120,7 +120,40 @@ function runNarration(args) {
   return plan.toMake === 0 ? 0 : 1;
 }
 
-const handlers = new Map([['check', runCheck], ['pull', runPull], ['narration', runNarration]]);
+function runPush(args) {
+  if (args.length !== 1) {
+    console.error('usage: demo-video push <name>');
+    return 1;
+  }
+  const name = args[0];
+  const loaded = loadParsedDemo(name);
+  if (loaded === null) return 1;
+  if (loaded.problemLines.length > 0) {
+    for (const line of loaded.problemLines) console.log(line);
+    return 1;
+  }
+  let clipFileNames;
+  try {
+    clipFileNames = planNarration(loaded.parsed, name, process.cwd()).fileNames;
+  } catch (error) {
+    console.log(error instanceof Error ? error.message : 'push failed');
+    return 1;
+  }
+  try {
+    const result = pushDemos(process.cwd(), process.env, runCommand, name, clipFileNames);
+    if (result.action === 'nothing-to-push') {
+      console.log('nothing to push');
+      return 0;
+    }
+    for (const file of result.files) console.log(file);
+    return 0;
+  } catch (error) {
+    console.log(error instanceof Error ? error.message : 'push failed');
+    return 1;
+  }
+}
+
+const handlers = new Map([['check', runCheck], ['pull', runPull], ['narration', runNarration], ['push', runPush]]);
 
 function main(argv) {
   const subcommand = argv[0];
