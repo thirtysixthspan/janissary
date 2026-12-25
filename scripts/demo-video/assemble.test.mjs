@@ -38,8 +38,12 @@ function outputPath(relative) {
   return path.join(root, 'temp', 'demos', 'example', relative);
 }
 
-function writeTake({ clips = [250, 1750], end = EPOCH + 3000, error, frames = DEFAULT_FRAMES, start = EPOCH } = {}) {
+function writeFrameFiles(frames) {
   for (const frame of frames) writeFixture(`temp/demos/example/${frame.file}`, `jpeg ${frame.file}\n`);
+}
+
+function writeTake({ clips = [250, 1750], end = EPOCH + 3000, error, frames = DEFAULT_FRAMES, start = EPOCH } = {}) {
+  writeFrameFiles(frames);
   const take = { start, end, clips, frames };
   if (error !== undefined) take.error = error;
   writeFixture('temp/demos/example/take.json', `${JSON.stringify(take, null, 2)}\n`);
@@ -430,6 +434,158 @@ describe('assembleDemo input resolution failures', () => {
     expect(calls).toEqual([]);
     expectFramesRemain(frames);
     expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+    expect(existsSync(outputPath('example.mp4'))).toBe(false);
+  });
+
+  it('fails when take.json is missing, keeping frames and writing nothing', async () => {
+    writeScript();
+    writeFrameFiles(DEFAULT_FRAMES);
+    const { calls, run } = makeRunner();
+
+    await expect(assemble(run)).rejects.toThrow('temp/demos/example/take.json: cannot be read');
+
+    expect(calls).toEqual([]);
+    expectFramesRemain();
+    expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+    expect(existsSync(outputPath('concat.txt'))).toBe(false);
+    expect(existsSync(outputPath('example.mp4'))).toBe(false);
+  });
+
+  it('fails when take.json is corrupt JSON, keeping frames and writing nothing', async () => {
+    writeScript();
+    writeFrameFiles(DEFAULT_FRAMES);
+    writeFixture('temp/demos/example/take.json', '{not json\n');
+    const { calls, run } = makeRunner();
+
+    await expect(assemble(run)).rejects.toThrow('temp/demos/example/take.json: cannot be read');
+
+    expect(calls).toEqual([]);
+    expectFramesRemain();
+    expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+    expect(existsSync(outputPath('concat.txt'))).toBe(false);
+    expect(existsSync(outputPath('example.mp4'))).toBe(false);
+  });
+
+  it('fails when take.json is not an object, keeping frames and writing nothing', async () => {
+    writeScript();
+    writeFrameFiles(DEFAULT_FRAMES);
+    writeFixture('temp/demos/example/take.json', '[]\n');
+    const { calls, run } = makeRunner();
+
+    await expect(assemble(run)).rejects.toThrow('temp/demos/example/take.json: invalid take');
+
+    expect(calls).toEqual([]);
+    expectFramesRemain();
+    expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+    expect(existsSync(outputPath('concat.txt'))).toBe(false);
+    expect(existsSync(outputPath('example.mp4'))).toBe(false);
+  });
+
+  it('fails when take end is at or before its start, keeping frames and writing nothing', async () => {
+    writeScript();
+    writeClips();
+    writeTake({ end: EPOCH });
+    const { calls, run } = makeRunner();
+
+    await expect(assemble(run)).rejects.toThrow('temp/demos/example/take.json: no usable start and end');
+
+    expect(calls).toEqual([]);
+    expectFramesRemain();
+    expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+    expect(existsSync(outputPath('concat.txt'))).toBe(false);
+    expect(existsSync(outputPath('example.mp4'))).toBe(false);
+  });
+
+  it('fails when take start is not finite, keeping frames and writing nothing', async () => {
+    writeScript();
+    writeClips();
+    writeTake({ start: null });
+    const { calls, run } = makeRunner();
+
+    await expect(assemble(run)).rejects.toThrow('temp/demos/example/take.json: no usable start and end');
+
+    expect(calls).toEqual([]);
+    expectFramesRemain();
+    expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+    expect(existsSync(outputPath('concat.txt'))).toBe(false);
+    expect(existsSync(outputPath('example.mp4'))).toBe(false);
+  });
+
+  it('fails when the take has no frames, writing nothing', async () => {
+    writeScript();
+    writeClips();
+    writeTake({ frames: [] });
+    const { calls, run } = makeRunner();
+
+    await expect(assemble(run)).rejects.toThrow('temp/demos/example/take.json: no frames');
+
+    expect(calls).toEqual([]);
+    expect(existsSync(outputPath('take.json'))).toBe(true);
+    expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+    expect(existsSync(outputPath('concat.txt'))).toBe(false);
+    expect(existsSync(outputPath('example.mp4'))).toBe(false);
+  });
+
+  it('fails on a frame file that is not a basename, keeping frames and the outside file and writing nothing', async () => {
+    writeScript();
+    writeClips();
+    const frames = [
+      { file: 'frame-0001.jpg', timestamp: EPOCH - 500 },
+      { file: '../outside.jpg', timestamp: EPOCH + 100 },
+      { file: 'frame-0003.jpg', timestamp: EPOCH + 200 },
+    ];
+    writeTake({ frames });
+    const { calls, run } = makeRunner();
+
+    await expect(assemble(run)).rejects.toThrow('temp/demos/example/take.json: frame 2 is not a frame file name');
+
+    expect(calls).toEqual([]);
+    expectFramesRemain(frames);
+    expect(existsSync(path.join(root, 'temp', 'demos', 'outside.jpg'))).toBe(true);
+    expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+    expect(existsSync(outputPath('concat.txt'))).toBe(false);
+    expect(existsSync(outputPath('example.mp4'))).toBe(false);
+  });
+
+  it('fails when a frame has no timestamp, keeping frames and writing nothing', async () => {
+    writeScript();
+    writeClips();
+    const frames = [
+      { file: 'frame-0001.jpg', timestamp: EPOCH - 500 },
+      { file: 'frame-0002.jpg' },
+      { file: 'frame-0003.jpg', timestamp: EPOCH + 200 },
+    ];
+    writeTake({ frames });
+    const { calls, run } = makeRunner();
+
+    let error;
+    try {
+      await assemble(run);
+    } catch (error_) {
+      error = error_;
+    }
+
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error.message).toBe('temp/demos/example/take.json: frame 2 has no timestamp');
+    expect(calls).toEqual([]);
+    expectFramesRemain(frames);
+    expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+    expect(existsSync(outputPath('concat.txt'))).toBe(false);
+    expect(existsSync(outputPath('example.mp4'))).toBe(false);
+  });
+
+  it('fails when a clip offset is not a number, keeping frames and encoding nothing', async () => {
+    writeScript();
+    writeClips();
+    writeTake({ clips: [250, null] });
+    const { calls, run } = makeRunner();
+
+    await expect(assemble(run)).rejects.toThrow('take.json clip offset 2 is not a number');
+
+    expectFramesRemain();
+    expect(calls.some((call) => call.command === 'ffmpeg')).toBe(false);
+    expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+    expect(existsSync(outputPath('concat.txt'))).toBe(false);
     expect(existsSync(outputPath('example.mp4'))).toBe(false);
   });
 

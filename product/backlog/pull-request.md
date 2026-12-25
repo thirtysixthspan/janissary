@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No assemble case feeds a missing, corrupt or structurally invalid take.json, so the take guards are never discriminated.
-Severity: 3/10, Risk: 2/10
-This misses *Covers error and empty cases*: `readTake` in `scripts/demo-video/assemble.mjs` rejects an unreadable or unparseable take.json, a non-object take, non-finite or non-positive start/end, an empty frames list, a frame file that is not a basename and a frame without a finite timestamp, and `resolveClips` rejects a non-finite clip offset. Every assemble case in `scripts/demo-video/assemble.test.mjs` and the entry fixture in `scripts/demo-video.test.mjs` writes a valid take via `writeTake`/`writeAssembleTake`; no case omits take.json, writes invalid JSON or a non-object, sets `end <= start`, empties `frames`, uses a frame file such as `../outside.jpg`, omits a frame timestamp, or puts a non-finite clip offset in the take, whose promised results are the corresponding take.json errors with frames kept and no encode. Deleting these guards passes every case, and the frame cleanup loop deletes by the unvalidated take file names.
-Assembling after a failed or absent recording, or from a hand-edited take, would crash with opaque errors deep in assembly instead of the pinned take errors, and a traversal frame name could delete a file outside the output directory during cleanup.
-
-
 * No caption case splits at punctuation followed by a non-space, rounds a fractional cue boundary, or reaches a minute or hour timestamp.
 Severity: 3/10, Risk: 2/10
 This misses *Covers boundaries*: `splitSentences` in `scripts/demo-video/captions.mjs` suppresses a split when the character after `.`, `!` or `?` is not whitespace (separately from the decimal-point digit exception), and `formatTimestamp` rounds fractional milliseconds and computes minute and hour fields. In `scripts/demo-video/captions.test.mjs` the decimal case (`Pi is 3.5 today.`) pins the digit exception, every other sentence boundary is punctuation followed by a space or end of text, every cue time is a whole number of milliseconds below four seconds chosen to divide evenly, and the proportional boundaries are exact. No case uses `Hello.World` or an abbreviation such as `Use e.g. this.` (promised: one caption for the former; `Use e.g.` then `this.` for the latter), a boundary like 666.67 ms (promised: rounded to 667), or a cue at or past 60 seconds (promised: minute and hour fields). Splitting at every punctuation mark, truncating timestamps, or always printing zero minutes passes every case.
