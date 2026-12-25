@@ -235,6 +235,8 @@ describe('openSession', () => {
     ['unknown load state', { load: 'banana' }, /unknown load state banana/],
     ['zero timeout', { selector: '.ready-marker', timeoutMs: 0 }, /timeoutMs must be a positive finite/],
     ['negative timeout', { load: 'load', timeoutMs: -5 }, /timeoutMs must be a positive finite/],
+    ['empty selector', { selector: '' }, /ready selector must be a non-empty string/],
+    ['non-string selector', { selector: 42 }, /ready selector must be a non-empty string/],
   ])('fails before connecting on %s in ready', async (_label, ready, message) => {
     await expect(openSession({
       appUrl: APP_URL,
