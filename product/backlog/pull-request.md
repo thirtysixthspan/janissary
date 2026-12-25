@@ -2,12 +2,6 @@
 
 # pull-request
 
-* A script file saved with a UTF-8 byte-order mark loses its first line's construct, because the script parser strips carriage returns for CRLF files but not a leading byte-order mark.
-Severity: 4/10, Risk: 3/10
-`scripts/demo-video/script.mjs`'s `parseScript` normalizes each line by stripping a trailing carriage return, so a CRLF script parses like an LF one, but it never strips a leading U+FEFF, and `scripts/demo-video.mjs`'s `runCheck` passes the file's UTF-8 text (which retains a byte-order mark) straight to it; every line classifier is anchored at the start (`^ {0,3}>` for passages, the heading, fence and label patterns likewise), so a BOM on the first line defeats them all — exercised directly, a BOM-prefixed passage line returns no passages and no problems, so `check` still prints `ok`, while a BOM before a Setup heading leaves the heading unrecognized and flags the following `Voice:` line as outside Setup; `scripts/demo-video/script.test.mjs` covers passage, Setup and fence cases and `scripts/demo-video.test.mjs`'s clean fixture likewise, and no case feeds a leading byte-order mark.
-A demo script saved by an editor that writes a byte-order mark (common with some Windows editors) silently loses a spoken first passage — or gains false Setup problems that fail `check` — so the same script passes in one editor and not another, and the missing passage surfaces only later as missing narration.
-
-
 * No demo-video check case uses a valid name with a digit or hyphen, a one-character name, or an invalid name distinguished only by an underscore, a dot, or emptiness.
 Severity: 4/10, Risk: 3/10
 This misses *Covers boundaries*: `DEMO_NAME` in `scripts/demo-video.mjs` is `/^[a-z0-9-]+$/`, so a valid name may be a single character and may contain digits and hyphens. In `scripts/demo-video.test.mjs` every valid name passed to the check subcommand is `example`, in 'prints exactly the ok line for a clean script', 'creates nothing on a clean run in the fixture' and the missing-script cases, while the invalid cases are `../secret` in 'treats a path-shaped name as an unknown demo' and `Example` in 'treats an uppercase name as an unknown demo', each expecting `<name>: unknown demo` on stdout with a nonzero status. No case passes a valid name containing a digit or hyphen or of one character, or an invalid name whose only flaw is an underscore, a dot or emptiness, so a narrowed pattern such as `/^[a-z]+$/` passes every case.

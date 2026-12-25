@@ -80,6 +80,14 @@ describe('demo-video check through the runner', () => {
     expect(result.stderr).toBe('');
   });
 
+  it('prints exactly the ok line for a script beginning with a byte-order mark', () => {
+    writeFixture('demos/example/script.md', '\u{FEFF}> Spoken words.\n');
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('example: ok\n');
+    expect(result.stderr).toBe('');
+  });
+
   it('rejects an empty script', () => {
     writeFixture('demos/example/script.md', '');
     const result = runDemoVideo('check', 'example');

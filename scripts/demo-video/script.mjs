@@ -221,7 +221,7 @@ function headingLevelAndText(raw) {
 }
 
 export function parseScript(text) {
-  const source = typeof text === 'string' ? text : '';
+  const source = (typeof text === 'string' ? text : '').replace(/^\u{FEFF}/u, '');
   const lines = source.split('\n').map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line));
   const problems = [];
   const links = [];

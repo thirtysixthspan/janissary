@@ -5,6 +5,8 @@ function parse(...lines) {
   return parseScript(lines.join('\n'));
 }
 
+const BOM = '\u{FEFF}';
+
 describe('parseScript passages', () => {
   it('numbers passages in script order and ignores direction prose', () => {
     const result = parse(
@@ -42,6 +44,28 @@ describe('parseScript passages', () => {
     expect(result.problems).toEqual([{ line: 2, message: 'unmarked line directly under a passage' }]);
   });
 
+  it('recognises a passage on a first line beginning with a byte-order mark', () => {
+    const result = parse(`${BOM}> spoken`);
+    expect(result.passages).toEqual([
+      { number: 1, line: 1, clips: [{ text: 'spoken', line: 1, precedingHold: 0 }], trailingHold: 0 },
+    ]);
+    expect(result.problems).toEqual([]);
+  });
+
+  it('strips only one leading byte-order mark', () => {
+    const result = parse(`${BOM}${BOM}> spoken`);
+    expect(result.passages).toEqual([]);
+    expect(result.problems).toEqual([]);
+  });
+
+  it('recognises a byte-order mark passage in a CRLF script', () => {
+    const result = parseScript(`${BOM}> spoken\r\n> again\r\n`);
+    expect(result.passages).toEqual([
+      { number: 1, line: 1, clips: [{ text: 'spoken again', line: 1, precedingHold: 0 }], trailingHold: 0 },
+    ]);
+    expect(result.problems).toEqual([]);
+  });
+
   it('starts no passage from quote marks inside a fence', () => {
     const result = parse('```', '> not spoken', '[hold 1s]', '[x](y.md)', 'Voice: George', '```', '> spoken');
     expect(result.passages).toEqual([
@@ -50,6 +74,14 @@ describe('parseScript passages', () => {
     expect(result.standaloneHolds).toEqual([]);
     expect(result.links).toEqual([]);
     expect(result.voice).toBeUndefined();
+    expect(result.problems).toEqual([]);
+  });
+
+  it('recognises a fence opening on a first line beginning with a byte-order mark', () => {
+    const result = parse(BOM + '```', '> hidden', '```', '> spoken');
+    expect(result.passages).toEqual([
+      { number: 1, line: 4, clips: [{ text: 'spoken', line: 4, precedingHold: 0 }], trailingHold: 0 },
+    ]);
     expect(result.problems).toEqual([]);
   });
 
@@ -157,6 +189,12 @@ describe('parseScript voice and model overrides', () => {
     const result = parse('## Setup', 'Seed it.', 'Voice: George', 'Model: eleven_v3', '## Demo', '> spoken');
     expect(result.voice).toBe('George');
     expect(result.model).toBe('eleven_v3');
+    expect(result.problems).toEqual([]);
+  });
+
+  it('reads an override after a Setup heading beginning with a byte-order mark', () => {
+    const result = parse(`${BOM}## Setup`, 'Voice: George');
+    expect(result.voice).toBe('George');
     expect(result.problems).toEqual([]);
   });
 
