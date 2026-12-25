@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { assembleDemo } from './demo-video/assemble.mjs';
 import { checkFiles } from './demo-video/files.mjs';
 import { planNarration } from './demo-video/narration.mjs';
 import { pullDemos, pushDemos } from './demo-video/repository.mjs';
@@ -230,7 +231,31 @@ async function runRecord(args) {
   }
 }
 
-const handlers = new Map([['check', runCheck], ['pull', runPull], ['narration', runNarration], ['push', runPush], ['record', runRecord]]);
+async function runAssemble(args) {
+  if (args.length !== 1) {
+    console.error('usage: demo-video assemble <name>');
+    return 1;
+  }
+  const name = args[0];
+  const loaded = loadParsedDemo(name);
+  if (loaded === null) return 1;
+  if (loaded.problemLines.length > 0) {
+    for (const line of loaded.problemLines) console.log(line);
+    return 1;
+  }
+  try {
+    const result = await assembleDemo({ name, root: process.cwd(), parsed: loaded.parsed });
+    const relative = path.relative(process.cwd(), result.outputPath).split(path.sep).join('/');
+    console.log(`Assembled ${relative}`);
+    console.log(`Duration: ${result.durationMs} ms`);
+    return 0;
+  } catch (error) {
+    console.log(error instanceof Error ? oneLine(error.message) : 'assemble failed');
+    return 1;
+  }
+}
+
+const handlers = new Map([['check', runCheck], ['pull', runPull], ['narration', runNarration], ['push', runPush], ['record', runRecord], ['assemble', runAssemble]]);
 
 async function main(argv) {
   const subcommand = argv[0];

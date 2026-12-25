@@ -398,18 +398,18 @@ describe('demo-video check through the runner', () => {
     expect(result.stderr).toBe('');
   });
 
-  it('lists check, pull, narration, push and record when no subcommand is given', () => {
+  it('lists check, pull, narration, push, record and assemble when no subcommand is given', () => {
     const result = runDemoVideo();
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('usage: demo-video <check|pull|narration|push|record>\n');
+    expect(result.stderr).toBe('usage: demo-video <check|pull|narration|push|record|assemble>\n');
   });
 
-  it('lists check, pull, narration, push and record for an unknown subcommand', () => {
+  it('lists check, pull, narration, push, record and assemble for an unknown subcommand', () => {
     const result = runDemoVideo('frobnicate');
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check, pull, narration, push, record)\n');
+    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check, pull, narration, push, record, assemble)\n');
   });
 
   it('reports the pull usage line for an extra argument', () => {
@@ -892,5 +892,133 @@ describe('demo-video record through the runner', () => {
     expect(optionLike.status).toBe(1);
     expect(optionLike.stderr).toBe('');
     expect(optionLike.stdout).toBe('script.md:2: unmarked line directly under a passage\n');
+  });
+});
+
+describe('demo-video assemble through the runner', () => {
+  const ASSEMBLE_EPOCH = 1_700_000_000_000;
+
+  function writeAssembleTake() {
+    const hash = clipHash(SHARED_VOICE_ID, SHARED_MODEL, 'First clip.');
+    writeFixture('demos/example/script.md', '> First clip.\n');
+    writeFixture(`demos/example/narration/${hash}.mp3`, 'clip audio\n');
+    writeFixture('temp/demos/example/frame-0001.jpg', 'jpeg-1\n');
+    writeFixture('temp/demos/example/frame-0002.jpg', 'jpeg-2\n');
+    writeFixture(
+      'temp/demos/example/take.json',
+      `${JSON.stringify({
+        start: ASSEMBLE_EPOCH,
+        end: ASSEMBLE_EPOCH + 1000,
+        clips: [100],
+        frames: [
+          { file: 'frame-0001.jpg', timestamp: ASSEMBLE_EPOCH - 100 },
+          { file: 'frame-0002.jpg', timestamp: ASSEMBLE_EPOCH + 500 },
+        ],
+      }, null, 2)}\n`,
+    );
+    return hash;
+  }
+
+  function writeAssembleBin(ffmpegScript) {
+    writeFixture('assemble-bin/ffprobe', [
+      '#!/bin/sh',
+      'for arg in "$@"; do',
+      '  case "$arg" in',
+      "    stream=*) echo '{\"streams\":[{\"codec_type\":\"video\",\"codec_name\":\"h264\",\"width\":2560,\"height\":1600,\"duration\":\"1.000\"},{\"codec_type\":\"audio\",\"codec_name\":\"aac\",\"duration\":\"1.000\"},{\"codec_type\":\"subtitle\",\"codec_name\":\"mov_text\",\"duration\":\"1.000\"}],\"format\":{\"duration\":\"1.000\"}}'; exit 0 ;;",
+      '  esac',
+      'done',
+      'echo 0.8',
+      '',
+    ].join('\n'), 0o755);
+    writeFixture('assemble-bin/ffmpeg', ffmpegScript, 0o755);
+    return { ...process.env, PATH: `${path.join(root, 'assemble-bin')}:${process.env.PATH}` };
+  }
+
+  function runAssembleWithEnv(env, ...args) {
+    return spawnSync(process.execPath, [runner, 'demo-video', 'assemble', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      env,
+      timeout: 30_000,
+    });
+  }
+
+  it('reports the assemble usage line for a missing name and an extra argument', () => {
+    const missing = runDemoVideo('assemble');
+    expect(missing.status).toBe(1);
+    expect(missing.stdout).toBe('');
+    expect(missing.stderr).toBe('usage: demo-video assemble <name>\n');
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    const extra = runDemoVideo('assemble', 'example', 'extra');
+    expect(extra.status).toBe(1);
+    expect(extra.stdout).toBe('');
+    expect(extra.stderr).toBe('usage: demo-video assemble <name>\n');
+  });
+
+  it('applies the shared demo loading refusals before reading the take', () => {
+    writeFixture('secret/script.md', '# Secret\n\n> Spoken words.\n');
+    const unknown = runDemoVideo('assemble', '../secret');
+    expect(unknown.status).toBe(1);
+    expect(unknown.stderr).toBe('');
+    expect(unknown.stdout).toBe('../secret: unknown demo\n');
+    const missing = runDemoVideo('assemble', 'example');
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toBe('');
+    expect(missing.stdout).toBe('demos/example/script.md: no such file\n');
+    writeFixture(
+      'demos/example/script.md',
+      ['> Spoken words.', 'Direction under the passage.', ''].join('\n'),
+    );
+    const problem = runDemoVideo('assemble', 'example');
+    expect(problem.status).toBe(1);
+    expect(problem.stderr).toBe('');
+    expect(problem.stdout).toBe('script.md:2: unmarked line directly under a passage\n');
+    writeFixture('demos/example/script.md', '# Example\n\nOpen the thing.\n');
+    const passageless = runDemoVideo('assemble', 'example');
+    expect(passageless.status).toBe(1);
+    expect(passageless.stderr).toBe('');
+    expect(passageless.stdout).toBe('script.md:1: no spoken passage\n');
+  });
+
+  it('prints the assembled and duration lines for a successful assembly', () => {
+    const hash = writeAssembleTake();
+    const env = writeAssembleBin('#!/bin/sh\nfor last; do :; done\nprintf \'fake mp4\\n\' > "$last"\n');
+
+    const result = runAssembleWithEnv(env, 'example');
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('Assembled temp/demos/example/example.mp4\nDuration: 1000 ms\n');
+    expect(existsSync(path.join(root, 'temp/demos/example/frame-0001.jpg'))).toBe(false);
+    expect(existsSync(path.join(root, 'temp/demos/example/frame-0002.jpg'))).toBe(false);
+    expect(readFileSync(path.join(root, 'temp/demos/example/example.mp4'), 'utf8')).toBe('fake mp4\n');
+    expect(existsSync(path.join(root, 'temp/demos/example/captions.vtt'))).toBe(true);
+    expect(existsSync(path.join(root, 'temp/demos/example/take.json'))).toBe(true);
+    expect(existsSync(path.join(root, `demos/example/narration/${hash}.mp3`))).toBe(true);
+  }, 30_000);
+
+  it('prints one problem line and keeps frames when the encode fails', () => {
+    writeAssembleTake();
+    const env = writeAssembleBin('#!/bin/sh\necho \'encode exploded\' >&2\nexit 3\n');
+
+    const result = runAssembleWithEnv(env, 'example');
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('ffmpeg encode failed: encode exploded\n');
+    expect(existsSync(path.join(root, 'temp/demos/example/frame-0001.jpg'))).toBe(true);
+    expect(existsSync(path.join(root, 'temp/demos/example/frame-0002.jpg'))).toBe(true);
+  }, 30_000);
+
+  it('prints the missing ffprobe line when ffprobe cannot run', () => {
+    writeAssembleTake();
+
+    const result = runDemoVideoWithEnv({ ...process.env, PATH: nodeOnlyBin() }, 'assemble', 'example');
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('ffprobe is missing from PATH\n');
+    expect(existsSync(path.join(root, 'temp/demos/example/frame-0001.jpg'))).toBe(true);
+    expect(existsSync(path.join(root, 'temp/demos/example/frame-0002.jpg'))).toBe(true);
   });
 });
