@@ -3,9 +3,13 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, sy
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { commitFiles, git, gitEnv } from './git-fixture.mjs';
 import { scriptPath } from './script-path.mjs';
 
 const runner = scriptPath('run.mjs');
+const PULL_REPOSITORY = 'testowner/testdemos';
+const PULL_CANONICAL_URL = `https://github.com/${PULL_REPOSITORY}.git`;
+const PULL_SCP_ORIGIN = `git@github.com:${PULL_REPOSITORY}.git`;
 
 let root;
 
@@ -61,6 +65,52 @@ function writeCleanDemo() {
     'Click `notes.md`.',
     '',
   ].join('\n'));
+}
+
+function makePullBareRemote(files = ['alpha/script.md', 'beta/script.md']) {
+  const fixture = path.join(root, 'pull-fixture');
+  const src = path.join(fixture, 'src');
+  const bare = path.join(fixture, 'bare.git');
+  mkdirSync(src, { recursive: true });
+  git(src, ['init', '--quiet', '--initial-branch=master']);
+  commitFiles(src, files, 'chore: initial commit');
+  git(fixture, ['init', '--bare', '--quiet', '--initial-branch=master', bare]);
+  git(src, ['push', '--quiet', bare, 'master']);
+  return { bare, src };
+}
+
+function advancePullRemote(remote, files) {
+  commitFiles(remote.src, files, 'feat: advance remote');
+  git(remote.src, ['push', '--quiet', remote.bare, 'master']);
+}
+
+function clonePullDemos(remote) {
+  const demos = path.join(root, 'demos');
+  git(root, ['clone', '--depth', '1', '--quiet', `file://${remote.bare}`, demos]);
+  git(demos, ['remote', 'set-url', 'origin', PULL_SCP_ORIGIN]);
+  return demos;
+}
+
+function runSuccessfulPull(remote) {
+  writeFixture('pull-bin/ffmpeg', '#!/bin/sh\nexit 0\n', 0o755);
+  writeFixture('pull-bin/ffprobe', '#!/bin/sh\nexit 0\n', 0o755);
+  writeFixture('pull-fixture/playwright/package.json', `${JSON.stringify({ name: 'playwright', version: '1.66.1' })}\n`);
+  writeFixture('pull-fixture/playwright/index.js', '// fake playwright client entry\n');
+  writeFixture('pull-fixture/gitconfig', `[url "file://${remote.bare}"]\n\tinsteadOf = ${PULL_CANONICAL_URL}\n`);
+  return spawnSync(process.execPath, [runner, 'demo-video', 'pull'], {
+    cwd: root,
+    encoding: 'utf8',
+    env: {
+      ...gitEnv,
+      PATH: `${path.join(root, 'pull-bin')}:${process.env.PATH}`,
+      JANISSARY_BROWSER_WS_ENDPOINT: 'ws://127.0.0.1:9/fake-attached-browser',
+      JANISSARY_DEMOS_REPOSITORY: PULL_REPOSITORY,
+      JANISSARY_PLAYWRIGHT: path.join(root, 'pull-fixture', 'playwright', 'index.js'),
+      GIT_CONFIG_GLOBAL: path.join(root, 'pull-fixture', 'gitconfig'),
+      GIT_CONFIG_NOSYSTEM: '1',
+    },
+    timeout: 30_000,
+  });
 }
 
 beforeEach(() => {
@@ -329,6 +379,41 @@ describe('demo-video check through the runner', () => {
     expect(result.stdout).toBe('No demo repository is set, and this project\'s origin isn\'t on GitHub. Add "demos": { "repository": "owner/name" } to .janissary/config.json and restart Janissary.\n');
     expect(result.stderr).toBe('');
   });
+
+  it('prints the cloned line and the Demos list for a successful pull', () => {
+    const remote = makePullBareRemote();
+    const result = runSuccessfulPull(remote);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('Cloned testowner/testdemos into demos/\nDemos: alpha, beta\n');
+  }, 30_000);
+
+  it('prints the updated line and the Demos list for a successful pull', () => {
+    const remote = makePullBareRemote(['alpha/script.md']);
+    clonePullDemos(remote);
+    advancePullRemote(remote, ['beta/script.md']);
+    const result = runSuccessfulPull(remote);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('Updated demos/ to the latest commit\nDemos: alpha, beta\n');
+  }, 30_000);
+
+  it('prints the current line and the Demos list for a successful pull', () => {
+    const remote = makePullBareRemote();
+    clonePullDemos(remote);
+    const result = runSuccessfulPull(remote);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('demos/ is already current\nDemos: alpha, beta\n');
+  }, 30_000);
+
+  it('prints Demos: none when a successful pull finds no demos', () => {
+    const remote = makePullBareRemote(['README.md']);
+    const result = runSuccessfulPull(remote);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('Cloned testowner/testdemos into demos/\nDemos: none\n');
+  }, 30_000);
 
   it('creates nothing on a clean run in the fixture', () => {
     writeCleanDemo();

@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No entry case runs a successful pull, so the cloned, updated and current output lines and the Demos list line are never discriminated.
-Severity: 3/10, Risk: 2/10
-This misses *Covers boundaries*: `runPull` in `scripts/demo-video.mjs` maps the `pullDemos` result action to a first line (`Cloned <repository> into demos/`, `Updated demos/ to the latest commit`, or `demos/ is already current`) and prints `Demos: <names>` or `Demos: none`, returning 0. The changed pull cases in `scripts/demo-video.test.mjs` cover only an extra argument ('reports the pull usage line for an extra argument', usage on stderr) and the no-default refusal printed from the catch path ('prints the no-demo-repository refusal for pull when origin cannot give a default', exact stdout); `scripts/demo-video/repository.test.mjs` pins the `action` and `demos` values returned by `pullDemos` but never the printed mapping. Swapping the first-line branches or the Demos list rendering passes every case.
-A user running `pull` could be told the demos were updated when they were already current, or cloned when they were updated, or handed a wrong Demos list, while every unit case stays green; the printed lines are the only feedback a pull user sees.
-
-
 * No origin-derivation case uses a GitHub origin without a `.git` suffix or with an invalid character in the owner or repository name.
 Severity: 3/10, Risk: 3/10
 This misses *Covers boundaries*: `parseGitHubRepository` in `scripts/demo-video/repository.mjs` removes a trailing `.git` from the repository segment only when present and accepts the origin only when owner and stripped name both match `/^[A-Za-z0-9._-]+$/`. In `scripts/demo-video/repository.test.mjs` every deriving origin ends in `.git` or `.git/` (HTTPS, scp-like and ssh forms), asserted by exact resolved repository or `repository` equality, and the invalid origins are an absent origin, a `gitlab.com` host and extra path segments, each pinned to the no-default message; no case derives from `https://github.com/owner/project` with no suffix, whose promised result is repository `owner/project-demos`, and no case uses a `github.com` origin with a character outside that class in the owner or name, whose promised result is the no-default message. Slicing the last four name characters unconditionally, or dropping the class check, passes every case.
