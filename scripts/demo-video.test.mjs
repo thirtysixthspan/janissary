@@ -690,4 +690,59 @@ describe('demo-video record through the runner', () => {
     expect(result.stdout).toBe('ffprobe could not be run: ffprobe could not be run: spawnSync ffprobe ENOENT\n');
     expect(existsSync(path.join(root, 'temp', 'demos', 'example', 'take.json'))).toBe(false);
   });
+
+  it('applies the shared demo loading refusals to a name starting with a hyphen', () => {
+    const missing = runDemoVideo('record', '-abc', '--url', 'http://127.0.0.1:59400/');
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toBe('');
+    expect(missing.stdout).toBe('demos/-abc/script.md: no such file\n');
+    writeFixture(
+      'demos/-abc/script.md',
+      ['> Spoken words.', 'Direction under the passage.', ''].join('\n'),
+    );
+    const problem = runDemoVideo('record', '-abc', '--url', 'http://127.0.0.1:59400/');
+    expect(problem.status).toBe(1);
+    expect(problem.stderr).toBe('');
+    expect(problem.stdout).toBe('script.md:2: unmarked line directly under a passage\n');
+    const invalid = runDemoVideo('record', '-abc_def', '--url', 'http://127.0.0.1:59400/');
+    expect(invalid.status).toBe(1);
+    expect(invalid.stderr).toBe('');
+    expect(invalid.stdout).toBe('-abc_def: unknown demo\n');
+  });
+
+  it('plans narration clips for a clean demo whose name starts with a hyphen', () => {
+    writeFixture('demos/-abc/script.md', '> Spoken words.\n');
+    const result = runDemoVideoWithEnv({ ...process.env, PATH: nodeOnlyBin() }, 'record', '-abc', '--url', 'http://127.0.0.1:59400/');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('ffprobe could not be run: ffprobe could not be run: spawnSync ffprobe ENOENT\n');
+    expect(existsSync(path.join(root, 'temp', 'demos', '-abc', 'take.json'))).toBe(false);
+  });
+
+  it('keeps the address-form and extra-argument boundaries for a name starting with a hyphen', () => {
+    const neither = runDemoVideo('record', '-abc');
+    expect(neither.status).toBe(1);
+    expect(neither.stderr).toBe('');
+    expect(neither.stdout).toBe('record needs exactly one of --log <server log> or --url <address>\n');
+    const extra = runDemoVideo('record', '-abc', 'extra', '--url', 'http://127.0.0.1:59400/');
+    expect(extra.status).toBe(1);
+    expect(extra.stdout).toBe('');
+    expect(extra.stderr).toBe(usage);
+    expect(existsSync(path.join(root, 'temp', 'demos', '-abc', 'take.json'))).toBe(false);
+  });
+
+  it('takes the token after -- as the record demo name', () => {
+    const missing = runDemoVideo('record', '--', '-abc', '--url', 'http://127.0.0.1:59400/');
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toBe('');
+    expect(missing.stdout).toBe('demos/-abc/script.md: no such file\n');
+    writeFixture(
+      'demos/--url/script.md',
+      ['> Spoken words.', 'Direction under the passage.', ''].join('\n'),
+    );
+    const optionLike = runDemoVideo('record', '--', '--url', '--log', 'server.log');
+    expect(optionLike.status).toBe(1);
+    expect(optionLike.stderr).toBe('');
+    expect(optionLike.stdout).toBe('script.md:2: unmarked line directly under a passage\n');
+  });
 });

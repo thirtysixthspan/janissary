@@ -163,9 +163,15 @@ async function runRecord(args) {
   let name;
   let logPath;
   let urlAddress;
+  let nameFollowsSeparator = false;
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
-    if (argument === '--log' || argument === '--url') {
+    if (nameFollowsSeparator) {
+      name = argument;
+      nameFollowsSeparator = false;
+    } else if (argument === '--' && name === undefined) {
+      nameFollowsSeparator = true;
+    } else if (argument === '--log' || argument === '--url') {
       const value = args[index + 1];
       if (value === undefined) {
         console.error(usage);
@@ -174,11 +180,11 @@ async function runRecord(args) {
       index += 1;
       if (argument === '--log') logPath = value;
       else urlAddress = value;
-    } else if (argument.startsWith('-') || name !== undefined) {
+    } else if (name === undefined) {
+      name = argument;
+    } else {
       console.error(usage);
       return 1;
-    } else {
-      name = argument;
     }
   }
   if (name === undefined) {

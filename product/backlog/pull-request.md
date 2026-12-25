@@ -2,12 +2,6 @@
 
 # pull-request
 
-* A demo whose name starts with a hyphen can be checked, narrated and pushed but never recorded, because the record argument parser treats every leading-dash token as an unknown option.
-Severity: 2/10, Risk: 1/10
-`runRecord` in `scripts/demo-video.mjs` parses its arguments in a loop that sends any token starting with `-` that is not `--log` or `--url` to the usage error, so a name such as `-abc` never reaches `loadParsedDemo`, and there is no `--` separator handling either; `loadParsedDemo`'s shared `DEMO_NAME` pattern `/^[a-z0-9-]+$/` accepts a leading hyphen, and the `check`, `narration` and `push` handlers pass their single argument straight to it, so the same demo loads and runs under those subcommands while `record` can only print usage for it; `scripts/demo-video.test.mjs`'s name-boundary cases cover a digit, an internal hyphen, a one-character name, an underscore, a dot and the empty name, and no case passes a leading-hyphen name to any handler.
-A demo named with a leading hyphen is silently unrecordable while its other subcommands work, and the usage line gives no hint that the name's first character is the cause.
-
-
 * No record case makes screencast.stop fail, so the stop-failure handling and its precedence after a driver failure are never discriminated.
 Severity: 3/10, Risk: 2/10
 This misses *Covers error and empty cases*: `recordTake` in `scripts/demo-video/recorder.mjs` catches a `screencast.stop()` rejection into `failure ??= asError(error)` after the driver and finish attempt, so a stop failure alone traps a snapshot take carrying the stop error, and a stop failure after a driver failure keeps the driver error. In `scripts/demo-video/recorder.test.mjs` the fake page `screencast.stop` always resolves, and the failure cases cover a driver throw, a finish failure over an unspoken passage and zero frames, each asserting the take.json error field; no case makes stop reject, whose promised results are those same snapshot takes with the stop error alone or the earlier driver error retained. Swallowing the stop error, or overwriting an existing failure with it, passes every case.
