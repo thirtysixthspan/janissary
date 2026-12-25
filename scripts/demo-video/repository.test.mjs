@@ -103,6 +103,9 @@ function makeRunner(config = {}) {
       }
       return config.workspaceOrigin ? { status: 0, stdout: `${config.workspaceOrigin}\n`, stderr: '' } : { status: 1, stdout: '', stderr: '' };
     }
+    if (args.includes('add') && config.addFails) return { status: 1, stdout: '', stderr: 'add failed' };
+    if (args.includes('diff') && config.diffFails) return { status: 1, stdout: '', stderr: 'diff failed' };
+    if (args.includes('commit') && config.commitFails) return { status: 1, stdout: '', stderr: 'commit failed' };
     return realGit(args, options);
   };
   runner.calls = calls;
@@ -905,6 +908,60 @@ describe('push with a local bare remote', () => {
     expect(readFileSync(committedPath, 'utf8')).toBe(committedContent);
     expect(headOf(remote.bare)).toBe(bareBefore);
     expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('replacement clip audio\n');
+  });
+
+  it('restores the clone and fails when staging fails, leaving the waiting files in temp/', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md']);
+    const demos = cloneInto(root, remote.bare);
+    waitingClip(root, CLIP, 'clip audio\n');
+    const startingSha = headOf(demos);
+    const bareBefore = headOf(remote.bare);
+    const runner = makeRunner({ bare: remote.bare, realPush: true, addFails: true });
+    const error = thrownBy(() => pushDemos(root, baseEnv(), runner, 'example', [CLIP]));
+    expect(error.message).toBe("Can't stage the waiting files for example in demos/.");
+    expect(headOf(demos)).toBe(startingSha);
+    expect(git(demos, ['status', '--porcelain'])).toBe('');
+    expect(existsSync(path.join(demos, 'example', 'narration', CLIP))).toBe(false);
+    expect(headOf(remote.bare)).toBe(bareBefore);
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
+    expect(runner.calls.filter((call) => call.args.includes('push'))).toEqual([]);
+  });
+
+  it('restores the clone and fails when checking the staged files fails, leaving the waiting files in temp/', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md']);
+    const demos = cloneInto(root, remote.bare);
+    waitingClip(root, CLIP, 'clip audio\n');
+    const startingSha = headOf(demos);
+    const bareBefore = headOf(remote.bare);
+    const runner = makeRunner({ bare: remote.bare, realPush: true, diffFails: true });
+    const error = thrownBy(() => pushDemos(root, baseEnv(), runner, 'example', [CLIP]));
+    expect(error.message).toBe("Can't check the staged files for example in demos/.");
+    expect(headOf(demos)).toBe(startingSha);
+    expect(git(demos, ['status', '--porcelain'])).toBe('');
+    expect(existsSync(path.join(demos, 'example', 'narration', CLIP))).toBe(false);
+    expect(headOf(remote.bare)).toBe(bareBefore);
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
+    expect(runner.calls.filter((call) => call.args.includes('push'))).toEqual([]);
+  });
+
+  it('restores the clone and fails when committing fails, leaving the waiting files in temp/', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md']);
+    const demos = cloneInto(root, remote.bare);
+    waitingClip(root, CLIP, 'clip audio\n');
+    const startingSha = headOf(demos);
+    const bareBefore = headOf(remote.bare);
+    const runner = makeRunner({ bare: remote.bare, realPush: true, commitFails: true });
+    const error = thrownBy(() => pushDemos(root, baseEnv(), runner, 'example', [CLIP]));
+    expect(error.message).toBe("Can't commit the waiting files for example in demos/.");
+    expect(headOf(demos)).toBe(startingSha);
+    expect(git(demos, ['status', '--porcelain'])).toBe('');
+    expect(existsSync(path.join(demos, 'example', 'narration', CLIP))).toBe(false);
+    expect(headOf(remote.bare)).toBe(bareBefore);
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
+    expect(runner.calls.filter((call) => call.args.includes('push'))).toEqual([]);
   });
 
   it('refuses before copying when a needed clip is in neither temp/ nor the committed narration directory', () => {
