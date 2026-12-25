@@ -84,7 +84,11 @@ function makeRunner(config = {}) {
     }
     if (command !== 'git') return { status: 0, stdout: '', stderr: '' };
     if (args.includes('ls-remote')) return config.lsRemote ?? { status: 0, stdout: '0123456789abcdef0123456789abcdef01234567\tHEAD\n', stderr: '' };
-    if (args.includes('push')) return config.push ?? { status: 0, stdout: '', stderr: '' };
+    if (args.includes('push')) {
+      if (config.push) return config.push;
+      if (config.realPush) return realGit(args.map((arg) => (arg === CANONICAL_URL ? `file://${config.bare}` : arg)), options);
+      return { status: 0, stdout: '', stderr: '' };
+    }
     if (args.includes('clone')) {
       if (config.cloneFails) return { status: 128, stdout: '', stderr: 'clone failed with secret stderr' };
       return realGit(args.map((arg) => (arg === CANONICAL_URL ? `file://${config.bare}` : arg)), options);
@@ -417,6 +421,45 @@ describe('pull with a local bare remote', () => {
       expect(pushCall.args).toContain(CANONICAL_URL);
       expect(pushCall.args).not.toContain('origin');
     }
+  });
+
+  it('leaves the remote refs unchanged on a successful pull of an existing clone', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const demos = cloneInto(root, remote.bare);
+    const newer = advanceRemote(remote, ['beta/script.md']);
+    const refsBefore = git(remote.bare, ['show-ref']);
+    const runner = makeRunner({ bare: remote.bare, realPush: true });
+    const result = pullDemos(root, baseEnv(), runner);
+    expect(result.action).toBe('updated');
+    expect(result.demos).toEqual(['alpha', 'beta']);
+    expect(headOf(demos)).toBe(newer);
+    const pushCalls = runner.calls.filter((call) => call.args.includes('push'));
+    expect(pushCalls).toHaveLength(1);
+    expect(pushCalls[0].args).toContain('--dry-run');
+    expect(pushCalls[0].args).toContain(CANONICAL_URL);
+    expect(pushCalls[0].args).toContain('HEAD:refs/heads/demo-video-access-check');
+    expect(git(remote.bare, ['show-ref'])).toBe(refsBefore);
+    expect(() => git(remote.bare, ['show-ref', '--verify', 'refs/heads/demo-video-access-check'])).toThrow();
+  });
+
+  it('leaves the remote refs unchanged on a successful fresh clone', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const refsBefore = git(remote.bare, ['show-ref']);
+    const runner = makeRunner({ bare: remote.bare, realPush: true });
+    const result = pullDemos(root, baseEnv(), runner);
+    const demos = path.join(root, 'demos');
+    expect(result.action).toBe('cloned');
+    expect(result.demos).toEqual(['alpha']);
+    expect(headOf(demos)).toBe(headOf(remote.bare));
+    const pushCalls = runner.calls.filter((call) => call.args.includes('push'));
+    expect(pushCalls).toHaveLength(1);
+    expect(pushCalls[0].args).toContain('--dry-run');
+    expect(pushCalls[0].args).toContain(CANONICAL_URL);
+    expect(pushCalls[0].args).toContain('HEAD:refs/heads/demo-video-access-check');
+    expect(git(remote.bare, ['show-ref'])).toBe(refsBefore);
+    expect(() => git(remote.bare, ['show-ref', '--verify', 'refs/heads/demo-video-access-check'])).toThrow();
   });
 
   it('reports current and moves nothing on a rerun at the remote HEAD', () => {
