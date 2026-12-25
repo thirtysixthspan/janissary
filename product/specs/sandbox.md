@@ -318,6 +318,8 @@ Every spawn, workspaced or not and local or remote, also has the installation's 
 
 These same launches receive `root` set to the project directory and `workspace` set to the directory containing its workspace clones, so `$workspace/<name>` expands to the named clone's actual path. The values come from the project on the spawning host and replace stale inherited values. They remain available when workspace isolation is disabled and on non-workspaced launches. Before project initialization they use the current working directory as the root. The dedicated test browser receives neither variable. See [[root-path]].
 
+These same launches also receive `JANISSARY_DEMOS_REPOSITORY` set to the valid `demos.repository` setting loaded at launch on the spawning host (see [[application-config]]), exactly as written and overriding any inherited value, so a sandboxed tab need not read the main checkout's config file. When no valid setting is loaded, the variable is removed rather than inherited, so a stale value from another session never applies. A changed setting therefore takes effect only for spawns after the next launch, and a remote tab uses the remote host's own setting. The dedicated test browser receives neither this variable nor `root`/`workspace`.
+
 A tab launched with `-b`/`--browser` additionally gets
 `JANISSARY_PLAYWRIGHT`, the path to Janissary's own Playwright client, and
 `JANISSARY_BROWSER_WS_ENDPOINT`, the endpoint of the guard in front of that tab's browser (see

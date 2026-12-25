@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { loadConfig } from '../../config.js';
+import { getConfig, loadConfig } from '../../config.js';
 import { setGitIdentity } from '../../git/identity.js';
 import { BROWSER_SANDBOX_PROFILE } from './profile.js';
 import {
@@ -154,6 +154,24 @@ describe('sandbox browser spawning', () => {
       'node', ['main.js'], AMBIENT_SECRETS,
     );
     expect(secretsIn(result.env)).toEqual([]);
+  });
+
+  it('gives a browser no JANISSARY_DEMOS_REPOSITORY even with a valid setting and an ambient value', () => {
+    configureUnconfined();
+    const savedDemos = getConfig().demos;
+    getConfig().demos = { repository: 'owner/name' };
+    try {
+      const workspaceDir = temporaryRoot('sandbox-ws-');
+      const result = sandboxSpawn(
+        { workspaceDir, browser: BROWSER_PATHS },
+        'node', ['main.js'],
+        { ...AMBIENT_SECRETS, JANISSARY_DEMOS_REPOSITORY: 'ambient/demo' },
+      );
+      expect(result.env).not.toHaveProperty('JANISSARY_DEMOS_REPOSITORY');
+    } finally {
+      if (savedDemos === undefined) delete getConfig().demos;
+      else getConfig().demos = savedDemos;
+    }
   });
 
   it('gives an unconfined harness its credentials instead', () => {

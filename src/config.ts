@@ -78,6 +78,9 @@ export type Config = {
   // Hand-edited in `.janissary/config.json`; overrides the persisted MCP server port when it is a
   // valid TCP port. Deliberately absent from a fresh config and from backfills.
   mcpPort?: number;
+  // Hand-edited in `.janissary/config.json` as `{ "demos": { "repository": "owner/name" } }`.
+  // Deliberately absent from a fresh config and from backfills.
+  demos?: { repository: string };
 };
 
 export const DEFAULT_TRANSCRIPT_MAX_LINES = 25_000;
