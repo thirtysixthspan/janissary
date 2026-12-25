@@ -185,6 +185,13 @@ export async function recordTake({
     }
     return take;
   } finally {
-    if (session) await session.close();
+    if (session) {
+      await session.close();
+      try {
+        await session.browser?.close?.();
+      } catch {
+        // The connection can already be gone; the take is already written either way.
+      }
+    }
   }
 }

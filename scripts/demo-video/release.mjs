@@ -96,8 +96,13 @@ export function releaseDemo(root, env, run = defaultRun, name) {
     gh(['release', 'delete-asset', name, assetName, '--yes', '--repo', repoSlug], `failed to delete ${assetName} from release ${name}`);
   }
 
-  function renameAsset(assetId, newName, action) {
-    const result = run('gh', ['api', '--method', 'PATCH', `repos/${repository.owner}/${repository.name}/releases/assets/${assetId}`, '-f', `name=${newName}`], { cwd: workspaceRoot, env });
+  function assetId(asset) {
+    const match = /\/assets\/(\d+)$/.exec(asset?.apiUrl ?? '');
+    return match ? match[1] : asset?.id;
+  }
+
+  function renameAsset(id, newName, action) {
+    const result = run('gh', ['api', '--method', 'PATCH', `repos/${repository.owner}/${repository.name}/releases/assets/${id}`, '-f', `name=${newName}`], { cwd: workspaceRoot, env });
     if (!succeeded(result)) ghFailure(action, result);
     return result;
   }
@@ -132,13 +137,13 @@ export function releaseDemo(root, env, run = defaultRun, name) {
     }
     const oldAsset = listed.assetsByName.get(file.realName);
     if (oldAsset !== undefined) {
-      renameAsset(oldAsset.id, oldName, `failed to rename ${file.realName} aside`);
+      renameAsset(assetId(oldAsset), oldName, `failed to rename ${file.realName} aside`);
     }
     try {
-      renameAsset(uploaded.id, file.realName, `failed to rename ${tmpName} into place`);
+      renameAsset(assetId(uploaded), file.realName, `failed to rename ${tmpName} into place`);
     } catch (error) {
       if (oldAsset !== undefined) {
-        const rollback = run('gh', ['api', '--method', 'PATCH', `repos/${repository.owner}/${repository.name}/releases/assets/${oldAsset.id}`, '-f', `name=${file.realName}`], { cwd: workspaceRoot, env });
+        const rollback = run('gh', ['api', '--method', 'PATCH', `repos/${repository.owner}/${repository.name}/releases/assets/${assetId(oldAsset)}`, '-f', `name=${file.realName}`], { cwd: workspaceRoot, env });
         if (!succeeded(rollback)) throw new Error(`${error.message}; failed to restore ${file.realName}`, { cause: error });
       }
       throw error;

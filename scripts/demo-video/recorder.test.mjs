@@ -110,6 +110,11 @@ function makeOpener() {
     calls.push({ method: 'openSession' });
     return {
       page,
+      browser: {
+        close: async () => {
+          calls.push({ method: 'browser.close' });
+        },
+      },
       close: async () => {
         calls.push({ method: 'session.close' });
       },
@@ -237,6 +242,7 @@ describe('recordTake happy paths', () => {
       'driver',
       'screencast.stop',
       'session.close',
+      'browser.close',
     ]);
     expect(state.driverCalls).toBe(1);
     expect(state.driverArg.page).toBe(page);
@@ -359,6 +365,7 @@ describe('recordTake post-screencast failures', () => {
     });
     expect(readFileSync(path.join(outputDirectory, 'frame-0001.jpg'), 'utf8')).toBe('jpeg-1');
     expect(methods().indexOf('screencast.stop')).toBeLessThan(methods().indexOf('session.close'));
+    expect(methods().indexOf('session.close')).toBeLessThan(methods().indexOf('browser.close'));
     expect(opener.calls).toHaveLength(1);
     expect(state.driverCalls).toBe(1);
   });

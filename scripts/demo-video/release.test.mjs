@@ -57,7 +57,7 @@ function makeFakeGh(config = {}) {
         if (config.failViewOnCall === viewCalls) return { status: 1, stdout: '', stderr: `view exploded on call ${viewCalls}\n` };
         if (config.corruptViewOnCall === viewCalls) return { status: 0, stdout: 'not json\n', stderr: '' };
         if (!state.exists) return { status: 1, stdout: '', stderr: 'release not found\n' };
-        const assets = [...state.assets.values()].filter((asset) => asset.name !== config.omitFromListing).map((asset) => ({ id: asset.id, name: asset.name, digest: asset.digest }));
+        const assets = [...state.assets.values()].filter((asset) => asset.name !== config.omitFromListing).map((asset) => ({ id: `RA_fake${asset.id}`, apiUrl: `https://api.github.com/repos/${REPO}/releases/assets/${asset.id}`, name: asset.name, digest: asset.digest }));
         return { status: 0, stdout: `${JSON.stringify({ url: RELEASE_URL, assets })}\n`, stderr: '' };
       }
       if (subcommand === 'create') {
