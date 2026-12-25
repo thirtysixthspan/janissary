@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { agentCredentialEnv, withJanissaryHome, withWorkspaceCredentials, workspaceEnv } from './environment.js';
@@ -7,6 +7,7 @@ import { sandboxSpawn } from './index.js';
 import { janissaryRoot } from '../janissary-root.js';
 import { initWorkspaceDir } from '../workspace/index.js';
 import { workspaceDirectories } from '../workspace/directories.js';
+import { getConfig } from '../config.js';
 
 describe('agentCredentialEnv', () => {
   it('maps every harness token a spawned process reads to each variable its row names', () => {
@@ -90,10 +91,19 @@ describe('workspace credentials', () => {
 });
 
 describe('spawn path environment', () => {
+  let savedDemos: ReturnType<typeof getConfig>['demos'];
+
   beforeEach(() => {
+    savedDemos = getConfig().demos;
+    delete getConfig().demos;
     const previous = { ...workspaceDirectories };
     Object.assign(workspaceDirectories, { root: '', workspace: '' });
     return () => { Object.assign(workspaceDirectories, previous); };
+  });
+
+  afterEach(() => {
+    if (savedDemos === undefined) delete getConfig().demos;
+    else getConfig().demos = savedDemos;
   });
 
   it('uses the current directory before project initialization', () => {
@@ -139,6 +149,39 @@ describe('spawn path environment', () => {
       janissary: janissaryRoot(), root: '/remote/project', workspace: '/remote/project/.janissary/workspace',
       PATH: `${path.join(janissaryRoot(), 'bin')}:/usr/bin:/bin`,
     });
+  });
+
+  it('sets JANISSARY_DEMOS_REPOSITORY from a valid demos setting, keeping unrelated entries and PATH', () => {
+    getConfig().demos = { repository: 'Owner/Name' };
+    const bin = path.join(janissaryRoot(), 'bin');
+
+    expect(withJanissaryHome({ PATH: '/usr/bin', OTHER: 'keep' })).toEqual({
+      janissary: janissaryRoot(), root: process.cwd(),
+      workspace: path.join(process.cwd(), '.janissary', 'workspace'),
+      PATH: `${bin}:/usr/bin`, OTHER: 'keep', JANISSARY_DEMOS_REPOSITORY: 'Owner/Name',
+    });
+  });
+
+  it('lets a valid demos setting override a stale inherited JANISSARY_DEMOS_REPOSITORY', () => {
+    getConfig().demos = { repository: 'owner/name' };
+
+    expect(withJanissaryHome({ JANISSARY_DEMOS_REPOSITORY: 'stale/demo' }).JANISSARY_DEMOS_REPOSITORY)
+      .toBe('owner/name');
+  });
+
+  it('removes an inherited JANISSARY_DEMOS_REPOSITORY when no valid setting is loaded, without mutating the input', () => {
+    const env = { PATH: '/usr/bin', OTHER: 'keep', JANISSARY_DEMOS_REPOSITORY: 'stale/demo' };
+    const bin = path.join(janissaryRoot(), 'bin');
+
+    const result = withJanissaryHome(env);
+
+    expect(result).toEqual({
+      janissary: janissaryRoot(), root: process.cwd(),
+      workspace: path.join(process.cwd(), '.janissary', 'workspace'),
+      PATH: `${bin}:/usr/bin`, OTHER: 'keep',
+    });
+    expect(result).not.toHaveProperty('JANISSARY_DEMOS_REPOSITORY');
+    expect(env).toEqual({ PATH: '/usr/bin', OTHER: 'keep', JANISSARY_DEMOS_REPOSITORY: 'stale/demo' });
   });
 });
 

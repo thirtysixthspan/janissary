@@ -52,3 +52,4 @@ Read each guideline below before starting work matching its trigger, and also be
 - `agent-images/` and `chrome-extension/` — documentation sprites and the optional browser integration
 - `fta/` — FTA code-quality baselines (regenerate with `npm run quality:snapshot`)
 - `temp/` — scratch space for captured command output; gitignored
+- `demos/` — git-ignored local shallow clone of the demo repository; no demo file is stored in this repository

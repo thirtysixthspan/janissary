@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { getConfig } from '../config.js';
 import { janissaryRoot, JANISSARY_HOME_ENV } from '../janissary-root.js';
 import { getGitIdentity, gitIdentityEnv } from '../git/identity.js';
 import { PROJECT_TOKENS, isSpawnedCredential, type ProjectTokenName, type ProjectTokens } from '../project/tokens.js';
@@ -144,5 +145,11 @@ export function withInstallBin(pathValue: string | undefined): string {
 }
 
 export function withJanissaryHome(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return { ...env, ...workspacePathEnvironment(), [JANISSARY_HOME_ENV]: janissaryRoot(), PATH: withInstallBin(env.PATH) };
+  const result: NodeJS.ProcessEnv = {
+    ...env, ...workspacePathEnvironment(), [JANISSARY_HOME_ENV]: janissaryRoot(), PATH: withInstallBin(env.PATH),
+  };
+  const repository = getConfig().demos?.repository;
+  if (repository === undefined) delete result.JANISSARY_DEMOS_REPOSITORY;
+  else result.JANISSARY_DEMOS_REPOSITORY = repository;
+  return result;
 }

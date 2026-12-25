@@ -37,6 +37,13 @@ function portValue(value: unknown): number | undefined {
     : undefined;
 }
 
+// A hand-edited demo repository is meaningful only as exactly one `owner/name`, each part made of
+// letters, digits, `.`, `_` or `-`. Anything else is absent, exactly like a missing setting.
+function repositoryValue(value: unknown): string | undefined {
+  if (!isRecord(value) || typeof value.repository !== 'string') return undefined;
+  return /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(value.repository) ? value.repository : undefined;
+}
+
 function stringValue(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
 }
@@ -124,6 +131,7 @@ export function backfillMissingKeys(parsed: unknown, defaults: Config): Record<s
 export function decodeConfig(value: unknown, defaults: Config): Config {
   const record = isRecord(value) ? value : {};
   const mcpPort = portValue(record.mcpPort);
+  const repository = repositoryValue(record.demos);
   return {
     transcriptMaxLines: numberValue(record.transcriptMaxLines, defaults.transcriptMaxLines),
     maxToolTurns: positiveIntegerValue(record.maxToolTurns, defaults.maxToolTurns),
@@ -144,6 +152,7 @@ export function decodeConfig(value: unknown, defaults: Config): Config {
     externalViewers: stringMap(record.externalViewers, defaults.externalViewers),
     pluginSettings: settingsMap(record.pluginSettings),
     ...(mcpPort !== undefined && { mcpPort }),
+    ...(repository !== undefined && { demos: { repository } }),
   };
 }
 

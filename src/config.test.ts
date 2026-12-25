@@ -616,6 +616,132 @@ describe('loadConfig', () => {
     const written = JSON.parse(readFileSync(configPath, 'utf8')) as Record<string, unknown>;
     expect(written.mcpPort).toBe(8123);
   });
+
+  it('reads a valid demos repository', () => {
+    const configDir = path.join(tmpDir, '.janissary');
+    mkdirSync(configDir, { recursive: true });
+    writeFileSync(
+      path.join(configDir, 'config.json'),
+      JSON.stringify({ demos: { repository: 'Owner-1/name_2.x' } }) + '\n',
+    );
+
+    expect(loadConfig(tmpDir).demos).toEqual({ repository: 'Owner-1/name_2.x' });
+  });
+
+  it.each([
+    'own.er/name',
+    'own_er/name',
+    'owner/my-repo',
+    'owner/Name',
+    'a/name',
+    'owner/b',
+  ])('reads the valid demos repository %p', (repository) => {
+    const configDir = path.join(tmpDir, '.janissary');
+    mkdirSync(configDir, { recursive: true });
+    writeFileSync(
+      path.join(configDir, 'config.json'),
+      JSON.stringify({ demos: { repository } }) + '\n',
+    );
+
+    expect(loadConfig(tmpDir).demos).toEqual({ repository });
+  });
+
+  it('reads a valid demos repository and ignores an extra key in demos', () => {
+    const configDir = path.join(tmpDir, '.janissary');
+    mkdirSync(configDir, { recursive: true });
+    writeFileSync(
+      path.join(configDir, 'config.json'),
+      JSON.stringify({ demos: { repository: 'owner/name', extra: true } }) + '\n',
+    );
+
+    expect(loadConfig(tmpDir).demos).toEqual({ repository: 'owner/name' });
+  });
+
+  it('leaves demos absent when it is missing', () => {
+    const configDir = path.join(tmpDir, '.janissary');
+    mkdirSync(configDir, { recursive: true });
+    writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ transcriptMaxLines: 100 }) + '\n');
+
+    expect(loadConfig(tmpDir).demos).toBeUndefined();
+  });
+
+  it('leaves demos absent for a non-object demos value', () => {
+    for (const value of [['owner/name'], 'owner/name', 42, null] as unknown[]) {
+      const configDir = path.join(tmpDir, '.janissary');
+      mkdirSync(configDir, { recursive: true });
+      writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ demos: value }) + '\n');
+
+      expect(loadConfig(tmpDir).demos).toBeUndefined();
+    }
+  });
+
+  it.each([{}, { repository: 42 }, { repository: null }])(
+    'leaves demos absent when repository is missing or non-string in %p',
+    (demos) => {
+      const configDir = path.join(tmpDir, '.janissary');
+      mkdirSync(configDir, { recursive: true });
+      writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ demos }) + '\n');
+
+      expect(loadConfig(tmpDir).demos).toBeUndefined();
+    },
+  );
+
+  it.each([
+    'noslash',
+    'owner/name/extra',
+    '/name',
+    'owner/',
+    'owner!/name',
+    'owner/name!',
+    ' owner/name',
+    'owner/name ',
+    'owner /name',
+    'owner/na me',
+    '',
+  ])('leaves demos absent for the malformed repository %p while reading a neighbour', (repository) => {
+    const configDir = path.join(tmpDir, '.janissary');
+    mkdirSync(configDir, { recursive: true });
+    writeFileSync(
+      path.join(configDir, 'config.json'),
+      JSON.stringify({ demos: { repository }, mcpPort: 8123 }) + '\n',
+    );
+
+    const config = loadConfig(tmpDir);
+    expect(config.demos).toBeUndefined();
+    expect(config.mcpPort).toBe(8123);
+  });
+
+  it('does not write demos into a fresh config', () => {
+    const config = loadConfig(tmpDir);
+
+    const parsed = JSON.parse(readFileSync(path.join(tmpDir, '.janissary', 'config.json'), 'utf8'));
+    expect(parsed).not.toHaveProperty('demos');
+    expect(config.demos).toBeUndefined();
+  });
+
+  it('does not add demos when backfilling an older config', () => {
+    const configDir = path.join(tmpDir, '.janissary');
+    mkdirSync(configDir, { recursive: true });
+    const configPath = path.join(configDir, 'config.json');
+    writeFileSync(configPath, JSON.stringify({ transcriptMaxLines: 100 }));
+
+    const config = loadConfig(tmpDir);
+    expect(config.demos).toBeUndefined();
+    const written = JSON.parse(readFileSync(configPath, 'utf8')) as Record<string, unknown>;
+    expect(written).not.toHaveProperty('demos');
+    expect(written.transcriptMaxLines).toBe(100);
+  });
+
+  it('preserves a hand-edited demos repository when another key is backfilled', () => {
+    const configDir = path.join(tmpDir, '.janissary');
+    mkdirSync(configDir, { recursive: true });
+    const configPath = path.join(configDir, 'config.json');
+    writeFileSync(configPath, JSON.stringify({ demos: { repository: 'owner/name' } }));
+
+    expect(loadConfig(tmpDir).demos).toEqual({ repository: 'owner/name' });
+    const written = JSON.parse(readFileSync(configPath, 'utf8')) as Record<string, unknown>;
+    expect(written.demos).toEqual({ repository: 'owner/name' });
+  });
 });
 
 describe('updateConfig', () => {
