@@ -191,6 +191,33 @@ describe('assembleDemo success', () => {
     expect(existsSync(waitingPath(SECOND_HASH))).toBe(true);
   });
 
+  it('mixes a single clip alone and maps its captions after the picture and clip', async () => {
+    writeScript('> First clip.\n');
+    writeFixture(`demos/example/narration/${FIRST_HASH}.mp3`, 'first clip audio\n');
+    writeTake({ clips: [250] });
+    const { calls, run } = makeRunner();
+
+    await assemble(run);
+
+    const ffmpegCalls = calls.filter((call) => call.command === 'ffmpeg');
+    expect(ffmpegCalls).toHaveLength(1);
+    const args = ffmpegCalls[0].args;
+    expect(args.slice(9, 15)).toEqual([
+      '-i', outputPath('concat.txt'),
+      '-i', committedPath(FIRST_HASH),
+      '-i', outputPath('captions.vtt'),
+    ]);
+    const filterAt = args.indexOf('-filter_complex');
+    expect(args[filterAt + 1]).toBe(
+      '[0:v]fps=30:round=down,trim=end=3.000,setpts=PTS-STARTPTS,format=yuv420p[vout];'
+      + '[1:a]adelay=250[a0];'
+      + '[a0]amix=inputs=1:normalize=0,apad,atrim=0:3.000[aout]',
+    );
+    expect(args.filter((arg) => arg === '2:0')).toHaveLength(1);
+    expect(args.at(args.indexOf('2:0') - 1)).toBe('-map');
+    expect(args).not.toContain('3:0');
+  });
+
   it('holds the earliest frame from the start when no frame is at or before time zero', async () => {
     writeScript('> First clip.\n');
     writeFixture(`demos/example/narration/${FIRST_HASH}.mp3`, 'first clip audio\n');

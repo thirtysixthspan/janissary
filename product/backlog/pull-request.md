@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No single-clip assembly asserts the ffmpeg arguments, so the one-clip audio mix and captions input index are never discriminated.
-Severity: 3/10, Risk: 2/10
-This misses *Covers boundaries*: `encodeArgs` in `scripts/demo-video/assemble.mjs` derives the captions input index as `clipEntries.length + 1` and the `amix` input count from the clip entries. In `scripts/demo-video/assemble.test.mjs` the two-clip success case pins `3:0` and `amix=inputs=2`, while the one-clip cases assert only the concat list or the chosen clip path; the entry success case in `scripts/demo-video.test.mjs` is also one clip but its fake ffmpeg ignores its arguments and writes the output. No case asserts the one-clip filter (`amix=inputs=1` with a single delayed label) or the captions map `2:0`. Hardcoding the two-clip values passes every case.
-A one-clip demo - the shape of the entry fixture itself - would fail a real encode, referring to a missing second audio label and mapping the wrong input as subtitles, while the whole suite stayed green because every fake encoder accepts any arguments.
-
-
 * No assemble case has the same clip measurable in both committed and waiting files, so the committed-first choice is never discriminated.
 Severity: 3/10, Risk: 2/10
 This misses *Covers boundaries*: `resolveClips` in `scripts/demo-video/assemble.mjs` probes the committed narration file first and records it when measurable, probing the waiting file only when the committed file is absent or unmeasurable. In `scripts/demo-video/assemble.test.mjs` the success case gives the first clip only a committed file and the second only a waiting file, and the fallback case gives one clip an unmeasurable committed file with a measurable waiting file; no case writes both files for one clip with different durations, whose promised result is the committed path and duration in the encode arguments and captions and no probe of the waiting file for that clip. Checking waiting first passes every case.
