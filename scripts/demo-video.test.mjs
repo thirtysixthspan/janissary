@@ -1090,10 +1090,14 @@ describe('demo-video release through the runner', () => {
   ].join('\n');
 
   function writeReleaseFixture({ failUpload = false } = {}) {
-    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    const source = path.join(root, 'release-fixture', 'src');
+    mkdirSync(source, { recursive: true });
+    git(source, ['init', '--quiet', '--initial-branch=master']);
+    commitFiles(source, ['README.md'], 'chore: initial commit');
     const demos = path.join(root, 'demos');
-    git(demos, ['init', '--quiet', '--initial-branch=master']);
-    commitFiles(demos, ['README.md'], 'chore: initial commit');
+    git(root, ['clone', '--depth', '1', '--quiet', `file://${source}`, demos]);
+    git(demos, ['remote', 'set-url', 'origin', `https://github.com/${RELEASE_REPOSITORY}.git`]);
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
     const demosSha = git(demos, ['rev-parse', 'HEAD']).trim();
     writeFixture('temp/demos/example/example.mp4', 'new video bytes\n');
     writeFixture('temp/demos/example/captions.vtt', 'WEBVTT\n\nnew captions\n');

@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -131,7 +131,10 @@ async function catchRelease(fake) {
 
 beforeEach(() => {
   root = mkdtempSync(path.join(os.tmpdir(), 'demo-video-release-'));
-  renameSync(createRepo('demo-video-release-demos-', ['README.md']), path.join(root, 'demos'));
+  const source = createRepo('demo-video-release-demos-', ['README.md']);
+  git(root, ['clone', '--depth', '1', '--quiet', `file://${source}`, path.join(root, 'demos')]);
+  rmSync(source, { recursive: true, force: true });
+  git(path.join(root, 'demos'), ['remote', 'set-url', 'origin', `https://github.com/${REPO}.git`]);
   demosSha = git(path.join(root, 'demos'), ['rev-parse', 'HEAD']).trim();
   mkdirSync(path.join(root, 'temp', 'demos', 'example'), { recursive: true });
   writeFileSync(path.join(root, 'temp', 'demos', 'example', 'example.mp4'), NEW_MP4);
@@ -305,13 +308,63 @@ describe('releaseDemo', () => {
     expect(fake.assetContents()).toEqual({ 'example.mp4': OLD_MP4, 'example.vtt': OLD_VTT });
   });
 
-  it('fails before any gh call when the demos HEAD cannot be read', async () => {
+  it('fails before any gh call for a plain demos/ directory inside the containing repository', async () => {
+    rmSync(path.join(root, 'demos'), { recursive: true, force: true });
+    git(root, ['init', '--quiet', '--initial-branch=master']);
+    writeFileSync(path.join(root, 'README.md'), 'containing repository\n');
+    git(root, ['add', '--all']);
+    git(root, ['commit', '--quiet', '--no-verify', '--message', 'chore: containing commit']);
+    const containingSha = git(root, ['rev-parse', 'HEAD']).trim();
+    mkdirSync(path.join(root, 'demos'));
+    writeFileSync(path.join(root, 'demos', 'keep.txt'), 'keep me\n');
+    const fake = makeFakeGh();
+
+    const error = await catchRelease(fake);
+
+    expect(error.message).toBe(`demos/ is not a shallow clone of ${REPO}. Leaving it untouched.`);
+    expect(fake.calls).toEqual([]);
+    expect(fake.state.notes).toBe('old-notes');
+    expect(fake.assetContents()).toEqual({ 'example.mp4': OLD_MP4, 'example.vtt': OLD_VTT });
+    expect(readFileSync(path.join(root, 'demos', 'keep.txt'), 'utf8')).toBe('keep me\n');
+    expect(git(root, ['rev-parse', 'HEAD']).trim()).toBe(containingSha);
+  });
+
+  it('fails before any gh call for a shallow clone of another repository', async () => {
+    git(path.join(root, 'demos'), ['remote', 'set-url', 'origin', 'https://github.com/someone/other.git']);
+    const fake = makeFakeGh();
+
+    const error = await catchRelease(fake);
+
+    expect(error.message).toBe(`demos/ is not a shallow clone of ${REPO}. Leaving it untouched.`);
+    expect(fake.calls).toEqual([]);
+    expect(fake.state.notes).toBe('old-notes');
+    expect(fake.assetContents()).toEqual({ 'example.mp4': OLD_MP4, 'example.vtt': OLD_VTT });
+    expect(git(path.join(root, 'demos'), ['rev-parse', 'HEAD']).trim()).toBe(demosSha);
+  });
+
+  it('fails before any gh call for a full non-shallow clone of the demo repository', async () => {
+    rmSync(path.join(root, 'demos'), { recursive: true, force: true });
+    const source = createRepo('demo-video-release-full-', ['README.md']);
+    git(root, ['clone', '--quiet', `file://${source}`, path.join(root, 'demos')]);
+    rmSync(source, { recursive: true, force: true });
+    git(path.join(root, 'demos'), ['remote', 'set-url', 'origin', `https://github.com/${REPO}.git`]);
+    const fake = makeFakeGh();
+
+    const error = await catchRelease(fake);
+
+    expect(error.message).toBe(`demos/ is not a shallow clone of ${REPO}. Leaving it untouched.`);
+    expect(fake.calls).toEqual([]);
+    expect(fake.state.notes).toBe('old-notes');
+    expect(fake.assetContents()).toEqual({ 'example.mp4': OLD_MP4, 'example.vtt': OLD_VTT });
+  });
+
+  it('fails before any gh call when demos/ is missing', async () => {
     rmSync(path.join(root, 'demos'), { recursive: true, force: true });
     const fake = makeFakeGh();
 
     const error = await catchRelease(fake);
 
-    expect(error.message).toBe('demos/ HEAD: cannot be read');
+    expect(error.message).toBe(`demos/ is not a shallow clone of ${REPO}. Leaving it untouched.`);
     expect(fake.calls).toEqual([]);
     expect(fake.assetContents()).toEqual({ 'example.mp4': OLD_MP4, 'example.vtt': OLD_VTT });
   });

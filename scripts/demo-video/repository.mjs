@@ -224,7 +224,7 @@ function canonicalPath(candidate) {
   }
 }
 
-function verifyCloneIdentity(demosDirectory, repository, env, run) {
+export function verifyCloneIdentity(demosDirectory, repository, env, run) {
   const foreign = () => new Error(`demos/ is not a shallow clone of ${repository.repository}. Leaving it untouched.`);
   if (!succeeded(gitIn(demosDirectory, ['rev-parse', '--is-inside-work-tree'], env, run))) throw foreign();
   const topLevel = gitIn(demosDirectory, ['rev-parse', '--show-toplevel'], env, run);

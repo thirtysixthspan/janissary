@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, linkSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { resolveRepository } from './repository.mjs';
+import { resolveRepository, verifyCloneIdentity } from './repository.mjs';
 
 function defaultRun(command, args, options = {}) {
   const result = spawnSync(command, args, { cwd: options.cwd, env: options.env ?? process.env, encoding: 'utf8' });
@@ -54,9 +54,8 @@ export function releaseDemo(root, env, run = defaultRun, name) {
   for (const file of files) {
     if (!existsSync(file.localPath)) throw new Error(`${file.display}: no such file`);
   }
-  const headResult = run('git', ['-C', demosDirectory, 'rev-parse', 'HEAD'], { cwd: workspaceRoot, env });
-  const commit = stdoutOf(headResult).trim();
-  if (!succeeded(headResult) || !/^[0-9a-fA-F]{40}$/.test(commit)) {
+  const commit = verifyCloneIdentity(demosDirectory, repository, env, run);
+  if (!/^[0-9a-fA-F]{40}$/.test(commit)) {
     throw new Error('demos/ HEAD: cannot be read');
   }
   const commitSha = commit.toLowerCase();
