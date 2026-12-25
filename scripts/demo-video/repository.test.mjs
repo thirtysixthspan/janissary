@@ -887,6 +887,26 @@ describe('push with a local bare remote', () => {
     expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
   });
 
+  it('restores an overwritten committed clip and fails when the push fails, leaving the waiting files in temp/', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md', `example/narration/${CLIP}`]);
+    const demos = cloneInto(root, remote.bare);
+    const committedPath = path.join(demos, 'example', 'narration', CLIP);
+    const committedContent = readFileSync(committedPath, 'utf8');
+    waitingClip(root, CLIP, 'replacement clip audio\n');
+    const startingSha = headOf(demos);
+    const bareBefore = headOf(remote.bare);
+    git(demos, ['remote', 'set-url', 'origin', '/nonexistent/demo-video-bare.git']);
+    const runner = makeRunner({ bare: remote.bare, realPush: true });
+    const error = thrownBy(() => pushDemos(root, baseEnv(), runner, 'example', [CLIP]));
+    expect(error.message).toBe("Can't push example to the demo repository. The waiting files remain in temp/demos/example/.");
+    expect(headOf(demos)).toBe(startingSha);
+    expect(git(demos, ['status', '--porcelain'])).toBe('');
+    expect(readFileSync(committedPath, 'utf8')).toBe(committedContent);
+    expect(headOf(remote.bare)).toBe(bareBefore);
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('replacement clip audio\n');
+  });
+
   it('refuses before copying when a needed clip is in neither temp/ nor the committed narration directory', () => {
     const root = makeWorkspace();
     const remote = makeBareRemote(['README.md', 'example/script.md']);
