@@ -32,6 +32,17 @@ function codeSpanClose(text, contentStart, runLength) {
   return -1;
 }
 
+function underscoreRun(text, start) {
+  let end = start;
+  while (text[end] === '_') end += 1;
+  const before = start === 0 ? '' : text[start - 1];
+  const after = end >= text.length ? '' : text[end];
+  const wordCharacter = /[\p{L}\p{N}_]/u;
+  const opens = !wordCharacter.test(before) && after !== '' && !/\s/.test(after);
+  const closes = !wordCharacter.test(after) && before !== '' && !/\s/.test(before);
+  return { end, isEmphasis: opens || closes };
+}
+
 function flattenInline(text) {
   let out = '';
   let index = 0;
@@ -52,6 +63,12 @@ function flattenInline(text) {
         out += text.slice(runEnd, closeEnd - (runEnd - index));
         index = closeEnd;
       }
+      continue;
+    }
+    if (char === '_') {
+      const run = underscoreRun(text, index);
+      if (!run.isEmphasis) out += text.slice(index, run.end);
+      index = run.end;
       continue;
     }
     if (char === '*') {
@@ -115,8 +132,15 @@ function resolveDestinationEscapes(text) {
 function parseDestination(inside) {
   const trimmed = inside.trimStart();
   if (trimmed.startsWith('<')) {
-    const angleEnd = trimmed.indexOf('>');
-    if (angleEnd !== -1) return resolveDestinationEscapes(trimmed.slice(1, angleEnd));
+    let index = 1;
+    while (index < trimmed.length) {
+      if (trimmed[index] === '\\' && PUNCTUATION.has(trimmed[index + 1] ?? '')) {
+        index += 2;
+        continue;
+      }
+      if (trimmed[index] === '>') return resolveDestinationEscapes(trimmed.slice(1, index));
+      index += 1;
+    }
   }
   const token = /^\S*/.exec(trimmed);
   return resolveDestinationEscapes(token === null ? '' : token[0]);
@@ -215,6 +239,10 @@ function scanLine(text, line) {
         buffer += flattenInline(parsed.inner);
         index = parsed.end;
       }
+    } else if (char === '_') {
+      const run = underscoreRun(text, index);
+      if (!run.isEmphasis) buffer += text.slice(index, run.end);
+      index = run.end;
     } else if (char === '*') {
       while (text[index] === '*') index += 1;
     } else if (char === '~' && text[index + 1] === '~') {

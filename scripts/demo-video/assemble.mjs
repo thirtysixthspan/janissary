@@ -76,7 +76,7 @@ function readTake(outputDirectory, name) {
     throw new Error(`temp/demos/${name}/take.json: no frames`);
   }
   const frames = take.frames.map((frame, index) => {
-    if (typeof frame?.file !== 'string' || path.basename(frame.file) !== frame.file) {
+    if (typeof frame?.file !== 'string' || frame.file === '' || frame.file === '.' || frame.file === '..' || path.basename(frame.file) !== frame.file) {
       throw new Error(`temp/demos/${name}/take.json: frame ${index + 1} is not a frame file name`);
     }
     if (!Number.isFinite(frame.timestamp)) {

@@ -271,6 +271,21 @@ describe('demo-video check through the runner', () => {
     expect(treeSnapshot()).toEqual(before);
   });
 
+  it('prints a parser problem before the passageless line and before link and executable problems', () => {
+    writeFixture('demos/example/script.md', '[hold 0s] Seed [notes](data/missing.md).\n');
+    writeFixture('demos/example/run.sh', 'echo run\n', 0o755);
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe([
+      'script.md:1: hold must be above zero',
+      'script.md:1: no spoken passage',
+      'script.md:1: data/missing.md: missing or outside demo directory',
+      'run.sh: executable script in demo directory',
+      '',
+    ].join('\n'));
+    expect(result.stderr).toBe('');
+  });
+
   it('treats a path-shaped name as an unknown demo', () => {
     writeFixture('secret/script.md', '# Secret\n');
     const result = runDemoVideo('check', '../secret');

@@ -209,6 +209,12 @@ describe('parseScript flattening', () => {
     ]);
   });
 
+  it('flattens underscore emphasis in passage text but keeps intraword underscores', () => {
+    const result = parse('> Speak _gently_ and __boldly__ about snake_case_file.md.');
+    expect(result.passages[0].clips[0].text).toBe('Speak gently and boldly about snake_case_file.md.');
+    expect(result.links).toEqual([]);
+  });
+
   it('keeps markup inside a code span literal and uncollected', () => {
     const result = parse('> Say `[hold 9s] [x](y.md)` out loud.');
     expect(result.passages[0].clips[0].text).toBe('Say [hold 9s] [x](y.md) out loud.');
@@ -241,6 +247,12 @@ describe('parseScript flattening', () => {
   it('flattens emphasis inside link text', () => {
     const result = parse('> See [**bold** and *gentle* ~~soft~~](data/notes.md) now.');
     expect(result.passages[0].clips[0].text).toBe('See bold and gentle soft now.');
+    expect(result.links).toEqual([{ destination: 'data/notes.md', line: 1 }]);
+  });
+
+  it('flattens underscore emphasis inside link text', () => {
+    const result = parse('> See [_gentle_ and __bold__](data/notes.md) now.');
+    expect(result.passages[0].clips[0].text).toBe('See gentle and bold now.');
     expect(result.links).toEqual([{ destination: 'data/notes.md', line: 1 }]);
   });
 
@@ -509,6 +521,15 @@ describe('parseScript links', () => {
   it('resolves escaped parentheses in an angle destination', () => {
     const result = parse(String.raw`[x](<data/a\(1\).md>)`);
     expect(result.links).toEqual([{ destination: 'data/a(1).md', line: 1 }]);
+  });
+
+  it('resolves an escaped > in an angle destination without truncating it', () => {
+    const result = parse(String.raw`[x](<data/a\>b.md>) [y](data/b.md)`);
+    expect(result.links).toEqual([
+      { destination: 'data/a>b.md', line: 1 },
+      { destination: 'data/b.md', line: 1 },
+    ]);
+    expect(result.problems).toEqual([]);
   });
 
   it('resolves destination escapes in a single pass', () => {

@@ -547,6 +547,34 @@ describe('assembleDemo input resolution failures', () => {
     expect(existsSync(outputPath('example.mp4'))).toBe(false);
   });
 
+  it('fails on empty and dot frame file names, keeping frames and writing nothing', async () => {
+    writeScript();
+    writeClips();
+    for (const file of ['', '.', '..']) {
+      const frames = [
+        { file: 'frame-0001.jpg', timestamp: EPOCH - 500 },
+        { file, timestamp: EPOCH + 100 },
+        { file: 'frame-0003.jpg', timestamp: EPOCH + 200 },
+      ];
+      writeFixture('temp/demos/example/frame-0001.jpg', 'jpeg frame-0001.jpg\n');
+      writeFixture('temp/demos/example/frame-0003.jpg', 'jpeg frame-0003.jpg\n');
+      writeFixture(
+        'temp/demos/example/take.json',
+        `${JSON.stringify({ start: EPOCH, end: EPOCH + 3000, clips: [250, 1750], frames }, null, 2)}\n`,
+      );
+      const { calls, run } = makeRunner();
+
+      await expect(assemble(run)).rejects.toThrow('temp/demos/example/take.json: frame 2 is not a frame file name');
+
+      expect(calls).toEqual([]);
+      expect(existsSync(outputPath('frame-0001.jpg'))).toBe(true);
+      expect(existsSync(outputPath('frame-0003.jpg'))).toBe(true);
+      expect(existsSync(outputPath('captions.vtt'))).toBe(false);
+      expect(existsSync(outputPath('concat.txt'))).toBe(false);
+      expect(existsSync(outputPath('example.mp4'))).toBe(false);
+    }
+  });
+
   it('fails when a frame has no timestamp, keeping frames and writing nothing', async () => {
     writeScript();
     writeClips();
