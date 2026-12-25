@@ -41,6 +41,7 @@ function makeFakeGh(config = {}) {
   const leftovers = config.leftovers ?? [];
   for (const leftover of leftovers) addAsset(leftover, `leftover ${leftover}\n`);
   const calls = [];
+  let viewCalls = 0;
   const run = (command, args, options = {}) => {
     if (command === 'git') {
       const result = spawnSync('git', args, { cwd: options.cwd, env: gitEnv, encoding: 'utf8' });
@@ -52,12 +53,16 @@ function makeFakeGh(config = {}) {
       const tag = args[2];
       if (subcommand === 'view') {
         calls.push(`view:${tag}`);
+        viewCalls += 1;
+        if (config.failViewOnCall === viewCalls) return { status: 1, stdout: '', stderr: `view exploded on call ${viewCalls}\n` };
+        if (config.corruptViewOnCall === viewCalls) return { status: 0, stdout: 'not json\n', stderr: '' };
         if (!state.exists) return { status: 1, stdout: '', stderr: 'release not found\n' };
-        const assets = [...state.assets.values()].map((asset) => ({ id: asset.id, name: asset.name, digest: asset.digest }));
+        const assets = [...state.assets.values()].filter((asset) => asset.name !== config.omitFromListing).map((asset) => ({ id: asset.id, name: asset.name, digest: asset.digest }));
         return { status: 0, stdout: `${JSON.stringify({ url: RELEASE_URL, assets })}\n`, stderr: '' };
       }
       if (subcommand === 'create') {
         calls.push(`create:${tag}`);
+        if (config.failCreate) return { status: 1, stdout: '', stderr: `create exploded for ${tag}\n` };
         if (state.exists) return { status: 1, stdout: '', stderr: 'release already exists\n' };
         state.exists = true;
         state.notes = '';
@@ -80,6 +85,7 @@ function makeFakeGh(config = {}) {
       if (subcommand === 'delete-asset') {
         const assetName = args[3];
         calls.push(`delete-asset:${assetName}`);
+        if (config.failDeleteFor === assetName) return { status: 1, stdout: '', stderr: `delete-asset exploded for ${assetName}\n` };
         const asset = [...state.assets.values()].find((candidate) => candidate.name === assetName);
         if (asset === undefined) return { status: 1, stdout: '', stderr: `${assetName} not found\n` };
         state.assets.delete(asset.id);
@@ -88,6 +94,7 @@ function makeFakeGh(config = {}) {
       if (subcommand === 'edit') {
         const notes = args[args.indexOf('--notes') + 1];
         calls.push(`edit:${tag}:${notes}`);
+        if (config.failEdit) return { status: 1, stdout: '', stderr: `edit exploded for ${tag}\n` };
         state.notes = notes;
         return { status: 0, stdout: '', stderr: '' };
       }
@@ -103,6 +110,8 @@ function makeFakeGh(config = {}) {
         failure = `rename aside exploded for ${config.failRenameAsideFor}\n`;
       } else if (config.failRenameIntoPlaceFor !== undefined && asset.name === `${config.failRenameIntoPlaceFor}.tmp` && newName === config.failRenameIntoPlaceFor) {
         failure = `rename into place exploded for ${config.failRenameIntoPlaceFor}\n`;
+      } else if (config.failRollbackFor !== undefined && asset.name === `${config.failRollbackFor}.old` && newName === config.failRollbackFor) {
+        failure = `rollback exploded for ${config.failRollbackFor}\n`;
       }
       if (failure !== '') return { status: 1, stdout: '', stderr: failure };
       asset.name = newName;
@@ -275,6 +284,128 @@ describe('releaseDemo', () => {
 
     expect(error.message).toBe('failed to rename example.mp4.tmp into place: rename into place exploded for example.mp4');
     expect(fake.assetContents()).toEqual({ 'example.mp4': OLD_MP4, 'example.mp4.tmp': NEW_MP4, 'example.vtt': OLD_VTT });
+    expect(fake.state.notes).toBe('old-notes');
+    expect(fake.calls).toEqual([
+      'view:example',
+      'upload:example.mp4.tmp',
+      'view:example',
+      'rename-asset:example.mp4->example.mp4.old',
+      'rename-asset:example.mp4.tmp->example.mp4',
+      'rename-asset:example.mp4.old->example.mp4',
+    ]);
+  });
+
+  it('fails naming the create failure and uploads nothing when creating the missing release fails', async () => {
+    const fake = makeFakeGh({ exists: false, seedOld: false, failCreate: true });
+
+    const error = await catchRelease(fake);
+
+    expect(error.message).toBe('failed to create release example in owner/demos-test: create exploded for example');
+    expect(fake.assetContents()).toEqual({});
+    expect(fake.state.notes).toBe('old-notes');
+    expect(fake.calls).toEqual(['view:example', 'create:example']);
+  });
+
+  it('fails naming the delete failure and uploads nothing when clearing a leftover asset fails', async () => {
+    const fake = makeFakeGh({ leftovers: ['example.mp4.tmp', 'example.mp4.old'], failDeleteFor: 'example.mp4.tmp' });
+
+    const error = await catchRelease(fake);
+
+    expect(error.message).toBe('failed to delete example.mp4.tmp from release example: delete-asset exploded for example.mp4.tmp');
+    expect(fake.assetContents()).toEqual({
+      'example.mp4': OLD_MP4,
+      'example.mp4.old': 'leftover example.mp4.old\n',
+      'example.mp4.tmp': 'leftover example.mp4.tmp\n',
+      'example.vtt': OLD_VTT,
+    });
+    expect(fake.state.notes).toBe('old-notes');
+    expect(fake.calls).toEqual(['view:example', 'delete-asset:example.mp4.tmp']);
+  });
+
+  it('leaves the swapped mp4 new and its old asset aside when deleting the aside old asset fails', async () => {
+    const fake = makeFakeGh({ failDeleteFor: 'example.mp4.old' });
+
+    const error = await catchRelease(fake);
+
+    expect(error.message).toBe('failed to delete example.mp4.old from release example: delete-asset exploded for example.mp4.old');
+    expect(fake.assetContents()).toEqual({ 'example.mp4': NEW_MP4, 'example.mp4.old': OLD_MP4, 'example.vtt': OLD_VTT });
+    expect(fake.state.notes).toBe('old-notes');
+    expect(fake.calls).toEqual([
+      'view:example',
+      'upload:example.mp4.tmp',
+      'view:example',
+      'rename-asset:example.mp4->example.mp4.old',
+      'rename-asset:example.mp4.tmp->example.mp4',
+      'delete-asset:example.mp4.old',
+    ]);
+  });
+
+  it('leaves both new files serving with the old notes when setting the notes fails', async () => {
+    const fake = makeFakeGh({ failEdit: true });
+
+    const error = await catchRelease(fake);
+
+    expect(error.message).toBe('failed to set notes on release example: edit exploded for example');
+    expect(fake.assetContents()).toEqual({ 'example.mp4': NEW_MP4, 'example.vtt': NEW_VTT });
+    expect(fake.state.notes).toBe('old-notes');
+    expect(fake.calls).toEqual([
+      'view:example',
+      'upload:example.mp4.tmp',
+      'view:example',
+      'rename-asset:example.mp4->example.mp4.old',
+      'rename-asset:example.mp4.tmp->example.mp4',
+      'delete-asset:example.mp4.old',
+      'upload:example.vtt.tmp',
+      'view:example',
+      'rename-asset:example.vtt->example.vtt.old',
+      'rename-asset:example.vtt.tmp->example.vtt',
+      'delete-asset:example.vtt.old',
+      `edit:example:${demosSha}`,
+    ]);
+  });
+
+  it('fails naming the unreadable release when the listing after the mp4 upload fails', async () => {
+    const fake = makeFakeGh({ failViewOnCall: 2 });
+
+    const error = await catchRelease(fake);
+
+    expect(error.message).toBe(`cannot read release example in ${REPO}`);
+    expect(fake.assetContents()).toEqual({ 'example.mp4': OLD_MP4, 'example.mp4.tmp': NEW_MP4, 'example.vtt': OLD_VTT });
+    expect(fake.state.notes).toBe('old-notes');
+    expect(fake.calls).toEqual(['view:example', 'upload:example.mp4.tmp', 'view:example']);
+  });
+
+  it('fails naming the unreadable release when the listing after the mp4 upload is not JSON', async () => {
+    const fake = makeFakeGh({ corruptViewOnCall: 2 });
+
+    const error = await catchRelease(fake);
+
+    expect(error.message).toBe(`cannot read release example in ${REPO}`);
+    expect(fake.assetContents()).toEqual({ 'example.mp4': OLD_MP4, 'example.mp4.tmp': NEW_MP4, 'example.vtt': OLD_VTT });
+    expect(fake.state.notes).toBe('old-notes');
+    expect(fake.calls).toEqual(['view:example', 'upload:example.mp4.tmp', 'view:example']);
+  });
+
+  it('fails naming the uploaded asset when the listing after the mp4 upload misses it', async () => {
+    const fake = makeFakeGh({ omitFromListing: 'example.mp4.tmp' });
+
+    const error = await catchRelease(fake);
+
+    expect(error.message).toBe('example.mp4.tmp: uploaded asset not found');
+    expect(fake.assetContents()).toEqual({ 'example.mp4': OLD_MP4, 'example.mp4.tmp': NEW_MP4, 'example.vtt': OLD_VTT });
+    expect(fake.state.notes).toBe('old-notes');
+    expect(fake.calls).toEqual(['view:example', 'upload:example.mp4.tmp', 'view:example']);
+  });
+
+  it('strands the old asset aside and reports both failures when the rollback rename fails', async () => {
+    const fake = makeFakeGh({ failRenameIntoPlaceFor: 'example.mp4', failRollbackFor: 'example.mp4' });
+
+    const error = await catchRelease(fake);
+
+    expect(error.message).toBe('failed to rename example.mp4.tmp into place: rename into place exploded for example.mp4; failed to restore example.mp4');
+    expect(error.cause).toBeInstanceOf(Error);
+    expect(error.cause.message).toBe('failed to rename example.mp4.tmp into place: rename into place exploded for example.mp4');
+    expect(fake.assetContents()).toEqual({ 'example.mp4.old': OLD_MP4, 'example.mp4.tmp': NEW_MP4, 'example.vtt': OLD_VTT });
     expect(fake.state.notes).toBe('old-notes');
     expect(fake.calls).toEqual([
       'view:example',
