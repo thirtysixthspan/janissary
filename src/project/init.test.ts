@@ -71,7 +71,7 @@ describe('scaffoldProject', () => {
     const config = readFileSync(configPath, 'utf8');
     const filters = config.split('[shell_environment_policy.filters]', 2)[1].split('[features]', 1)[0];
     const filterLines = filters.split('\n');
-    for (const variable of ['TMPPREFIX', 'janissary', 'root', 'workspace', 'JANISSARY_MEMORY', 'JANISSARY_TAB', 'JANISSARY_HARNESS', 'JANISSARY_MODEL', 'JANISSARY_EFFORT']) {
+    for (const variable of ['TMPPREFIX', 'janissary', 'root', 'workspace', 'JANISSARY_MEMORY', 'JANISSARY_TAB', 'JANISSARY_HARNESS', 'JANISSARY_MODEL', 'JANISSARY_EFFORT', 'JANISSARY_DEMOS_REPOSITORY']) {
       expect(filterLines).toContain(`${variable} = "include"`);
     }
   });
