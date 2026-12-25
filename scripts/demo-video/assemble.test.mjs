@@ -65,7 +65,7 @@ function validProbe() {
   };
 }
 
-function makeRunner({ probe = validProbe(), encodeError = null, durationError = null, durations = null } = {}) {
+function makeRunner({ probe = validProbe(), probeError = null, probeText = null, encodeError = null, durationError = null, durations = null } = {}) {
   const calls = [];
   const durationByPath = durations ?? new Map([
     [committedPath(FIRST_HASH), 1],
@@ -76,7 +76,8 @@ function makeRunner({ probe = validProbe(), encodeError = null, durationError = 
   const run = async (command, args) => {
     calls.push({ command, args: [...args] });
     if (command === 'ffprobe' && args.some((arg) => arg.startsWith('stream='))) {
-      return { stdout: JSON.stringify(probe), stderr: '' };
+      if (probeError !== null) throw probeError;
+      return { stdout: probeText ?? JSON.stringify(probe), stderr: '' };
     }
     if (command === 'ffprobe') {
       if (durationError !== null) throw durationError;
@@ -508,6 +509,48 @@ describe('assembleDemo encode and self-check failures', () => {
       },
       message: 'assemble self-check failed: video and audio durations differ by more than 100 ms (2900 ms and 3100 ms)',
     },
+    {
+      title: 'two video streams',
+      mutate(probe) {
+        probe.streams.push({ ...probe.streams[0] });
+      },
+      message: 'assemble self-check failed: expected exactly one video stream, found 2',
+    },
+    {
+      title: 'two audio streams',
+      mutate(probe) {
+        probe.streams.push({ ...probe.streams[1] });
+      },
+      message: 'assemble self-check failed: expected exactly one audio stream, found 2',
+    },
+    {
+      title: 'a wrong audio codec',
+      mutate(probe) {
+        probe.streams[1].codec_name = 'mp3';
+      },
+      message: 'assemble self-check failed: audio stream codec is mp3, expected aac',
+    },
+    {
+      title: 'an audio duration more than 100 ms from the take',
+      mutate(probe) {
+        probe.streams[1].duration = '3.200';
+      },
+      message: 'assemble self-check failed: audio duration 3200 ms is more than 100 ms from the take duration 3000 ms',
+    },
+    {
+      title: 'a video stream with no duration',
+      mutate(probe) {
+        delete probe.streams[0].duration;
+      },
+      message: 'assemble self-check failed: video stream has no duration',
+    },
+    {
+      title: 'an audio stream with an invalid duration',
+      mutate(probe) {
+        probe.streams[1].duration = '0';
+      },
+      message: 'assemble self-check failed: audio stream has no duration',
+    },
   ];
 
   for (const probeCase of probeCases) {
@@ -524,4 +567,26 @@ describe('assembleDemo encode and self-check failures', () => {
       expectFramesRemain();
     });
   }
+
+  it('fails while keeping frames when the stream probe throws', async () => {
+    writeScript();
+    writeClips();
+    writeTake();
+    const { run } = makeRunner({ probeError: errorWith('probe exploded') });
+
+    await expect(assemble(run)).rejects.toThrow('assemble self-check failed: ffprobe could not probe the output (probe exploded)');
+
+    expectFramesRemain();
+  });
+
+  it('fails while keeping frames when the stream probe returns non-JSON', async () => {
+    writeScript();
+    writeClips();
+    writeTake();
+    const { run } = makeRunner({ probeText: 'not json\n' });
+
+    await expect(assemble(run)).rejects.toThrow('assemble self-check failed: ffprobe output is not JSON');
+
+    expectFramesRemain();
+  });
 });

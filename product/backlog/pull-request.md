@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No assemble self-check case breaks the video or audio stream count, the audio codec, the audio duration tolerance, a stream duration, or the ffprobe output itself.
-Severity: 3/10, Risk: 2/10
-This misses *Covers error and empty cases*: `validateProbe` in `scripts/demo-video/assemble.mjs` also fails on a video or audio stream count other than one, a non-aac audio codec, an audio duration more than 100 ms from the take, and a missing or invalid stream duration, and `probeOutput` fails distinctly when ffprobe throws or returns non-JSON. In `scripts/demo-video/assemble.test.mjs` the probe cases cover a missing subtitle stream, wrong video codec and size, wrong subtitle codec, the video-versus-take and picture-versus-sound tolerances, and exactly 100 ms on the video side; the fake runner's stream probe always returns valid JSON with one video, one audio and one subtitle stream. No case mutates the video or audio count or codec, breaks only the audio tolerance, removes a stream duration, or makes the stream probe throw or return non-JSON, whose promised results are the corresponding self-check messages with frames kept. Deleting those checks passes every case.
-An encoder producing two video streams, the wrong audio codec, drifting audio or a missing duration would pass the self-check, the frames would then be deleted, and the defective MP4 would be kept as a successful assembly.
-
-
 * No single-clip assembly asserts the ffmpeg arguments, so the one-clip audio mix and captions input index are never discriminated.
 Severity: 3/10, Risk: 2/10
 This misses *Covers boundaries*: `encodeArgs` in `scripts/demo-video/assemble.mjs` derives the captions input index as `clipEntries.length + 1` and the `amix` input count from the clip entries. In `scripts/demo-video/assemble.test.mjs` the two-clip success case pins `3:0` and `amix=inputs=2`, while the one-clip cases assert only the concat list or the chosen clip path; the entry success case in `scripts/demo-video.test.mjs` is also one clip but its fake ffmpeg ignores its arguments and writes the output. No case asserts the one-clip filter (`amix=inputs=1` with a single delayed label) or the captions map `2:0`. Hardcoding the two-clip values passes every case.
