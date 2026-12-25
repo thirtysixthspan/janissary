@@ -120,6 +120,7 @@ export async function recordTake({
     });
     mkdirSync(outputDirectory, { recursive: true });
     const frames = [];
+    let frameFailure = null;
     let frameChain = Promise.resolve();
     let frameNumber = 0;
     const onFrame = (frame) => {
@@ -128,8 +129,13 @@ export async function recordTake({
       const previous = frameChain;
       frameChain = (async () => {
         await previous;
-        writeFileSync(path.join(outputDirectory, file), frame.data);
-        frames.push({ file, timestamp: frame.timestamp });
+        if (frameFailure !== null) return;
+        try {
+          writeFileSync(path.join(outputDirectory, file), frame.data);
+          frames.push({ file, timestamp: frame.timestamp });
+        } catch (error) {
+          frameFailure ??= asError(error);
+        }
       })();
       return frameChain;
     };
@@ -151,11 +157,8 @@ export async function recordTake({
       failure ??= asError(error);
     }
     const stopMoment = readNow();
-    try {
-      await frameChain;
-    } catch (error) {
-      failure ??= asError(error);
-    }
+    await frameChain;
+    failure ??= frameFailure;
     if (failure === null && frames.length === 0) failure = new Error('recorded take has no frames');
     let take;
     if (failure === null) {

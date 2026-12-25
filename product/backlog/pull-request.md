@@ -2,12 +2,6 @@
 
 # pull-request
 
-* A failed frame write rejects the recorder's frame chain unobserved and can crash the process before the diagnostic take is written.
-Severity: 4/10, Risk: 2/10
-In `scripts/demo-video/recorder.mjs` the screencast `onFrame` callback builds `frameChain` as an async link that awaits the previous link and calls `writeFileSync`, returns that promise to Playwright, and `recordTake` only awaits `frameChain` after the driver finishes and the screencast stops, so a write failure on the last frame — a full disk or an unwritable output directory during a long take — leaves a rejected promise with no handler attached across the driver's remaining awaits, and Node's default unhandled-rejection behavior kills the process before the failure snapshot and `take.json` are written or the session is closed. `scripts/demo-video/recorder.test.mjs` drives frames through a fake page whose `emitFrame` returns the callback promise to the test driver, which awaits it, and no case makes a frame write fail under fire-and-forget delivery.
-A recording that hits a disk or permission failure mid-take dies with an unhandled rejection stack instead of the designed failure path that stops the screencast, closes the session, and leaves a diagnostic `take.json` with the frames captured so far.
-
-
 * A demo whose name starts with a hyphen can be checked, narrated and pushed but never recorded, because the record argument parser treats every leading-dash token as an unknown option.
 Severity: 2/10, Risk: 1/10
 `runRecord` in `scripts/demo-video.mjs` parses its arguments in a loop that sends any token starting with `-` that is not `--log` or `--url` to the usage error, so a name such as `-abc` never reaches `loadParsedDemo`, and there is no `--` separator handling either; `loadParsedDemo`'s shared `DEMO_NAME` pattern `/^[a-z0-9-]+$/` accepts a leading hyphen, and the `check`, `narration` and `push` handlers pass their single argument straight to it, so the same demo loads and runs under those subcommands while `record` can only print usage for it; `scripts/demo-video.test.mjs`'s name-boundary cases cover a digit, an internal hyphen, a one-character name, an underscore, a dot and the empty name, and no case passes a leading-hyphen name to any handler.

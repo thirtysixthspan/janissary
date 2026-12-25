@@ -415,6 +415,88 @@ describe('recordTake post-screencast failures', () => {
       error: 'recorded take has no frames',
     });
   });
+
+  it('leaves the snapshot take when a frame write fails under fire-and-forget delivery and the driver completes', async () => {
+    mkdirSync(path.join(outputDirectory, 'frame-0002.jpg'));
+    writeDriverBody([
+      `  await page.emitFrame('jpeg-1', ${EPOCH});`,
+      `  page.emitFrame('jpeg-bad', ${EPOCH + 1000});`,
+      '  await new Promise((resolve) => setTimeout(resolve, 0));',
+      '  await say(1);',
+      '  await say(2);',
+      `  page.emitFrame('jpeg-later', ${EPOCH + 2000});`,
+    ].join('\n'));
+
+    let error;
+    try {
+      await recordTake(takeInput());
+    } catch (error_) {
+      error = error_;
+    }
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toContain('frame-0002.jpg');
+    expect(error.takePath).toBe(path.join(outputDirectory, 'take.json'));
+    const take = readTake();
+    expect(take.start).toBe(EPOCH);
+    expect(take.clips).toEqual([0, 2000]);
+    expect(take.end).toBe(EPOCH + 2000);
+    expect(take.frames).toEqual([{ file: 'frame-0001.jpg', timestamp: EPOCH }]);
+    expect(take.error).toBe(error.message);
+    expect(readFileSync(path.join(outputDirectory, 'frame-0001.jpg'), 'utf8')).toBe('jpeg-1');
+    expect(existsSync(path.join(outputDirectory, 'frame-0003.jpg'))).toBe(false);
+    expect(methods().indexOf('screencast.stop')).toBeLessThan(methods().indexOf('session.close'));
+    expect(opener.calls).toHaveLength(1);
+    expect(state.driverCalls).toBe(1);
+  });
+
+  it('reports the frame write error rather than the zero-frame error when the only frame write fails under fire-and-forget delivery', async () => {
+    mkdirSync(path.join(outputDirectory, 'frame-0001.jpg'));
+    writeDriverBody([
+      `  page.emitFrame('jpeg-bad', ${EPOCH});`,
+      '  await new Promise((resolve) => setTimeout(resolve, 0));',
+      '  await say(1);',
+      '  await say(2);',
+    ].join('\n'));
+
+    let error;
+    try {
+      await recordTake(takeInput());
+    } catch (error_) {
+      error = error_;
+    }
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toContain('frame-0001.jpg');
+    const take = readTake();
+    expect(take.start).toBe(EPOCH);
+    expect(take.clips).toEqual([0, 2000]);
+    expect(take.end).toBe(EPOCH + 2000);
+    expect(take.frames).toEqual([]);
+    expect(take.error).toBe(error.message);
+    expect(take.error).not.toBe('recorded take has no frames');
+    expect(methods().indexOf('screencast.stop')).toBeLessThan(methods().indexOf('session.close'));
+  });
+
+  it('keeps the driver error when a frame write fails under fire-and-forget delivery and the driver then throws', async () => {
+    mkdirSync(path.join(outputDirectory, 'frame-0002.jpg'));
+    writeDriverBody([
+      `  await page.emitFrame('jpeg-1', ${EPOCH});`,
+      `  page.emitFrame('jpeg-bad', ${EPOCH + 1000});`,
+      '  await new Promise((resolve) => setTimeout(resolve, 0));',
+      '  await say(1);',
+      "  throw new Error('driver blew up');",
+    ].join('\n'));
+
+    await expect(recordTake(takeInput())).rejects.toThrow('driver blew up');
+
+    const take = readTake();
+    expect(take.start).toBe(EPOCH);
+    expect(take.clips).toEqual([0]);
+    expect(take.end).toBe(EPOCH);
+    expect(take.frames).toEqual([{ file: 'frame-0001.jpg', timestamp: EPOCH }]);
+    expect(take.error).toBe('driver blew up');
+  });
 });
 
 describe('recordTake pre-screencast refusals', () => {
