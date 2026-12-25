@@ -4,14 +4,14 @@
 
 Add tests for application behavior changes. Start from the requirement or spec and cover the normal case, relevant boundaries, and error paths. For a bug, reproduce the failure with a regression test where possible, then confirm the same test passes with the fix. If you write the test after the fix, show that it fails without the fix or explain which assertion the old behavior would violate.
 
-**Do not add automated test coverage of files in the repository's `ai/` tree.** This includes playbooks, guidelines, personas, and templates. Do not assert their existence, wording, directives, or consistency with another file. Review changes to them by reading the affected files and following their references. Test the code that discovers, parses, or reads those files with synthetic inputs in an isolated fixture tree. The fixture can use the same `ai/` layout as a real project.
+**Do not add automated test coverage of files in the repository's `ai/` tree.** This includes playbooks, guidelines, personas, and templates. Do not assert their existence, wording, directives, or consistency with another file. Review changes to them by reading the affected files and following their references. Test the code that discovers, parses, or reads those files with synthetic inputs in an isolated fixture tree. The fixture can use the same `ai/` layout as a real project. A script in a [task module](task-modules.md#running-a-modules-script) is code, so this rule doesn't cover it: test it as you would one in `scripts/`.
 
 Cover the local security boundary when adding ingress. Pin the existing authentication and Origin/Host rules, and the allow-list for served files where applicable. Tests of the boundary belong with the code that applies it.
 
 ## Writing and placing tests
 
 - Use Vitest and follow the neighboring tests' setup and assertion style. Import `describe`, `it`, `expect`, and any other utilities you use from `vitest`.
-- Colocate tests with the source. Use `.test.ts` or `.test.tsx` under `src/` and `web/src/`, and `.test.mjs` under `scripts/`. Move colocated tests with their source and update their import and mock paths during a namespace move.
+- Colocate tests with the source. Use `.test.ts` or `.test.tsx` under `src/` and `web/src/`, and `.test.mjs` under `scripts/` and beside a task module's scripts. Move colocated tests with their source and update their import and mock paths during a namespace move.
 - Meet the [Test standards](test-standards.md), which say what makes a test good, in every test you write or change.
 - Follow [Imports and barrel files](imports-and-barrel-files.md) for test imports.
 - Run the real code at the narrowest layer that can demonstrate the behavior. Test pure logic with direct calls, services with fakes at their I/O boundaries, hooks through their rendered lifecycle, and components through user interactions. Keep mocks small, and isolate and clean up filesystem, process, and application state.

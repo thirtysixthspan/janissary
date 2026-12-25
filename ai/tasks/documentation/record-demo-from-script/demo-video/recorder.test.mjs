@@ -214,7 +214,6 @@ describe('recordTake happy paths', () => {
     expect(opener.calls[0]).toEqual(expect.objectContaining({
       appUrl: LOG_URL,
       viewport: { width: 2560, height: 1600 },
-      scratchDir: outputDirectory,
       contextOptions: { isMobile: true },
     }));
     expect(opener.calls[0].contextOptions).not.toHaveProperty('deviceScaleFactor');
@@ -710,6 +709,33 @@ describe('recordTake pre-screencast refusals', () => {
     expect(error.message).toBe('record address must be on 127.0.0.1 or localhost');
     expect(error.message).not.toContain('topsecret');
     expect(error.message).not.toContain('192.168.1.5');
+    expect(opener.calls).toHaveLength(0);
+    expect(existsSync(path.join(outputDirectory, 'take.json'))).toBe(false);
+  });
+
+  it('gives a --log driver the inspect helpers of the project being recorded', async () => {
+    const logPath = writeLog(LOG_URL);
+    const helpersPath = path.join(scratch, 'scripts', 'e2e', 'inspect.mjs');
+    mkdirSync(path.dirname(helpersPath), { recursive: true });
+    writeFileSync(helpersPath, "export const projectHelper = () => 'from the project';\n");
+    writeDriverBody([
+      '  await say(1);',
+      '  await say(2);',
+      `  await page.emitFrame('jpeg-1', ${EPOCH});`,
+    ].join('\n'));
+
+    await recordTake(takeInput({ logPath, url: undefined, projectRoot: scratch }));
+
+    expect(state.driverArg.projectHelper()).toBe('from the project');
+    expect(state.driverArg.runCommand).toBeUndefined();
+  });
+
+  it('refuses a --log take of a project without inspect helpers before opening a session', async () => {
+    const logPath = writeLog(LOG_URL);
+
+    await expect(recordTake(takeInput({ logPath, url: undefined, projectRoot: scratch }))).rejects.toThrow(
+      'scripts/e2e/inspect.mjs: no such file; --log records a Janissary checkout, use --url for any other app',
+    );
     expect(opener.calls).toHaveLength(0);
     expect(existsSync(path.join(outputDirectory, 'take.json'))).toBe(false);
   });

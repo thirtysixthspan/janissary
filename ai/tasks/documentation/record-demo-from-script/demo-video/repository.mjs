@@ -1,6 +1,6 @@
 import { copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { attachedBrowserFromEnv } from '../e2e/session.mjs';
+import { attachedBrowserFromEnv } from './session.mjs';
 
 const PART = /^[A-Za-z0-9._-]+$/;
 const DOT_ONLY = /^\.+$/;

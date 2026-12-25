@@ -5,9 +5,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { planNarration } from './narration.mjs';
 import { parseScript } from './script.mjs';
-import { scriptPath } from '../script-path.mjs';
 
-const runner = scriptPath('run.mjs');
+const entry = path.join(import.meta.dirname, '..', 'demo-video.mjs');
 const VOICE_ID = 'JBFqnCBsd6RMkjVDRZzb';
 const MODEL = 'eleven_multilingual_v2';
 const SPOKEN_HASH = '53eeefce9ed023cb';
@@ -238,7 +237,7 @@ describe('planNarration', () => {
 });
 
 function runNarration(...args) {
-  return spawnSync(process.execPath, [runner, 'demo-video', 'narration', ...args], {
+  return spawnSync(process.execPath, [entry, 'narration', ...args], {
     cwd: root,
     encoding: 'utf8',
     timeout: 10_000,
@@ -264,7 +263,7 @@ function writeMeasurableMp3(relative) {
   expect(result.status).toBe(0);
 }
 
-describe.skipIf(!hasFfmpeg || !hasFfprobe)('demo-video narration through the runner', () => {
+describe.skipIf(!hasFfmpeg || !hasFfprobe)('demo-video narration through the entry script', () => {
   it('prints missing blocks and a summary and exits non-zero on a first run', () => {
     writeTwoPassageDemo();
 

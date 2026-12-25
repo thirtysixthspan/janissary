@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { commitFiles, createRepo, git, gitEnv, writeFile } from '../git-fixture.mjs';
+import { commitFiles, createRepo, git, gitEnv, writeFile } from '../../../../../scripts/git-fixture.mjs';
 import { checkPrerequisites, ensureDemosIgnored, listDemos, pullDemos, pushDemos, resolveRepository } from './repository.mjs';
 
 const REPOSITORY = 'testowner/testdemos';

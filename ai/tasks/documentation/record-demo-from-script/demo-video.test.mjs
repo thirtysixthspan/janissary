@@ -4,10 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clipHash, SHARED_MODEL, SHARED_VOICE_ID } from './demo-video/narration.mjs';
-import { commitFiles, git, gitEnv } from './git-fixture.mjs';
-import { scriptPath } from './script-path.mjs';
+import { commitFiles, git, gitEnv } from '../../../../scripts/git-fixture.mjs';
 
-const runner = scriptPath('run.mjs');
+const entry = path.join(import.meta.dirname, 'demo-video.mjs');
 const hasFfprobe = spawnSync('ffprobe', ['-version']).status === 0;
 const PULL_REPOSITORY = 'testowner/testdemos';
 const PULL_CANONICAL_URL = `https://github.com/${PULL_REPOSITORY}.git`;
@@ -16,11 +15,11 @@ const PULL_SCP_ORIGIN = `git@github.com:${PULL_REPOSITORY}.git`;
 let root;
 
 function runDemoVideo(...args) {
-  return spawnSync(process.execPath, [runner, 'demo-video', ...args], { cwd: root, encoding: 'utf8', timeout: 5000 });
+  return spawnSync(process.execPath, [entry, ...args], { cwd: root, encoding: 'utf8', timeout: 5000 });
 }
 
 function runDemoVideoWithEnv(env, ...args) {
-  return spawnSync(process.execPath, [runner, 'demo-video', ...args], { cwd: root, encoding: 'utf8', env, timeout: 5000 });
+  return spawnSync(process.execPath, [entry, ...args], { cwd: root, encoding: 'utf8', env, timeout: 5000 });
 }
 
 function nodeOnlyBin() {
@@ -110,7 +109,7 @@ function runSuccessfulPull(remote) {
   writeFixture('pull-fixture/playwright/package.json', `${JSON.stringify({ name: 'playwright', version: '1.66.1' })}\n`);
   writeFixture('pull-fixture/playwright/index.js', '// fake playwright client entry\n');
   writeFixture('pull-fixture/gitconfig', `[url "file://${remote.bare}"]\n\tinsteadOf = ${PULL_CANONICAL_URL}\n`);
-  return spawnSync(process.execPath, [runner, 'demo-video', 'pull'], {
+  return spawnSync(process.execPath, [entry, 'pull'], {
     cwd: root,
     encoding: 'utf8',
     env: {
@@ -150,7 +149,7 @@ function clonePushDemos(remote) {
 function runSuccessfulPush(remote) {
   writeFixture('push-bin/ffprobe', '#!/bin/sh\nexit 0\n', 0o755);
   writeFixture('push-fixture/gitconfig', `[url "file://${remote.bare}"]\n\tinsteadOf = ${PULL_SCP_ORIGIN}\n`);
-  return spawnSync(process.execPath, [runner, 'demo-video', 'push', 'example'], {
+  return spawnSync(process.execPath, [entry, 'push', 'example'], {
     cwd: root,
     encoding: 'utf8',
     env: {
@@ -172,7 +171,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe('demo-video check through the runner', () => {
+describe('demo-video check through the entry script', () => {
   it('prints exactly the ok line for a clean script', () => {
     writeCleanDemo();
     const result = runDemoVideo('check', 'example');
@@ -435,7 +434,7 @@ describe('demo-video check through the runner', () => {
   });
 
   it('prints the no-demo-repository refusal for pull when origin cannot give a default', () => {
-    const result = spawnSync(process.execPath, [runner, 'demo-video', 'pull'], {
+    const result = spawnSync(process.execPath, [entry, 'pull'], {
       cwd: root,
       encoding: 'utf8',
       env: { ...process.env, JANISSARY_DEMOS_REPOSITORY: '', JANISSARY_PLAYWRIGHT: '' },
@@ -490,7 +489,7 @@ describe('demo-video check through the runner', () => {
   });
 });
 
-describe('demo-video check, narration and push shared demo loading through the runner', () => {
+describe('demo-video check, narration and push shared demo loading through the entry script', () => {
   it('prints the same unknown demo line for check, narration and push', () => {
     writeFixture('secret/script.md', '# Secret\n\n> Spoken words.\n');
     const check = runDemoVideo('check', '../secret');
@@ -558,7 +557,7 @@ describe('demo-video check, narration and push shared demo loading through the r
   });
 });
 
-describe('demo-video push through the runner', () => {
+describe('demo-video push through the entry script', () => {
   it('reports the push usage line for a missing or extra argument', () => {
     const missing = runDemoVideo('push');
     expect(missing.status).not.toBe(0);
@@ -595,7 +594,7 @@ describe('demo-video push through the runner', () => {
   }, 30_000);
 });
 
-describe('demo-video narration and push failure catches through the runner', () => {
+describe('demo-video narration and push failure catches through the entry script', () => {
   it('prints the ffprobe message and exits 1 for narration when ffprobe cannot run', () => {
     writeFixture('demos/example/script.md', '> Spoken words.\n');
     const result = runDemoVideoWithEnv({ ...process.env, PATH: nodeOnlyBin() }, 'narration', 'example');
@@ -632,7 +631,7 @@ describe('demo-video narration and push failure catches through the runner', () 
   });
 });
 
-describe('demo-video record through the runner', () => {
+describe('demo-video record through the entry script', () => {
   const usage = 'usage: demo-video record <name> (--log <server log> | --url <address>)\n';
 
   function writeFakeRecordTake(driverSource) {
@@ -675,7 +674,7 @@ describe('demo-video record through the runner', () => {
   }
 
   function runRecordWithFakeTake(env, ...args) {
-    return spawnSync(process.execPath, [runner, 'demo-video', 'record', ...args], {
+    return spawnSync(process.execPath, [entry, 'record', ...args], {
       cwd: root,
       encoding: 'utf8',
       env,
@@ -761,7 +760,7 @@ describe('demo-video record through the runner', () => {
       'record-fixture/playwright/client.cjs',
       String.raw`module.exports = { chromium: { connect: async () => { throw new Error('  entry\n  blew   up\t badly  '); } } };` + '\n',
     );
-    const result = spawnSync(process.execPath, [runner, 'demo-video', 'record', 'example', '--url', 'http://127.0.0.1:59400/'], {
+    const result = spawnSync(process.execPath, [entry, 'record', 'example', '--url', 'http://127.0.0.1:59400/'], {
       cwd: root,
       encoding: 'utf8',
       env: {
@@ -781,8 +780,10 @@ describe('demo-video record through the runner', () => {
   it('prints the recorded take lines for a successful --log record', () => {
     writeFixture('demos/example/script.md', '> Spoken words.\n');
     writeFixture('server.log', '__JANUS_URL__ http://127.0.0.1:59400/?token=secret-token\n');
+    writeFixture('scripts/e2e/inspect.mjs', "export const projectHelper = () => 'from the project';\n");
     const env = writeFakeRecordTake([
-      'export default async ({ page, say }) => {',
+      'export default async ({ page, say, projectHelper }) => {',
+      '  projectHelper();',
       '  await say(1);',
       "  await page.emitFrame('jpeg-1', 1_700_000_000_000);",
       "  await page.emitFrame('jpeg-2', 1_700_000_001_000);",
@@ -805,6 +806,17 @@ describe('demo-video record through the runner', () => {
     ]);
     expect(take.end - take.start).toBe(30_000);
     expect(take).not.toHaveProperty('error');
+  }, 30_000);
+
+  it('prints one line naming the missing inspect helpers for a --log record outside a Janissary checkout', () => {
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    writeFixture('server.log', '__JANUS_URL__ http://127.0.0.1:59400/?token=secret-token\n');
+    const env = writeFakeRecordTake('export default async () => {};\n');
+    const result = runRecordWithFakeTake(env, 'example', '--log', 'server.log');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('scripts/e2e/inspect.mjs: no such file; --log records a Janissary checkout, use --url for any other app\n');
+    expect(existsSync(path.join(root, 'temp', 'demos', 'example', 'take.json'))).toBe(false);
   }, 30_000);
 
   it('prints the recorded take lines for a successful --url record', () => {
@@ -910,7 +922,7 @@ describe('demo-video record through the runner', () => {
   });
 });
 
-describe('demo-video assemble through the runner', () => {
+describe('demo-video assemble through the entry script', () => {
   const ASSEMBLE_EPOCH = 1_700_000_000_000;
 
   function writeAssembleTake({ error } = {}) {
@@ -949,7 +961,7 @@ describe('demo-video assemble through the runner', () => {
   }
 
   function runAssembleWithEnv(env, ...args) {
-    return spawnSync(process.execPath, [runner, 'demo-video', 'assemble', ...args], {
+    return spawnSync(process.execPath, [entry, 'assemble', ...args], {
       cwd: root,
       encoding: 'utf8',
       env,
@@ -1024,7 +1036,7 @@ describe('demo-video assemble through the runner', () => {
     expect(existsSync(path.join(root, 'temp/demos/example/frame-0002.jpg'))).toBe(true);
   }, 30_000);
 
-  it('prints one problem line and keeps frames when the take carrying an error is assembled through the runner', () => {
+  it('prints one problem line and keeps frames when the take carrying an error is assembled through the entry script', () => {
     writeAssembleTake({ error: 'driver blew up' });
     const env = writeAssembleBin('#!/bin/sh\nfor last; do :; done\nprintf \'fake mp4\\n\' > "$last"\n');
 
@@ -1052,7 +1064,7 @@ describe('demo-video assemble through the runner', () => {
   });
 });
 
-describe('demo-video release through the runner', () => {
+describe('demo-video release through the entry script', () => {
   const RELEASE_REPOSITORY = 'owner/demos-test';
   const RELEASE_URL = `https://github.com/${RELEASE_REPOSITORY}/releases/tag/example`;
   const FAKE_GH = [
@@ -1146,7 +1158,7 @@ describe('demo-video release through the runner', () => {
   }
 
   function runReleaseWithEnv(env, ...args) {
-    return spawnSync(process.execPath, [runner, 'demo-video', 'release', ...args], {
+    return spawnSync(process.execPath, [entry, 'release', ...args], {
       cwd: root,
       encoding: 'utf8',
       env,

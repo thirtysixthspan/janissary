@@ -1,11 +1,12 @@
 /* global document, window */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import * as inspectHelpers from '../e2e/inspect.mjs';
-import { openSession as defaultOpenSession, readAppUrl as defaultReadAppUrl } from '../e2e/session.mjs';
+import { pathToFileURL } from 'node:url';
+import { openSession as defaultOpenSession, readAppUrl as defaultReadAppUrl } from './session.mjs';
 import { createTimeline } from './timeline.mjs';
 
 const WIDTH_TIMEOUT_MS = 15_000;
+const INSPECT_HELPERS = 'scripts/e2e/inspect.mjs';
 
 function oneLine(text) {
   return String(text).replaceAll(/\s+/g, ' ').trim();
@@ -57,6 +58,15 @@ function resolveAddress(logPath, urlAddress, readAppUrlImpl) {
   return { address, hasLog };
 }
 
+// The helpers read the Janissary UI's own markup, so they come from the checkout being recorded.
+async function loadInspectHelpers(projectRoot) {
+  const helpersPath = path.join(projectRoot, INSPECT_HELPERS);
+  if (!existsSync(helpersPath)) {
+    throw new Error(`${INSPECT_HELPERS}: no such file; --log records a Janissary checkout, use --url for any other app`);
+  }
+  return await import(pathToFileURL(helpersPath).href);
+}
+
 async function setViewportMeta(page) {
   await page.evaluate(() => {
     let meta = document.querySelector('meta[name="viewport"]');
@@ -88,11 +98,13 @@ export async function recordTake({
   driverPath,
   logPath,
   url,
+  projectRoot = process.cwd(),
   openSession: openSessionImpl = defaultOpenSession,
   readAppUrl: readAppUrlImpl = defaultReadAppUrl,
   clock,
 } = {}) {
   const { address, hasLog } = resolveAddress(logPath, url, readAppUrlImpl);
+  const inspectHelpers = hasLog ? await loadInspectHelpers(projectRoot) : {};
   const timeline = createTimeline(passages, expandDurations(passages, clips), clock);
   const readNow = () => (clock ? clock.now() : Date.now());
   let session;
@@ -100,7 +112,6 @@ export async function recordTake({
     session = await openSessionImpl({
       appUrl: address,
       viewport: { width: 2560, height: 1600 },
-      scratchDir: outputDirectory,
       contextOptions: { isMobile: true },
       ready: hasLog ? undefined : { load: 'load' },
     });
@@ -143,10 +154,7 @@ export async function recordTake({
     let failure = null;
     let finished = null;
     try {
-      const driverArgument = hasLog
-        ? { page, say: timeline.say, hold: timeline.hold, ...inspectHelpers }
-        : { page, say: timeline.say, hold: timeline.hold };
-      await driverModule.default(driverArgument);
+      await driverModule.default({ page, say: timeline.say, hold: timeline.hold, ...inspectHelpers });
       finished = timeline.finish();
     } catch (error) {
       failure = asError(error);
