@@ -670,6 +670,32 @@ describe('containing-repository ignore fallback', () => {
     expect(git(root, ['status', '--porcelain'])).toBe('');
   });
 
+  it('writes the anchored subdir line only to the containing exclude file when the root is below the worktree root', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    const subdir = path.join(root, 'subdir');
+    mkdirSync(subdir, { recursive: true });
+    const demos = cloneInto(subdir, remote.bare);
+    const result = pullDemos(subdir, baseEnv(), makeRunner({ bare: remote.bare }));
+    expect(result.action).toBe('current');
+    const containingExclude = readFileSync(path.join(root, '.git', 'info', 'exclude'), 'utf8');
+    expect(containingExclude.split('\n')).toContain('/subdir/demos/');
+    expect(containingExclude.split('\n')).not.toContain('/demos/');
+    expect(readFileSync(path.join(demos, '.git', 'info', 'exclude'), 'utf8')).not.toContain('/subdir/demos/');
+    expect(git(root, ['status', '--porcelain'])).toBe('');
+  });
+
+  it('puts the anchored line on its own line when the containing exclude has no trailing newline', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote();
+    cloneInto(root, remote.bare);
+    const exclude = path.join(root, '.git', 'info', 'exclude');
+    writeFileSync(exclude, '# existing exclude text');
+    const result = pullDemos(root, baseEnv(), makeRunner({ bare: remote.bare }));
+    expect(result.action).toBe('current');
+    expect(readFileSync(exclude, 'utf8')).toBe('# existing exclude text\n/demos/\n');
+  });
+
   it('adds no duplicate line when demos/ is already ignored', () => {
     const root = makeWorkspace();
     const remote = makeBareRemote();

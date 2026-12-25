@@ -1,9 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. Accepts Problem Items, Change Items, and Work Items; format: ai/guidelines/backlog.md. -->
 
 # pull-request
-
-* No containing-repository ignore case uses a project root below the worktree root or an exclude file without a trailing newline, so the relative anchored path and the separator logic are never discriminated.
-Severity: 3/10, Risk: 2/10
-This misses *Covers boundaries*: `ensureDemosIgnored` in `scripts/demo-video/repository.mjs` computes the `demos` path relative to the containing worktree, writes the anchored `/<relative>/` line into the containing exclude file (inserting a newline separator when existing text does not end with one), and skips when the line is present or `check-ignore` already succeeds. In `scripts/demo-video/repository.test.mjs` every containing case uses a workspace that is the worktree root ('writes the anchored line only to the containing exclude file', 'adds no duplicate line when demos/ is already ignored', 'stops when the containing repository already tracks demos/'), and the exclude files involved end with a newline; no case pulls with the root in a subdirectory of the workspace, whose promised result is `/subdir/demos/` in the containing exclude and no such line in the `demos/` clone exclude, and none starts from an exclude file with no trailing newline, whose promised result is the anchored line on its own line. Hardcoding `/demos/` or appending without the separator passes every case.
-Running `pull` from a subdirectory would write the ignore line for the wrong path, leaving the cloned `demos/` visible as untracked in the containing repository and one careless commit away from being committed into the project; a glued-on exclude line likewise leaves `demos/` unignored.
-
