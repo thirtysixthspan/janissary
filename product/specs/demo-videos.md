@@ -1,5 +1,31 @@
 # Demo videos
 
+### The demo script
+
+A demo is described by `<name>/script.md` in the demo repository, and every file it uses is in that same `<name>/` directory there; no demo file is stored in the project repository. The script is plain prose with voiceover and actions interleaved in order and no timestamps: blockquotes are the voiceover, and everything else is direction for the agent driving the app. A passage is a run of consecutive lines beginning with `>`, and passages are numbered from 1 in the order they appear. Emphasis, code marks and links in spoken text are flattened to their plain text before hashing, speaking and captioning. A hold is written `[hold <number>s]` with a whole or decimal number of seconds above zero, inline anywhere in the script, including the beginning, the end and the middle of a passage; any other text starting with `[hold` fails the check, and a hold inside a passage splits its narration into two clips with the pause between them.
+
+The `Setup` section links the seed files and says how to seed them. Two labelled lines of their own in `Setup` override the shared voice and model for this demo only: `Voice: <ElevenLabs display name>` and `Model: <model id>`, and either can be left out, in which case the shared default for that part applies. An example script:
+
+```markdown
+# Open files in tabs
+
+## Setup
+
+Seed the project with [notes.md](data/notes.md) and [map.png](data/map.png).
+
+Voice: George
+
+## Demo
+
+Open the file navigator.
+
+[hold 1s]
+
+> The file navigator shows every file in your project. [hold 1s] Click one to open it.
+
+Click `notes.md`.
+```
+
 ### Checking a demo script
 
 `demo-video check <name>` reads the named demo's script before reporting any other problem. A demo name is one or more lowercase letters, digits, or hyphens and nothing else; any other name, including an empty name or one containing an underscore or a dot, prints `<name>: unknown demo` to stdout and exits non-zero without reading a script. A clean script prints exactly `<name>: ok` to stdout and exits zero. A script beginning with a UTF-8 byte-order mark is checked as the same script without the mark, so a first-line passage, Setup heading or fence opening is recognized. When the script cannot be read as a regular file, `check` prints one problem line to stdout, prints nothing to stderr, and exits non-zero:
@@ -33,6 +59,8 @@ A quote line is spoken whether or not a space follows the quote mark, after up t
 ### Pulling the demo repository
 
 The demo repository is resolved from the repository setting when it is set, and otherwise from the project's GitHub origin. A GitHub origin without a `.git` suffix derives the demo repository from the intact repository name with `-demos` appended, while an origin whose owner or repository name contains a character other than a letter, digit, dot, underscore or hyphen gives no default. An owner made only of dots is not accepted from either source: a setting with such an owner counts as absent, so the repository is derived from the origin as if the setting were absent, and a GitHub origin with such an owner gives no default. An owner that contains dots among other characters is accepted. Updating an existing demos clone whose origin is an SSH URL for the resolved repository succeeds when the token has write access: the write check is made against the canonical HTTPS repository, and the clone's origin is rewritten to the canonical HTTPS URL before it is fetched and updated. An existing clone whose origin is stored through a `url.insteadOf` alias is treated as a clone of the repository the alias expands to, so such a clone pulls and pushes as a clone of the resolved repository; an alias expanding to a different GitHub repository is refused as foreign like any other wrong origin. The write check is a dry-run push, so a successful pull creates no new branch and leaves every ref on the demo repository unchanged. Before cloning or updating, the attached Playwright version is read from the nearest `package.json` walking up from the client entry, so an entry below its manifest uses that manifest's version; when no manifest is found on that walk, or the nearest manifest cannot be parsed or its `version` is missing, empty, not a string or not a version, the pull stops with `Can't read the attached Playwright version. Update Janissary, install the matching Chromium and restart.` A successful pull prints exactly one of `Cloned <owner>/<name> into demos/`, `Updated demos/ to the latest commit`, or `demos/ is already current`, followed by `Demos: <names>` in sorted order or `Demos: none` when no demo qualifies. An existing clone is fetched using the branch its upstream names, so a demos repository whose default branch is `main` updates to the `main` remote head or reports current there just as a `master` repository does. When the workspace root lies in a subdirectory of the containing worktree, the containing repository ignores the clone through the anchored line for its path relative to the worktree root, and existing containing exclude text that does not end with a newline keeps that line on its own new line.
+
+The setting is `"demos": { "repository": "owner/name" }` in `.janissary/config.json` (see [[application-config]] for which values count as set), and it reaches a sandboxed tab as `JANISSARY_DEMOS_REPOSITORY` (see [[sandbox]]). The local copy is a shallow clone at `demos/` in the workspace root, cloned if missing and updated to the latest commit if present, and `demos/` is ignored by git in the containing repository. A build uses only committed files from that clone: an uncommitted file there stops `pull` naming it with `demos/<path> has uncommitted changes. Commit, stash or remove it before pulling demos.`, and an unpushed commit stops it with `demos/ has unpushed commits. Push them before pulling demos.`. A `demos/` that exists but is not a shallow clone of the demo repository is refused with `demos/ is not a shallow clone of <owner>/<name>. Leaving it untouched.` and left alone. The project's GitHub token must have read and write access to the demo repository's contents, proved by the read check and the dry-run write check; a token lacking that access, or a demo repository that does not exist, stops the pull at the start naming the repository and the access it needs: `Can't read and write <owner>/<name>. Create it if it doesn't exist, and give the project's GitHub token read and write access to its contents.` When no valid setting is set and the project's origin is not on GitHub, so no default can be derived, the pull stops with `No demo repository is set, and this project's origin isn't on GitHub. Add "demos": { "repository": "owner/name" } to .janissary/config.json and restart Janissary.` An attached Playwright below 1.64 stops the pull with `Attached Playwright version <version> is below 1.64. Update Janissary, install the matching Chromium and restart.`
 
 ### Pushing narration and captions
 
@@ -71,3 +99,31 @@ Before contacting GitHub, `release` confirms both assembled inputs exist — a m
 The guarantee on failure is per file, not for the pair together. A failed upload, a digest mismatch, or a failed rename of the old asset aside leaves that file's previously released asset serving under its real name and attempts no rename into place, and no failure path sets the release notes; because the video goes first, such a failure on the video leaves both old files serving, while a failure on the captions after the video has swapped leaves the video serving the new bytes and the captions serving the old. A failed rename of the new asset into place restores the old asset's real name before the failure is reported, and a failure after a file's swap has completed — deleting its aside old asset, swapping the next file, or setting the notes — does not roll that file back, so a leftover aside asset is left for the next run's clearing. Only after both files have swapped does `release` set the release notes to the `demos/` `HEAD` SHA read at the start, naming the demo repository commit the video was built from, and print the release URL.
 
 A failure to create a missing release, to delete a leftover asset while clearing, to delete an aside old asset after its file has swapped, or to set the release notes after both files have swapped fails naming that stage and its `gh` detail, and no failure path changes the notes. The release listing read back after an upload failing to be read, returning output that cannot be parsed, or missing the uploaded asset fails naming the unreadable release or the missing uploaded asset, leaving that file's old asset serving under its real name and the uploaded `.tmp` asset on the release. A rollback rename that itself fails after a failed rename into place reports both the rename failure and the failure to restore the old asset, leaving the old asset under its `.old` name.
+
+### Building a demo
+
+`ai/tasks/documentation/record-demo-from-script.md <name>` builds a demo without asking a question on any path, running the subcommands above in this order through the project's own script runner — `./scripts/run.mjs demo-video …` when the project ships one, otherwise `$janissary/scripts/run.mjs demo-video …`:
+
+1. Prepare the workspace, confirm the `tts` tool is available (stopping before `pull` if it is absent), and run `pull` with no argument, retaining the demo listing it prints.
+2. Stop and list the demos if the name is missing, malformed, or has no script, before generating or clearing anything; otherwise clear `temp/demos/<name>/` except its `narration/` and run `check <name>`.
+3. Run `narration <name>`, make one `tts` call per missing clip naming the voice, model and waiting output path that run prints, run `narration <name>` again to confirm every clip is present, and run `push <name>` so the clips are committed before recording. An unchanged passage is never sent to the narration service again: its clip is named by a hash of its text, voice and model, and a clip already committed in the demo repository or waiting in `temp/` is reused.
+4. Read the whole script, then the project's own code or pages for the controls it names, and write the throwaway driver at `temp/demos/<name>/driver.mjs`. Its default export receives the page, `say` and `hold` — and, for a Janissary app, the inspect helpers — and it invents no selectors.
+5. Start the app through `ai/tasks/workspace/start-application.md` with the scratch root `./temp/demo-app/` and the script's seed instructions; a project whose own copy of that task cannot take seed instructions stops the build, before starting anything, when the script has any.
+6. Run `record` exactly once and never retry it: `record <name> --log <server log>` for a Janissary app, whose log is the scratch working directory's `.janissary/logs/server/latest.log`, or `record <name> --url <address>` for any other project whose app is a local web app, with the loopback address the start task reports. The finished picture is 2560×1600 with the app shown at twice its normal size, the pointer and click marks drawn in the picture and staying on screen between actions, and no action label drawn; the captions are a switchable track in the MP4 and a separate WebVTT file.
+7. Stop the app through `ai/tasks/workspace/stop-application.md` for `./temp/demo-app/`.
+8. Run `assemble <name>`, `push <name>` again for the captions, and `release <name>`.
+9. Report.
+
+A failed step stops the build before the release and the output stays in `temp/demos/<name>/`. Once the start task has been invoked, every failure path goes through the stop task for `./temp/demo-app/` before the report, with no later step and no release; the stop task treats an app that already quit on its own as a successful stop, so a take that ended the app is not a teardown failure on that ground alone. A failure before the start task was invoked goes straight to the report. The closing report has exactly these lines and values:
+
+```text
+Demo:         <name as given, or none when no name was given>
+App version:  <branch@short-sha from the start task's Tested line, or none when the build stopped before an app was started>
+Narration:    <n> clips made, <m> reused
+Video:        <duration> — <stable release URL printed by release>, or none on a stopped build
+Files:        temp/demos/<name>/, or none until the clearing step of order step 2 has run
+Teardown:     complete | incomplete — <reason> (from the stop task), or complete — not started when the build stopped before the start task was invoked
+Status:       released | stopped at <step>: <reason>
+```
+
+The Narration counts are the first `narration` run's missing and reused totals (`0 clips made, 0 reused` before that run, and the confirming second run changes neither count). A missing or unknown name adds the list of existing demos from `pull` to the Status reason.
