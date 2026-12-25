@@ -388,4 +388,14 @@ describe.skipIf(!hasFfmpeg || !hasFfprobe)('demo-video narration through the run
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe('usage: demo-video narration <name>\n');
   });
+
+  it('reports the usage line on stderr when an extra argument is given', () => {
+    writeTwoPassageDemo();
+
+    const result = runNarration('example', 'extra');
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe('usage: demo-video narration <name>\n');
+  });
 });

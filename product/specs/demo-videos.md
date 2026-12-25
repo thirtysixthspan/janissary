@@ -12,7 +12,7 @@ A readable script with no spoken passage — empty, holding only holds or direct
 
 A symbolic link to a regular file is read through the link. A failed read reports only that one line, and `check` creates and modifies nothing.
 
-`demo-video narration <name>` applies the same invalid-name, unreadable-script, parser-problem and passageless reporting before planning any clips: an invalid name or an unreadable script prints the same one line `check` prints, parser problems print in the same `script.md:<line>: <problem>` shape with the passageless line appended when there is no spoken passage, and in every such case `narration` lists no clips and exits non-zero.
+`demo-video narration <name>` applies the same invalid-name, unreadable-script, parser-problem and passageless reporting before planning any clips: an invalid name or an unreadable script prints the same one line `check` prints, parser problems print in the same `script.md:<line>: <problem>` shape with the passageless line appended when there is no spoken passage, and in every such case `narration` lists no clips and exits non-zero. With no name or with an extra argument it prints `usage: demo-video narration <name>` to stderr, prints nothing to stdout, and exits non-zero.
 
 A script that sets both `Voice:` and `Model:` in Setup is planned with both overrides together: its clips are printed under the given voice name and given model and named by the hash of voice, model and text together, with neither override falling back to the shared default.
 
