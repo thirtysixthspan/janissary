@@ -79,6 +79,9 @@ export function createTimeline(passages, clipDurationsMs, clock) {
     if (passageNumber !== expectedPassage) {
       throw new Error(`expected passage ${expectedPassage}, got ${passageNumber}`);
     }
+    if (passageNumber > normalized.length) {
+      throw new Error(`passage ${passageNumber} is out of range`);
+    }
     const passage = normalized[passageNumber - 1];
     const reading = activeClock.now();
     const startCandidate = startEpoch ?? reading;

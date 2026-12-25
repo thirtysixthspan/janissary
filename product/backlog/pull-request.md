@@ -2,12 +2,6 @@
 
 # pull-request
 
-* Speaking a passage number past the last passage crashes with a raw TypeError instead of the timeline's named errors, because that is the one passage-number variant without a range check.
-Severity: 2/10, Risk: 1/10
-`createTimeline`'s `say` in `scripts/demo-video/timeline.mjs` rejects a finished timeline, a non-integer passage number and any number other than the expected passage with named errors, and its constructor validates the clock shape, passage and clip counts and every duration the same way, but nothing bounds the expected passage by the passage count before `normalized[passageNumber - 1].clips` is read, so once the last passage has been spoken the expected number itself dereferences undefined; exercised directly on a one-passage timeline with a fake clock, `say(1)` succeeds and a following `say(2)` throws `TypeError: Cannot read properties of undefined (reading 'clips')` while `say(1.5)` throws the named integer error, and the crash happens before any waiting or state change so `finish()` still succeeds afterwards; `scripts/demo-video/timeline.test.mjs`'s passage-order cases cover skipped, repeated and pre-completion out-of-range numbers, and no case speaks the passage after the last one.
-A driver bug that speaks one passage too many surfaces as an opaque undefined-dereference TypeError instead of the timeline's named order error, sending debugging to the wrong place; the take state is left unadvanced, so the failure is recoverable once seen.
-
-
 * No timeline construction case passes an invalid preceding or trailing hold, so the hold validation at construction is never discriminated.
 Severity: 3/10, Risk: 2/10
 This misses *Covers error and empty cases*: `holdMilliseconds` in `scripts/demo-video/timeline.mjs` rejects a non-number, non-finite or negative `precedingHold` or `trailingHold` at construction with passage-labelled messages, returning 0 only for undefined. In `scripts/demo-video/timeline.test.mjs` the construction cases pin an empty passage list, a passage with no clips, duration-count mismatches on both sides, and zero, negative, NaN and Infinity clip durations, and the hold-timing case pins zero, negative, NaN and Infinity standalone `hold()` calls; but every clip and passage fixture passes a valid hold (0, 1, 1.5, 2 or 3 seconds), so no case passes a negative, NaN, infinite or non-number preceding or trailing hold, whose promised result is a construction throw naming that hold. Removing the hold validation passes every case.
