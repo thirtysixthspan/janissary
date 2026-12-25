@@ -18,6 +18,17 @@ function runDemoVideo(...args) {
   return spawnSync(process.execPath, [runner, 'demo-video', ...args], { cwd: root, encoding: 'utf8', timeout: 5000 });
 }
 
+function runDemoVideoWithEnv(env, ...args) {
+  return spawnSync(process.execPath, [runner, 'demo-video', ...args], { cwd: root, encoding: 'utf8', env, timeout: 5000 });
+}
+
+function nodeOnlyBin() {
+  const bin = path.join(root, 'node-only-bin');
+  mkdirSync(bin, { recursive: true });
+  symlinkSync(process.execPath, path.join(bin, 'node'));
+  return bin;
+}
+
 function writeFixture(relative, content, mode) {
   const full = path.join(root, relative);
   mkdirSync(path.dirname(full), { recursive: true });
@@ -566,4 +577,41 @@ describe('demo-video push through the runner', () => {
     expect(rerun.stdout).toBe('nothing to push\n');
     expect(git(remote.bare, ['rev-parse', 'HEAD']).trim()).toBe(bareAfter);
   }, 30_000);
+});
+
+describe('demo-video narration and push failure catches through the runner', () => {
+  it('prints the ffprobe message and exits 1 for narration when ffprobe cannot run', () => {
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    const result = runDemoVideoWithEnv({ ...process.env, PATH: nodeOnlyBin() }, 'narration', 'example');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('ffprobe could not be run: ffprobe could not be run: spawnSync ffprobe ENOENT\n');
+  });
+
+  it('prints the ffprobe message and exits 1 for push when narration planning cannot run ffprobe', () => {
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    const result = runDemoVideoWithEnv({ ...process.env, PATH: nodeOnlyBin() }, 'push', 'example');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('ffprobe could not be run: ffprobe could not be run: spawnSync ffprobe ENOENT\n');
+  });
+
+  it('prints the no-repository message and exits 1 for push when no demo repository can be resolved', () => {
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    writeFixture('push-bin/ffprobe', '#!/bin/sh\nexit 0\n', 0o755);
+    const before = treeSnapshot();
+    const result = runDemoVideoWithEnv(
+      {
+        ...process.env,
+        PATH: `${path.join(root, 'push-bin')}:${process.env.PATH}`,
+        JANISSARY_DEMOS_REPOSITORY: '',
+      },
+      'push',
+      'example',
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('No demo repository is set, and this project\'s origin isn\'t on GitHub. Add "demos": { "repository": "owner/name" } to .janissary/config.json and restart Janissary.\n');
+    expect(treeSnapshot()).toEqual(before);
+  });
 });
