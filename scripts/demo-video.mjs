@@ -5,6 +5,7 @@ import path from 'node:path';
 import { checkFiles } from './demo-video/files.mjs';
 import { planNarration } from './demo-video/narration.mjs';
 import { pullDemos, pushDemos } from './demo-video/repository.mjs';
+import { recordTake } from './demo-video/recorder.mjs';
 import { parseScript } from './demo-video/script.mjs';
 
 const DEMO_NAME = /^[a-z0-9-]+$/;
@@ -153,9 +154,79 @@ function runPush(args) {
   }
 }
 
-const handlers = new Map([['check', runCheck], ['pull', runPull], ['narration', runNarration], ['push', runPush]]);
+function oneLine(text) {
+  return String(text).replaceAll(/\s+/g, ' ').trim();
+}
 
-function main(argv) {
+async function runRecord(args) {
+  const usage = 'usage: demo-video record <name> (--log <server log> | --url <address>)';
+  let name;
+  let logPath;
+  let urlAddress;
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index];
+    if (argument === '--log' || argument === '--url') {
+      const value = args[index + 1];
+      if (value === undefined) {
+        console.error(usage);
+        return 1;
+      }
+      index += 1;
+      if (argument === '--log') logPath = value;
+      else urlAddress = value;
+    } else if (argument.startsWith('-') || name !== undefined) {
+      console.error(usage);
+      return 1;
+    } else {
+      name = argument;
+    }
+  }
+  if (name === undefined) {
+    console.error(usage);
+    return 1;
+  }
+  if ((logPath === undefined) === (urlAddress === undefined)) {
+    console.log('record needs exactly one of --log <server log> or --url <address>');
+    return 1;
+  }
+  const loaded = loadParsedDemo(name);
+  if (loaded === null) return 1;
+  if (loaded.problemLines.length > 0) {
+    for (const line of loaded.problemLines) console.log(line);
+    return 1;
+  }
+  let clips;
+  try {
+    clips = planNarration(loaded.parsed, name, process.cwd()).clips;
+  } catch (error) {
+    console.log(error instanceof Error ? oneLine(error.message) : 'record failed');
+    return 1;
+  }
+  const outputDirectory = path.join(process.cwd(), 'temp', 'demos', name);
+  try {
+    const take = await recordTake({
+      outputDirectory,
+      passages: loaded.parsed.passages,
+      clips,
+      driverPath: path.join(outputDirectory, 'driver.mjs'),
+      logPath,
+      url: urlAddress,
+    });
+    console.log(`Recorded take with ${logPath === undefined ? '--url' : '--log'}`);
+    console.log(`Frames written: ${take.frames.length}`);
+    console.log(`Take length: ${take.end - take.start} ms`);
+    return 0;
+  } catch (error) {
+    const message = error instanceof Error ? oneLine(error.message) : 'record failed';
+    const suffix = error instanceof Error && 'takePath' in error ? ` (take: temp/demos/${name}/take.json)` : '';
+    console.log(`${message}${suffix}`);
+    return 1;
+  }
+}
+
+const handlers = new Map([['check', runCheck], ['pull', runPull], ['narration', runNarration], ['push', runPush], ['record', runRecord]]);
+
+async function main(argv) {
   const subcommand = argv[0];
   if (subcommand === undefined) {
     console.error(`usage: demo-video <${[...handlers.keys()].join('|')}>`);
@@ -167,7 +238,7 @@ function main(argv) {
     console.error(`unknown subcommand: ${subcommand} (available: ${[...handlers.keys()].join(', ')})`);
     return 1;
   }
-  return handler(args);
+  return await handler(args);
 }
 
-process.exitCode = main(process.argv.slice(2));
+process.exitCode = await main(process.argv.slice(2));

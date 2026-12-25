@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -8,6 +8,7 @@ import { commitFiles, git, gitEnv } from './git-fixture.mjs';
 import { scriptPath } from './script-path.mjs';
 
 const runner = scriptPath('run.mjs');
+const hasFfprobe = spawnSync('ffprobe', ['-version']).status === 0;
 const PULL_REPOSITORY = 'testowner/testdemos';
 const PULL_CANONICAL_URL = `https://github.com/${PULL_REPOSITORY}.git`;
 const PULL_SCP_ORIGIN = `git@github.com:${PULL_REPOSITORY}.git`;
@@ -397,18 +398,18 @@ describe('demo-video check through the runner', () => {
     expect(result.stderr).toBe('');
   });
 
-  it('lists check, pull, narration and push when no subcommand is given', () => {
+  it('lists check, pull, narration, push and record when no subcommand is given', () => {
     const result = runDemoVideo();
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('usage: demo-video <check|pull|narration|push>\n');
+    expect(result.stderr).toBe('usage: demo-video <check|pull|narration|push|record>\n');
   });
 
-  it('lists check, pull, narration and push for an unknown subcommand', () => {
+  it('lists check, pull, narration, push and record for an unknown subcommand', () => {
     const result = runDemoVideo('frobnicate');
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check, pull, narration, push)\n');
+    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check, pull, narration, push, record)\n');
   });
 
   it('reports the pull usage line for an extra argument', () => {
@@ -613,5 +614,80 @@ describe('demo-video narration and push failure catches through the runner', () 
     expect(result.stderr).toBe('');
     expect(result.stdout).toBe('No demo repository is set, and this project\'s origin isn\'t on GitHub. Add "demos": { "repository": "owner/name" } to .janissary/config.json and restart Janissary.\n');
     expect(treeSnapshot()).toEqual(before);
+  });
+});
+
+describe('demo-video record through the runner', () => {
+  const usage = 'usage: demo-video record <name> (--log <server log> | --url <address>)\n';
+
+  it('reports the record usage line for a missing name, a missing flag value, an extra argument and an unknown option', () => {
+    const missingName = runDemoVideo('record', '--url', 'http://127.0.0.1:59400/');
+    expect(missingName.status).toBe(1);
+    expect(missingName.stdout).toBe('');
+    expect(missingName.stderr).toBe(usage);
+    const missingValue = runDemoVideo('record', 'example', '--log');
+    expect(missingValue.status).toBe(1);
+    expect(missingValue.stdout).toBe('');
+    expect(missingValue.stderr).toBe(usage);
+    const extra = runDemoVideo('record', 'example', 'extra', '--url', 'http://127.0.0.1:59400/');
+    expect(extra.status).toBe(1);
+    expect(extra.stdout).toBe('');
+    expect(extra.stderr).toBe(usage);
+    const unknown = runDemoVideo('record', 'example', '--bogus', 'value');
+    expect(unknown.status).toBe(1);
+    expect(unknown.stdout).toBe('');
+    expect(unknown.stderr).toBe(usage);
+  });
+
+  it('refuses neither address form and both address forms with one problem line and no take', () => {
+    writeCleanDemo();
+    const neither = runDemoVideo('record', 'example');
+    expect(neither.status).toBe(1);
+    expect(neither.stderr).toBe('');
+    expect(neither.stdout).toBe('record needs exactly one of --log <server log> or --url <address>\n');
+    const both = runDemoVideo('record', 'example', '--log', 'server.log', '--url', 'http://127.0.0.1:59400/');
+    expect(both.status).toBe(1);
+    expect(both.stderr).toBe('');
+    expect(both.stdout).toBe('record needs exactly one of --log <server log> or --url <address>\n');
+    expect(existsSync(path.join(root, 'temp', 'demos', 'example', 'take.json'))).toBe(false);
+  });
+
+  it('applies the shared demo loading refusals before any session', () => {
+    writeFixture('secret/script.md', '# Secret\n\n> Spoken words.\n');
+    const unknown = runDemoVideo('record', '../secret', '--url', 'http://127.0.0.1:59400/');
+    expect(unknown.status).toBe(1);
+    expect(unknown.stderr).toBe('');
+    expect(unknown.stdout).toBe('../secret: unknown demo\n');
+    const missing = runDemoVideo('record', 'example', '--url', 'http://127.0.0.1:59400/');
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toBe('');
+    expect(missing.stdout).toBe('demos/example/script.md: no such file\n');
+    writeFixture(
+      'demos/example/script.md',
+      ['> Spoken words.', 'Direction under the passage.', ''].join('\n'),
+    );
+    const problem = runDemoVideo('record', 'example', '--url', 'http://127.0.0.1:59400/');
+    expect(problem.status).toBe(1);
+    expect(problem.stderr).toBe('');
+    expect(problem.stdout).toBe('script.md:2: unmarked line directly under a passage\n');
+    expect(existsSync(path.join(root, 'temp', 'demos', 'example', 'take.json'))).toBe(false);
+  });
+
+  it.skipIf(!hasFfprobe)('refuses a distinct clip with no measurable file, naming it and writing no take', () => {
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    const result = runDemoVideo('record', 'example', '--url', 'http://127.0.0.1:59400/');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('narration clip 53eeefce9ed023cb.mp3 has no measured duration\n');
+    expect(existsSync(path.join(root, 'temp', 'demos', 'example', 'take.json'))).toBe(false);
+  });
+
+  it('prints the ffprobe message and exits 1 when ffprobe cannot run', () => {
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    const result = runDemoVideoWithEnv({ ...process.env, PATH: nodeOnlyBin() }, 'record', 'example', '--url', 'http://127.0.0.1:59400/');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('ffprobe could not be run: ffprobe could not be run: spawnSync ffprobe ENOENT\n');
+    expect(existsSync(path.join(root, 'temp', 'demos', 'example', 'take.json'))).toBe(false);
   });
 });
