@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No prerequisite case puts the Playwright client entry below its package.json or makes the attached version unreadable, so the walk-up search and the cannot-read-version error are never discriminated.
-Severity: 3/10, Risk: 2/10
-This misses *Covers error and empty cases*: `readPlaywrightVersion` in `scripts/demo-video/repository.mjs` climbs from the client entry directory reading `package.json` until the filesystem root, returning null when no file is found, the JSON does not parse, or `version` is missing, empty or not a string, and `checkPrerequisites` maps a null or unmatching version to the cannot-read-the-attached-version message. In `scripts/demo-video/repository.test.mjs`, `makePlaywrightClient` always writes `package.json` beside the entry with a valid version string, and the cases cover only 1.63.0 below the boundary (exact message) and 1.64.0 at it (accepted); no case nests the entry below its `package.json`, whose promised result is the parent version, and none makes the version absent or malformed, whose promised result is the cannot-read message. Reading only the entry directory passes every case.
-An attached browser whose client entry sits below its package root would be rejected with the cannot-read remedy even though a valid version is in a parent `package.json`, blocking `pull` in an otherwise ready `-b` tab, and a broken version read would have no pinned remedy at all.
-
-
 * No pull case uses a demos remote whose default branch is not master, so deriving the fetch branch from the upstream ref is never discriminated.
 Severity: 4/10, Risk: 3/10
 This misses *Covers boundaries*: `classifyExisting` in `scripts/demo-video/repository.mjs` derives the branch to fetch and reset to from the `@{upstream}` abbrev-ref (the text after the first slash), and `pullDemos` fetches `origin <branch>` at depth 1 before resetting. In `scripts/demo-video/repository.test.mjs`, `makeBareRemote` always initializes `--initial-branch=master` and every clone, update, current and behind-tracking case runs against `master` (the behind case even fetches `origin master` by hand); no case initializes the bare remote with `main`, whose promised result is action `updated` (or `current` at the same head) with `demos/` HEAD at the `main` remote head. Fetching a hardcoded `master` passes every case, because the fake runner maps `origin` to a local bare remote that only has `master`.

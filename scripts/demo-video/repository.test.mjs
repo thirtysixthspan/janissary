@@ -11,6 +11,7 @@ const CANONICAL_URL = `https://github.com/${REPOSITORY}.git`;
 const ENDPOINT_SECRET = 'browser-endpoint-secret-value';
 const NO_DEFAULT_MESSAGE = 'No demo repository is set, and this project\'s origin isn\'t on GitHub. Add "demos": { "repository": "owner/name" } to .janissary/config.json and restart Janissary.';
 const ACCESS_MESSAGE = `Can't read and write ${REPOSITORY}. Create it if it doesn't exist, and give the project's GitHub token read and write access to its contents.`;
+const CANNOT_READ_MESSAGE = 'Can\'t read the attached Playwright version. Update Janissary, install the matching Chromium and restart.';
 
 const cleanups = [];
 
@@ -28,6 +29,20 @@ function makePlaywrightClient(version) {
   writeFileSync(entry, '// playwright client entry\n');
   return entry;
 }
+
+function makeNestedPlaywrightClient(nearestPackageText) {
+  const root = track(mkdtempSync(path.join(os.tmpdir(), 'demo-video-playwright-nested-')));
+  const outerDirectory = path.join(root, 'node_modules');
+  const packageDirectory = path.join(outerDirectory, 'playwright');
+  const entryDirectory = path.join(packageDirectory, 'lib');
+  mkdirSync(entryDirectory, { recursive: true });
+  writeFileSync(path.join(outerDirectory, 'package.json'), `${JSON.stringify({ name: 'above-playwright', version: '1.66.1' })}\n`);
+  writeFileSync(path.join(packageDirectory, 'package.json'), nearestPackageText);
+  const entry = path.join(entryDirectory, 'index.js');
+  writeFileSync(entry, '// playwright client entry\n');
+  return entry;
+}
+
 
 function baseEnv(overrides = {}) {
   return {
@@ -313,6 +328,39 @@ describe('pull prerequisites', () => {
     const env = baseEnv({ JANISSARY_PLAYWRIGHT: makePlaywrightClient('1.64.0') });
     expect(checkPrerequisites(env, runner).version).toBe('1.64.0');
   });
+
+  it('accepts an attached Playwright whose entry sits below its package.json', () => {
+    const runner = (command) => ({ status: 0, stdout: `${command} version\n`, stderr: '' });
+    const nearest = `${JSON.stringify({ name: 'playwright', version: '1.66.1' })}\n`;
+    const env = baseEnv({ JANISSARY_PLAYWRIGHT: makeNestedPlaywrightClient(nearest) });
+    expect(checkPrerequisites(env, runner).version).toBe('1.66.1');
+  });
+
+  it('stops with the cannot-read remedy when the nearest package.json does not parse', () => {
+    const runner = (command) => ({ status: 0, stdout: `${command} version\n`, stderr: '' });
+    const env = baseEnv({ JANISSARY_PLAYWRIGHT: makeNestedPlaywrightClient('{ not json\n') });
+    const error = thrownBy(() => checkPrerequisites(env, runner));
+    expect(error.message).toBe(CANNOT_READ_MESSAGE);
+    expect(error.message).not.toContain(ENDPOINT_SECRET);
+  });
+
+  it('stops with the cannot-read remedy when the nearest version is missing, empty, not a string or not a version', () => {
+    const runner = (command) => ({ status: 0, stdout: `${command} version\n`, stderr: '' });
+    const nearestManifests = [
+      { name: 'playwright' },
+      { name: 'playwright', version: '' },
+      { name: 'playwright', version: 1661 },
+      { name: 'playwright', version: 'unknown' },
+    ];
+    for (const nearestManifest of nearestManifests) {
+      const nearest = `${JSON.stringify(nearestManifest)}\n`;
+      const env = baseEnv({ JANISSARY_PLAYWRIGHT: makeNestedPlaywrightClient(nearest) });
+      const error = thrownBy(() => checkPrerequisites(env, runner));
+      expect(error.message).toBe(CANNOT_READ_MESSAGE);
+      expect(error.message).not.toContain(ENDPOINT_SECRET);
+    }
+  });
+
 });
 
 describe('pull with a local bare remote', () => {
