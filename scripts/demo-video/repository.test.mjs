@@ -197,6 +197,12 @@ describe('repository resolution', () => {
     expect(resolved).toEqual({ name: 'down-project-demos', owner: 'DownOwner', repository: 'DownOwner/down-project-demos', url: 'https://github.com/DownOwner/down-project-demos.git' });
   });
 
+  it('derives the default from an HTTPS origin without a .git suffix', () => {
+    const runner = fakeOriginRunner('https://github.com/owner/project');
+    const resolved = resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), runner);
+    expect(resolved).toEqual({ name: 'project-demos', owner: 'owner', repository: 'owner/project-demos', url: 'https://github.com/owner/project-demos.git' });
+  });
+
   it('derives the default from an HTTPS origin with a trailing slash', () => {
     const runner = fakeOriginRunner('https://github.com/owner/project.git/');
     const resolved = resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), runner);
@@ -228,6 +234,28 @@ describe('repository resolution', () => {
   it('stops with the pinned message for extra origin path segments', () => {
     const error = thrownBy(() => resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), fakeOriginRunner('https://github.com/owner/project/extra')));
     expect(error.message).toBe(NO_DEFAULT_MESSAGE);
+  });
+
+  it('stops with the pinned message for an origin with an invalid character in the owner', () => {
+    const origins = [
+      'https://github.com/own+er/project.git',
+      'git@github.com:own+er/project.git',
+    ];
+    for (const origin of origins) {
+      const error = thrownBy(() => resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), fakeOriginRunner(origin)));
+      expect(error.message).toBe(NO_DEFAULT_MESSAGE);
+    }
+  });
+
+  it('stops with the pinned message for an origin with an invalid character in the repository name', () => {
+    const origins = [
+      'https://github.com/owner/pro+ject.git',
+      'git@github.com:owner/pro+ject.git',
+    ];
+    for (const origin of origins) {
+      const error = thrownBy(() => resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), fakeOriginRunner(origin)));
+      expect(error.message).toBe(NO_DEFAULT_MESSAGE);
+    }
   });
 });
 

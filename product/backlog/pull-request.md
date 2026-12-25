@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No origin-derivation case uses a GitHub origin without a `.git` suffix or with an invalid character in the owner or repository name.
-Severity: 3/10, Risk: 3/10
-This misses *Covers boundaries*: `parseGitHubRepository` in `scripts/demo-video/repository.mjs` removes a trailing `.git` from the repository segment only when present and accepts the origin only when owner and stripped name both match `/^[A-Za-z0-9._-]+$/`. In `scripts/demo-video/repository.test.mjs` every deriving origin ends in `.git` or `.git/` (HTTPS, scp-like and ssh forms), asserted by exact resolved repository or `repository` equality, and the invalid origins are an absent origin, a `gitlab.com` host and extra path segments, each pinned to the no-default message; no case derives from `https://github.com/owner/project` with no suffix, whose promised result is repository `owner/project-demos`, and no case uses a `github.com` origin with a character outside that class in the owner or name, whose promised result is the no-default message. Slicing the last four name characters unconditionally, or dropping the class check, passes every case.
-An origin cloned without a `.git` suffix would derive a mangled repository name and pull would aim at the wrong repository with only an access error to show for it, while an origin with invalid characters would derive a malformed repository instead of stopping with the pinned remedy message.
-
-
 * No prerequisite case puts the Playwright client entry below its package.json or makes the attached version unreadable, so the walk-up search and the cannot-read-version error are never discriminated.
 Severity: 3/10, Risk: 2/10
 This misses *Covers error and empty cases*: `readPlaywrightVersion` in `scripts/demo-video/repository.mjs` climbs from the client entry directory reading `package.json` until the filesystem root, returning null when no file is found, the JSON does not parse, or `version` is missing, empty or not a string, and `checkPrerequisites` maps a null or unmatching version to the cannot-read-the-attached-version message. In `scripts/demo-video/repository.test.mjs`, `makePlaywrightClient` always writes `package.json` beside the entry with a valid version string, and the cases cover only 1.63.0 below the boundary (exact message) and 1.64.0 at it (accepted); no case nests the entry below its `package.json`, whose promised result is the parent version, and none makes the version absent or malformed, whose promised result is the cannot-read message. Reading only the entry directory passes every case.
