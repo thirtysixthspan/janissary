@@ -18,7 +18,7 @@ Read `ai/shared/agents.md` in full and follow the “No AI attribution” sectio
 
 ### Allowed — do it automatically, never ask
 
-Read any file in the repo. Run `npm run build:web`. Run `./scripts/run.mjs docs-screenshots` (or `$janissary/scripts/run.mjs docs-screenshots` when the project ships no runner of its own), with or without shot names. Commit the PNGs the capture writes under `documentation/public/screenshots/`. Execute the full merge workflow via [`workspace/merge-change-to-master.md`](workspace/merge-change-to-master.md) when the run produced changed images.
+Read any file in the repo. Run `npm run build:web`. Run `./scripts/run.mjs docs-screenshots` (or `$janissary/scripts/run.mjs docs-screenshots` when the project ships no runner of its own), with or without shot names. Commit the PNGs the capture writes under `documentation/public/screenshots/`. Execute the full merge workflow via [`ai/tasks/workspace/merge-change-to-master.md`](../workspace/merge-change-to-master.md) when the run produced changed images.
 
 ### Forbidden — no exceptions
 
@@ -34,7 +34,7 @@ Read any file in the repo. Run `npm run build:web`. Run `./scripts/run.mjs docs-
 
 ## Step 0 — Prepare the workspace
 
-Execute [`workspace/prepare-workspace.md`](workspace/prepare-workspace.md) in full, then run `git status` and confirm the tree is clean — no modified and no untracked files. An install can rewrite `package-lock.json`; if it did and you changed no dependencies, revert it with `git checkout -- package-lock.json`.
+Execute [`ai/tasks/workspace/prepare-workspace.md`](../workspace/prepare-workspace.md) in full, then run `git status` and confirm the tree is clean — no modified and no untracked files. An install can rewrite `package-lock.json`; if it did and you changed no dependencies, revert it with `git checkout -- package-lock.json`.
 
 If the tree still is not clean, **stop and report what is there**. Step 6 decides what to ship by looking at which files changed, and it cannot tell this run's output from someone else's leftovers on a dirty tree.
 
@@ -74,7 +74,7 @@ If the build fails, **stop and report the failure**. Do not try to fix it — th
 
 ## Step 3 — Decide which shots to capture
 
-With no names in the invocation, capture every shot in the manifest. With names — `execute ./ai/tasks/take-documentation-screenshots.md tabs-overview shell-output` — capture only those.
+With no names in the invocation, capture every shot in the manifest. With names — `execute ./ai/tasks/documentation/take-documentation-screenshots.md tabs-overview shell-output` — capture only those.
 
 When names were given, read `scripts/docs-screenshots/manifest.mjs` and confirm each one matches an entry's `name`. A name that matches nothing fails the whole run with `No manifest entries match: <names>`, capturing nothing — so check first and **stop, naming the mismatch and listing the entry names that do exist**, rather than spending a run to learn it.
 
@@ -136,7 +136,7 @@ git status --short
 
 ## Step 7 — Ship the images
 
-Execute [`workspace/merge-change-to-master.md`](workspace/merge-change-to-master.md) in full. That document owns the merge workflow — follow its steps without deviation.
+Execute [`ai/tasks/workspace/merge-change-to-master.md`](../workspace/merge-change-to-master.md) in full. That document owns the merge workflow — follow its steps without deviation.
 
 Use a Conventional Commits subject of type `docs` naming the capture, and a body that says which shots were regenerated, which were skipped and why, and which failed. Example subject: `docs(screenshots): regenerate documentation screenshots`.
 
