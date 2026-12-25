@@ -62,7 +62,7 @@ function fakeMetaDocument(existing) {
   return { document: documentFake, existingMeta, created, head };
 }
 
-function makeFakePage({ width = 1280 } = {}) {
+function makeFakePage({ width = 1280, stopError = null } = {}) {
   const fakePage = {
     onFrame: null,
     emitFrame(data, timestamp) {
@@ -97,6 +97,7 @@ function makeFakePage({ width = 1280 } = {}) {
       },
       stop: async () => {
         calls.push({ method: 'screencast.stop' });
+        if (stopError !== null) throw stopError;
       },
     },
   };
@@ -118,9 +119,9 @@ function makeOpener() {
   return fakeOpener;
 }
 
-function setupFake({ existingMeta = true, width = 1280 } = {}) {
+function setupFake({ existingMeta = true, width = 1280, stopError = null } = {}) {
   doc = fakeMetaDocument(existingMeta);
-  page = makeFakePage({ width });
+  page = makeFakePage({ width, stopError });
   opener = makeOpener();
 }
 
@@ -496,6 +497,60 @@ describe('recordTake post-screencast failures', () => {
     expect(take.end).toBe(EPOCH);
     expect(take.frames).toEqual([{ file: 'frame-0001.jpg', timestamp: EPOCH }]);
     expect(take.error).toBe('driver blew up');
+  });
+
+  it('leaves the snapshot take carrying the stop error when screencast.stop fails after the driver completes', async () => {
+    setupFake({ stopError: new Error('screencast stop failed') });
+    writeDriverBody([
+      '  await say(1);',
+      `  await page.emitFrame('jpeg-1', ${EPOCH});`,
+      '  await say(2);',
+      `  await page.emitFrame('jpeg-2', ${EPOCH + 2000});`,
+    ].join('\n'));
+
+    let error;
+    try {
+      await recordTake(takeInput());
+    } catch (error_) {
+      error = error_;
+    }
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe('screencast stop failed');
+    expect(error.takePath).toBe(path.join(outputDirectory, 'take.json'));
+    expect(readTake()).toEqual({
+      start: EPOCH,
+      end: EPOCH + 2000,
+      clips: [0, 2000],
+      frames: [
+        { file: 'frame-0001.jpg', timestamp: EPOCH },
+        { file: 'frame-0002.jpg', timestamp: EPOCH + 2000 },
+      ],
+      error: 'screencast stop failed',
+    });
+    expect(methods().indexOf('screencast.stop')).toBeLessThan(methods().indexOf('session.close'));
+    expect(opener.calls).toHaveLength(1);
+    expect(state.driverCalls).toBe(1);
+  });
+
+  it('keeps the driver error when screencast.stop fails after the driver throws', async () => {
+    setupFake({ stopError: new Error('screencast stop failed') });
+    writeDriverBody([
+      '  await say(1);',
+      `  await page.emitFrame('jpeg-1', ${EPOCH});`,
+      "  throw new Error('driver blew up');",
+    ].join('\n'));
+
+    await expect(recordTake(takeInput())).rejects.toThrow('driver blew up');
+
+    expect(readTake()).toEqual({
+      start: EPOCH,
+      end: EPOCH,
+      clips: [0],
+      frames: [{ file: 'frame-0001.jpg', timestamp: EPOCH }],
+      error: 'driver blew up',
+    });
+    expect(methods().indexOf('screencast.stop')).toBeLessThan(methods().indexOf('session.close'));
   });
 });
 

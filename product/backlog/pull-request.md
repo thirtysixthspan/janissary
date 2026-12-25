@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No record case makes screencast.stop fail, so the stop-failure handling and its precedence after a driver failure are never discriminated.
-Severity: 3/10, Risk: 2/10
-This misses *Covers error and empty cases*: `recordTake` in `scripts/demo-video/recorder.mjs` catches a `screencast.stop()` rejection into `failure ??= asError(error)` after the driver and finish attempt, so a stop failure alone traps a snapshot take carrying the stop error, and a stop failure after a driver failure keeps the driver error. In `scripts/demo-video/recorder.test.mjs` the fake page `screencast.stop` always resolves, and the failure cases cover a driver throw, a finish failure over an unspoken passage and zero frames, each asserting the take.json error field; no case makes stop reject, whose promised results are those same snapshot takes with the stop error alone or the earlier driver error retained. Swallowing the stop error, or overwriting an existing failure with it, passes every case.
-A screencast stop failure would be reported as a successful take, or would replace the real driver error with the stop error in take.json, sending diagnosis of a failed recording in the wrong direction.
-
-
 * No failure case uses a multi-line or multi-space error message, so the one-line collapsing of take and entry errors is never discriminated.
 Severity: 2/10, Risk: 1/10
 This misses *Covers boundaries*: `oneLine` in `scripts/demo-video/recorder.mjs` collapses whitespace runs in `failure.message` for the take `error` field, and the duplicate helper in `scripts/demo-video.mjs` does the same for caught entry messages. Every failure case in `scripts/demo-video/recorder.test.mjs` and the entry catch cases in `scripts/demo-video.test.mjs` uses a single-line, single-spaced message ('driver blew up', 'early blowup', the ffprobe message), asserted exactly in take.json or on stdout; no case throws an error whose message contains newlines or runs of spaces, whose promised result is the collapsed single-line text. Returning the message unchanged from `oneLine` passes every case.
