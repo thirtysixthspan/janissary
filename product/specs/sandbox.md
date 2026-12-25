@@ -421,10 +421,11 @@ script that asks for one ends its own session and leaves the tab's browser runni
 close event travels the other way and is never refused — a client is always told when its browser has
 actually died.
 
-Playwright also publishes its own WebSocket path through an unauthenticated discovery route on the
-browser's private loopback port. Every browser binds that port inside one small reserved band, ports
-32512 through 32767, and the harness profile denies outbound connections to the whole band
-after its general network rule. So for a workspaced harness that Seatbelt actually confines, the
+Playwright releases before 1.66 also publish their own WebSocket path through an unauthenticated
+discovery route on the browser's private loopback port. Janissary installs a later release, but its
+declared range still allows the earlier ones, so it doesn't rely on the route being gone. Every
+browser binds that port inside one small reserved band, ports 32512 through 32767, and the harness
+profile denies outbound connections to the whole band after its general network rule. So for a workspaced harness that Seatbelt actually confines, the
 guard is the only transport route to a browser — not just to its own tab's browser, but to every
 browser on the machine. The deny applies to every confined workspaced spawn, whether or not that tab
 asked for a browser at all, since a harness without one would otherwise be free to reach every
@@ -509,8 +510,10 @@ around it. The outer profile is a strict improvement on that.
 
 **Where confinement does not apply.** On a host without Seatbelt, or with `sandboxWorkspaces` off,
 the browser itself starts unconfined and no policy prevents any harness from reaching its private
-port. Janissary still hands out only the guard endpoint, but a process that scans loopback can ask
-Playwright for its private path and bypass the guard.
+port. Janissary still hands out only the guard endpoint, but a process that learns the browser's
+private path can bypass the guard. A Playwright release before 1.66 tells it to any process that
+scans loopback, and any release leaves it readable in the browser process's environment to other
+processes of the same user.
 
 A `--no-workspace` launch is a different and narrower case. Whether the browser is confined is
 decided from the browser's own scratch directory, not from the workspace of the tab that asked for

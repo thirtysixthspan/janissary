@@ -33,6 +33,8 @@ npx playwright install chromium
 
 If you skip this step, the `browser` command fails the first time you use it — run the command above and try again.
 
+Each Playwright version needs its own Chromium. If an update to Janissary brings a newer Playwright, run the command again and restart Janissary.
+
 ## Next steps
 
 Once these are in place, continue to [Starting the app](/user-documentation/getting-started/startup).
