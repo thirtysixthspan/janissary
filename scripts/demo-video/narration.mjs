@@ -36,19 +36,20 @@ function measurableDuration(value) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
 }
 
-function clipTexts(parsed) {
+export function clipTexts(parsed) {
   const texts = [];
   const passages = parsed?.passages ?? [];
   for (const passage of passages) {
     const clips = passage?.clips ?? [];
     for (const clip of clips) {
-      texts.push(typeof clip === 'string' ? clip : clip?.text);
+      const text = typeof clip === 'string' ? clip : clip?.text;
+      if (typeof text === 'string' && text !== '') texts.push(text);
     }
   }
   return texts;
 }
 
-function resolveVoiceModel(parsed) {
+export function resolveVoiceModel(parsed) {
   const voice = typeof parsed?.voice === 'string' && parsed.voice !== '' ? parsed.voice : null;
   return {
     model: typeof parsed?.model === 'string' && parsed.model !== '' ? parsed.model : SHARED_MODEL,
@@ -62,7 +63,6 @@ export function planNarration(parsed, name, root, probeDuration = probeWithFfpro
   const { model, voiceField, voiceValue } = resolveVoiceModel(parsed);
   const distinct = new Map();
   for (const text of clipTexts(parsed)) {
-    if (typeof text !== 'string' || text === '') continue;
     const hash = clipHash(voiceValue, model, text);
     if (!distinct.has(hash)) distinct.set(hash, text);
   }

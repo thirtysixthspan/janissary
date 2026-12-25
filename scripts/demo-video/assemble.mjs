@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { buildCaptions } from './captions.mjs';
-import { clipHash, SHARED_MODEL, SHARED_VOICE_ID } from './narration.mjs';
+import { clipHash, clipTexts, resolveVoiceModel } from './narration.mjs';
 import { parseScript } from './script.mjs';
 
 const VIDEO_WIDTH = 2560;
@@ -87,19 +87,6 @@ function readTake(outputDirectory, name) {
   return { start: take.start, end: take.end, clips: Array.isArray(take.clips) ? take.clips : [], frames };
 }
 
-function clipTexts(parsed) {
-  const texts = [];
-  const passages = parsed?.passages ?? [];
-  for (const passage of passages) {
-    const clips = passage?.clips ?? [];
-    for (const clip of clips) {
-      const text = typeof clip === 'string' ? clip : clip?.text;
-      if (typeof text === 'string' && text !== '') texts.push(text);
-    }
-  }
-  return texts;
-}
-
 async function measureClip(run, filePath) {
   let result;
   try {
@@ -125,8 +112,7 @@ async function resolveClips({ name, parsed, offsets, root, run }) {
   if (texts.length !== offsets.length) {
     throw new Error(`clip count mismatch: script has ${texts.length} clips but take has ${offsets.length} clip offsets`);
   }
-  const voiceValue = typeof parsed?.voice === 'string' && parsed.voice !== '' ? parsed.voice : SHARED_VOICE_ID;
-  const model = typeof parsed?.model === 'string' && parsed.model !== '' ? parsed.model : SHARED_MODEL;
+  const { model, voiceValue } = resolveVoiceModel(parsed);
   const distinct = new Map();
   const entries = [];
   for (const [index, text] of texts.entries()) {

@@ -8,6 +8,8 @@ import { clipHash, SHARED_MODEL, SHARED_VOICE_ID } from './narration.mjs';
 const EPOCH = 1_700_000_000_000;
 const FIRST_HASH = clipHash(SHARED_VOICE_ID, SHARED_MODEL, 'First clip.');
 const SECOND_HASH = clipHash(SHARED_VOICE_ID, SHARED_MODEL, 'Second clip.');
+const GEORGE_FIRST_HASH = 'ebb2975be9f80330';
+const GEORGE_SECOND_HASH = '8267d4b8b6a66269';
 const DEFAULT_SCRIPT = '> First clip. [hold 1s] Second clip.\n';
 const DEFAULT_FRAMES = [
   { file: 'frame-0001.jpg', timestamp: EPOCH - 500 },
@@ -238,6 +240,75 @@ describe('assembleDemo success', () => {
     await assemble(run);
 
     for (const frame of DEFAULT_FRAMES) expect(existsSync(outputPath(frame.file))).toBe(false);
+  });
+
+  it('resolves string, object, empty and non-string clips through the shared reading', async () => {
+    const parsed = {
+      passages: [
+        { clips: ['First clip.', { text: '' }] },
+        { clips: [null, 42, {}, { text: 42 }, { text: 'Second clip.' }] },
+      ],
+    };
+    writeClips();
+    writeTake();
+    const { calls, run } = makeRunner();
+
+    await assembleDemo({ name: 'example', root, run, parsed });
+
+    expect(readFileSync(outputPath('captions.vtt'), 'utf8')).toBe([
+      'WEBVTT',
+      '',
+      '00:00:00.250 --> 00:00:01.250',
+      'First clip.',
+      '',
+      '00:00:01.750 --> 00:00:02.750',
+      'Second clip.',
+      '',
+    ].join('\n'));
+    const ffmpeg = calls.find((call) => call.command === 'ffmpeg');
+    expect(ffmpeg.args).toContain(committedPath(FIRST_HASH));
+    expect(ffmpeg.args).toContain(waitingPath(SECOND_HASH));
+  });
+
+  it('falls back to the shared voice and model for empty-string overrides through the shared reading', async () => {
+    const parsed = {
+      model: '',
+      passages: [{ clips: [{ text: 'First clip.' }, { text: 'Second clip.' }] }],
+      voice: '',
+    };
+    writeClips();
+    writeTake();
+    const { calls, run } = makeRunner();
+
+    await assembleDemo({ name: 'example', root, run, parsed });
+
+    const ffmpeg = calls.find((call) => call.command === 'ffmpeg');
+    expect(ffmpeg.args).toContain(committedPath(FIRST_HASH));
+    expect(ffmpeg.args).toContain(waitingPath(SECOND_HASH));
+  });
+
+  it('uses both given Voice and Model overrides through the shared reading', async () => {
+    const parsed = {
+      model: 'other_model',
+      passages: [{ clips: [{ text: 'First clip.' }, { text: 'Second clip.' }] }],
+      voice: 'George',
+    };
+    writeFixture(`demos/example/narration/${GEORGE_FIRST_HASH}.mp3`, 'first clip audio\n');
+    writeFixture(`temp/demos/example/narration/${GEORGE_SECOND_HASH}.mp3`, 'second clip audio\n');
+    writeTake();
+    const durations = new Map([
+      [committedPath(GEORGE_FIRST_HASH), 1],
+      [waitingPath(GEORGE_SECOND_HASH), 1],
+    ]);
+    const { calls, run } = makeRunner({ durations });
+
+    await assembleDemo({ name: 'example', root, run, parsed });
+
+    expect(readFileSync(outputPath('captions.vtt'), 'utf8')).toContain('First clip.');
+    expect(readFileSync(outputPath('captions.vtt'), 'utf8')).toContain('Second clip.');
+    const ffmpeg = calls.find((call) => call.command === 'ffmpeg');
+    expect(ffmpeg.args).toContain(committedPath(GEORGE_FIRST_HASH));
+    expect(ffmpeg.args).toContain(waitingPath(GEORGE_SECOND_HASH));
   });
 });
 
