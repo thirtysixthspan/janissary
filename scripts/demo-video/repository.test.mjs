@@ -162,6 +162,35 @@ describe('repository resolution', () => {
     expect(resolved).toEqual({ name: 'down-project-demos', owner: 'downowner', repository: 'downowner/down-project-demos', url: 'https://github.com/downowner/down-project-demos.git' });
   });
 
+  it('treats a dot-only owner setting as absent and derives from origin', () => {
+    for (const owner of ['.', '..', '...']) {
+      const runner = fakeOriginRunner('git@github.com:downowner/down-project.git');
+      const resolved = resolveRepository(plainRoot(), baseEnv({ JANISSARY_DEMOS_REPOSITORY: `${owner}/evil` }), runner);
+      expect(resolved).toEqual({ name: 'down-project-demos', owner: 'downowner', repository: 'downowner/down-project-demos', url: 'https://github.com/downowner/down-project-demos.git' });
+    }
+  });
+
+  it('stops with the pinned message for an origin with a dot-only owner', () => {
+    const origins = [
+      'git@github.com:./evil.git',
+      'git@github.com:../evil.git',
+      'git@github.com:.../evil.git',
+      'https://github.com/.../evil.git',
+    ];
+    for (const origin of origins) {
+      const error = thrownBy(() => resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), fakeOriginRunner(origin)));
+      expect(error.message).toBe(NO_DEFAULT_MESSAGE);
+    }
+  });
+
+  it('accepts an owner containing dots but not made only of dots', () => {
+    for (const owner of ['.a', 'a.', 'a.b']) {
+      const runner = fakeOriginRunner(null);
+      const resolved = resolveRepository(plainRoot(), baseEnv({ JANISSARY_DEMOS_REPOSITORY: `${owner}/evil` }), runner);
+      expect(resolved).toEqual({ name: 'evil', owner, repository: `${owner}/evil`, url: `https://github.com/${owner}/evil.git` });
+    }
+  });
+
   it('derives the default from an HTTPS origin with .git stripped', () => {
     const runner = fakeOriginRunner('https://github.com/DownOwner/down-project.git');
     const resolved = resolveRepository(plainRoot(), withoutEnv(baseEnv(), 'JANISSARY_DEMOS_REPOSITORY'), runner);

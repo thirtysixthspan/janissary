@@ -25,3 +25,7 @@ A fenced block in a script continues until a fence line with the same marker, at
 A `Setup` heading opens the span in which `Voice:` and `Model:` lines are read as overrides. A later heading at the same level as Setup or above it, with the same number of `#` marks or fewer, closes that span, while a deeper heading does not close it, so a labelled line after the closing heading is reported as outside Setup and is not read as an override.
 
 A quote line is spoken whether or not a space follows the quote mark, after up to three leading spaces, so a quote mark directly against its words still begins spoken text.
+
+### Pulling the demo repository
+
+The demo repository is resolved from the repository setting when it is set, and otherwise from the project's GitHub origin. An owner made only of dots is not accepted from either source: a setting with such an owner counts as absent, so the repository is derived from the origin as if the setting were absent, and a GitHub origin with such an owner gives no default. An owner that contains dots among other characters is accepted.

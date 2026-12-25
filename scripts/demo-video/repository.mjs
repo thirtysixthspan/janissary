@@ -3,6 +3,7 @@ import path from 'node:path';
 import { attachedBrowserFromEnv } from '../e2e/session.mjs';
 
 const PART = /^[A-Za-z0-9._-]+$/;
+const DOT_ONLY = /^\.+$/;
 const REPOSITORY = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const DEMO_NAME = /^[a-z0-9-]+$/;
 const CREDENTIAL_ARGS = ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential'];
@@ -44,14 +45,16 @@ export function parseGitHubRepository(value) {
   if (segments.length !== 2 || segments.includes('')) return null;
   const [owner, rawName] = segments;
   const name = rawName.endsWith('.git') ? rawName.slice(0, -4) : rawName;
-  return PART.test(owner) && PART.test(name) ? { owner, name } : null;
+  return PART.test(owner) && !DOT_ONLY.test(owner) && PART.test(name) ? { owner, name } : null;
 }
 
 export function resolveRepository(root, env, run) {
   const setting = env?.JANISSARY_DEMOS_REPOSITORY;
   if (typeof setting === 'string' && REPOSITORY.test(setting)) {
     const [owner, name] = setting.split('/');
-    return { owner, name, repository: setting, url: `https://github.com/${owner}/${name}.git` };
+    if (!DOT_ONLY.test(owner)) {
+      return { owner, name, repository: setting, url: `https://github.com/${owner}/${name}.git` };
+    }
   }
   const origin = run('git', ['remote', 'get-url', 'origin'], { cwd: root, env });
   const parsed = succeeded(origin) ? parseGitHubRepository(stdoutOf(origin).trim()) : null;
