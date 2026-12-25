@@ -158,6 +158,31 @@ describe('parseScript passages', () => {
     expect(result.problems).toEqual([]);
   });
 
+  it('keeps a second longer fence open after closing a first fence', () => {
+    const result = parse(
+      '```',
+      '> hidden first',
+      '[hold 1s]',
+      '[x](first.md)',
+      '```',
+      '````markdown',
+      '```',
+      '> hidden second',
+      '[hold 2s]',
+      '[x](second.md)',
+      'Voice: George',
+      '````',
+      '> spoken',
+    );
+    expect(result.passages).toEqual([
+      { number: 1, line: 13, clips: [{ text: 'spoken', line: 13, precedingHold: 0 }], trailingHold: 0 },
+    ]);
+    expect(result.standaloneHolds).toEqual([]);
+    expect(result.links).toEqual([]);
+    expect(result.voice).toBeUndefined();
+    expect(result.problems).toEqual([]);
+  });
+
   it('flags an unmarked line under a passage and still parses it', () => {
     const result = parse('> spoken', 'direction [hold 1s] [notes](data/notes.md)');
     expect(result.problems).toEqual([{ line: 2, message: 'unmarked line directly under a passage' }]);
