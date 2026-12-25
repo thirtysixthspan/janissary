@@ -128,7 +128,7 @@ function assertReadAccess(root, repository, env, run) {
 }
 
 function assertWriteAccess(demosDirectory, repository, env, run) {
-  const result = gitIn(demosDirectory, ['push', '--dry-run', 'origin', 'HEAD:refs/heads/demo-video-access-check'], env, run, true);
+  const result = gitIn(demosDirectory, ['push', '--dry-run', repository.url, 'HEAD:refs/heads/demo-video-access-check'], env, run, true);
   if (!succeeded(result)) throw new Error(accessMessage(repository));
 }
 

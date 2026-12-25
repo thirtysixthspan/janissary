@@ -324,6 +324,25 @@ describe('pull with a local bare remote', () => {
     expect(fetchCall.args.slice(0, 4)).toEqual(['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential']);
   });
 
+  it('updates a clean shallow clone whose origin is an SSH URL', () => {
+    for (const demosOrigin of ['git@github.com:testowner/testdemos.git', 'ssh://git@github.com/testowner/testdemos.git']) {
+      const root = makeWorkspace();
+      const remote = makeBareRemote();
+      const demos = cloneInto(root, remote.bare);
+      const newer = advanceRemote(remote, ['beta/script.md']);
+      const runner = makeRunner({ bare: remote.bare, demosOrigin });
+      const result = pullDemos(root, baseEnv(), runner);
+      expect(result.action).toBe('updated');
+      expect(result.demos).toEqual(['alpha', 'beta']);
+      expect(headOf(demos)).toBe(newer);
+      expect(isShallow(demos)).toBe(true);
+      expect(git(demos, ['remote', 'get-url', 'origin']).trim()).toBe(CANONICAL_URL);
+      const pushCall = runner.calls.find((call) => call.args.includes('push'));
+      expect(pushCall.args).toContain(CANONICAL_URL);
+      expect(pushCall.args).not.toContain('origin');
+    }
+  });
+
   it('reports current and moves nothing on a rerun at the remote HEAD', () => {
     const root = makeWorkspace();
     const remote = makeBareRemote();
