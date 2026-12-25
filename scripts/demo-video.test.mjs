@@ -1,5 +1,5 @@
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ const runner = scriptPath('run.mjs');
 let root;
 
 function runDemoVideo(...args) {
-  return spawnSync(process.execPath, [runner, 'demo-video', ...args], { cwd: root, encoding: 'utf8' });
+  return spawnSync(process.execPath, [runner, 'demo-video', ...args], { cwd: root, encoding: 'utf8', timeout: 5000 });
 }
 
 function writeFixture(relative, content, mode) {
@@ -143,6 +143,47 @@ describe('demo-video check through the runner', () => {
     const result = runDemoVideo('check', 'example');
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('demos/example/script.md: no such file\n');
+  });
+
+  it('reports a directory script as not a regular file', () => {
+    mkdirSync(path.join(root, 'demos', 'example', 'script.md'), { recursive: true });
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('demos/example/script.md: not a regular file\n');
+    expect(result.stderr).toBe('');
+  });
+
+  it('reports a FIFO script as not a regular file without blocking', () => {
+    mkdirSync(path.join(root, 'demos', 'example'), { recursive: true });
+    execFileSync('mkfifo', [path.join(root, 'demos', 'example', 'script.md')]);
+    const result = runDemoVideo('check', 'example');
+    expect(result.error).toBeUndefined();
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('demos/example/script.md: not a regular file\n');
+    expect(result.stderr).toBe('');
+  });
+
+  it.skipIf(process.platform === 'win32' || (typeof process.getuid === 'function' && process.getuid() === 0))(
+    'reports an unreadable script as cannot be read',
+    () => {
+      writeFixture('demos/example/script.md', '# Example\n\n> Spoken words.\n', 0o000);
+      const result = runDemoVideo('check', 'example');
+      expect(result.status).not.toBe(0);
+      expect(result.stdout).toBe('demos/example/script.md: cannot be read\n');
+      expect(result.stderr).toBe('');
+    },
+  );
+
+  it('reads a symbolic link to a regular script', () => {
+    writeFixture('demos/example/real-script.md', '# Example\n\n> Spoken words.\n');
+    symlinkSync(
+      path.join(root, 'demos', 'example', 'real-script.md'),
+      path.join(root, 'demos', 'example', 'script.md'),
+    );
+    const result = runDemoVideo('check', 'example');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('example: ok\n');
+    expect(result.stderr).toBe('');
   });
 
   it('lists only check when no subcommand is given', () => {

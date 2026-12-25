@@ -1,0 +1,11 @@
+# Demo videos
+
+### Checking a demo script
+
+`demo-video check <name>` reads the named demo's script before reporting any other problem. A clean script prints exactly `<name>: ok` to stdout and exits zero. When the script cannot be read as a regular file, `check` prints one problem line to stdout, prints nothing to stderr, and exits non-zero:
+
+- A missing script prints `demos/<name>/script.md: no such file`.
+- A script that is a directory, a FIFO, or a symbolic link to either prints `demos/<name>/script.md: not a regular file` and returns promptly instead of crashing or hanging.
+- A regular script that cannot be read prints `demos/<name>/script.md: cannot be read`.
+
+A symbolic link to a regular file is read through the link. A failed read reports only that one line, and `check` creates and modifies nothing.

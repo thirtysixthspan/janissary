@@ -1,10 +1,29 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { checkFiles } from './demo-video/files.mjs';
 import { parseScript } from './demo-video/script.mjs';
 
 const DEMO_NAME = /^[a-z0-9-]+$/;
+
+function readScript(scriptPath) {
+  let descriptor;
+  try {
+    descriptor = openSync(scriptPath, constants.O_RDONLY | constants.O_NONBLOCK);
+  } catch (error) {
+    return { problem: error?.code === 'ENOENT' ? 'no such file' : 'cannot be read' };
+  }
+  try {
+    if (!fstatSync(descriptor).isFile()) {
+      return { problem: 'not a regular file' };
+    }
+    return { text: readFileSync(descriptor, 'utf8') };
+  } catch {
+    return { problem: 'cannot be read' };
+  } finally {
+    closeSync(descriptor);
+  }
+}
 
 function runCheck(args) {
   if (args.length !== 1) {
@@ -18,11 +37,12 @@ function runCheck(args) {
   }
   const demoDirectory = path.join(process.cwd(), 'demos', name);
   const scriptPath = path.join(demoDirectory, 'script.md');
-  if (!existsSync(scriptPath)) {
-    console.log(`demos/${name}/script.md: no such file`);
+  const script = readScript(scriptPath);
+  if (script.problem !== undefined) {
+    console.log(`demos/${name}/script.md: ${script.problem}`);
     return 1;
   }
-  const parsed = parseScript(readFileSync(scriptPath, 'utf8'));
+  const parsed = parseScript(script.text);
   const files = checkFiles(demoDirectory, parsed.links);
   const lines = [
     ...parsed.problems.map((problem) => `script.md:${problem.line}: ${problem.message}`),

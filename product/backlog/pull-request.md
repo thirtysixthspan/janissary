@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The check command crashes or hangs instead of reporting a problem when the demo script cannot be read as a regular file.
-Severity: 4/10, Risk: 2/10
-`runCheck` in `scripts/demo-video.mjs` checks `existsSync(scriptPath)` and prints `demos/<name>/script.md: no such file` for a missing file, but then calls `readFileSync(scriptPath, 'utf8')` with no error handling, so a `script.md` that is a directory, unreadable, deleted between the existence check and the read, or a FIFO throws an uncaught stack trace (or blocks forever on the FIFO) instead of the clean problem line every other failure gets. `scripts/demo-video.test.mjs` covers the missing script and the empty demo directory, and no case makes `script.md` a directory, unreadable, or a FIFO.
-A miscreated demo directory fails the validation command with a stack trace or a hang that has to be killed, instead of a one-line problem naming the file, and a script that vanishes mid-check crashes the run that was supposed to report it.
-
-
 * The check command reports ok for an empty script, a script with only holds or direction, or a script whose passages flatten to nothing.
 Severity: 4/10, Risk: 3/10
 `parseScript` in `scripts/demo-video/script.mjs` returns zero passages and zero problems for an empty file, a holds-only file, and blank quote lines (empty runs are dropped when clips are built), and `runCheck` in `scripts/demo-video.mjs` never inspects `parsed.passages`, printing `<name>: ok` whenever the problem lines are empty, so a placeholder or emptied `script.md` validates clean. `scripts/demo-video.test.mjs` covers a missing script and an empty demo directory, and `scripts/demo-video/script.test.mjs` has no empty-input or passageless case.
