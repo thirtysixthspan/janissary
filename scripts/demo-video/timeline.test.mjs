@@ -52,6 +52,17 @@ describe('createTimeline construction', () => {
     expect(() => createTimeline(passages, [Infinity])).toThrow(/clip duration 1 must be a positive/);
   });
 
+  it('fails on an invalid preceding or trailing hold at construction', () => {
+    expect(() => createTimeline([spoken([clip(-1)])], [1000])).toThrow(/passage 1 clip hold must be a finite/);
+    expect(() => createTimeline([spoken([clip(NaN)])], [1000])).toThrow(/passage 1 clip hold must be a finite/);
+    expect(() => createTimeline([spoken([clip(Infinity)])], [1000])).toThrow(/passage 1 clip hold must be a finite/);
+    expect(() => createTimeline([spoken([clip('1')])], [1000])).toThrow(/passage 1 clip hold must be a finite/);
+    expect(() => createTimeline([spoken([clip()], -1)], [1000])).toThrow(/passage 1 trailing hold must be a finite/);
+    expect(() => createTimeline([spoken([clip()], NaN)], [1000])).toThrow(/passage 1 trailing hold must be a finite/);
+    expect(() => createTimeline([spoken([clip()], Infinity)], [1000])).toThrow(/passage 1 trailing hold must be a finite/);
+    expect(() => createTimeline([spoken([clip()], '1')], [1000])).toThrow(/passage 1 trailing hold must be a finite/);
+  });
+
   it('fails on a clock missing either half', () => {
     const passages = [spoken([clip()])];
     expect(() => createTimeline(passages, [1000], { now: () => EPOCH })).toThrow(/clock with now\(\) and wait/);
