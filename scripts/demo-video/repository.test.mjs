@@ -94,6 +94,9 @@ function makeRunner(config = {}) {
       return realGit(args.map((arg) => (arg === CANONICAL_URL ? `file://${config.bare}` : arg)), options);
     }
     if (args.includes('fetch')) return realGit(args.map((arg) => (arg === 'origin' ? `file://${config.bare}` : arg)), options);
+    if (args.includes('remote.origin.url')) {
+      return config.demosOrigin === null ? { status: 1, stdout: '', stderr: '' } : { status: 0, stdout: `${config.demosOrigin ?? CANONICAL_URL}\n`, stderr: '' };
+    }
     if (args.includes('remote') && args.includes('get-url')) {
       if (args.includes('-C')) {
         return config.demosOrigin === null ? { status: 1, stdout: '', stderr: '' } : { status: 0, stdout: `${config.demosOrigin ?? CANONICAL_URL}\n`, stderr: '' };
@@ -918,6 +921,66 @@ describe('push with a local bare remote', () => {
     expect(existsSync(path.join(demos, 'example', 'narration', CLIP))).toBe(false);
     expect(headOf(demos)).toBe(startingSha);
     expect(headOf(remote.bare)).toBe(bareBefore);
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
+    expect(runner.calls.filter((call) => call.args.includes('push'))).toEqual([]);
+  });
+
+  it('refuses before copying for a plain demos/ directory inside the containing repository', () => {
+    const root = makeWorkspace();
+    writeFile(root, '.gitignore', '/demos/\n/temp/\n');
+    git(root, ['add', '--all']);
+    git(root, ['commit', '--quiet', '--no-verify', '--message', 'chore: ignore demos and temp']);
+    const demos = path.join(root, 'demos');
+    mkdirSync(demos, { recursive: true });
+    writeFileSync(path.join(demos, 'keep.txt'), 'keep me\n');
+    waitingClip(root, CLIP, 'clip audio\n');
+    const containingHead = headOf(root);
+    const runner = makeRunner({ bare: makeBareRemote().bare });
+    const error = thrownBy(() => pushDemos(root, baseEnv(), runner, 'example', [CLIP]));
+    expect(error.message).toBe(`demos/ is not a shallow clone of ${REPOSITORY}. Leaving it untouched.`);
+    expect(readFileSync(path.join(demos, 'keep.txt'), 'utf8')).toBe('keep me\n');
+    expect(existsSync(path.join(demos, '.git'))).toBe(false);
+    expect(existsSync(path.join(demos, 'example', 'narration', CLIP))).toBe(false);
+    expect(headOf(root)).toBe(containingHead);
+    expect(git(root, ['status', '--porcelain'])).toBe('');
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
+    expect(runner.calls.filter((call) => call.args.includes('push'))).toEqual([]);
+  });
+
+  it('refuses before copying for a wrong-origin demos/ clone', () => {
+    const root = makeWorkspace();
+    const expectedRemote = makeBareRemote();
+    const otherRemote = makeBareRemote();
+    const demos = cloneInto(root, otherRemote.bare);
+    waitingClip(root, CLIP, 'clip audio\n');
+    const before = headOf(demos);
+    const expectedBefore = headOf(expectedRemote.bare);
+    const otherBefore = headOf(otherRemote.bare);
+    const runner = makeRunner({ bare: expectedRemote.bare, demosOrigin: 'https://github.com/someone/other.git' });
+    const error = thrownBy(() => pushDemos(root, baseEnv(), runner, 'example', [CLIP]));
+    expect(error.message).toBe(`demos/ is not a shallow clone of ${REPOSITORY}. Leaving it untouched.`);
+    expect(headOf(demos)).toBe(before);
+    expect(headOf(expectedRemote.bare)).toBe(expectedBefore);
+    expect(headOf(otherRemote.bare)).toBe(otherBefore);
+    expect(existsSync(path.join(demos, 'example', 'narration', CLIP))).toBe(false);
+    expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
+    expect(runner.calls.filter((call) => call.args.includes('push'))).toEqual([]);
+  });
+
+  it('refuses before copying for a full non-shallow demos/ clone', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md']);
+    const demos = cloneInto(root, remote.bare, false);
+    expect(isShallow(demos)).toBe(false);
+    waitingClip(root, CLIP, 'clip audio\n');
+    const before = headOf(demos);
+    const bareBefore = headOf(remote.bare);
+    const runner = makeRunner({ bare: remote.bare });
+    const error = thrownBy(() => pushDemos(root, baseEnv(), runner, 'example', [CLIP]));
+    expect(error.message).toBe(`demos/ is not a shallow clone of ${REPOSITORY}. Leaving it untouched.`);
+    expect(headOf(demos)).toBe(before);
+    expect(headOf(remote.bare)).toBe(bareBefore);
+    expect(existsSync(path.join(demos, 'example', 'narration', CLIP))).toBe(false);
     expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', CLIP), 'utf8')).toBe('clip audio\n');
     expect(runner.calls.filter((call) => call.args.includes('push'))).toEqual([]);
   });

@@ -131,15 +131,23 @@ function makePushBareRemote() {
 function clonePushDemos(remote) {
   const demos = path.join(root, 'demos');
   git(root, ['clone', '--depth', '1', '--quiet', `file://${remote.bare}`, demos]);
+  git(demos, ['remote', 'set-url', 'origin', PULL_SCP_ORIGIN]);
   return demos;
 }
 
-function runSuccessfulPush() {
+function runSuccessfulPush(remote) {
   writeFixture('push-bin/ffprobe', '#!/bin/sh\nexit 0\n', 0o755);
+  writeFixture('push-fixture/gitconfig', `[url "file://${remote.bare}"]\n\tinsteadOf = ${PULL_SCP_ORIGIN}\n`);
   return spawnSync(process.execPath, [runner, 'demo-video', 'push', 'example'], {
     cwd: root,
     encoding: 'utf8',
-    env: { ...gitEnv, PATH: `${path.join(root, 'push-bin')}:${process.env.PATH}` },
+    env: {
+      ...gitEnv,
+      GIT_CONFIG_GLOBAL: path.join(root, 'push-fixture', 'gitconfig'),
+      GIT_CONFIG_NOSYSTEM: '1',
+      JANISSARY_DEMOS_REPOSITORY: PULL_REPOSITORY,
+      PATH: `${path.join(root, 'push-bin')}:${process.env.PATH}`,
+    },
     timeout: 30_000,
   });
 }
@@ -542,7 +550,7 @@ describe('demo-video push through the runner', () => {
     writeFixture(`temp/demos/example/narration/${hash}.mp3`, 'clip audio\n');
     writeFixture('temp/demos/example/narration/ffffffffffffffff.mp3', 'unused audio\n');
     const bareBefore = git(remote.bare, ['rev-parse', 'HEAD']).trim();
-    const result = runSuccessfulPush();
+    const result = runSuccessfulPush(remote);
     expect(result.status).toBe(0);
     expect(result.stderr).toBe('');
     expect(result.stdout).toBe(`example/narration/${hash}.mp3\n`);
@@ -552,7 +560,7 @@ describe('demo-video push through the runner', () => {
     expect(git(remote.bare, ['show', `HEAD:example/narration/${hash}.mp3`])).toBe('clip audio\n');
     expect(readFileSync(path.join(root, 'temp', 'demos', 'example', 'narration', 'ffffffffffffffff.mp3'), 'utf8')).toBe('unused audio\n');
     const bareAfter = git(remote.bare, ['rev-parse', 'HEAD']).trim();
-    const rerun = runSuccessfulPush();
+    const rerun = runSuccessfulPush(remote);
     expect(rerun.status).toBe(0);
     expect(rerun.stderr).toBe('');
     expect(rerun.stdout).toBe('nothing to push\n');

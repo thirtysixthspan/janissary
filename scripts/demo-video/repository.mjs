@@ -215,17 +215,34 @@ function statusPath(line) {
   return raw;
 }
 
-function classifyExisting(demosDirectory, repository, env, run) {
+function canonicalPath(candidate) {
+  const resolved = path.resolve(candidate);
+  try {
+    return realpathSync(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
+function verifyCloneIdentity(demosDirectory, repository, env, run) {
   const foreign = () => new Error(`demos/ is not a shallow clone of ${repository.repository}. Leaving it untouched.`);
   if (!succeeded(gitIn(demosDirectory, ['rev-parse', '--is-inside-work-tree'], env, run))) throw foreign();
+  const topLevel = gitIn(demosDirectory, ['rev-parse', '--show-toplevel'], env, run);
+  if (!succeeded(topLevel) || stdoutOf(topLevel).trim() === '') throw foreign();
+  if (canonicalPath(stdoutOf(topLevel).trim()) !== canonicalPath(demosDirectory)) throw foreign();
   const shallow = gitIn(demosDirectory, ['rev-parse', '--is-shallow-repository'], env, run);
   if (!succeeded(shallow) || stdoutOf(shallow).trim() !== 'true') throw foreign();
-  const originResult = gitIn(demosDirectory, ['remote', 'get-url', 'origin'], env, run);
+  const originResult = gitIn(demosDirectory, ['config', '--get', 'remote.origin.url'], env, run);
   const parsedOrigin = succeeded(originResult) ? parseGitHubRepository(stdoutOf(originResult).trim()) : null;
   if (parsedOrigin === null || parsedOrigin.owner.toLowerCase() !== repository.owner.toLowerCase() || parsedOrigin.name.toLowerCase() !== repository.name.toLowerCase()) throw foreign();
   const headResult = gitIn(demosDirectory, ['rev-parse', 'HEAD'], env, run);
   if (!succeeded(headResult) || stdoutOf(headResult).trim() === '') throw foreign();
-  const headSha = stdoutOf(headResult).trim();
+  return stdoutOf(headResult).trim();
+}
+
+function classifyExisting(demosDirectory, repository, env, run) {
+  const foreign = () => new Error(`demos/ is not a shallow clone of ${repository.repository}. Leaving it untouched.`);
+  const headSha = verifyCloneIdentity(demosDirectory, repository, env, run);
   const upstreamResult = gitIn(demosDirectory, ['rev-parse', '@{upstream}'], env, run);
   if (!succeeded(upstreamResult) || stdoutOf(upstreamResult).trim() === '') throw foreign();
   const upstreamSha = stdoutOf(upstreamResult).trim();
@@ -291,14 +308,8 @@ export function pushDemos(root, env, run, name, clipFileNames) {
   if (!pathExists(demosDirectory)) {
     throw new Error('demos/ does not exist. Pull the demo repository before pushing.');
   }
-  if (!succeeded(gitIn(demosDirectory, ['rev-parse', '--is-inside-work-tree'], env, run))) {
-    throw new Error('demos/ is not a git clone. Pull the demo repository before pushing.');
-  }
-  const headResult = gitIn(demosDirectory, ['rev-parse', 'HEAD'], env, run);
-  if (!succeeded(headResult) || stdoutOf(headResult).trim() === '') {
-    throw new Error('demos/ is not a git clone. Pull the demo repository before pushing.');
-  }
-  const startingSha = stdoutOf(headResult).trim();
+  const repository = resolveRepository(workspaceRoot, env, run);
+  const startingSha = verifyCloneIdentity(demosDirectory, repository, env, run);
   const status = gitIn(demosDirectory, ['status', '--porcelain'], env, run);
   if (!succeeded(status)) {
     throw new Error('demos/ is not a git clone. Pull the demo repository before pushing.');

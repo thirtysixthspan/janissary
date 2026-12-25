@@ -2,12 +2,6 @@
 
 # pull-request
 
-* Push never verifies that demos/ is a clone of the demo repository, so a plain directory or a wrong-origin clone is committed to and pushed to its own origin.
-Severity: 7/10, Risk: 3/10
-`pushDemos` in `scripts/demo-video/repository.mjs` checks only that `demos/` exists, that `git rev-parse --is-inside-work-tree` succeeds, that HEAD resolves, and that status is clean, none of which proves `demos/` is its own worktree root or a clone of the resolved demo repository — a plain `demos/` directory inside the containing project passes the first two checks through the containing repository, and a shallow clone of any other repository passes all four — and it then copies the waiting files into that directory, stages only those paths, commits, and runs `git push origin HEAD`, publishing to whatever origin is actually configured there; `classifyExisting`, which pull uses to check shallowness and parsed origin against the resolved repository, is not consulted. `scripts/demo-video/repository.test.mjs` builds push fixtures only from clones of the intended bare remote, and no case pushes into a plain `demos/` directory or a wrong-origin clone.
-Waiting narration and captions are committed and pushed to the containing project repository or to an unrelated clone's remote while `push` reports them as pushed demo files, polluting the wrong repository's history with demo assets and leaving nobody's usable demo repository updated until the wrong-remote commit is reverted by hand.
-
-
 * No push-failure case overwrites an already-committed clip, so the restore guard for pre-existing files is never discriminated.
 Severity: 3/10, Risk: 2/10
 This misses *Covers boundaries*: `pushDemos` in `scripts/demo-video/repository.mjs` records `preexisting` for each copied file and `restoreClone` resets to the starting SHA then removes only copied files that were not pre-existing. In `scripts/demo-video/repository.test.mjs`, 'restores the clone and fails when the push fails, leaving the waiting files in temp/' copies a clip absent from the clone (preexisting false) and asserts the failed push leaves HEAD restored, a clean status and no clip in `demos/`; no case overwrites a clip already committed in the clone with different waiting content and then fails the push, whose promised result is the committed file still present with its committed content and a clean status. Removing the preexisting guard so restore deletes every copied file after the reset passes every case.
