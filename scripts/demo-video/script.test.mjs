@@ -177,6 +177,36 @@ describe('parseScript flattening', () => {
     expect(result.problems).toEqual([]);
   });
 
+  it('flattens emphasis inside link text', () => {
+    const result = parse('> See [**bold** and *gentle* ~~soft~~](data/notes.md) now.');
+    expect(result.passages[0].clips[0].text).toBe('See bold and gentle soft now.');
+    expect(result.links).toEqual([{ destination: 'data/notes.md', line: 1 }]);
+  });
+
+  it('flattens a code span filename inside link text', () => {
+    const result = parse('> Open the [`notes.md`](data/notes.md) now.');
+    expect(result.passages[0].clips[0].text).toBe('Open the notes.md now.');
+    expect(result.links).toEqual([{ destination: 'data/notes.md', line: 1 }]);
+  });
+
+  it('does not end link text at a bracket inside a code span in link text', () => {
+    const result = parse('> Open [`a]b.md`](data/a-b.md) now.');
+    expect(result.passages[0].clips[0].text).toBe('Open a]b.md now.');
+    expect(result.links).toEqual([{ destination: 'data/a-b.md', line: 1 }]);
+  });
+
+  it('flattens escapes inside link text without ending it at an escaped bracket', () => {
+    const result = parse(String.raw`> Read [a \] \*star\* file](data/notes.md) now.`);
+    expect(result.passages[0].clips[0].text).toBe('Read a ] *star* file now.');
+    expect(result.links).toEqual([{ destination: 'data/notes.md', line: 1 }]);
+  });
+
+  it('does not end link text at a nested bracket', () => {
+    const result = parse('> See [the [inner] notes](data/notes.md) now.');
+    expect(result.passages[0].clips[0].text).toBe('See the [inner] notes now.');
+    expect(result.links).toEqual([{ destination: 'data/notes.md', line: 1 }]);
+  });
+
   it('collects no link for reference style brackets', () => {
     const result = parse('> See [the words][ref] here.');
     expect(result.links).toEqual([]);

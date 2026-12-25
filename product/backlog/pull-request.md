@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No passage case puts emphasis, code, an escape, or nested brackets inside link text, so the link-text flattening path is never discriminated.
-Severity: 3/10, Risk: 2/10
-This misses *Covers boundaries* and *Rejects a wrong implementation*: `flattenInline` in `scripts/demo-video/script.mjs` is called only on link inner text, and `linkTextClose` tracks nested brackets, escapes and code spans while finding the end of that text. In `scripts/demo-video/script.test.mjs`, 'flattens emphasis code links and images in passage text' and the other link cases use plain link and image text such as `linked`, `alt words` and `x`, asserted through the flattened passage text and the collected destinations; no case puts emphasis, a code span, an escaped character or a nested bracket inside link text, for example a link whose text is a filename in backticks. Returning the inner text unchanged from `flattenInline`, or closing link text at the first `]` regardless of nesting, passes every case.
-Spoken text for a link whose text contains code or emphasis would retain backticks or asterisks in the passage text that gets voiced, and nested brackets in link text could truncate the link and misparse the destination that `checkFiles` then validates.
-
-
 * No code-span case uses a double-backtick span containing a single backtick or an unclosed backtick, so the equal-run closing rule is never discriminated.
 Severity: 3/10, Risk: 2/10
 This misses *Covers boundaries*: `codeSpanClose` in `scripts/demo-video/script.mjs` accepts a closing backtick run only when its length equals the opening run, and callers treat the backticks literally when no equal run closes the span. The code-span cases in `scripts/demo-video/script.test.mjs` ('flattens emphasis code links and images in passage text' with `*literal*` in a single-backtick span, and 'keeps markup inside a code span literal and uncollected') use only closed single-backtick spans; no case uses a double-backtick span containing a single backtick, whose promised text keeps the inner single backtick literal, or an unclosed backtick followed by a link or hold on the same line, whose promised result is the backtick in the text with the link or hold still collected. Closing at the first backtick run of any length passes every case.
