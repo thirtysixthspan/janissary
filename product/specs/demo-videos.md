@@ -16,6 +16,8 @@ A bare link destination may contain balanced parentheses, and the whole destinat
 
 A link in spoken passage text is spoken as its flattened text: emphasis markers, code-span backticks and backslash escapes inside the link text contribute only their plain contents, and a nested, escaped or code-spanned closing bracket inside the link text does not end the link early, so its destination is still collected and checked.
 
+A code span closes only at a backtick run as long as the run that opened it, so a shorter run inside the span stays in the spoken text literally and holds or links between that shorter run and the closing run are not read as holds or links. A backtick whose run has no closing run of the same length stays literal spoken text, and links and holds later on the same line are still read.
+
 An executable script in the demo directory is a problem unless it is under the demo's top-level `data` directory, at any depth below that directory. A directory named `data` nested below another directory is not exempt, so an executable script there is still reported.
 
 A fenced block in a script continues until a fence line with the same marker, at least as many markers as the opening fence, and nothing after the markers but trailing spaces or tabs. A shorter fence line, or a fence line carrying info text, stays inside the block, so a script may show a shorter fence example inside a longer outer fence without its contents being read as passages, holds, links or overrides.

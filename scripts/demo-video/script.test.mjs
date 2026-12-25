@@ -177,6 +177,27 @@ describe('parseScript flattening', () => {
     expect(result.problems).toEqual([]);
   });
 
+  it('keeps a single backtick literal inside a double-backtick span', () => {
+    const result = parse('> Say ``the ` tick and [hold 9s] [x](y.md)`` out loud.');
+    expect(result.passages[0].clips).toEqual([
+      { text: 'Say the ` tick and [hold 9s] [x](y.md) out loud.', line: 1, precedingHold: 0 },
+    ]);
+    expect(result.standaloneHolds).toEqual([]);
+    expect(result.links).toEqual([]);
+    expect(result.problems).toEqual([]);
+  });
+
+  it('keeps an unclosed backtick literal and still collects a following link and hold', () => {
+    const result = parse('> Say `oops [x](y.md) and [hold 2s] now.');
+    expect(result.passages[0].clips).toEqual([
+      { text: 'Say `oops x and', line: 1, precedingHold: 0 },
+      { text: 'now.', line: 1, precedingHold: 2 },
+    ]);
+    expect(result.standaloneHolds).toEqual([]);
+    expect(result.links).toEqual([{ destination: 'y.md', line: 1 }]);
+    expect(result.problems).toEqual([]);
+  });
+
   it('flattens emphasis inside link text', () => {
     const result = parse('> See [**bold** and *gentle* ~~soft~~](data/notes.md) now.');
     expect(result.passages[0].clips[0].text).toBe('See bold and gentle soft now.');
