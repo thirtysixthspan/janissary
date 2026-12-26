@@ -14,7 +14,7 @@ Hidden records do not appear in the Models tab. Disabled records stay visible, a
 
 ### Catalog file and changes
 
-The bundled catalog is `known-models.json` at the repository root. A project override at `.janissary/known-models.json` replaces it wholesale. Missing or invalid overrides use the bundled catalog with the warning described in [Harness Tab](harness.md#what-the-bundled-catalog-holds). The file maps harness names to ordered model records containing an `id`, an optional `name`, and optional `disabled` and `hidden` flags.
+The bundled catalog is `known-models.json` at the repository root. A project override at `.janissary/known-models.json` replaces it wholesale. `janus init` installs a copy of the bundled catalog as that override when the project has none, so the project keeps those models when a later release changes the bundled catalog, until a refresh or a hand edit updates the file. Missing or invalid overrides use the bundled catalog with the warning described in [Harness Tab](harness.md#what-the-bundled-catalog-holds). The file maps harness names to ordered model records containing an `id`, an optional `name`, and optional `disabled` and `hidden` flags.
 
 Each record is validated independently; duplicate ids are not rejected. Duplicate rows can appear, and Delete addresses the first matching record.
 
