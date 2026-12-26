@@ -21,6 +21,20 @@ const SCAFFOLD_DIRS = [
 // standard empty `ready`/`development`/`deferred`/`declined` structure.
 const BACKLOG_FILES = ['bugs', 'chores', 'documentation', 'features', 'issues', 'technical-debt'];
 const CONFIG_DIRS = ['.codex', '.claude'];
+const CONFIG_FILES = ['.claude/settings.json', '.codex/config.toml', '.codex/rules/default.rules'];
+
+// Every file `janus init` can write, relative to the project. An explicit list rather than a scan of
+// the directories, which may also hold files of the user's own.
+export function initFilePaths(): string[] {
+  return [
+    ...CONFIG_FILES,
+    '.gitignore',
+    '.janissary/config.json',
+    '.janissary/launcher.json',
+    ...BACKLOG_FILES.map((name) => `product/backlog/${name}.md`),
+    ...SCAFFOLD_DIRS.map((dir) => `${dir}/.gitkeep`),
+  ];
+}
 
 function backlogFileContent(name: string): string {
   return `# ${name}\n\n## ready\n\n## development\n\n## deferred\n\n## declined\n`;

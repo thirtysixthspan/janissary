@@ -74,7 +74,19 @@ If `.janissary/config.json` already exists, `janus init` asks before it changes 
 
 Type `y` or `yes` to replace your settings with the defaults. Any other answer, or just pressing `Enter`, keeps your file. When you run `janus init` from a script with no terminal attached, it doesn't ask and keeps your file.
 
-Commit what it creates and push. `.janissary/` also holds logs, tokens, and per-run state, so the rules `janus init` adds leave only `launcher.json` for you to commit from that folder. Include it if you want the whole team to share the rail. That's the project scaffolded.
+Last, if your project is a git repository, `janus init` lists the files it set up that aren't committed yet and offers to commit them:
+
+```
+Not committed yet:
+  .claude/settings.json
+  .codex/config.toml
+  ...
+Commit these files to git? [y/N]
+```
+
+Type `y` or `yes` to put the listed files in one commit. Your other changes stay out of it, including anything you've already staged. If you'd already edited one of these files without committing it, `janus init` leaves that file off the list. With any other answer, nothing is committed, and the next `janus init` offers the files again. If git refuses the commit, you see its message after `Could not commit the init files:`. A script with no terminal attached isn't asked, and nothing is committed.
+
+`janus init` doesn't push, so run `git push` when you're ready. `.janissary/` also holds logs, tokens, and per-run state, so the only file offered from that folder is `launcher.json`, which shares the rail with your whole team. To keep the rail to yourself, answer no and commit the other files by hand. That's the project scaffolded.
 
 ## What the scaffolded files are for
 
