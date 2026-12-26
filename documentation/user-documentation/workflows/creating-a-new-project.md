@@ -21,7 +21,7 @@ Create the remote on GitHub first — either from [github.com/new](https://githu
 
 This step is optional. [Workspaced agents](/user-documentation/advanced-agents/workspaced-agent) run inside a sandbox that can't authenticate git over SSH, so pushing or using `gh` from inside a workspace needs an HTTPS-compatible token. Without one, workspaces still work fine for local development — commit, fetch, pull all just work — only `git push` and `gh` (PR creation, merging) from inside a workspace will fail.
 
-To set one up: create a fine-grained personal access token at [github.com/settings/tokens](https://github.com/settings/tokens), scoped to this repository, with **Contents** (write), **Pull requests** (write), and **Metadata** (read) permissions. Save it to `.janissary/github-token` in the project's root directory — a plain text file containing just the token. Janissary doesn't add anything to your `.gitignore`, so add `.janissary/github-token` there yourself before you commit. A token in `~/.janissary/github-token` works for every project on the machine instead, and a project's own file wins where both exist.
+To set one up: create a fine-grained personal access token at [github.com/settings/tokens](https://github.com/settings/tokens), scoped to this repository, with **Contents** (write), **Pull requests** (write), and **Metadata** (read) permissions. Save it to `.janissary/github-token` in the project's root directory — a plain text file containing just the token. The next step, `janus init`, adds rules to your `.gitignore` that keep this file out of your commits, so run it before you commit anything. A token in `~/.janissary/github-token` works for every project on the machine instead, and a project's own file wins where both exist.
 
 [Tokens for agents](/user-documentation/advanced-agents/tokens) covers this token in more detail, along with the separate one that keeps a `claude` harness signed in inside a workspace.
 
@@ -47,22 +47,24 @@ Scaffolded ai/ and product/ in /home/you/my-project:
   product/plans/deferred
   product/specs
 Installed .codex/ and .claude/ configurations (standard files overwritten).
+.gitignore keeps .janissary/ state out of commits.
 ```
 
 That is the `ai/` and `product/` directory tree that the rest of Janissary's task workflow expects. The command lists the same nine directories on every run, whether it just created them or they were already there. It doesn't run `git init` for you.
 
-It also does four other things:
+It also does five other things:
 
 - Seeds `product/backlog/` with six starter files, `bugs.md`, `chores.md`, `documentation.md`, `features.md`, `issues.md`, and `technical-debt.md`. Each has the same empty `ready`/`development`/`deferred`/`declined` structure.
 - Puts an empty `.gitkeep` file in every one of the nine directories that is still empty, so git tracks it. The backlog directory doesn't need one.
 - Writes `.janissary/launcher.json` with the default command rail for the [launcher](/user-documentation/tab-types/launcher): Shell, Harness, File navigator, SQL, Notifications, Schedules, Sessions, Conversations, Roles, and Search.
 - Installs `.codex/config.toml`, `.codex/rules/default.rules`, and `.claude/settings.json` for the project's coding-agent workflow.
+- Creates a `.gitignore`, or adds to the end of yours, so git ignores everything in `.janissary/` except `launcher.json`. If your file already ignores the whole `.janissary/` directory, it stays as it is.
 
 The Codex file asks for approval on request and runs with full access. It keeps `GH_TOKEN`, `GITHUB_TOKEN`, and your shell setup visible to the commands Codex runs, so `git push` and `gh` can authenticate. It omits the unsupported `sandbox_permissions` setting, so Codex does not warn about an ignored setting. The Claude file turns off the commit attribution text, so commits Claude makes carry no `Co-Authored-By` line. It also pre-approves a list of common commands such as `git`, `gh`, and `npm`, and pre-approves every tool of the `janissary` MCP server through the `mcp__janissary` rule, so Claude raises no permission prompt for those calls.
 
-Running `janus init` again is safe. It refreshes those standard Codex and Claude files, so updates to Janissary's defaults reach an existing project, and it preserves any other files you add under `.codex/` or `.claude/`. It never overwrites an existing backlog file or `launcher.json`, so your edits to either survive. Edit `launcher.json` to change the rail, or delete it to fall back to the built-in list.
+Running `janus init` again is safe. It refreshes those standard Codex and Claude files, so updates to Janissary's defaults reach an existing project, and it preserves any other files you add under `.codex/` or `.claude/`. It never overwrites an existing backlog file or `launcher.json`, so your edits to either survive. It never changes or removes the lines already in your `.gitignore`. Edit `launcher.json` to change the rail, or delete it to fall back to the built-in list.
 
-Commit what it creates and push. `.janissary/` also holds logs, tokens, and per-run state, so from that folder commit only `launcher.json`, and only if you want the whole team to share the rail. That's the project scaffolded.
+Commit what it creates and push. `.janissary/` also holds logs, tokens, and per-run state, so the rules `janus init` adds leave only `launcher.json` for you to commit from that folder. Include it if you want the whole team to share the rail. That's the project scaffolded.
 
 ## What the scaffolded files are for
 
