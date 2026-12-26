@@ -2,7 +2,7 @@
 
 <img class="agent-float" src="/agents/ekrem-south.png" alt="" />
 
-Set app-wide preferences in `.janissary/config.json` in the directory you launch Janissary from. Notification toggles and per-type alerts live in a separate `.janissary/notifications.json` file (see [Notification settings](#notification-settings)); the app creates both with defaults on first launch. For example, turn off activity logs and recordings and keep more clipboard entries:
+Set app-wide preferences in `.janissary/config.json` in the directory you launch Janissary from. Notification toggles and per-type alerts live in a separate `.janissary/notifications.json` file (see [Notification settings](#notification-settings)); the app creates both with defaults on first launch. [`janus init`](/user-documentation/workflows/creating-a-new-project#scaffold-the-project) also installs a default `config.json`, and asks before it replaces one you already have. For example, turn off activity logs and recordings and keep more clipboard entries:
 
 ```json
 {

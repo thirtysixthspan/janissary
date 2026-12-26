@@ -48,21 +48,31 @@ Scaffolded ai/ and product/ in /home/you/my-project:
   product/specs
 Installed .codex/ and .claude/ configurations (standard files overwritten).
 .gitignore keeps .janissary/ state out of commits.
+Installed .janissary/config.json with the default settings.
 ```
 
 That is the `ai/` and `product/` directory tree that the rest of Janissary's task workflow expects. The command lists the same nine directories on every run, whether it just created them or they were already there. It doesn't run `git init` for you.
 
-It also does five other things:
+It also does six other things:
 
 - Seeds `product/backlog/` with six starter files, `bugs.md`, `chores.md`, `documentation.md`, `features.md`, `issues.md`, and `technical-debt.md`. Each has the same empty `ready`/`development`/`deferred`/`declined` structure.
 - Puts an empty `.gitkeep` file in every one of the nine directories that is still empty, so git tracks it. The backlog directory doesn't need one.
 - Writes `.janissary/launcher.json` with the default command rail for the [launcher](/user-documentation/tab-types/launcher): Shell, Harness, File navigator, SQL, Notifications, Schedules, Sessions, Conversations, Roles, and Search.
 - Installs `.codex/config.toml`, `.codex/rules/default.rules`, and `.claude/settings.json` for the project's coding-agent workflow.
 - Creates a `.gitignore`, or adds to the end of yours, so git ignores everything in `.janissary/` except `launcher.json`. If your file already ignores the whole `.janissary/` directory, it stays as it is.
+- Installs `.janissary/config.json` with the default [app settings](/user-documentation/getting-started/configuration), so you can change them before your first launch.
 
 The Codex file asks for approval on request and runs with full access. It keeps `GH_TOKEN`, `GITHUB_TOKEN`, and your shell setup visible to the commands Codex runs, so `git push` and `gh` can authenticate. It omits the unsupported `sandbox_permissions` setting, so Codex does not warn about an ignored setting. The Claude file turns off the commit attribution text, so commits Claude makes carry no `Co-Authored-By` line. It also pre-approves a list of common commands such as `git`, `gh`, and `npm`, and pre-approves every tool of the `janissary` MCP server through the `mcp__janissary` rule, so Claude raises no permission prompt for those calls.
 
 Running `janus init` again is safe. It refreshes those standard Codex and Claude files, so updates to Janissary's defaults reach an existing project, and it preserves any other files you add under `.codex/` or `.claude/`. It never overwrites an existing backlog file or `launcher.json`, so your edits to either survive. It never changes or removes the lines already in your `.gitignore`. Edit `launcher.json` to change the rail, or delete it to fall back to the built-in list.
+
+If `.janissary/config.json` already exists, `janus init` asks before it changes anything:
+
+```
+.janissary/config.json already exists. Overwrite it with the default settings? [y/N]
+```
+
+Type `y` or `yes` to replace your settings with the defaults. Any other answer, or just pressing `Enter`, keeps your file. When you run `janus init` from a script with no terminal attached, it doesn't ask and keeps your file.
 
 Commit what it creates and push. `.janissary/` also holds logs, tokens, and per-run state, so the rules `janus init` adds leave only `launcher.json` for you to commit from that folder. Include it if you want the whole team to share the rail. That's the project scaffolded.
 

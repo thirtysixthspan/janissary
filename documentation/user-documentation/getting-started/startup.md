@@ -180,4 +180,4 @@ JANUS_DEBUG=1 janus
 
 ## Configuration
 
-Settings live in `.janissary/config.json` inside the directory you launch from; Janissary creates a default file on first launch. See [App configuration](/user-documentation/getting-started/configuration) for every setting, its default, and what happens when a value is invalid. You can change `theme` and `syntaxTheme` while the app is running; edit the other settings in the file.
+Settings live in `.janissary/config.json` inside the directory you launch from; `janus init` or your first launch creates a default file. See [App configuration](/user-documentation/getting-started/configuration) for every setting, its default, and what happens when a value is invalid. You can change `theme` and `syntaxTheme` while the app is running; edit the other settings in the file.
