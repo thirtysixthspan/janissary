@@ -10,6 +10,7 @@ export type PopulatePickersOptions = {
   profiles: ProfileRow[];
   client: JanusClient;
   harnessPtyId: string | undefined;
+  harnessName: string | undefined;
   dropRef: React.RefObject<CommandInputDropHandle | null>;
   focusHarness: (ptyId: string) => void;
   pluginCommandLineInsertions: PluginCommandLineInsertions;
@@ -24,12 +25,12 @@ export type PopulatePickersOptions = {
 // ref). Split out of App.tsx to keep it under the file-size limit.
 export function usePopulatePickers(options: PopulatePickersOptions) {
   const {
-    tasks, profiles, client, harnessPtyId, dropRef, focusHarness,
+    tasks, profiles, client, harnessPtyId, harnessName, dropRef, focusHarness,
     pluginCommandLineInsertions, profileOwnerLabel, profileHarnessPtyId,
     profileReplacements, shellLabel,
   } = options;
   const task = useTaskPicker(
-    tasks, client, harnessPtyId, dropRef, focusHarness, pluginCommandLineInsertions, shellLabel,
+    tasks, client, harnessPtyId, dropRef, focusHarness, pluginCommandLineInsertions, shellLabel, harnessName,
   );
   const profile = useProfilePicker(profiles, profileOwnerLabel, profileReplacements, client, profileHarnessPtyId);
   return { ...task, ...profile };

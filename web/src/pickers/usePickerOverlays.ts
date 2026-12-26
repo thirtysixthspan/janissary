@@ -78,7 +78,7 @@ export function usePickerOverlays(input: Input): {
     [tabs, sourceTab, current],
   );
   const queueItems = useMemo(() => pickerTab?.commandQueue ?? [], [pickerTab]);
-  const harnessPtyId = pickerTab?.view === 'harness' ? pickerTab.harness?.ptyId : undefined;
+  const harness = pickerTab?.view === 'harness' ? pickerTab.harness : undefined;
   const profileOwner = sourceTab === undefined ? current : tabs.find((tab) => tab.label === sourceTab);
   const profileOwnerLabel = sourceTab ?? current?.label;
   const profileHarnessPtyId = profileOwner?.view === 'harness' ? profileOwner.harness?.ptyId : undefined;
@@ -91,7 +91,7 @@ export function usePickerOverlays(input: Input): {
   const queue = useQueuePicker(client, pickerTab, tabs);
   const shellLabel = hostsCommandBar(pickerTab) ? pickerTab?.label : undefined;
   const populate = usePopulatePickers({
-    tasks, profiles, client, harnessPtyId, dropRef, focusHarness,
+    tasks, profiles, client, harnessPtyId: harness?.ptyId, harnessName: harness?.name, dropRef, focusHarness,
     pluginCommandLineInsertions, profileOwnerLabel, profileHarnessPtyId,
     profileReplacements: pluginCommandLineReplacements, shellLabel,
   });
