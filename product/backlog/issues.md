@@ -4,8 +4,6 @@
 
 ## ready
 
-* inject \$ instead of $ when injecting shortcuts into codex (only).
-
 ## deferred
 
 ## declined

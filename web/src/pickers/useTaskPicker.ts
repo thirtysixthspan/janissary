@@ -16,7 +16,8 @@ import { insertIntoCommandLine } from './populate-command-line';
 // src/janissary-root.ts), so the command resolves from any working directory and, unlike an absolute
 // path this client could build, names the right installation when the agent runs on a remote machine.
 // On a harness tab there is no command line, so the same text is sent straight into that harness's
-// PTY input and the keyboard is handed back to that harness's terminal.
+// PTY input and the keyboard is handed back to that harness's terminal. Codex's composer reads a bare
+// `$` as the start of a skill mention, so there, and only there, the shortcut is written `\$janissary`.
 export function useTaskPicker(
   tasks: TaskRow[],
   client: JanusClient,
@@ -25,6 +26,7 @@ export function useTaskPicker(
   focusHarness: (ptyId: string) => void,
   pluginCommandLineInsertions?: PluginCommandLineInsertions,
   shellLabel?: string,
+  harnessName?: string,
 ) {
   const [taskPickerOpen, setTaskPickerOpen] = useState(false);
   const [taskPickerIndex, setTaskPickerIndex] = useState(0);
@@ -44,8 +46,9 @@ export function useTaskPicker(
   }, [visibleTasks]);
 
   const pickTask = useCallback(({ path, source }: TaskRowIdentity) => {
+    const installRoot = harnessName === 'codex' ? String.raw`\$janissary` : '$janissary';
     const command = source === 'janissary'
-      ? `execute $janissary/ai/tasks/${path}`
+      ? `execute ${installRoot}/ai/tasks/${path}`
       : `execute ./ai/tasks/${path}`;
     if (harnessPtyId) {
       insertIntoCommandLine(command, client, harnessPtyId, dropRef, focusHarness);
@@ -55,7 +58,7 @@ export function useTaskPicker(
       insertIntoCommandLine(command, client, undefined, dropRef, focusHarness);
     }
     setTaskPickerOpen(false);
-  }, [client, harnessPtyId, dropRef, focusHarness, pluginCommandLineInsertions, shellLabel]);
+  }, [client, harnessPtyId, harnessName, dropRef, focusHarness, pluginCommandLineInsertions, shellLabel]);
 
   const toggleTaskDir = useCallback(({ path, source }: TaskRowIdentity) => {
     setExpandedTaskDirs((prev) => {

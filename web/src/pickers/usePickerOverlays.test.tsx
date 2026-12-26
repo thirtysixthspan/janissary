@@ -102,6 +102,23 @@ describe('usePickerOverlays', () => {
   });
 });
 
+describe('picking a task on a harness tab', () => {
+  it.each([
+    ['escapes the shortcut for codex', 'codex', 'janissary', 'work-an-issue.md', String.raw`execute \$janissary/ai/tasks/work-an-issue.md`],
+    ['leaves the shortcut bare for claude', 'claude', 'janissary', 'work-an-issue.md', 'execute $janissary/ai/tasks/work-an-issue.md'],
+    ['leaves the shortcut bare on an ssh tab', 'ssh', 'janissary', 'work-an-issue.md', 'execute $janissary/ai/tasks/work-an-issue.md'],
+    ['leaves a project path verbatim for codex', 'codex', 'project', 'cost-in-$.md', 'execute ./ai/tasks/cost-in-$.md'],
+  ] as const)('types the command and %s', (_title, name, source, path, data) => {
+    const client = fakeClient();
+    const tab = { ...agentTab(), view: 'harness', harness: { name, program: name, ptyId: 'pty-1', status: 'running' } } as TabView;
+    const hook = mount(tab, client);
+
+    act(() => hook().keys.pickTask({ path, source }));
+
+    expect(client.send).toHaveBeenCalledExactlyOnceWith({ method: 'ptyInput', params: { id: 'pty-1', data } });
+  });
+});
+
 function shellTab(dock: 'left' | 'right' | undefined = 'left'): TabView {
   return {
     label: 'shell1', cwd: '/w', bufferLines: [], cmdHistory: [], commandQueue: ['make test'],

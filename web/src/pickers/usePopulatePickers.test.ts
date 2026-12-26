@@ -25,7 +25,7 @@ const pluginCommandLineReplacements = { current: new Map() };
 
 function options(): PopulatePickersOptions {
   return {
-    tasks, profiles, client, harnessPtyId: undefined, dropRef, focusHarness,
+    tasks, profiles, client, harnessPtyId: undefined, harnessName: 'codex', dropRef, focusHarness,
     pluginCommandLineInsertions, profileOwnerLabel: undefined,
     profileHarnessPtyId: undefined, profileReplacements: pluginCommandLineReplacements,
     shellLabel: undefined,
@@ -62,7 +62,7 @@ describe('usePopulatePickers', () => {
     renderHook(opts);
     expect(mocks.taskPicker).toHaveBeenCalledExactlyOnceWith(
       opts.tasks, opts.client, opts.harnessPtyId, opts.dropRef,
-      opts.focusHarness, opts.pluginCommandLineInsertions, opts.shellLabel,
+      opts.focusHarness, opts.pluginCommandLineInsertions, opts.shellLabel, opts.harnessName,
     );
     expect(mocks.profilePicker).toHaveBeenCalledExactlyOnceWith(
       opts.profiles, opts.profileOwnerLabel, opts.profileReplacements,
