@@ -6,10 +6,16 @@ export type Terminal = {
   output: Writable;
 };
 
-// Ask a yes-or-no question whose default is no. Without a terminal there is nobody to ask, so the
-// answer is no and nothing is printed.
-export function confirm(question: string, { input, output }: Terminal): Promise<boolean> {
-  if (!input.isTTY) return Promise.resolve(false);
+// Without a terminal there is nobody to ask, and an input that has ended can never answer.
+export function canAsk({ input }: Terminal): boolean {
+  return Boolean(input.isTTY) && !input.readableEnded;
+}
+
+// Ask a yes-or-no question whose default is no. When nobody can answer, the answer is no and nothing
+// is printed.
+export function confirm(question: string, terminal: Terminal): Promise<boolean> {
+  if (!canAsk(terminal)) return Promise.resolve(false);
+  const { input, output } = terminal;
   return new Promise((resolve) => {
     // `terminal: false` keeps the tty out of raw mode, so Ctrl+C still interrupts the process.
     const lines = createInterface({ input, output, terminal: false });
