@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_LAUNCHER_COMMANDS } from '../plugins/launcher/commands-file.js';
+import { installGitignore } from './gitignore.js';
 
 // The `ai/` and `product/` directory tree this tool's task/backlog/plan/spec workflow expects,
 // as documented in the Project Structure section of the target repo's own `AGENTS.md`.
@@ -55,9 +56,10 @@ function stateFiles(): { name: string; content: string }[] {
 
 // `janus init [<project-dir>]`: create the standard `ai/`/`product/` scaffold recursively, seed
 // `product/backlog/` with the standard backlog files, seed `.janissary/launcher.json` with the default
-// command rail, and drop a `.gitkeep` in every directory that is still empty afterward so git tracks
-// it. Idempotent — safe to run against a directory that already has some or all of the scaffold in
-// place; never overwrites an existing backlog file or launcher file.
+// command rail, keep the rest of `.janissary/` out of commits through `.gitignore`, and drop a
+// `.gitkeep` in every directory that is still empty afterward so git tracks it. Idempotent — safe to
+// run against a directory that already has some or all of the scaffold in place; never overwrites an
+// existing backlog file or launcher file, and only ever adds to an existing `.gitignore`.
 export function scaffoldProject(projectDir: string): string[] {
   for (const dir of SCAFFOLD_DIRS) {
     mkdirSync(path.join(projectDir, dir), { recursive: true });
@@ -74,6 +76,7 @@ export function scaffoldProject(projectDir: string): string[] {
     const filePath = path.join(stateDirectory, file.name);
     if (!existsSync(filePath)) writeFileSync(filePath, file.content);
   }
+  installGitignore(projectDir);
   for (const configDir of CONFIG_DIRS) {
     installConfigDirectory(
       path.join(import.meta.dirname, '../..', configDir),

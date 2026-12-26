@@ -144,6 +144,17 @@ describe('scaffoldProject', () => {
     expect(readFileSync(launcherPath, 'utf8')).toBe(customContent);
   });
 
+  it('installs a .gitignore once and leaves it unchanged on later init', () => {
+    const gitignorePath = path.join(projectDir, '.gitignore');
+    scaffoldProject(projectDir);
+
+    const installed = readFileSync(gitignorePath, 'utf8');
+    expect(installed.split('\n')).toContain('.janissary/*');
+
+    scaffoldProject(projectDir);
+    expect(readFileSync(gitignorePath, 'utf8')).toBe(installed);
+  });
+
   afterEach(() => {
     rmSync(projectDir, { recursive: true, force: true });
   });
