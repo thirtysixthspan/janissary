@@ -10,6 +10,11 @@ Add the rule under `agent-lint/src/rules/` and register it beside `missing-task-
 Tasks run scripts by path or by runner name, and task modules now hold their own scripts, but no rule checks either form. `missing-task-reference` covers only `.md` paths outside fenced code, and `missing-package-script` covers only `npm run` names. A moved or renamed script therefore passes the lint, and the task fails only when an agent runs it. `product/research/lint-rules.md` describes the same check under "Missing referenced script file".
 The main risk is false reports on example commands, generated files, and scripts that belong to a user's project rather than this repository. Too many would teach people to ignore the rule, or block CI once it is an error, which is why it starts as a warning.
 
+* launch janissary not in a repository triggers a dialog/workflow that walks the user though checking for prerequisits on the system, creating a new repository, janisary init in the repo, setting up the necessary github tokens. 
+
+
+
+
 
 ## development
 
