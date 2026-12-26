@@ -2,9 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faArrowRight, faRotateRight } from '@fortawesome/free-solid-svg-icons';
 import type { PagePayload } from '@shared/plugins/page/shared';
-import { fireIntent, type TabPluginClientCapabilities } from '../api';
+import { fireIntent, usePluginChordClaims, type TabPluginClientCapabilities } from '../api';
 import { usePageContentSync } from './usePageContentSync';
 import { usePageFrame } from './usePageFrame';
+import { usePageReloadRequest } from './usePageReloadRequest';
 import { PageAddressInput } from './PageAddressInput';
 import { LocalPageFrame } from './LocalPageFrame';
 import { useLocalPageHtml } from './useLocalPageHtml';
@@ -43,6 +44,8 @@ export function PageTab({
   }, [local, followFrame, send]);
   const navigate = useCallback((url: string) => { send('navigate', { url }); }, [send]);
   usePageContentSync(iframeRef, page.url, sync);
+  usePageReloadRequest(iframeRef, frame.key, frame.reload);
+  usePluginChordClaims('page', capabilities.label ?? 'page', capabilities.claimedChords ?? [], active, frame.reload);
 
   // Keyboard events inside a cross-origin iframe never reach the host's window listener, so Cmd+W
   // would close the browser window instead of this tab. The browser-level close is intercepted here

@@ -114,7 +114,7 @@ The page view shows, stacked top to bottom:
 1. **Metadata** — the page's full address in a compact header, followed by a right-aligned action group containing back,
    forward, and reload icon buttons that move the embedded page through its own navigation history
    or reload it, plus Split when available and the close button. Reload fetches the page again at the
-   address it is on now. Back and forward work on any site, whatever its origin, when the app's
+   address it is on now, and `Cmd+R` does the same (see "Reloading with Cmd+R" below). Back and forward work on any site, whatever its origin, when the app's
    bundled browser extension is active: the app cannot touch another origin's history itself, so it
    asks the extension, which takes the step inside the page. Without the extension they do nothing. Clicking the close
    button closes the tab directly — a second, independent close affordance alongside the tab
@@ -138,6 +138,17 @@ The page view shows, stacked top to bottom:
 Switching to another tab and back preserves the page view exactly as it was: whatever navigation,
 scroll position, or in-page state the embedded page had before the switch is still there when the
 tab becomes active again. The embedded page never reloads as a result of switching tabs.
+
+### Reloading with Cmd+R
+
+`Cmd+R` in a page tab reloads the embedded page, exactly as the header's reload button does. It never
+reloads the application window or closes the tab. It works with focus in the tab's own controls and,
+when the app's bundled browser extension is active, with focus inside the embedded page, in a frame
+nested in that page, or in a local page. A reload asked for from inside the page returns focus to the
+page. Holding the keys down inside the page reloads it once. The application acts only on a request
+from the tab's own page. Without the extension, `Cmd+R` pressed inside the page goes to the browser,
+which reloads the application window. `Ctrl+R` keeps opening the command history picker, and `Cmd+R`
+in every other kind of tab is unchanged.
 
 ### What renders
 

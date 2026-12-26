@@ -15,6 +15,10 @@ export const pageManifest = {
   tabLabelPrefix: 'page',
   fileExtensions: {},
   webTargets: true,
+  // Left alone, the browser answers Cmd+R by reloading the whole application window. The claim holds
+  // only while a page tab is the current one, and covers focus in the tab's own controls; a press
+  // inside the embedded page is caught by the bundled extension instead.
+  chords: ['meta+r'],
   capabilities: [
     'note',
     'openOrFocusTab',
