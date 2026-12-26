@@ -76,6 +76,12 @@ Saved host names complete an empty or bare token made only of letters, digits, d
 
 Dragging a sibling in the nested strip moves only that sibling among its live siblings within the sibling run, and dragging a child moves only that direct child among its live siblings within the child run. A sibling entry has no close control. The parent stays first and is never a drag source or a drag destination. Each child's close control closes that child's branch without opening it. When a focused close control is removed because its child closed, focus returns to the pending question panel's **Cancel** button on the current displayed tab, or to that tab's terminal when it is the secondary split-pane tab.
 
+**Page tab controls** (active only while a page tab is focused):
+
+| Key | Action |
+| --- | ------ |
+| `Cmd+R` | Reload the embedded page, the same as the header's reload button. Works inside the page too when the app runs in its own managed browser window |
+
 **Image tab controls** (active only while an image tab is focused):
 
 | Key | Action |

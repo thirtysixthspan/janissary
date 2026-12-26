@@ -3,6 +3,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { PagePayload } from '@shared/plugins/page/shared';
 import type { TabPluginClientCapabilities } from '../api';
+import { createPluginChordRegistry, PluginChordProvider } from '../PluginChords';
 import { PageTab } from './PageTab';
 
 function makePage(overrides: Partial<PagePayload> = {}): PagePayload {
@@ -23,6 +24,8 @@ function makeCapabilities(
       ? <button type="button" className="tab-split" onClick={onSplit}>Split</button>
       : null,
     active,
+    label: 'page',
+    claimedChords: ['meta+r'],
     dock: null,
     close,
     reportFailure: vi.fn(),
@@ -35,7 +38,11 @@ function renderTab(
   options: { active?: boolean; onSplit?: () => void; close?: () => void } = {},
 ) {
   const { capabilities, intent, close } = makeCapabilities(options);
-  return { ...render(<PageTab payload={page} capabilities={capabilities} />), intent, close, capabilities };
+  const chords = createPluginChordRegistry();
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <PluginChordProvider registry={chords}>{children}</PluginChordProvider>
+  );
+  return { ...render(<PageTab payload={page} capabilities={capabilities} />, { wrapper }), intent, close, capabilities, chords };
 }
 
 // A real embedded site is on another origin, so the app may post to its frame but reading the frame's
@@ -208,6 +215,66 @@ describe('PageTab', () => {
     renderTab(makePage(), { active: false, close });
     act(() => { globalThis.dispatchEvent(new Event('beforeunload', { cancelable: true })); });
     expect(close).not.toHaveBeenCalled();
+  });
+});
+
+describe('PageTab Cmd+R', () => {
+  function requestReload(source: Window | null, marker = 'janissary-page-reload') {
+    act(() => {
+      globalThis.dispatchEvent(new MessageEvent('message', { data: { source: marker }, source }));
+    });
+  }
+
+  it('reloads the page when the shortcut is pressed in the tab\'s own controls', () => {
+    const { container, chords, close } = renderTab(makePage({ url: 'https://slashdot.org/' }));
+    const before = container.querySelector('iframe');
+
+    act(() => { expect(chords.run('meta+r', 'page')).toBe(true); });
+
+    const after = container.querySelector('iframe');
+    expect(after).not.toBe(before);
+    expect(after?.src).toBe('https://slashdot.org/');
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('leaves the shortcut alone while the page tab is not the active one', () => {
+    const { chords } = renderTab(makePage(), { active: false });
+    expect(chords.run('meta+r', 'page')).toBe(false);
+  });
+
+  it('reloads and refocuses the page when the shortcut is pressed inside it', () => {
+    const { container } = renderTab();
+    const before = container.querySelector('iframe')!;
+
+    requestReload(before.contentWindow);
+
+    const after = container.querySelector('iframe');
+    expect(after).not.toBe(before);
+    expect(document.activeElement).toBe(after);
+  });
+
+  it('reloads the whole page when the shortcut is pressed in a frame nested inside it', () => {
+    const { container } = renderTab(makePage({ url: 'about:blank' }));
+    const before = container.querySelector('iframe')!;
+    const nested = before.contentDocument!.createElement('iframe');
+    before.contentDocument!.body.append(nested);
+
+    requestReload(nested.contentWindow);
+
+    expect(container.querySelector('iframe')).not.toBe(before);
+  });
+
+  it('ignores a request from another window and a message that is not a request', () => {
+    const { container } = renderTab();
+    const before = container.querySelector('iframe')!;
+    const other = document.createElement('iframe');
+    container.append(other);
+
+    requestReload(other.contentWindow);
+    requestReload(globalThis.window);
+    requestReload(before.contentWindow, 'something-else');
+
+    expect(container.querySelector('iframe')).toBe(before);
   });
 });
 
