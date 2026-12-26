@@ -46,7 +46,7 @@ A model you delete is no longer offered for that harness. Its saved role entry r
 
 ## Edit a project catalog
 
-The bundled `known-models.json` supplies the starting catalog. A project file at `.janissary/known-models.json` replaces the bundled catalog for that project. It maps harness names to ordered model records; each record has an `id` and can have a `name`, `disabled`, or `hidden` field. Each record is checked on its own, so a duplicate id is accepted and both rows appear in the catalog.
+The bundled `known-models.json` supplies the starting catalog. A project file at `.janissary/known-models.json` replaces the bundled catalog for that project. [`janus init`](/user-documentation/workflows/creating-a-new-project#scaffold-the-project) installs one with the bundled models if the project has none. After that, new models reach the project when you refresh or edit the file, not when you update Janissary. It maps harness names to ordered model records; each record has an `id` and can have a `name`, `disabled`, or `hidden` field. Each record is checked on its own, so a duplicate id is accepted and both rows appear in the catalog.
 
 Hand edits take effect the next time you run `models`, confirm a Delete, or start a Refresh. Janissary does not watch the file continuously.
 

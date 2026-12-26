@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { scaffoldProject } from './init.js';
+import { BUNDLED_MODEL_CATALOG, readCatalog } from '../models/catalog-file.js';
 import { DEFAULT_LAUNCHER_COMMANDS } from '../plugins/launcher/commands-file.js';
 
 let projectDir: string;
@@ -142,6 +143,24 @@ describe('scaffoldProject', () => {
     scaffoldProject(projectDir);
 
     expect(readFileSync(launcherPath, 'utf8')).toBe(customContent);
+  });
+
+  it('installs the bundled model catalog as the project catalog', () => {
+    scaffoldProject(projectDir);
+
+    const read = readCatalog(projectDir);
+    expect(read.fromOverride).toBe(true);
+    expect(read.catalog).toEqual(BUNDLED_MODEL_CATALOG);
+  });
+
+  it('leaves an existing model catalog file unchanged, even an invalid one', () => {
+    const catalogPath = path.join(projectDir, '.janissary', 'known-models.json');
+    mkdirSync(path.dirname(catalogPath), { recursive: true });
+    writeFileSync(catalogPath, '{"claude": [half an edit\n');
+
+    scaffoldProject(projectDir);
+
+    expect(readFileSync(catalogPath, 'utf8')).toBe('{"claude": [half an edit\n');
   });
 
   it('installs a .gitignore once and leaves it unchanged on later init', () => {

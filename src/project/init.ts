@@ -1,5 +1,6 @@
 import { copyFileSync, mkdirSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
+import { BUNDLED_MODEL_CATALOG, encodeModelCatalog } from '../models/catalog-file.js';
 import { DEFAULT_LAUNCHER_COMMANDS } from '../plugins/launcher/commands-file.js';
 import { installGitignore } from './gitignore.js';
 
@@ -30,6 +31,7 @@ export function initFilePaths(): string[] {
     ...CONFIG_FILES,
     '.gitignore',
     '.janissary/config.json',
+    '.janissary/known-models.json',
     '.janissary/launcher.json',
     ...BACKLOG_FILES.map((name) => `product/backlog/${name}.md`),
     ...SCAFFOLD_DIRS.map((dir) => `${dir}/.gitkeep`),
@@ -58,22 +60,26 @@ function installConfigDirectory(source: string, destination: string): void {
 // rule the backlog files follow, because a user's edits to either would otherwise be silently discarded
 // by a later re-init. `launcher.json`'s default rail is the launcher plugin's own, derived rather than
 // copied, so the file a project starts from and the rail shown when that file is missing cannot describe
-// different commands.
+// different commands. `known-models.json` is likewise the bundled model catalog in the format the models
+// tab writes.
 function stateFiles(): { name: string; content: string }[] {
   return [{
     name: 'launcher.json',
     content: `${JSON.stringify(
       DEFAULT_LAUNCHER_COMMANDS.map(({ icon, label, command }) => ({ icon, label, command })), null, 2,
     )}\n`,
+  }, {
+    name: 'known-models.json',
+    content: encodeModelCatalog(BUNDLED_MODEL_CATALOG),
   }];
 }
 
 // `janus init [<project-dir>]`: create the standard `ai/`/`product/` scaffold recursively, seed
 // `product/backlog/` with the standard backlog files, seed `.janissary/launcher.json` with the default
-// command rail, keep the rest of `.janissary/` out of commits through `.gitignore`, and drop a
+// command rail and `.janissary/known-models.json` with the bundled model catalog, keep the rest of `.janissary/` out of commits through `.gitignore`, and drop a
 // `.gitkeep` in every directory that is still empty afterward so git tracks it. Idempotent — safe to
 // run against a directory that already has some or all of the scaffold in place; never overwrites an
-// existing backlog file or launcher file, and only ever adds to an existing `.gitignore`.
+// existing backlog, launcher, or model catalog file, and only ever adds to an existing `.gitignore`.
 export function scaffoldProject(projectDir: string): string[] {
   for (const dir of SCAFFOLD_DIRS) {
     mkdirSync(path.join(projectDir, dir), { recursive: true });
