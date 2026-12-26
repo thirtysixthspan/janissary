@@ -2,7 +2,7 @@
 
 Native application command settings are stored separately from `config.json` in `~/.janissary/commands.json`, with `.janissary/commands.json` as a whole-file project override. See [[application-commands]] for the file format, fallback behavior, and edit rules.
 
-Application settings are stored in `.janissary/config.json`, except the notification toggles and per-type alerts, which live in `.janissary/notifications.json` (see "Notification configuration" below). On first launch a default file of each kind is created if it does not exist. Both are loaded after the `.janissary/` subdirectories are initialized and before the `App` component renders.
+Application settings are stored in `.janissary/config.json`, except the notification toggles and per-type alerts, which live in `.janissary/notifications.json` (see "Notification configuration" below). On first launch a default file of each kind is created if it does not exist. `janus init` also installs a default `config.json`, and asks before it overwrites an existing one (see [[cli]] § Scaffolding a new project). Both are loaded after the `.janissary/` subdirectories are initialized and before the `App` component renders.
 
 | Setting | Type | Default | Description |
 | ------- | ---- | ------- | ----------- |

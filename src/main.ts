@@ -6,7 +6,7 @@ import { initStateDirectories, clearStateDirectories } from './state/dirs.js';
 import { acquireLock, releaseLock } from './instance-lock.js';
 import { stopInstance } from './stop-instance.js';
 import { clearStopRequest, watchStopRequest } from './stop-request.js';
-import { scaffoldProject } from './project/init.js';
+import { runInit } from './project/init-command.js';
 import { runRemoteServer } from './remote/serve-start.js';
 import { parseE2EBrowserArgs, runE2EBrowser } from './browser/e2e-child.js';
 import { loadConfig } from './config.js';
@@ -63,11 +63,7 @@ export async function boot(argv = process.argv.slice(2)): Promise<void> {
 
   const cwd = args.projectDir ?? process.cwd();
   if (args.stop) { stopInstance(cwd); return; }
-  if (args.init) {
-    const created = scaffoldProject(cwd);
-    process.stdout.write(`Scaffolded ai/ and product/ in ${cwd}:\n${created.map((dir) => `  ${dir}`).join('\n')}\nInstalled .codex/ and .claude/ configurations (standard files overwritten).\n.gitignore keeps .janissary/ state out of commits.\n`);
-    return;
-  }
+  if (args.init) { await runInit(cwd, { input: process.stdin, output: process.stdout }); return; }
 
   acquireLock(cwd);
   clearStopRequest(cwd);

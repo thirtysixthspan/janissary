@@ -114,6 +114,14 @@ const DEFAULT_CONFIG: Config = {
 let config: Config = { ...DEFAULT_CONFIG };
 let storedConfigPath: string | null = null;
 
+// The `config.json` a project starts from, shared by first launch and `janus init`. Notification
+// settings are left out because they live in their own file.
+export function defaultConfigContent(): string {
+  const initial: Config = { ...DEFAULT_CONFIG };
+  delete initial.notifications;
+  return JSON.stringify(initial, undefined, 2) + '\n';
+}
+
 export function loadConfig(projectDirectory: string): Config {
   const configDirectory = path.join(projectDirectory, '.janissary');
   const configPath = path.join(configDirectory, 'config.json');
@@ -123,9 +131,7 @@ export function loadConfig(projectDirectory: string): Config {
 
   if (!existsSync(configPath)) {
     mkdirSync(configDirectory, { recursive: true });
-    const initial: Config = { ...DEFAULT_CONFIG };
-    delete initial.notifications;
-    atomicWriteFile(configPath, JSON.stringify(initial, undefined, 2) + '\n');
+    atomicWriteFile(configPath, defaultConfigContent());
     config = { ...decodeConfig(DEFAULT_CONFIG, DEFAULT_CONFIG), notifications };
     return config;
   }
