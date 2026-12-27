@@ -1,6 +1,6 @@
 import type { Managers } from '../managers.js';
 import { queueRunscriptLines } from '../commands/execute.js';
-import { readRunscriptFile } from '../schedule/system/runscript-files.js';
+import { readRunscriptFile } from '../schedule/system/runscript/files.js';
 
 export async function launchProfileRunscript(
   managers: Managers,

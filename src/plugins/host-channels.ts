@@ -6,7 +6,7 @@ import type { BackgroundDeliveryPort } from './background-delivery.js';
 import { subscribeTabPluginNotifications } from './notifications.js';
 import { subscribeTabPluginHostState } from './host-state.js';
 import type { PluginRecord } from './status.js';
-import { subscribeRunscriptRefresh } from '../schedule/system/runscript-refresh.js';
+import { subscribeRunscriptRefresh } from '../schedule/system/runscript/refresh.js';
 
 const asksForRunscripts = (declaration: TabPluginDeclaration): boolean =>
   (declaration.notifications ?? []).includes('runscripts');

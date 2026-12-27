@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Managers } from '../../managers.js';
-import type { Tab } from '../../tab/types.js';
-import type { SystemScheduleEntry } from './types.js';
-import { makeTab } from '../../tab/index.js';
-import { buildRunscriptRows, readRunscriptRows } from './runscript-rows.js';
-import { runscriptFilePath } from './runscript-files.js';
+import type { Managers } from '../../../managers.js';
+import type { Tab } from '../../../tab/types.js';
+import type { SystemScheduleEntry } from '../types.js';
+import { makeTab } from '../../../tab/index.js';
+import { buildRunscriptRows, readRunscriptRows } from './rows.js';
+import { runscriptFilePath } from './files.js';
 
 function withProject(run: (root: string) => void): void {
   const root = mkdtempSync(path.join(tmpdir(), 'runscript rows '));

@@ -10,7 +10,7 @@ import { subscribeTabs } from './tabs-topic.js';
 import { tabActivityRows } from './activity.js';
 import { scheduleTopicAction } from './schedule-topic-actions.js';
 import { runscriptTopicAction } from './runscript-topic-actions.js';
-import { readRunscriptRows } from '../schedule/system/runscript-rows.js';
+import { readRunscriptRows } from '../schedule/system/runscript/rows.js';
 import { readConnectionsTopic, runConnectionsTopicAction, subscribeConnectionsTopic } from './connections-topic.js';
 import { readCommandsTopic, runCommandsTopicAction, subscribeCommandsTopic } from './commands-topic.js';
 import { readModelsTopic, runModelsTopicAction, subscribeModelsTopic } from './models-topic.js';

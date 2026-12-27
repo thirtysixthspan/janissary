@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRunscriptName, parseRunscriptText } from './runscript.js';
+import { isRunscriptName, parseRunscriptText } from './index.js';
 
 describe('runscript text', () => {
   it('keeps one command per physical line and preserves meaningful text', () => {

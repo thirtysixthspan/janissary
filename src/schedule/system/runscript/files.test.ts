@@ -4,16 +4,16 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type * as NodeFs from 'node:fs';
-import type * as NextFreeName from '../../editor/next-free-name.js';
-import { nextFreeName } from '../../editor/next-free-name.js';
-import { catalogRunscripts, cloneRunscript, createRunscript, deleteRunscript, ensureScriptsDirectory, listRunscriptNames, newUntitledRunscript, readRunscript, runscriptFilePath } from './runscript-files.js';
+import type * as NextFreeName from '../../../editor/next-free-name.js';
+import { nextFreeName } from '../../../editor/next-free-name.js';
+import { catalogRunscripts, cloneRunscript, createRunscript, deleteRunscript, ensureScriptsDirectory, listRunscriptNames, newUntitledRunscript, readRunscript, runscriptFilePath } from './files.js';
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFs>();
   return { ...actual, unlinkSync: vi.fn(actual.unlinkSync) };
 });
 
-vi.mock('../../editor/next-free-name.js', async (importOriginal) => {
+vi.mock('../../../editor/next-free-name.js', async (importOriginal) => {
   const actual = await importOriginal<typeof NextFreeName>();
   return { nextFreeName: vi.fn(actual.nextFreeName) };
 });

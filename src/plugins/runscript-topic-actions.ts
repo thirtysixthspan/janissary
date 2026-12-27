@@ -6,7 +6,7 @@ import { runRunscriptNow } from '../commands/execute.js';
 import { notify } from '../notifications/index.js';
 import { errorText } from '../error-text.js';
 import { editorSizeRefusal } from '../openers/editor.js';
-import { isRunscriptName } from '../schedule/system/runscript.js';
+import { isRunscriptName } from '../schedule/system/runscript/index.js';
 import {
   cloneRunscript,
   deleteRunscript,
@@ -14,7 +14,7 @@ import {
   newUntitledRunscript,
   readRunscript,
   runscriptFilePath,
-} from '../schedule/system/runscript-files.js';
+} from '../schedule/system/runscript/files.js';
 
 function post(managers: Managers, origin: string, text: string): void {
   notify(managers, 'plugin-note', origin, text);

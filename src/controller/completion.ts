@@ -4,7 +4,7 @@ import { completionPolicy } from '../completion/command-policy.js';
 import type { Managers } from '../managers.js';
 import type { CompletionResult } from '../completion/types.js';
 import { listPersonas } from '../personas.js';
-import { catalogRunscripts } from '../schedule/system/runscript-files.js';
+import { catalogRunscripts } from '../schedule/system/runscript/files.js';
 import { byLabelOrAlias } from '../tab/lookup.js';
 import type { FilesCompletions } from '../completion/files.js';
 import { localReadRoot } from '../file-read/tab-read.js';

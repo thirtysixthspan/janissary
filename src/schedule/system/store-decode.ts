@@ -1,4 +1,4 @@
-import { isRunscriptName } from './runscript.js';
+import { isRunscriptName } from './runscript/index.js';
 import type { StoreLoadResult, SystemScheduleEntry, SystemScheduleSnapshot } from './types.js';
 import { isRecord } from '../../value-guards.js';
 import { isValidRecurrence } from '../validity.js';
