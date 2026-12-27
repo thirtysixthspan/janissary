@@ -73,7 +73,7 @@ export type RemoteChannelHandlers = {
   onFrame: (frame: ChannelFrame) => void;
   onSqlFrame?: (frame: SqlServerFrames) => void;
   // A protocol-level fault (a version mismatch, a frame outside the union). Closes the channel.
-  onError: (message: string) => void;
+  onError: (message: string, refused?: boolean) => void;
   onClose: () => void;
   onFinalClose?: () => void;
   onSessionExit?: (id: string, label: string | undefined, harness: boolean) => void;

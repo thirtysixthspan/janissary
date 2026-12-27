@@ -428,7 +428,7 @@ export function encodeHandshake(session?: string, refusal?: string): string {
 
 // Read the handshake line's payload, rejecting a protocol version this build does not speak. The
 // message names both versions so it is obvious which side is behind.
-export function parseHandshake(line: string): RemoteHandshake | { error: string } {
+export function parseHandshake(line: string): RemoteHandshake | { error: string; refused?: boolean } {
   const payload = line.slice(line.indexOf(HANDSHAKE_SENTINEL) + HANDSHAKE_SENTINEL.length).trim();
   let parsed: unknown;
   try {
@@ -443,9 +443,10 @@ export function parseHandshake(line: string): RemoteHandshake | { error: string 
     return {
       error: `Remote janissary speaks protocol version ${version}; this one speaks ${REMOTE_PROTOCOL_VERSION}. `
         + 'Update janissary so both hosts match.',
+      refused: true,
     };
   }
-  if (typeof record.refusal === 'string') return { error: record.refusal };
+  if (typeof record.refusal === 'string') return { error: record.refusal, refused: true };
   if (record.session !== undefined && (typeof record.session !== 'string' || !/^[a-f\d-]{36}$/.test(record.session))) {
     return { error: 'Malformed remote session id.' };
   }

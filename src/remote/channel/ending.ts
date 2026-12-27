@@ -26,6 +26,8 @@ export type ChannelEnding = {
   transport: 'kill' | 'shutdown' | 'gone';
   // The owner callback the ending reports through, if any.
   notify?: 'close' | 'error';
+  // The failure is a handshake refusal the launching user should be told about.
+  refused?: boolean;
 };
 
 const CONNECTION_LOST = 'Remote connection lost.';
@@ -49,8 +51,8 @@ export const TRANSPORT_EXITED_ENDING: ChannelEnding = {
   reason: CONNECTION_LOST, final: true, listeners: 'released', transport: 'gone', notify: 'close',
 };
 
-export function failEnding(message: string): ChannelEnding {
-  return { reason: message, final: true, listeners: 'kept', transport: 'kill', notify: 'error' };
+export function failEnding(message: string, refused?: boolean): ChannelEnding {
+  return { reason: message, final: true, listeners: 'kept', transport: 'kill', notify: 'error', ...(refused && { refused }) };
 }
 
 export type ChannelListeners = {

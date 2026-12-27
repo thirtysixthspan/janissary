@@ -160,7 +160,7 @@ export class RemoteChannel {
     if (ending.listeners === 'ended') this.sessionId = undefined;
     releaseChannelListeners(ending.listeners, { router: this.router, navigators: this.navigators, acpSessions: this.acpSessions });
     if (ending.notify === 'close') this.handlers.onClose();
-    else if (ending.notify === 'error') this.handlers.onError(ending.reason);
+    else if (ending.notify === 'error') this.handlers.onError(ending.reason, ending.refused);
     if (ending.transport === 'kill') this.transport.kill();
   }
 
@@ -191,7 +191,7 @@ export class RemoteChannel {
     const line = this.buffer.slice(0, newline);
     this.buffer = this.buffer.slice(newline + 1);
     const handshake = parseHandshake(line);
-    if ('error' in handshake) { this.fail(handshake.error); return; }
+    if ('error' in handshake) { this.fail(handshake.error, handshake.refused); return; }
     this.state = this.sessionId ? 'attaching' : 'attached';
     // A handshake that speaks for an existing session opens the hold window: the peer is about to
     // flush its replay and the tabs that will claim it may not exist yet. It closed by
@@ -230,5 +230,5 @@ export class RemoteChannel {
     this.fail(`Unexpected remote frame "${frame.type}".`);
   }
 
-  private fail(message: string): void { this.end(failEnding(message)); }
+  private fail(message: string, refused?: boolean): void { this.end(failEnding(message, refused)); }
 }
