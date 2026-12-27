@@ -225,7 +225,9 @@ While a save is pending, **Save** is disabled, including its keyboard shortcuts.
 
 ## When the file changes outside the editor
 
-Janissary watches the file behind an open editor tab for changes made by anything else, another process, a git checkout, another tool. If your buffer has no unsaved changes, the new content loads automatically and your cursor stays on the same line. The watch stays attached across atomic replacement and across deletion followed by recreation, so changes after the file comes back still load, or prompt, as usual.
+Janissary watches the file behind an open editor tab for changes made by anything else, another process, a git checkout, another tool. If your buffer has no unsaved changes, the new content loads automatically and your cursor stays on the same line. The watch stays attached across atomic replacement and across deletion followed by recreation, so changes after the file comes back still load, or prompt, as usual. If you opened the file through a symlink, changes to the file it points at load too.
+
+A file you opened from a remote file navigator is watched on its own host, so a change made there loads the same way. This works for as long as the editor can still save back to that host. If the changed file can't be read or has grown past the editor's size limit, the editor keeps the content it has.
 
 This continues after you save, including after repeated saves. Your own save does not trigger an external-change reload or an overwrite prompt.
 
@@ -235,7 +237,7 @@ The same applies while a file is first opening: a newer external read takes prec
 
 If you do have unsaved changes, your edits are left alone. The next time you try to save, a dialog appears instead: "This file changed on disk. Overwrite it with your changes?" with **Overwrite** and **Cancel**. Overwrite writes your buffer over the external change; Cancel leaves your buffer as it is, still unsaved, and shows the same prompt again on your next save attempt. Either answer puts focus back in the buffer, ready for you to keep typing.
 
-Every save also checks the file on disk at the moment you save. If the file no longer matches what your buffer was loaded from or last saved as, nothing is written and the same dialog appears, even if the change was never picked up while it happened. A save can't quietly replace content you never saw. For a remote file, that check runs on the remote machine, and both the remote file and your local copy stay as they were while the dialog is open.
+Every save also checks the file on disk at the moment you save. If the file no longer matches what your buffer was loaded from or last saved as, nothing is written and the same dialog appears, even if the change was never picked up while it happened. A save can't quietly replace content you never saw. For a remote file, that check runs on the remote machine, and a refused save changes neither the remote file nor your local copy.
 
 As you type, the editor also keeps a transient, unsaved copy of your buffer synced to the server a moment after you stop, so a [monitor](/user-documentation/automation/monitoring#what-a-monitor-sees) watching the tab can see your in-progress edits without you having to save. The monitor gets the full buffer the first time, then a size-capped diff only when the content changes. That draft is never written to disk and never shown back in the editor; it's cleared the moment you do save.
 

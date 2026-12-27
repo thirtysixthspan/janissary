@@ -172,7 +172,9 @@ Opening or editing a remote file reads it into the local remote-file cache and t
 opener for its type. Saving a cached editor file writes the content back over the channel, and the
 local cached copy is updated only once the remote has accepted it. A failed write is reported in the
 notifications feed, leaves the editor dirty, and leaves the cached copy as it was, so it never holds
-content the remote did not receive. A cached file keeps its route back only while the navigator it
+content the remote did not receive. When the file changes on the remote host, the cached copy follows
+it and an open editor reacts as it does to any external change (see [[editor-tab]]). A cached file
+keeps its route back only while the navigator it
 was opened from stays open on that remote root: once that navigator closes or is re-rooted, saving
 the file is refused with a notification saying so, rather than being saved only locally, and the
 file can be reopened from a remote navigator to save it again. Cached files are shared by navigators
