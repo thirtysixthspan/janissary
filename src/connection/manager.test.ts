@@ -11,7 +11,7 @@ function makeManagers(overrides: Partial<Managers> = {}): Managers {
     shell: { has: vi.fn(() => false) },
     acp: { has: vi.fn(() => false), label: vi.fn() },
     monitor: { connectionsFor: vi.fn(() => []) },
-    browser: { info: vi.fn(), run: vi.fn(() => Promise.resolve('closed')) },
+    browser: { info: vi.fn(), closeWindow: vi.fn(() => Promise.resolve({ closed: true, text: 'Closed connection browser:w1.' })) },
     pty: { terminalsFor: vi.fn(() => []) },
     database: { openDbs: vi.fn(() => []), listOpen: vi.fn(() => []) },
     acpRecords: { rows: vi.fn(() => []) },
@@ -60,17 +60,27 @@ describe('ConnectionManager closeTarget', () => {
   });
 
   it('starts browser close without awaiting and reports its eventual result', async () => {
-    const pending = Promise.withResolvers<string>();
-    const browserRun = vi.fn(() => pending.promise);
-    const managers = makeManagers({ browser: { info: vi.fn(), run: browserRun } } as unknown as Partial<Managers>);
+    const pending = Promise.withResolvers<{ closed: boolean; text: string }>();
+    const closeWindow = vi.fn(() => pending.promise);
+    const managers = makeManagers({ browser: { info: vi.fn(), closeWindow } } as unknown as Partial<Managers>);
     new ConnectionManager(managers).closeTarget('browser', 'window-1', 'owner');
-    expect(browserRun).toHaveBeenCalledWith('owner', 'browser window close window-1');
+    expect(closeWindow).toHaveBeenCalledWith('owner', 'window-1');
     expect(notifications.notify).not.toHaveBeenCalled();
-    pending.resolve('Closed connection browser:window-1.');
+    pending.resolve({ closed: true, text: 'Closed connection browser:window-1.' });
     await pending.promise;
     await Promise.resolve();
     expect(notifications.notify).toHaveBeenCalledWith(
       managers, 'connection-closed', 'owner', 'Closed connection browser:window-1.',
+    );
+  });
+
+  it('chooses the failure event from the outcome flag, not the message wording', async () => {
+    // The stub's text starts with the old success prefix on purpose: only the flag may decide.
+    const closeWindow = vi.fn(() => Promise.resolve({ closed: false, text: 'Closed connection browser:window-1.' }));
+    const managers = makeManagers({ browser: { info: vi.fn(), closeWindow } } as unknown as Partial<Managers>);
+    await new ConnectionManager(managers).closeTarget('browser', 'window-1', 'owner');
+    expect(notifications.notify).toHaveBeenCalledWith(
+      managers, 'connection-close-failed', 'owner', 'Closed connection browser:window-1.',
     );
   });
 });

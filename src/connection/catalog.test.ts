@@ -53,7 +53,7 @@ function populated(): Managers {
       connectionsFor: vi.fn(() => [{ text: 'monitor:security (opencode/x)', kind: 'acp', acpRef: { scope: 'monitor', name: 'security' } }]),
       stop: vi.fn((owner: string, name: string) => owner === 'main' && name === 'security'),
     },
-    browser: { info: vi.fn(() => ({ ids: ['w1'], mode: 'headless' })), run: vi.fn(() => Promise.resolve('Closed connection browser:w1.')) },
+    browser: { info: vi.fn(() => ({ ids: ['w1'], mode: 'headless' })), closeWindow: vi.fn(() => Promise.resolve({ closed: true, text: 'Closed connection browser:w1.' })) },
     pty: {
       terminalsFor: vi.fn((label: string) => (label === 'main' ? ['claude'] : ['ssh'])),
       killTerminal: vi.fn((label: string, program: string) => label === 'main' && program === 'claude'),
@@ -149,12 +149,12 @@ describe('every catalog entry round-trips through connections close', () => {
   const entries = connectionCatalog(populated(), 'main');
 
   it.each(entries.map((e) => [
-    `${e.kind}:${e.id}`, e.kind, e.kind === 'browser' ? [['main', `browser window close ${e.id}`]] : [],
-  ] as const))('closes the connection %s', async (target, kind, browserCommands) => {
+    `${e.kind}:${e.id}`, e.kind, e.kind === 'browser' ? [['main', e.id]] : [],
+  ] as const))('closes the connection %s', async (target, kind, browserWindowCloses) => {
     const managers = populated();
     await new ConnectionManager(managers).closeTarget(kind, target.slice(`${kind}:`.length), 'main');
 
-    expect(vi.mocked(managers.browser.run).mock.calls).toEqual(browserCommands);
+    expect(vi.mocked(managers.browser.closeWindow).mock.calls).toEqual(browserWindowCloses);
     expect(notifications.notify).toHaveBeenLastCalledWith(managers, 'connection-closed', 'main', `Closed connection ${target}.`);
   });
 

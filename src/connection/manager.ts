@@ -2,12 +2,10 @@ import type { ConnectionView } from '../protocol.js';
 import { closeConnection } from './close.js';
 import { connectionCatalog } from './catalog.js';
 import type { Managers } from '../managers.js';
-import type { ConnectionKind } from './types.js';
+import type { CloseOutcome, ConnectionKind } from './types.js';
 import { listCompletionConnections } from './list.js';
 import { notify } from '../notifications/index.js';
 import { errorFirstLine } from '../error-text.js';
-
-const CLOSED_PREFIX = 'Closed connection ';
 
 export class ConnectionManager {
   constructor(private managers: Managers) {}
@@ -46,13 +44,11 @@ export class ConnectionManager {
   }
 
   async closeTarget(kind: ConnectionKind, id: string, label: string): Promise<void> {
-    const report = (text: string) => { this.reportClose(label, text); };
     try {
-      if (kind === 'browser') {
-        report(await this.managers.browser.run(label, `browser window close ${id}`));
-      } else {
-        closeConnection(kind, id, this.managers, label, report);
-      }
+      const outcome = kind === 'browser'
+        ? await this.managers.browser.closeWindow(label, id)
+        : closeConnection(kind, id, this.managers, label);
+      this.reportClose(label, outcome);
     } catch (error) {
       this.reportCloseFailure(kind, id, label, error);
     }
@@ -66,8 +62,8 @@ export class ConnectionManager {
     notify(this.managers, 'connection-close-failed', label, `Could not close connection ${kind}:${id}: ${errorFirstLine(error)}.`);
   }
 
-  private reportClose(label: string, text: string): void {
-    const event = text.startsWith(CLOSED_PREFIX) ? 'connection-closed' : 'connection-close-failed';
-    notify(this.managers, event, label, text);
+  private reportClose(label: string, outcome: CloseOutcome): void {
+    const event = outcome.closed ? 'connection-closed' : 'connection-close-failed';
+    notify(this.managers, event, label, outcome.text);
   }
 }

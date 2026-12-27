@@ -160,6 +160,32 @@ describe('BrowserManager', () => {
     expect(result).toBe('No open connection browser:bogus.');
   });
 
+  it('closeWindow closes an open window and reports it as data', async () => {
+    const manager = new BrowserManager(makeManagers());
+    await manager.run('main', 'open');
+    const outcome = await manager.closeWindow('main', 'w1');
+    expect(outcome).toEqual({ closed: true, text: 'Closed connection browser:w1.' });
+    expect(manager.info('main')).toBeNull();
+  });
+
+  it('closeWindow reports an unknown window as not closed', async () => {
+    const manager = new BrowserManager(makeManagers());
+    const outcome = await manager.closeWindow('main', 'bogus');
+    expect(outcome).toEqual({ closed: false, text: 'No open connection browser:bogus.' });
+  });
+
+  it('closeWindow turns a thrown error into a failed outcome with the browser error text', async () => {
+    launchTabBrowser.mockImplementation(async () => {
+      const browser = makeTabBrowser();
+      vi.mocked(browser.closeWindow).mockRejectedValue(new Error('boom'));
+      return browser;
+    });
+    const manager = new BrowserManager(makeManagers());
+    await manager.run('main', 'open');
+    const outcome = await manager.closeWindow('main', 'w1');
+    expect(outcome).toEqual({ closed: false, text: 'Browser error: boom' });
+  });
+
   it('returns the parser error for an invalid command', async () => {
     const manager = new BrowserManager(makeManagers());
     const result = await manager.run('main', 'bogus');

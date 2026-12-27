@@ -1,3 +1,4 @@
+import type { CloseOutcome } from '../connection/types.js';
 import type { BrowserWindow, TabBrowser } from './types.js';
 
 export type Entry = { browser: TabBrowser; current?: string; counter: number };
@@ -35,13 +36,13 @@ export async function runShot(entry: Entry): Promise<string> {
   return `Screenshot saved: ${path}${opened}`;
 }
 
-export async function closeBrowserWindow(browsers: Map<string, Entry>, label: string, id: string): Promise<string> {
+export async function closeBrowserWindow(browsers: Map<string, Entry>, label: string, id: string): Promise<CloseOutcome> {
   const entry = browsers.get(label);
-  if (!entry || !entry.browser.window(id)) return `No open connection browser:${id}.`;
+  if (!entry || !entry.browser.window(id)) return { closed: false, text: `No open connection browser:${id}.` };
   await entry.browser.closeWindow(id);
   if (entry.current === id) entry.current = entry.browser.windowIds()[0];
   if (entry.browser.windowIds().length === 0) { await entry.browser.close(); browsers.delete(label); }
-  return `Closed connection browser:${id}.`;
+  return { closed: true, text: `Closed connection browser:${id}.` };
 }
 
 export function formatList(entry: Entry | undefined): string {
