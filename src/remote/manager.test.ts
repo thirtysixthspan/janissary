@@ -148,6 +148,16 @@ describe('RemoteManager shared channels', () => {
     h.remote.dispose();
   });
 
+  it('notifies when a remote launch refuses in unfamiliar wording', () => {
+    const refusal = 'This host cannot serve a launch today.';
+    const h = managerHarness(false, undefined, false,
+      `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: REMOTE_PROTOCOL_VERSION, refusal })}`);
+
+    expect(notify).toHaveBeenCalledWith(expect.anything(), 'launch-refused', 'creator', refusal);
+    expect(notify).toHaveBeenCalledTimes(1);
+    h.remote.dispose();
+  });
+
   it('does not notify for an unrelated SSH connection failure', () => {
     const h = managerHarness(false);
     vi.clearAllMocks();

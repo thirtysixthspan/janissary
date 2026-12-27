@@ -137,6 +137,7 @@ describe('runRemoteServer', () => {
     expect(io.writes).toHaveLength(1);
     expect(parseHandshake(io.writes[0]!)).toEqual({
       error: 'Remote Node.js is 24.9.0. Update it to 24.10.0 or later.',
+      refused: true,
     });
     expect(io.setEncoding).not.toHaveBeenCalled();
     expect(io.stdinOn).not.toHaveBeenCalled();

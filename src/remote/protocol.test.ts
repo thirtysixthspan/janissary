@@ -1709,13 +1709,14 @@ describe('protocol version', () => {
     const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: 56, root: '/srv/proj' })}`;
     expect(parseHandshake(line)).toEqual({
       error: 'Remote janissary speaks protocol version 56; this one speaks 57. Update janissary so both hosts match.',
+      refused: true,
     });
   });
 
   it('refuses a version 50 handshake', () => {
     const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: 50, root: '/srv/proj' })}`;
     const parsed = parseHandshake(line);
-    expect(parsed).toEqual({ error: expect.stringContaining('version 50') });
+    expect(parsed).toEqual({ error: expect.stringContaining('version 50'), refused: true });
     expect('error' in parsed && parsed.error).toContain(String(REMOTE_PROTOCOL_VERSION));
   });
 
@@ -1865,25 +1866,31 @@ describe('handshake', () => {
   it('rejects a mismatched protocol version, naming both versions', () => {
     const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: REMOTE_PROTOCOL_VERSION + 1, root: '/srv/proj' })}`;
     const parsed = parseHandshake(line);
-    expect(parsed).toEqual({ error: expect.stringContaining(String(REMOTE_PROTOCOL_VERSION + 1)) });
+    expect(parsed).toEqual({ error: expect.stringContaining(String(REMOTE_PROTOCOL_VERSION + 1)), refused: true });
     expect('error' in parsed && parsed.error).toContain(String(REMOTE_PROTOCOL_VERSION));
   });
 
   it('carries a refusal through the handshake codec', () => {
     const refusal = 'Remote Node.js is 24.9.0. Update it to 24.10.0 or later.';
-    expect(parseHandshake(encodeHandshake(undefined, refusal))).toEqual({ error: refusal });
+    expect(parseHandshake(encodeHandshake(undefined, refusal))).toEqual({ error: refusal, refused: true });
+  });
+
+  it('marks a refusal in unfamiliar wording as refused', () => {
+    const refusal = 'This host cannot serve a launch today.';
+    expect(parseHandshake(encodeHandshake(undefined, refusal))).toEqual({ error: refusal, refused: true });
   });
 
   it('checks the protocol version before a refusal', () => {
     const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: REMOTE_PROTOCOL_VERSION + 1, refusal: 'old node' })}`;
     expect(parseHandshake(line)).toEqual({
       error: expect.stringContaining('Remote janissary speaks protocol version'),
+      refused: true,
     });
   });
 
   it('refuses a version-47 peer at the exact-version handshake', () => {
     const parsed = parseHandshake(`${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: 47 })}`);
-    expect(parsed).toEqual({ error: expect.stringContaining('Update janissary') });
+    expect(parsed).toEqual({ error: expect.stringContaining('Update janissary'), refused: true });
     expect('error' in parsed && parsed.error).toContain(String(REMOTE_PROTOCOL_VERSION));
   });
 
@@ -1892,7 +1899,7 @@ describe('handshake', () => {
   it.each(Array.from({ length: REMOTE_PROTOCOL_VERSION - 1 }, (_unused, index) => index + 1))(
     'rejects a remote speaking older protocol version %i', (version) => {
     const parsed = parseHandshake(`${HANDSHAKE_SENTINEL} ${JSON.stringify({ version, root: '/srv/proj' })}`);
-    expect(parsed).toEqual({ error: expect.stringContaining('Update janissary') });
+    expect(parsed).toEqual({ error: expect.stringContaining('Update janissary'), refused: true });
     expect('error' in parsed && parsed.error).toContain(String(REMOTE_PROTOCOL_VERSION));
     },
   );
