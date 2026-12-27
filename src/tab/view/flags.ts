@@ -1,4 +1,4 @@
-import type { Tab } from './types.js';
+import type { Tab } from '../types.js';
 
 // The metadata row's animated provisioning flag, in the workspace flag's place so the box replaces it
 // once provisioning ends. Lit while the tab's workspace is still being provisioned — a harness placeholder with no

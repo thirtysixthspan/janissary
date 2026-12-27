@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group tab view construction by moving `src/tab/view-*` into `src/tab/view/`.
-Complexity: 4/10, Risk: 2/10
-Move 5 prefixed sources from `src/tab/` into `src/tab/view/` and drop `view-` from their names. The files are `view-facts.ts`, `view-flags.ts`, `view-guards.ts`, `view-operations.ts`, `view-union.ts`. Rename the bare entry `view.ts` to `index.ts`. Move 2 colocated tests with them, renaming `view.test.ts` to `index.test.ts`. The tests are `view-guards.test.ts`, `view.test.ts`. The target directory does not exist yet. Update imports in about 12 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/tab/view-*` prefix.
-The view builder uses the guards, flags, facts, union and manager operations to produce tab snapshots. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A missed view import could prevent state updates from reaching clients.
-
-
 * Group public web fetches by moving `src/web/fetch/public-*` into `src/web/fetch/public/`.
 Complexity: 4/10, Risk: 2/10
 Move 4 prefixed sources from `src/web/fetch/` into `src/web/fetch/public/` and drop `public-` from their names. The files are `public-addresses.ts`, `public-destination.ts`, `public-registry.ts`, `public-transport.ts`. There is no bare entry. Move 4 colocated tests with them. The tests are `public-addresses.test.ts`, `public-destination.test.ts`, `public-registry.test.ts`, `public-transport.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/web/fetch/public-*` prefix.

@@ -16,8 +16,8 @@ import type { HarnessLaunchOutcome, SpawnTabOptions } from './spawn-options.js';
 import { isMemoryStoreId } from '../memory/directory.js';
 import { memoryOn } from './tab-spawn.js';
 import { mcpArgs } from './mcp-args.js';
-import { buildTabView } from '../tab/view.js';
-import type { BuildTabViewContext } from '../tab/view.js';
+import { buildTabView } from '../tab/view/index.js';
+import type { BuildTabViewContext } from '../tab/view/index.js';
 import { tabIncarnation, tabRuntime } from '../tab/runtime.js';
 import { directChildrenOf } from '../tab/hierarchy.js';
 

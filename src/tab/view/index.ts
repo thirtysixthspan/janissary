@@ -1,18 +1,18 @@
-import { queueProjection } from '../command-queue/support.js';
-import { incarnationIdentity, tabIdentityOf } from './runtime.js';
-import type { Tab } from './types.js';
-import type { ConnectionView, PendingBatchView, PendingQuestionView, ScheduleView, TabView, TabViewBase } from '../protocol.js';
-import type { TabPluginDeclaration } from '../plugins/api.js';
-import { abbreviateWorkspacePath } from '../paths.js';
-import { flattenBuffer } from './formatting.js';
-import { remoteFileNavigatorRoot } from './remote/file-navigator-root.js';
-import { remoteFileNavigatorTarget } from './remote/file-navigator-view.js';
-import { tabGroupName } from './groups.js';
-import { backgroundRepliesFor, pendingAcpReplyNamesFor } from './background-replies.js';
-import { editorRevealBlocked } from '../file-navigator/reveal-editor.js';
-import { narrowView } from './view-union.js';
-import { harnessFields, recordingFields } from './view-facts.js';
-import { provisioningFlag, tabFlags } from './view-flags.js';
+import { queueProjection } from '../../command-queue/support.js';
+import { incarnationIdentity, tabIdentityOf } from '../runtime.js';
+import type { Tab } from '../types.js';
+import type { ConnectionView, PendingBatchView, PendingQuestionView, ScheduleView, TabView, TabViewBase } from '../../protocol.js';
+import type { TabPluginDeclaration } from '../../plugins/api.js';
+import { abbreviateWorkspacePath } from '../../paths.js';
+import { flattenBuffer } from '../formatting.js';
+import { remoteFileNavigatorRoot } from '../remote/file-navigator-root.js';
+import { remoteFileNavigatorTarget } from '../remote/file-navigator-view.js';
+import { tabGroupName } from '../groups.js';
+import { backgroundRepliesFor, pendingAcpReplyNamesFor } from '../background-replies.js';
+import { editorRevealBlocked } from '../../file-navigator/reveal-editor.js';
+import { narrowView } from './union.js';
+import { harnessFields, recordingFields } from './facts.js';
+import { provisioningFlag, tabFlags } from './flags.js';
 
 type DeclaredViewFields = Partial<Pick<TabPluginDeclaration, 'chords' | 'hostsCommandBar' | 'capabilities'>>;
 

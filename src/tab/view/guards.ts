@@ -1,4 +1,4 @@
-import type { Tab } from './types.js';
+import type { Tab } from '../types.js';
 
 // The tab record declares `view` and its five view-specific payloads as independent optional fields,
 // and documents in prose that each payload is "present only when `view === '<kind>'`". Nothing

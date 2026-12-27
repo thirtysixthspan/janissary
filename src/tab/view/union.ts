@@ -1,5 +1,5 @@
-import type { TabView, TabViewBase } from '../protocol.js';
-import type { Tab } from './types.js';
+import type { TabView, TabViewBase } from '../../protocol.js';
+import type { Tab } from '../types.js';
 
 type ViewPayloads = Pick<TabViewBase, 'plugin' | 'harness' | 'editor' | 'monitor' | 'files'>;
 

@@ -3,7 +3,7 @@ import { matchesLabelOrAlias } from './name-match.js';
 import {
   isEditorTab, isFilesTab, isHarnessTab, isMonitorTab, isPluginTab,
   type EditorTab, type FilesTab, type HarnessTab, type MonitorTab, type PluginTab,
-} from './view-guards.js';
+} from './view/guards.js';
 
 // By-label lookups for `TabManager`, which offered only `findIndex` (an index) and `cur()`. Callers
 // scanned its public `tabs` array themselves — fifty-two times across thirty-one modules — and then

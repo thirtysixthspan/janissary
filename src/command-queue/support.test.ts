@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { declaresCommandQueue, supportsCommandQueue } from './support.js';
-import { buildTabView } from '../tab/view.js';
+import { buildTabView } from '../tab/view/index.js';
 import { makeTab } from '../tab/index.js';
 import { command } from '../commands/queue.js';
 import type { TabPluginDeclaration } from '../plugins/api.js';

@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { makeTab } from './index.js';
-import type { Tab } from './types.js';
+import { makeTab } from '../index.js';
+import type { Tab } from '../types.js';
 import {
   isHarnessTab, isEditorTab, isFilesTab, isPluginTab, isMonitorTab, isSshTab,
-} from './view-guards.js';
+} from './guards.js';
 
 const tab = (overrides: Partial<Tab>): Tab => ({ ...makeTab('t', '#fff'), ...overrides });
 
