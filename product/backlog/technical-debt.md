@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group public web fetches by moving `src/web/fetch/public-*` into `src/web/fetch/public/`.
-Complexity: 4/10, Risk: 2/10
-Move 4 prefixed sources from `src/web/fetch/` into `src/web/fetch/public/` and drop `public-` from their names. The files are `public-addresses.ts`, `public-destination.ts`, `public-registry.ts`, `public-transport.ts`. There is no bare entry. Move 4 colocated tests with them. The tests are `public-addresses.test.ts`, `public-destination.test.ts`, `public-registry.test.ts`, `public-transport.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/web/fetch/public-*` prefix.
-The address rules, destination checks, registry and transport implement public URL fetching. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A missed destination import could prevent fetches from reaching the transport.
-
-
 * Group tab web commands by moving `src/web/tab-*` into `src/web/tab/`.
 Complexity: 4/10, Risk: 2/10
 Move 3 prefixed sources from `src/web/` into `src/web/tab/` and drop `tab-` from their names. The files are `tab-route.ts`, `tab-run.ts`, `tab-web.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `tab-route.test.ts`, `tab-run.test.ts`, `tab-web.test.ts`. The target directory does not exist yet. Update imports in about 8 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/web/tab-*` prefix.

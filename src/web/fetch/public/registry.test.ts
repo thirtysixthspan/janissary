@@ -1,21 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ProjectTokens } from '../../project/tokens.js';
-import { localManifest } from '../providers/catalog.js';
-import { WEB_PROVIDER_API_VERSION } from '../providers/contract.js';
+import type { ProjectTokens } from '../../../project/tokens.js';
+import { localManifest } from '../../providers/catalog.js';
+import { WEB_PROVIDER_API_VERSION } from '../../providers/contract.js';
 import type {
   WebFetchRequest,
   WebFetchResult,
   WebSearchCapability,
   WebSearchProviderManifest,
   WebSearchProviderModule,
-} from '../providers/contract.js';
-import { createProviderRegistry } from '../providers/registry.js';
-import type { ProviderRegistry } from '../providers/registry.js';
-import { createFetchCache, fetchCacheKey } from './cache.js';
-import { isPublicFetchRefusal } from './public-destination.js';
-import { createPublicFetchRegistry } from './public-registry.js';
-import { runWebFetch, webFetch } from './fetch.js';
-import type { WebFetchCommand as Command } from './command.js';
+} from '../../providers/contract.js';
+import { createProviderRegistry } from '../../providers/registry.js';
+import type { ProviderRegistry } from '../../providers/registry.js';
+import { createFetchCache, fetchCacheKey } from '../cache.js';
+import { isPublicFetchRefusal } from './destination.js';
+import { createPublicFetchRegistry } from './registry.js';
+import { runWebFetch, webFetch } from '../fetch.js';
+import type { WebFetchCommand as Command } from '../command.js';
 
 const TOKENS: ProjectTokens = { tavily: 'tavily-key', tinyfish: 'tinyfish-key' };
 const PUBLIC_ANSWERS = ['93.184.216.34'];

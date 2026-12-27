@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { formatFailures, WEB_FETCH_FAILURE_HEADINGS } from '../providers/failure-lines.js';
+import { formatFailures, WEB_FETCH_FAILURE_HEADINGS } from '../../providers/failure-lines.js';
 import {
   isPublicFetchDestination,
   isPublicFetchRefusal,
   PUBLIC_FETCH_REFUSAL,
   type DestinationResolver,
-} from './public-destination.js';
+} from './destination.js';
 
 const PUBLIC_ANSWERS = ['93.184.216.34', '2606:4700::1111'];
 

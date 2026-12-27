@@ -2,13 +2,13 @@ import type { ClientRequest, IncomingMessage, RequestOptions } from 'node:http';
 import { IncomingMessage as Message } from 'node:http';
 import { Socket } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
-import type { BrowserProfile } from '../../user-agent.js';
-import { ProviderRequestError } from '../providers/contract.js';
-import { LOCAL_MAX_BODY_BYTES, readCappedBody } from '../providers/local-body.js';
-import { createLocalProvider } from '../providers/local.js';
-import { acceptedContentType, decodeBody } from '../providers/local-rules.js';
-import { PUBLIC_FETCH_REFUSAL } from './public-destination.js';
-import { createPublicFetch, type PublicRequest } from './public-transport.js';
+import type { BrowserProfile } from '../../../user-agent.js';
+import { ProviderRequestError } from '../../providers/contract.js';
+import { LOCAL_MAX_BODY_BYTES, readCappedBody } from '../../providers/local-body.js';
+import { createLocalProvider } from '../../providers/local.js';
+import { acceptedContentType, decodeBody } from '../../providers/local-rules.js';
+import { PUBLIC_FETCH_REFUSAL } from './destination.js';
+import { createPublicFetch, type PublicRequest } from './transport.js';
 
 const PROFILE: BrowserProfile = {
   userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/149.0.0.0 Safari/537.36',
