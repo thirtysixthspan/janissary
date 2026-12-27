@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group remote navigator paths by moving `src/file-navigator/remote-*` into `src/file-navigator/remote/`.
-Complexity: 3/10, Risk: 2/10
-Move the single prefixed source from `src/file-navigator/` into `src/file-navigator/remote/` and drop `remote-` from its name. The source is `remote-cwd.ts`. There is no bare entry. Move the single colocated test, `remote-cwd.test.ts`. The target directory already exists. It contains the remote filesystem port and file cache. The resolver supplies the remote paths those modules use. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-navigator/remote-*` prefix.
-The working directory resolver maps a tab's input into the remote workspace used by the port. The split makes readers search two directories and leaves future helpers to follow a filename convention.
-A stale resolver import could prevent a remote tree from opening.
-
-
 * Group remote filesystem port by moving `src/file-navigator/remote/port-*` into `src/file-navigator/remote/port/`.
 Complexity: 6/10, Risk: 3/10
 Move 9 prefixed sources from `src/file-navigator/remote/` into `src/file-navigator/remote/port/` and drop `port-` from their names. The files are `port-git.ts`, `port-history.ts`, `port-mapped.ts`, `port-moves.ts`, `port-path-free.ts`, `port-paths.ts`, `port-reads.ts`, `port-requests.ts`, `port-watchers.ts`. Rename the bare entry `port.ts` to `index.ts`. Move 6 colocated tests with them, renaming `port.test.ts` to `index.test.ts`. The tests are `port-git.test.ts`, `port-mapped.test.ts`, `port-moves.test.ts`, `port-paths.test.ts`, `port-requests.test.ts`, `port.test.ts`. The target directory does not exist yet. Update imports in about 19 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-navigator/remote/port-*` prefix.

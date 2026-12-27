@@ -8,7 +8,7 @@ import type { FileNavigatorDetail, RemoteTarget } from '../tab/types.js';
 import { freshFileNavigatorState, type FilesTabState } from './state.js';
 import { buildCachedRows } from './filesystem-cache.js';
 import { LocalFileSystemPort } from './filesystem-port.js';
-import { remoteCwd } from './remote-cwd.js';
+import { remoteCwd } from './remote/cwd.js';
 import { openRemoteNavigator, type OpenPort } from './open.js';
 
 type CwdTarget = { cwd: string; sourceLabel?: string; remote?: RemoteTarget };
