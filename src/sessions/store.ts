@@ -6,7 +6,7 @@ import { atomicWritePrivateFile } from '../atomic-write.js';
 import { REMOTE_DETACH_TIMEOUT_MS } from '../remote/serve-detach.js';
 import { isZshHookNonce } from '../shell/zsh-startup/script.js';
 import { isRecord } from '../value-guards.js';
-import { isKeepAliveSetting, type KeepAliveSetting } from '../harness/keep-alive-setting.js';
+import { isKeepAliveSetting, type KeepAliveSetting } from '../harness/keep/alive-setting.js';
 
 // Janissary's own record of the remote sessions it has launched, so a peer that outlived the process
 // that started it can still be found. Everything else about a remote session is in-memory state on

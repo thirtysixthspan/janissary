@@ -2,7 +2,7 @@ import { errorText } from '../../../error-text.js';
 import type { CommandInvocationContext } from '../../../commands/types.js';
 import type { Managers } from '../../../managers.js';
 import type { HarnessLaunch } from '../../command-parse.js';
-import type { KeepAliveSetting } from '../../keep-alive-setting.js';
+import type { KeepAliveSetting } from '../../keep/alive-setting.js';
 import type { CallerWrites } from '../caller-writes.js';
 import { startEventDelivery } from './delivery.js';
 import type { RunRecord } from '../run/record.js';

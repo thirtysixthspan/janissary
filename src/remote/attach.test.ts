@@ -15,7 +15,7 @@ import type { Managers } from '../managers.js';
 import type { RemoteProcessState, ServerFrame } from './protocol-frames.js';
 import type { Tab } from '../tab/types.js';
 import { HarnessManager } from '../harness/manager.js';
-import { reportKeepAliveState } from '../harness/keep-alive-state.js';
+import { reportKeepAliveState } from '../harness/keep/alive-state.js';
 import { remoteFileToolPort } from '../mcp/remote-file-port.js';
 
 vi.mock('../notifications/index.js', () => ({ notify: vi.fn() }));

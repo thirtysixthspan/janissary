@@ -1,5 +1,5 @@
-import { positiveInteger } from '../positive-integer.js';
-import { isRecord } from '../value-guards.js';
+import { positiveInteger } from '../../positive-integer.js';
+import { isRecord } from '../../value-guards.js';
 
 // The keep-alive setting shared by the harness command, the MCP tool, and the New harness
 // dialog: an interval in whole minutes and an optional limit in whole minutes. Pure data and

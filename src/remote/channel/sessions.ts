@@ -2,7 +2,7 @@ import { PendingFrames, isChildFrame, type PendingFrame } from './pending.js';
 import { spawnFrameState } from '../process-state.js';
 import type { ClientFrame, RemoteProcessState, ServerFrame, ShellHistoryRun } from '../protocol-frames.js';
 import type { ResumeReset } from '../../harness/auto/resume.js';
-import type { KeepAliveState } from '../../harness/keep-alive-setting.js';
+import type { KeepAliveState } from '../../harness/keep/alive-setting.js';
 
 // One remote process id's I/O, and every map that is keyed by one. Kept out of `RemoteChannel`
 // because the channel's own job is the transport's state machine — authenticating, framing,

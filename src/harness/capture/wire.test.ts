@@ -3,16 +3,16 @@ import { captureWiring } from './wire.js';
 import { buildAutoApprover } from '../auto/approve-wire.js';
 import { buildAutoResumer } from '../auto/resume-wire.js';
 import { busyStatusHandler } from '../busy/status.js';
-import { createKeepAlive } from '../keep-alive.js';
-import { reportKeepAliveState } from '../keep-alive-state.js';
+import { createKeepAlive } from '../keep/alive.js';
+import { reportKeepAliveState } from '../keep/alive-state.js';
 import type { ScreenCapture } from '../screen.js';
 import type { Managers } from '../../managers.js';
 
 vi.mock('../auto/approve-wire.js', () => ({ buildAutoApprover: vi.fn() }));
 vi.mock('../auto/resume-wire.js', () => ({ buildAutoResumer: vi.fn() }));
 vi.mock('../busy/status.js', () => ({ busyStatusHandler: vi.fn() }));
-vi.mock('../keep-alive.js', () => ({ createKeepAlive: vi.fn() }));
-vi.mock('../keep-alive-state.js', () => ({ reportKeepAliveState: vi.fn() }));
+vi.mock('../keep/alive.js', () => ({ createKeepAlive: vi.fn() }));
+vi.mock('../keep/alive-state.js', () => ({ reportKeepAliveState: vi.fn() }));
 
 const managers = {} as Managers;
 

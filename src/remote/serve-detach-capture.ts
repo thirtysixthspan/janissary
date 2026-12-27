@@ -1,4 +1,4 @@
-import type { KeepAliveState } from '../harness/keep-alive-setting.js';
+import type { KeepAliveState } from '../harness/keep/alive-setting.js';
 import { decodeFrame, encodeFrame } from './protocol.js';
 import type { ServerFrame } from './protocol-frames.js';
 

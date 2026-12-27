@@ -2,7 +2,7 @@ import { messageBus } from '../bus.js';
 import { notify } from '../notifications/index.js';
 import { writeCaptureFile } from '../harness/capture/file.js';
 import { applyBusyTransition } from '../harness/busy/status.js';
-import { reportKeepAliveState } from '../harness/keep-alive-state.js';
+import { reportKeepAliveState } from '../harness/keep/alive-state.js';
 import { reportAutoApproved } from '../harness/auto/approved.js';
 import { AUTO_APPROVED_MESSAGE } from '../harness/auto/approve.js';
 import { reportAutoResumeScheduled, reportAutoResumed } from '../harness/auto/resume-state.js';
@@ -12,7 +12,7 @@ import { fmtNextRun } from '../schedule/display.js';
 import type { PtyLaunch, PtySession } from '../pty.js';
 import type { Managers } from '../managers.js';
 import type { RemoteChannel } from './channel/index.js';
-import type { KeepAliveSetting } from '../harness/keep-alive-setting.js';
+import type { KeepAliveSetting } from '../harness/keep/alive-setting.js';
 
 // The decisions a remote process is started with, mirroring `spawnPty`'s own arguments. `program`
 // is the *remote binary's* name (`claude`, not `ssh`), so the connections panel reports a

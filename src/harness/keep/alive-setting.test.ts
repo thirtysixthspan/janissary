@@ -4,7 +4,7 @@ import {
   checkKeepAliveSetting,
   isKeepAliveSetting,
   readKeepAliveMinutes,
-} from './keep-alive-setting.js';
+} from './alive-setting.js';
 
 describe('KEEP_ALIVE_STATES', () => {
   it('is exactly waiting, active, paused, and ended', () => {

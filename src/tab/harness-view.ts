@@ -1,4 +1,4 @@
-import type { KeepAliveSetting, KeepAliveState } from '../harness/keep-alive-setting.js';
+import type { KeepAliveSetting, KeepAliveState } from '../harness/keep/alive-setting.js';
 
 // An in-app file view mounted in a tab instead of the agent transcript/command-line body. A tab
 // opened by a bundled plugin (`open <image>`, `open <video>`) uses `view: 'plugin'` and carries a

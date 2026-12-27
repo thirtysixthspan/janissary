@@ -1,4 +1,4 @@
-import type { KeepAliveState } from '../harness/keep-alive-setting.js';
+import type { KeepAliveState } from '../harness/keep/alive-setting.js';
 import type { ScreenCapture } from '../harness/screen.js';
 import type { RemoteProcessState } from './protocol-frames.js';
 import type { Entry } from './serve-processes-types.js';
