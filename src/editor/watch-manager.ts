@@ -1,37 +1,57 @@
-import { watch, statSync, type FSWatcher } from 'node:fs';
+import { lstatSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs';
 import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
 import path from 'node:path';
+import { RemoteEditorWatch } from './remote-watch.js';
 
 const DEBOUNCE_MS = 100;
 
 type WatchState = {
   filePath: string;
-  watcher: FSWatcher;
+  linkTarget: string | undefined;
+  watchers: FSWatcher[];
   baselineMtimeMs: number;
   debounce?: ReturnType<typeof setTimeout>;
 };
+
+function linkTargetOf(filePath: string): string | undefined {
+  try { return lstatSync(filePath).isSymbolicLink() ? realpathSync(filePath) : undefined; } catch { return undefined; }
+}
+
+function closeWatchers(watchers: FSWatcher[]): void {
+  for (const watcher of watchers) {
+    try { watcher.close(); } catch { /* already gone */ }
+  }
+}
 
 // Watches the directory containing an open editor file, keyed by tab label, so observation stays
 // attached to the pathname when another process atomically replaces the file itself.
 export class EditorWatchManager {
   private tabs = new Map<string, WatchState>();
+  private remote = new RemoteEditorWatch();
 
   constructor(private managers: Managers) {}
 
   watch(label: string, filePath: string): void {
     this.unwatch(label);
+    this.remote.watch(label, filePath);
     let baselineMtimeMs: number;
     try { baselineMtimeMs = statSync(filePath).mtimeMs; } catch { return; }
+    const linkTarget = linkTargetOf(filePath);
+    const files = linkTarget === undefined ? [filePath] : [filePath, linkTarget];
+    const state: WatchState = { filePath, linkTarget, watchers: [], baselineMtimeMs };
     try {
-      const watcher = watch(path.dirname(filePath), (_event, filename) => {
-        if (filename && filename !== path.basename(filePath)) return;
-        this.scheduleCheck(label);
-      });
-      const state: WatchState = { filePath, watcher, baselineMtimeMs };
+      for (const file of files) {
+        const watcher = watch(path.dirname(file), (_event, filename) => {
+          if (filename && filename !== path.basename(file)) return;
+          this.scheduleCheck(label);
+        });
+        state.watchers.push(watcher);
+        watcher.on('error', () => this.handleWatcherError(label, state));
+      }
       this.tabs.set(label, state);
-      watcher.on('error', () => this.handleWatcherError(label, state));
     } catch {
+      closeWatchers(state.watchers);
       // Exotic filesystems, fd limits, races — the editor still works, just without live reload.
     }
   }
@@ -40,6 +60,7 @@ export class EditorWatchManager {
   // subsequent external edits are detected without reporting the save itself.
   markSaved(label: string, mtimeMs: number): void {
     const state = this.tabs.get(label);
+    this.remote.markSaved(label);
     if (!state) return;
     this.watch(label, state.filePath);
     const replacement = this.tabs.get(label);
@@ -48,6 +69,7 @@ export class EditorWatchManager {
 
   closeTab(label: string): void {
     this.unwatch(label);
+    this.remote.unwatch(label);
   }
 
   // Re-checks a label's file immediately and re-arms its watcher, rather than waiting for an
@@ -62,20 +84,21 @@ export class EditorWatchManager {
 
   dispose(): void {
     for (const label of this.tabs.keys()) this.unwatch(label);
+    this.remote.dispose();
   }
 
   private unwatch(label: string): void {
     const state = this.tabs.get(label);
     if (!state) return;
     if (state.debounce) clearTimeout(state.debounce);
-    try { state.watcher.close(); } catch { /* already gone */ }
+    closeWatchers(state.watchers);
     this.tabs.delete(label);
   }
 
   private handleWatcherError(label: string, state: WatchState): void {
     if (this.tabs.get(label) !== state) return;
     if (state.debounce) clearTimeout(state.debounce);
-    try { state.watcher.close(); } catch { /* already gone */ }
+    closeWatchers(state.watchers);
     this.tabs.delete(label);
   }
 
@@ -93,6 +116,7 @@ export class EditorWatchManager {
     try { mtimeMs = statSync(state.filePath).mtimeMs; } catch { return; }
     if (mtimeMs === state.baselineMtimeMs) return;
     state.baselineMtimeMs = mtimeMs;
+    if (linkTargetOf(state.filePath) !== state.linkTarget) this.watch(label, state.filePath);
     const tab = this.managers.tab.byLabel(label);
     if (!tab?.editor) return;
     tab.editor = { ...tab.editor, mtimeMs };

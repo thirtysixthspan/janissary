@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, writeFileSync, rmSync, statSync, utimesSync, renameSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, statSync, utimesSync, renameSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs';
 import type * as NodeFs from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -194,6 +194,47 @@ describe('EditorWatchManager', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('watches a symlink\'s target too, reporting its edits and following the link to a new target', () => {
+    vi.useFakeTimers();
+    const manager = run();
+    try {
+      const targets = ['one', 'two'].map((name) => {
+        const directory = path.join(root, name);
+        mkdirSync(directory);
+        const target = path.join(directory, `${name}.txt`);
+        writeFileSync(target, name);
+        return realpathSync(target);
+      });
+      const link = path.join(root, 'link.txt');
+      symlinkSync(targets[0], link);
+      const watchedDirectories = () => watchMock.mock.calls.map(([directory]) => directory as string);
+      const emit = (call: number, filename: string) => {
+        (watchMock.mock.calls[call][1] as (event: string, name: string) => void)('change', filename);
+        vi.advanceTimersByTime(150);
+      };
+      manager.watch('notes', link);
+      expect(watchedDirectories()).toEqual([root, path.dirname(targets[0])]);
+
+      utimesSync(targets[0], new Date(5000), new Date(5000));
+      emit(1, 'one.txt');
+      expect(tabs[0].editor?.mtimeMs).toBe(5000);
+
+      utimesSync(targets[1], new Date(9000), new Date(9000));
+      rmSync(link);
+      symlinkSync(targets[1], link);
+      emit(0, 'link.txt');
+      expect(tabs[0].editor?.mtimeMs).toBe(9000);
+      expect(watchedDirectories().slice(2)).toEqual([root, path.dirname(targets[1])]);
+      expect(closeFns[0]).toHaveBeenCalledOnce();
+      expect(closeFns[1]).toHaveBeenCalledOnce();
+    } finally {
+      manager.dispose();
+      vi.useRealTimers();
+    }
+    expect(closeFns[2]).toHaveBeenCalledOnce();
+    expect(closeFns[3]).toHaveBeenCalledOnce();
   });
 
   it('ignores a watch event when the mtime has not actually moved', () => {

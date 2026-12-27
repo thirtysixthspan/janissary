@@ -359,6 +359,16 @@ While an editor tab is open, its underlying file is watched for changes made by 
 watch remains attached across atomic file replacement and deletion followed by recreation. The
 editor's own saves never trigger this reload; only changes made elsewhere do.
 
+A file opened through a symlink reloads when the file the link points at changes, and when the link
+is pointed at another file.
+
+A remote file is watched on the host that owns it. When it changes there, a clean editor reloads to
+the new remote content and an editor with unsaved changes is left alone, exactly as for a local
+file, including after the file is renamed from its editor. A change to another file in the same
+directory does not reload it. The reload uses the same route to the host as a save, so it stops once
+that route closes. If the changed file cannot be read, has been deleted, or has grown past the
+editor's size limit, the editor keeps the content it has.
+
 If the buffer has unsaved changes when an external change is detected, the buffer is left alone —
 the user's in-progress edits are never overwritten silently. Instead, the next time the user tries
 to save (Ctrl+S / Cmd+S, or via the close-tab save prompt), a dialog appears: "This file changed on
@@ -375,8 +385,8 @@ baseline but never replaces the user's buffer.
 A save never writes over content the buffer has not seen. Each save is checked against the file as
 it is on disk at that moment: if the file no longer holds what the buffer was last loaded, reloaded,
 or saved as, nothing is written and the same overwrite prompt appears, even when the change was
-never detected while it happened. The same check runs on the host that owns a remote file, so the
-remote file and its local cached copy both stay unchanged while the prompt is open. This check does
+never detected while it happened. The same check runs on the host that owns a remote file, so a
+refused save changes neither the remote file nor its local cached copy. This check does
 not apply to a new file's first save or to an explicitly confirmed overwrite.
 
 - **Overwrite (y):** writes the buffer to disk, replacing the external change.
