@@ -8,7 +8,7 @@ A few items are not resolved by a plan you write at all — they **name** one of
 
 Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
-Read `ai/shared/agents.md` in full and follow the “Override AGENTS.md capturing command output guidance” section at this point.
+Read `ai/shared/agents.md` in full and follow the “Read command output directly” section at this point.
 
 Read `ai/shared/agents.md` in full and follow the “Run autonomously” section at this point. When an item's complexity exceeds the threshold, defer it and move on to the next item (Step 1) rather than stopping outright. Only stop early for the conditions explicitly listed under "Forbidden" below, or when `./product/backlog/technical-debt.md` has no items at all.
 

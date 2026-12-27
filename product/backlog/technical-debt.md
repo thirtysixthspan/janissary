@@ -143,6 +143,27 @@ Move 3 prefixed sources from `src/web/` into `src/web/tab/` and drop `tab-` from
 The command dispatcher, route selector and runner send search and fetch requests to the chosen workspace. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
 A stale route import could prevent a tab from running a web command.
 
+
+* Resolve the nine remaining `filler-phrase` warnings in agent instructions.
+Complexity: 4/10, Risk: 2/10
+Revise the five examples in `ai/guidelines/human-writing-guidelines.md` and the two in `ai/tasks/documentation/update-documentation.md` so readers can still identify the phrases to avoid. Rephrase the monitor’s duty to summarize recent activity in `ai/personas/monitor/activity.md` and the optionality example in `ai/tasks/planning/improve-plan-with-minimalism.md`. Check each passage against its original meaning and verify the rule with `npm run lint:agents`.
+The seven quoted examples and two grammatical uses carry information that a simple deletion would lose.
+Changing the examples could weaken the writing guidance. An imprecise rewrite could change the monitor’s role or leave optional work in a plan.
+
+
+* Resolve the `generic-instruction` warning in the plan review checklist.
+Complexity: 1/10, Risk: 1/10
+In `ai/tasks/planning/improve-plan.md`, replace the quoted “handle errors” example under Ambiguity with an example that still illustrates missing error behavior. Verify with `npm run lint:agents` and check that the reviewer still has to identify unspecified outcomes.
+The checklist quotes a vague instruction to help reviewers recognize it in plans.
+An example that specifies the outcome could obscure the ambiguity the reviewer needs to catch.
+
+
+* Shorten the four passages flagged by `overlong-instruction` in agent tasks.
+Complexity: 3/10, Risk: 3/10
+In `ai/tasks/feature/build-a-complex-feature.md`, split the 295-word review request and the 407-word backlog triage item into steps of at most 200 words. Update the numbered references throughout the review loop. In `ai/tasks/fix-agent-linter-warnings.md`, divide the 121- and 133-word sentences under Fix automatically into sentences of at most 100 words. Preserve the alternatives and their conditions. Trace the review loop and rerun `npm run lint:agents`.
+The review steps combine several decisions in each item. The lint task packs multiple exceptions into each sentence.
+A stale step reference could skip a review or repair. A misplaced condition could authorize an edit that changes the original meaning.
+
 ## development
 
 * Share one strip-drag gesture hook between the main tab strips and the nested harness strip, so a fix to dragging reaches both.

@@ -18,9 +18,9 @@ Guidance extracted from duplicated blocks. Read it in full at the point of refer
 
 **Project `./product/` directory.** Every `./product/...` path in this task refers to the product directory in the current working directory, which is the project being worked on. It never refers to the Janissary codebase's own `product/` directory, even when this task file was launched from an absolute path inside the Janissary installation.
 
-## Override AGENTS.md capturing command output guidance
+## Read command output directly
 
-This overrides AGENTS.md's "Capturing command output" guidance (write the output to a file under `./temp/`, then `grep` it repeatedly) for this task: the follow-up `grep`/`tail` filter commands stall an unattended run. Instead, run the command plain and read the full tool output directly — filter it yourself while reading, don't shell out to `grep`.
+Run each command plainly and read the full output in the tool result. Filter it as you read. Saving output to a file and running `grep` or `tail` afterward stalls an unattended run.
 
 ## Run each command plainly
 

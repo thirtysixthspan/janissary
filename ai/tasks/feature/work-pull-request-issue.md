@@ -10,7 +10,7 @@ Invocation: `execute ./ai/tasks/feature/work-pull-request-issue.md <number|#numb
 
 Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
-Read `ai/shared/agents.md` in full and follow the “Override AGENTS.md capturing command output guidance” section at this point.
+Read `ai/shared/agents.md` in full and follow the “Read command output directly” section at this point.
 
 **Run autonomously.** This task runs unattended — do not ask the user questions or wait for feedback at any step. Make the best judgment call yourself, using the rules in this document, and keep going. Only stop early for the conditions explicitly listed under "Forbidden" below.
 
