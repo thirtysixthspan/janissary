@@ -1,5 +1,5 @@
 import type { AcpRunSnapshot, AcpRunSnapshotRow } from '../../../acp/types.js';
-import { isRecord } from '../../../value-guards.js';
+import { isRecord, isStringArray } from '../../../value-guards.js';
 import { malformed, nonEmptyString, nonNegativeInteger, type DecodeResult } from './shared.js';
 
 export function decodeAcpRun(record: Record<string, unknown>): DecodeResult {
@@ -68,10 +68,6 @@ export function decodeAcpRunEnd(record: Record<string, unknown>): DecodeResult {
     return malformed('acp-run-end');
   }
   return { type: 'acp-run-end', id, reason };
-}
-
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
 function decodeRows(value: unknown): AcpRunSnapshotRow[] | undefined {

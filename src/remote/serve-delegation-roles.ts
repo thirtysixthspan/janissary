@@ -8,6 +8,7 @@ import {
 import { parseRolesListing, relayedRolesSource } from '../mcp/roles-resource.js';
 import type { ToolExecutor } from '../mcp/tools.js';
 import type { RoleEntry } from '../plugins/roles/shared.js';
+import { isRecord } from '../value-guards.js';
 
 export const ROLES_NOT_CONNECTED = 'Janissary is not connected.';
 
@@ -19,10 +20,6 @@ const MALFORMED_MESSAGE = 'Roles listing is malformed.';
 export type RemoteRoleResolution =
   | Readonly<{ outcome: 'resolved'; resolution: RoleResolution }>
   | Readonly<{ outcome: 'failure'; reason: string }>;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function singleLineReason(error: unknown): string {
   const line = errorText(error).trim().split(/\r?\n/).map((part) => part.trim()).filter(Boolean).join(' ');

@@ -1,4 +1,5 @@
 import { ResourceNotFoundError, ResourceTemplate, type McpServer } from '@modelcontextprotocol/server';
+import { isRecord } from '../value-guards.js';
 import { decodeResourceSegment, encodeResourceSegment } from './catalog-resource.js';
 import type { ToolExecutor } from './tools.js';
 
@@ -42,10 +43,6 @@ const MALFORMED_MESSAGE = 'Roles listing is malformed.';
 
 function malformed(): never {
   throw new Error(MALFORMED_MESSAGE);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isParsedRole(value: unknown): value is ParsedRole {

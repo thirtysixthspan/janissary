@@ -1,6 +1,7 @@
 import type { CoreRpcCall } from '../protocol/core-rpc.js';
+import { isStringArray } from '../value-guards.js';
 import {
-  isFiniteNumber, isInteger, isOneOf, isRecord, isString, isStringArray, noParams, type ParamsDecoder,
+  isFiniteNumber, isInteger, isOneOf, isRecord, isString, noParams, type ParamsDecoder,
 } from './guards.js';
 
 const DIRECTIONS = [-1, 1];

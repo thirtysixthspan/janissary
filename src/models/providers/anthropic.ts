@@ -1,4 +1,5 @@
 import { getProjectTokens } from '../../project/tokens.js';
+import { isRecord } from '../../value-guards.js';
 import type { ModelRecord } from '../catalog-file.js';
 import { firstLine, isTimeout, PROVIDER_TIMEOUT_MS, type ProviderOutcome } from './result.js';
 
@@ -81,12 +82,12 @@ async function fetchAnthropicPage(
 }
 
 function decodePage(value: unknown): AnthropicPage {
-  if (!isObject(value) || !Array.isArray(value.data) || typeof value.has_more !== 'boolean') {
+  if (!isRecord(value) || !Array.isArray(value.data) || typeof value.has_more !== 'boolean') {
     throw new Error('invalid Anthropic models response');
   }
   const data: AnthropicPage['data'] = [];
   for (const item of value.data) {
-    if (!isObject(item) || typeof item.id !== 'string' || !item.id
+    if (!isRecord(item) || typeof item.id !== 'string' || !item.id
       || typeof item.display_name !== 'string') {
       throw new Error('invalid Anthropic model entry');
     }
@@ -100,8 +101,4 @@ function decodePage(value: unknown): AnthropicPage {
     has_more: value.has_more,
     ...(typeof value.last_id === 'string' && { last_id: value.last_id }),
   };
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

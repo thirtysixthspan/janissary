@@ -1,4 +1,5 @@
-import { optionalPolicy, policy, requireBoolean, requireString, requireStringArray, stringArray, stringValue } from './argument-checks.js';
+import { isStringArray } from '../../value-guards.js';
+import { optionalPolicy, policy, requireBoolean, requireString, requireStringArray, stringValue } from './argument-checks.js';
 import { descriptorFor } from './operation-types.js';
 import { refusedItem, refusedMoveMany } from './refusal-shapes.js';
 import { resultDecoders } from './result-decoders.js';
@@ -17,7 +18,7 @@ export const moveOperation = descriptorFor<'move'>()({
 });
 
 export const moveManyOperation = descriptorFor<'move-many'>()({
-  valid: (args) => stringArray(args.sources) && stringValue(args.destination) && policy(args.policy),
+  valid: (args) => isStringArray(args.sources) && stringValue(args.destination) && policy(args.policy),
   decode: (args) => ({
     sources: requireStringArray(args.sources), destination: requireString(args.destination),
     ...optionalPolicy(args.policy),

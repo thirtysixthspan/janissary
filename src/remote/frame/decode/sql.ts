@@ -10,18 +10,15 @@ import type {
   RemoteStoreReadyFrame,
 } from '../../sql-frames.js';
 import { SQL_ARTIFACT_CHUNK_BYTES } from '../../sql-frames.js';
+import { isRecord } from '../../../value-guards.js';
 import { malformed, nonEmptyString, nonNegativeInteger, type DecodeResult } from './shared.js';
 
 type WireRecord = Record<string, unknown>;
 
 const ARTIFACT_KINDS = new Set(['csv', 'json', 'result']);
 
-function isObject(value: unknown): value is WireRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function isCell(value: unknown): boolean {
-  return isObject(value) && nonEmptyString(value.column) && (value.value === null || typeof value.value === 'string');
+  return isRecord(value) && nonEmptyString(value.column) && (value.value === null || typeof value.value === 'string');
 }
 
 function decodedBytes(value: string): Buffer | undefined {
@@ -30,22 +27,22 @@ function decodedBytes(value: string): Buffer | undefined {
 }
 
 function isStatementReport(value: unknown): value is DatabaseStatementReport {
-  return isObject(value) && typeof value.text === 'string'
+  return isRecord(value) && typeof value.text === 'string'
     && (value.file === undefined || typeof value.file === 'string');
 }
 
 function isGridQuery(value: unknown): value is DatabaseGridQuery {
-  if (!isObject(value) || !nonEmptyString(value.object) || typeof value.global !== 'string'
+  if (!isRecord(value) || !nonEmptyString(value.object) || typeof value.global !== 'string'
     || !Array.isArray(value.filters) || !Array.isArray(value.order)
     || typeof value.limit !== 'number' || typeof value.offset !== 'number') return false;
-  const filters = value.filters.every((filter) => isObject(filter) && nonEmptyString(filter.column)
+  const filters = value.filters.every((filter) => isRecord(filter) && nonEmptyString(filter.column)
     && nonEmptyString(filter.op) && (filter.value === undefined || typeof filter.value === 'string'));
-  const order = value.order.every((entry) => isObject(entry) && nonEmptyString(entry.column) && typeof entry.desc === 'boolean');
+  const order = value.order.every((entry) => isRecord(entry) && nonEmptyString(entry.column) && typeof entry.desc === 'boolean');
   return filters && order;
 }
 
 function isOperation(value: unknown): value is RemoteSqlOperation {
-  if (!isObject(value)) return false;
+  if (!isRecord(value)) return false;
   switch (value.action) {
   case 'create': { return true; }
   case 'schema': { return true; }
@@ -62,13 +59,13 @@ function isOperation(value: unknown): value is RemoteSqlOperation {
 }
 
 function isResult(value: unknown): value is DatabaseResultView {
-  if (!isObject(value) || !nonEmptyString(value.requestId) || typeof value.database !== 'string') return false;
+  if (!isRecord(value) || !nonEmptyString(value.requestId) || typeof value.database !== 'string') return false;
   if (value.error !== undefined && typeof value.error !== 'string') return false;
   if (value.missing !== undefined && value.missing !== true) return false;
   switch (value.kind) {
   case 'schema': { return Array.isArray(value.objects); }
   case 'query': {
-    return isObject(value.grid) && Array.isArray(value.grid.columns) && Array.isArray(value.grid.rows)
+    return isRecord(value.grid) && Array.isArray(value.grid.columns) && Array.isArray(value.grid.rows)
       && typeof value.grid.total === 'number' && typeof value.grid.unfilteredTotal === 'number'
       && (value.report === undefined || isStatementReport(value.report));
   }

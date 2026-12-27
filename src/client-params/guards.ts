@@ -27,10 +27,6 @@ export function isInteger(value: unknown): boolean {
   return Number.isSafeInteger(value);
 }
 
-export function isStringArray(value: unknown): boolean {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
-}
-
 export function optionalString(value: unknown): boolean {
   return value === undefined || isString(value);
 }
