@@ -8,11 +8,9 @@ The guideline is the spec for this task. It defines feature-based organization o
 
 This task edits **one file only**: `product/backlog/technical-debt.md`, and only its `## development` section. You will never touch application source code, tests, specs, documentation, or config, and you will never modify the `## ready`, `## deferred`, or `## declined` sections.
 
-Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” and “Run autonomously” sections at this point.
 
 Do the steps below **in order**. Do not skip steps. Do not invent your own process.
-
-**Run autonomously.** Do not ask the user questions or wait for feedback at any step.
 
 ---
 
@@ -32,15 +30,10 @@ Scope is `web/src/` only. The guideline governs the React app; `src/` is the Nod
 
 ## Step 0 — Prepare the workspace
 
-This task only reads files and runs git — it never builds, tests, lints, or runs the app — so it does not need the full [`prepare-workspace.md`](../workspace/prepare-workspace.md) install. Do this instead:
-
 1. `git checkout master` and `git pull origin master`.
-2. Skip `npm install` entirely.
-3. Confirm a clean starting point with `git status`.
+2. Confirm a clean starting point with `git status`.
 
 Read `ai/shared/agents.md` in full and follow the “The working tree must be clean” section at this point.
-
-**Command hygiene for the whole run:** run each command plainly and read its output from the result — no piping into `tail`/`head`, no `>` redirects, no `$(...)` capture. These trigger permission prompts or hook rejections in this repo (see AGENTS.md) and cost a wasted call each time.
 
 ---
 
@@ -111,7 +104,7 @@ Then work the taxonomy below. Each row names a guideline section, what the viola
 
 For every candidate, record the exact files, the guideline section it violates, and the specific thing you read that confirms it. You need all three to write a concrete entry in Step 5.
 
-You do not need to cover `web/src/` exhaustively in one run. Favor areas that recent `git log` shows are churning — a violation in code nobody touches costs nobody anything, and the guideline's whole argument is about the cost of the *next* change.
+Inspect areas that recent `git log` shows are churning — a violation in code nobody touches costs nobody anything, and the guideline's whole argument is about the cost of the *next* change.
 
 ---
 
@@ -131,9 +124,9 @@ What survives is your candidate list.
 
 ## Step 4 — Bound the run
 
-Cap this run at **6 new entries**. These findings are larger than a namespace move and each one is a real refactor, so a backlog of six is already several sessions of work, and a longer list goes stale as the tree shifts underneath it.
+Cap this run at **10 new entries**. These findings are larger than a namespace move and each one is a real refactor, so a backlog of ten is already several sessions of work, and a longer list goes stale as the tree shifts underneath it.
 
-If more than six candidates survive Step 3, keep the six with the strongest case, ranked in this order:
+If more than ten candidates survive Step 3, keep the ten with the strongest case, ranked in this order:
 
 1. **§3 cross-feature imports** and **§8 layer inversions** — these compound, because every new file added near them inherits the coupling.
 2. **§7 service coupling** — a service that cannot be swapped in a test blocks every test written against code above it.
