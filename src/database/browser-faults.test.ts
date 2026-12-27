@@ -157,6 +157,7 @@ describe('a database named by an absolute path', () => {
     expect(() => { browser.schema(file, nextId()); }).not.toThrow();
 
     expect(lastResult(browser)).toMatchObject({ kind: 'schema', error: expect.stringMatching(/not a database/iu) });
+    expect(lastResult(browser)).not.toHaveProperty('missing');
   });
 
   it('reports a path that vanished after opening as missing, even with a handle cached', () => {
@@ -171,7 +172,43 @@ describe('a database named by an absolute path', () => {
     rmSync(file);
     browser.schema(file, nextId());
 
-    expect(lastResult(browser)).toMatchObject({ error: `Database "${file}" does not exist. Create it to start.` });
+    expect(lastResult(browser)).toMatchObject({ error: `Database "${file}" does not exist. Create it to start.`, missing: true });
     browser.dispose();
+  });
+
+  // The sentence itself cannot be recognised for this file: its name holds the quote the old
+  // wording match stopped at. The mark is the host's own finding, so the answer is still missing.
+  it('reports a vanished path holding a double quote as missing', () => {
+    const browser = new DatabaseBrowser();
+    const file = path.join(project, 'va"nished.sqlite');
+    const database = new DatabaseSync(file);
+    try { database.exec(SHOP); } finally { database.close(); }
+
+    browser.schema(file, nextId());
+    expect(lastResult(browser)).not.toMatchObject({ error: expect.anything() });
+
+    rmSync(file);
+    browser.schema(file, nextId());
+
+    expect(lastResult(browser)).toMatchObject({ error: `Database "${file}" does not exist. Create it to start.`, missing: true });
+    browser.dispose();
+  });
+
+  it('marks a statement run against a database that is not there as missing', () => {
+    const browser = new DatabaseBrowser();
+
+    browser.run('gone', nextId(), 'select 1', true);
+
+    const result = lastResult(browser);
+    expect(result?.kind).toBe('write');
+    expect(result).toMatchObject({ error: 'Database "gone" does not exist. Create it to start.', missing: true });
+  });
+
+  it('marks an export from a database that is not there as missing', () => {
+    const browser = new DatabaseBrowser();
+
+    browser.exportObject('gone', nextId(), query(), 'csv');
+
+    expect(lastResult(browser)).toMatchObject({ kind: 'export', error: 'Database "gone" does not exist. Create it to start.', missing: true });
   });
 });

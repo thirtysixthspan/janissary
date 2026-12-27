@@ -7,9 +7,9 @@ import { errorText } from '../error-text.js';
 export class PathHandles {
   private readonly handles = new Map<string, DatabaseSync>();
 
-  open(path: string): { handle: DatabaseSync } | { error: string } {
+  open(path: string): { handle: DatabaseSync } | { error: string; missing?: true } {
     if (!existsSync(path)) {
-      return { error: `Database "${path}" does not exist. Create it to start.` };
+      return { error: `Database "${path}" does not exist. Create it to start.`, missing: true };
     }
     const existing = this.handles.get(path);
     if (existing) return { handle: existing };

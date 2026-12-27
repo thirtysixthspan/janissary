@@ -532,7 +532,7 @@ describe('sql plugin notifications', () => {
     const goneId = (fixture.actions.at(-1) as { requestId: string }).requestId;
     deliver(fixture, [{
       kind: 'schema', requestId: goneId, database: 'shop', objects: [],
-      error: 'Database "shop" does not exist. Create it to start.',
+      error: 'Database "shop" does not exist. Create it to start.', missing: true,
     }]);
     const after = lastPayload(fixture);
     expect(after.error).toBe('Database "shop" does not exist. Create it to start.');

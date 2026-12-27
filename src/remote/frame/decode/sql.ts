@@ -64,6 +64,7 @@ function isOperation(value: unknown): value is RemoteSqlOperation {
 function isResult(value: unknown): value is DatabaseResultView {
   if (!isObject(value) || !nonEmptyString(value.requestId) || typeof value.database !== 'string') return false;
   if (value.error !== undefined && typeof value.error !== 'string') return false;
+  if (value.missing !== undefined && value.missing !== true) return false;
   switch (value.kind) {
   case 'schema': { return Array.isArray(value.objects); }
   case 'query': {
