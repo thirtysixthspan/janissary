@@ -1,14 +1,14 @@
 import {
   boundedInteger, requireBoundedInteger, requireString, stringValue,
-} from './argument-checks.js';
-import { descriptorFor } from './operation-types.js';
-import { resultDecoders } from './result-decoders.js';
-import { nonEmptyString } from '../frame/decode-shared.js';
+} from '../argument-checks.js';
+import { descriptorFor } from '../operation-types.js';
+import { resultDecoders } from '../result-decoders.js';
+import { nonEmptyString } from '../../frame/decode-shared.js';
 import {
   WEB_SEARCH_MAX_CHARS, WEB_SEARCH_MAX_RESULTS, WEB_SEARCH_MIN_CHARS, WEB_SEARCH_MIN_RESULTS,
   type WebSearchDepth,
-} from '../../web/search/command.js';
-import { webSearch } from '../../web/search/search.js';
+} from '../../../web/search/command.js';
+import { webSearch } from '../../../web/search/search.js';
 
 const INVALID_ARGUMENTS = 'Invalid remote filesystem operation arguments.';
 

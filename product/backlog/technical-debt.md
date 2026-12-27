@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group remote web operations by moving `src/remote/filesystem/web-*` into `src/remote/filesystem/web/`.
-Complexity: 3/10, Risk: 2/10
-Move 3 prefixed sources from `src/remote/filesystem/` into `src/remote/filesystem/web/` and drop `web-` from their names. The files are `web-fetch-operation.ts`, `web-operations.ts`, `web-search-operation.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/filesystem/web-*` prefix.
-The operation table registers search and fetch for the remote filesystem channel. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A missed registration import could prevent remote web requests.
-
-
 * Group remote frame validation by moving `src/remote/frame-*` into `src/remote/frame/`.
 Complexity: 3/10, Risk: 2/10
 Move the single prefixed source from `src/remote/` into `src/remote/frame/` and drop `frame-` from its name. The source is `frame-type-tables.ts`. There is no bare entry. There are no colocated tests. The target directory already exists. It contains the frame decoders and line reader. The tables identify the frame types they handle. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/frame-*` prefix.

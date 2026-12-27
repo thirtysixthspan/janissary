@@ -20,7 +20,7 @@ import { readLinesOperation } from './read-lines-operation.js';
 import { globPathsOperation } from './glob-paths-operation.js';
 import { grepFilesOperation } from './grep-files-operation.js';
 import { TYPED_READ_OPERATIONS } from './typed-read-operations.js';
-import { WEB_OPERATIONS } from './web-operations.js';
+import { WEB_OPERATIONS } from './web/operations.js';
 import { CREATE_OPERATIONS } from './create-operations.js';
 import { changeSetOperation } from './change-set-operation.js';
 import { moveManyOperation, moveOperation } from './move-operations.js';
