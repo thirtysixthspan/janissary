@@ -1,170 +1,154 @@
 # Find Namespaces
 
-Your job: read the layout of `src/` and find flat clusters of files that share a naming prefix and belong in a namespace directory of their own, then log each cluster as a new entry under the `## development` section of `product/backlog/technical-debt.md`. This task **researches and records** namespacing opportunities. It never moves a file, never renames one, and never touches an import. Resolving what lands here belongs to [`improve-namespacing.md`](../hygiene/improve-namespacing.md), and every entry you write says so explicitly.
+Find related files under `src/` that share a prefix and belong in a namespace directory. Record each new group in `product/backlog/technical-debt.md` under `## development` if it can move now or `## deferred` if a blocker prevents the move. Every entry names [`improve-namespacing.md`](../hygiene/improve-namespacing.md) as the task to run once the group is ready.
 
 The goal is the same as `improve-namespacing.md`: a group like `src/acp-loop.ts`, `src/acp-manager.ts`, `src/acp-runner.ts` reads better as `src/acp/loop.ts`, `manager.ts`, `runner.ts`, because the directory carries the namespace and each filename drops the redundant prefix. The difference is the output. That task performs one move per run and verifies it. This task performs no moves at all. It writes down the candidates it found, with enough detail that whoever picks one up can go straight to the move without re-surveying the tree.
 
-**Never run repository tools.** Do not run `npm run lint`, `npm run typecheck`, `npm run test`, `npm run quality`, `$janissary/scripts/run.mjs check-diff`, FTA, or any other build/lint/test/analysis machinery. A namespace opportunity is visible in a directory listing, so a listing is all you need. Plain read-only shell commands used to navigate (`ls`, `find`, `grep`, `wc -l`, `git log`) are fine.
+Edit only `product/backlog/technical-debt.md`. Append new entries to `## development` and `## deferred` as appropriate. Leave all existing entries and other sections untouched.
 
-This task edits **one file only**: `product/backlog/technical-debt.md`, and only its `## development` section. You will never touch application source code, tests, specs, documentation, or config, and you will never modify the `## ready` or `## deferred` sections.
-
-Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” and “Run autonomously” sections at this point.
 
 Do the steps below **in order**. Do not skip steps. Do not invent your own process.
-
-**Run autonomously.** Do not ask the user questions or wait for feedback at any step.
 
 ---
 
 ## Background — what makes a namespace worth logging
 
-A prefix cluster is a naming workaround. The files already form one concern, and the shared `acp-` or `harness-` prefix is the author saying so in the only place a flat directory allows. The debt is that the grouping lives in the filenames instead of the tree, so `ls src/` grows past the point where anyone can see the structure, and every new file in the concern has to remember the prefix convention to stay with its siblings.
+A shared prefix groups related files in a directory listing. As the directory grows, it gets harder to see which files belong together, and each new file has to repeat the prefix to stay beside its siblings.
 
 Two things follow from that:
 
 - **A cluster is only debt if the files really are one concern.** Three files that start with the same word by coincidence are not a namespace. `src/git-status.ts` and `src/github-api.ts` share four letters and nothing else. Read enough of each file to be sure the group holds together before you log it.
-- **Only log what `improve-namespacing.md` can actually move.** That task has a fixed set of blockers, listed in Step 3 below. A candidate that trips one of them is not a backlog item, it is a dead end that will be re-discovered and re-skipped by whoever picks it up. Filter first, log second.
+- **Record blockers when you find them.** A deferred entry tells the next reader what prevents the move and what needs to change before they can run the hygiene task.
 
-Scope is `src/` only. `improve-namespacing.md` moves files in `src/` and edits import paths in `web/src/` as a consequence. It does not create namespaces under `web/src/`, so a flat cluster there is out of scope for this task.
+Search `src/` recursively. Identify each group by its immediate parent directory (`<base>`) and the leading filename prefix (`<prefix>`). For example, `src/acp/command-*` targets `src/acp/command/` and `src/shell/command-*` targets `src/shell/command/`. Count and evaluate them separately. The hygiene task also supports web namespaces, but this research task reads `web/src/` only to count importers.
 
 ---
 
 ## Step 0 — Prepare the workspace
 
-This task only reads files and runs git — it never builds, tests, lints, or runs the app — so it does not need the full [`prepare-workspace.md`](../workspace/prepare-workspace.md) install. Do this instead:
-
 1. `git checkout master` and `git pull origin master`.
-2. Skip `npm install` entirely.
-3. Confirm a clean starting point with `git status`.
+2. Confirm a clean starting point with `git status`.
 
 Read `ai/shared/agents.md` in full and follow the “The working tree must be clean” section at this point.
-
-**Command hygiene for the whole run:** run each command plainly and read its output from the result — no piping into `tail`/`head`, no `>` redirects, no `$(...)` capture. These trigger permission prompts or hook rejections in this repo (see AGENTS.md) and cost a wasted call each time.
 
 ---
 
 ## Step 1 — Load the existing backlog
 
-Read `product/backlog/technical-debt.md`. It has three flat sections — `## ready`, `## development`, `## deferred` — each a `*` bullet list. Older entries may have a different shape from the Change Items this task writes, and all of them count.
+Read `product/backlog/technical-debt.md` in full. Include older entries even when their format differs from the Change Items this task writes.
 
-Collect every existing bullet from all three sections into one list. This is your dedupe set. If a prefix is already logged as a namespacing candidate anywhere in the file, even worded differently, skip it this run. Also skip a prefix whose cluster is named in a bullet about something else, if moving the files would collide with that bullet's own proposal.
+Collect every existing bullet from all sections into one list. This is your dedupe set. Match entries by parent and prefix, using the source paths or target directory to identify the group. Skip a group already logged anywhere in the file, even worded differently. A matching prefix in another directory is a separate group. If a different proposal conflicts with a new group's move, record the conflict as a blocker.
 
 ---
 
 ## Step 2 — Survey the tree
 
-Count the flat source files by leading prefix, and list the namespace directories that already exist:
+List source files and directories at every depth under `src/`:
 
 ```bash
-ls src/*.ts | grep -vE '\.test\.ts$' | sed -E 's#src/##; s#-.*##' | sort | uniq -c | sort -rn
-find src -mindepth 1 -maxdepth 1 -type d -print | sort
+find src -type f \( -name '*.ts' -o -name '*.tsx' \) ! -name '*.test.ts' ! -name '*.test.tsx' -print
+find src -type d -print
 ```
 
-Each row of the first command is a candidate: the count is how many flat source files share that prefix, and the name is the prefix. Two shapes qualify:
+Use only filenames containing a hyphen. Take the text before the first hyphen in the filename and count files by `<base>/<prefix>`. Count each distinct pair once in the Step 7 report, before filtering. For example, `src/acp/command-block.ts` and `src/acp/command-line.ts` both count toward `src/acp/command`. A bare entry such as `src/acp/command.ts` does not count toward the threshold. Consider these groups:
 
-- **New namespace.** A prefix with **3 or more** flat source files and no `src/<prefix>/` directory yet.
-- **Existing namespace.** A prefix with **any number** of flat source files where `src/<prefix>/` already exists and holds clearly related code. One stray flat file that belongs in a directory that is already there is a real, if small, opportunity.
+- **New namespace.** At least **2** matching sibling sources and no `<base>/<prefix>/` directory yet. Step 3 defers a related pair until a third source joins it.
+- **Existing namespace.** At least **1** matching sibling source where `<base>/<prefix>/` already exists and holds clearly related code.
 
-For every candidate, list the exact files and look inside the target directory when there is one:
+For every candidate, list the exact files. Run the second command only if the target directory exists:
 
 ```bash
-ls src/<prefix>-*.ts
-ls src/<prefix>.ts
-ls src/<prefix>/
+find <base> -maxdepth 1 -type f \( -name '<prefix>-*.ts' -o -name '<prefix>-*.tsx' -o -name '<prefix>.ts' -o -name '<prefix>.tsx' -o -name '<prefix>.test.ts' -o -name '<prefix>.test.tsx' \) -print
+ls <base>/<prefix>/
 ```
 
-The first glob matches colocated `*.test.ts` files too, and that is correct — tests move with their source, so they belong in the count you record. A bare `src/<prefix>.ts` entry file, if it exists, becomes `src/<prefix>/index.ts` in the move; note whether one exists. If the `ls` errors, there is no bare entry, and none is ever invented.
+Include each selected source's colocated tests, checking both extensions. A related bare `<base>/<prefix>.ts` or `.tsx` becomes `<base>/<prefix>/index.ts` or `index.tsx` with any companion tests renamed to `index.test.ts` or `index.test.tsx`. Record whether a bare entry exists.
 
-Read enough of each file to confirm the group is one concern rather than a prefix coincidence. This is a judgment call and it is the main thing this task is for.
+Read enough of each file to identify the shared concern. Exclude unrelated siblings and their tests. For example, in `src/acp/`, `command-block.ts`, `command-line.ts`, `command-example.ts` and `command-protocol.ts` handle commands in agent replies. Leave `command-path.ts` and its test out of that group because it resolves the executable used to launch the agent.
 
 ---
 
-## Step 3 — Filter out what cannot be moved
+## Step 3 — Identify blockers
 
-Cross out any candidate that trips one of `improve-namespacing.md`'s blockers. These are the same five rules that task applies, checked here so a doomed candidate never reaches the backlog:
+Skip coincidental matches, lone files without a related target directory, and groups already in the Step 1 dedupe set. Check every remaining group for all of these blockers:
 
-1. **Too small for a new namespace.** Fewer than 3 flat source files and no existing `src/<prefix>/` directory. Two files do not justify creating a directory.
-2. **A name collision.** Dropping the prefix would land two files on the same path, or would collide with a file already in `src/<prefix>/`. Compare your move list against `ls src/<prefix>/` before clearing this one.
-3. **The move would need a logic edit.** A namespace move only relocates files and rewrites import path strings. If the group cannot move without changing behavior, exports, or signatures, drop it.
+1. **Too small for a new namespace.** Fewer than 3 related prefixed sources and no existing `<base>/<prefix>/` directory.
+2. **A name collision.** Compare every destination, including tests and any bare entry, against the other destinations and the contents of `<base>/<prefix>/`.
+3. **The move would need a logic edit.** A namespace move only relocates files and rewrites import path strings. Identify any required changes to behavior, exports, or signatures.
 4. **`src/controller.ts` is one of the files that would move.** It is the biggest and riskiest file in the tree. A group that would relocate it is blocked. A group that controller merely *imports* is fine.
 5. **A config or build file hard-codes an exact old path.** Glob patterns like `src/**/*.ts` already cover subdirectories and need no change. A literal filename does not. Check the ones that could carry a path:
 
    ```bash
-   grep -rn "<prefix>-" package.json tsconfig.json vitest.config.ts eslint.config.mjs knip.json fta.json scripts
+   rg -n -F '<prefix>' package.json tsconfig.json vitest.config.ts eslint.config.mjs knip.json fta.json scripts
    ```
 
-   A hit that names a specific file blocks the group. A hit inside a glob, a script name, or an unrelated string does not.
+   Only a literal path to a file in this group's move list blocks it. Check the parent directory and any bare entry. Ignore globs, unrelated strings and paths to other groups.
 
-Also drop any candidate where the prefix is only coincidental (see Background), and any already covered by your Step 1 dedupe set.
+6. **A conflicting backlog proposal.** Identify the existing item and the files both changes would affect.
 
-What survives is your candidate list. Record, for each: the prefix, the flat source and test file counts, whether `src/<prefix>/` already exists, whether a bare entry file exists, and roughly how many files elsewhere import the group. That last number is the best available proxy for how disruptive the move is, and one grep gives it to you:
+For each new group, record every blocker. Assign blocked groups to `## deferred` and groups with no blockers to `## development`. Record the parent, prefix, source and test counts, whether the target directory and bare entry exist, and roughly how many other files import the group. Search for the prefix across both trees:
 
 ```bash
-grep -rln "<prefix>-" src web --include=*.ts --include=*.tsx
+rg -n -F '<prefix>' src web/src -g '*.ts' -g '*.tsx'
 ```
 
----
+Count each outside file once if an import, export, require or mock path resolves to a selected file, including the bare entry. Resolve relative paths from the importing file and exclude matches in other groups.
 
-## Step 4 — Bound the run
-
-Cap this run at **5 new entries**. `improve-namespacing.md` resolves one group per run, so a backlog of five is already several sessions of work, and a longer list mostly goes stale as the tree shifts underneath it.
-
-If more than five candidates survive Step 3, keep the five with the strongest case: the largest cohesive clusters, the ones in areas that `git log` shows are churning, and the ones whose target directory already exists. Do not pad the list to hit the cap.
-
-Finding zero candidates is a valid outcome. It means the tree is already namespaced, which is the point of the exercise. Do not invent a cluster that is not there.
+If both lists are empty, verify the working tree is clean and go straight to Step 7. Report that there was nothing to commit or push.
 
 ---
 
-## Step 5 — Write each entry
+## Step 4 — Write each entry
 
 Read `ai/guidelines/backlog.md` in full and follow the “Item types” section at this point. Write each cluster as a Change Item, with exactly the fields that type names and nothing added.
 
-- **Description.** Name the prefix and the exact target directory (`src/<prefix>/`).
-- **Change plan.** Name the files that move and give the counts: flat source files, colocated test files, and whether a bare `src/<prefix>.ts` entry exists. Say whether `src/<prefix>/` already exists, and if so, what is in it and why the flat files belong beside it. Give the blast radius: roughly how many files import the group and would need an import path rewrite. End with the trigger sentence below.
+- **Description.** Name the qualified prefix (`<base>/<prefix>-*`) and the exact target directory (`<base>/<prefix>/`).
+- **Change plan.** Name the files that move and give the counts of prefixed sources and colocated tests. State whether a bare entry exists and whether the target directory already exists. If it does, describe its contents and why the files belong beside them. Give the approximate number of outside files that need import path changes. End with the trigger sentence below.
 - **Reason.** Say what the cluster is, so the reader can tell it is a real concern and not a prefix coincidence, and what the flat layout costs. That cost is navigability and the drag on every future file added to the concern, never a correctness problem, so do not claim one.
-- **Change risks.** Say what the move could break, such as a path something names literally.
+- **Change risks.** Say what the move could break. For a deferred entry, identify each blocker with the specific paths or proposal involved and explain what must change before the move can proceed.
 
 The trigger sentence takes this form, verbatim:
 
 ```
-Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `<prefix>` prefix.
+Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `<base>/<prefix>-*` prefix.
 ```
 
 Every entry needs it, and the wording is not optional. [`resolve-technical-debt.md`](../resolve-technical-debt.md) routes an item to a hygiene playbook **only** when the entry names the playbook like this — an item that merely describes a flat prefix cluster gets hand-planned instead, which is not what you want here. The same sentence also tells a human reader that the work is a scripted, mechanical move rather than a judgment call they have to design.
 
-Read `ai/shared/specs.md` in full and follow the “Complexity scale” section at this point.
+Read `ai/shared/specs.md` in full and follow the “Complexity scale” and “Risk scale” sections at this point.
 
-Read `ai/shared/specs.md` in full and follow the “Risk scale” section at this point.
-
-An entry in the right shape reads roughly like this:
+This example belongs in `## development`:
 
 ```
-* Move the four flat `src/widget-*.ts` files into `src/widget/`.
+* Move the four flat `src/remote/widget-*.ts` files into `src/remote/widget/`.
 Complexity: 3/10, Risk: 2/10
-`widget-loop.ts`, `widget-manager.ts`, `widget-runner.ts`, and `widget-tools.ts` sit in the flat `src/` root with four colocated tests and no bare `src/widget.ts` entry. `src/widget/` does not exist yet. Eleven files across `src/` and `web/src/` import them, so the move is a rename plus eleven import path rewrites. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `widget` prefix.
+`widget-loop.ts`, `widget-manager.ts`, `widget-runner.ts`, and `widget-tools.ts` sit in `src/remote/` with four colocated tests and no bare `src/remote/widget.ts` entry. `src/remote/widget/` does not exist yet. Eleven other files across `src/` and `web/src/` need import path changes. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/widget-*` prefix.
 The four files are one concern, the widget session lifecycle, and carry their grouping in a filename prefix instead of a directory, so every new file in the area has to remember the convention to stay with its siblings.
 No config file names any of the four paths literally, and a missed import is a compile error, so the exposure is a path built from a string at runtime.
 ```
 
+If a build script instead named `src/remote/widget-loop.ts` literally, put the entry in `## deferred` and explain in the change risks paragraph that the script would fail to find the file after the move. Name the script and the path it needs to support before the move.
+
 ---
 
-## Step 6 — Integrate into the `## development` section
+## Step 5 — Append entries to the backlog
 
-Open `product/backlog/technical-debt.md` and add your new entries to the end of the `## development` section only. Leave `## ready` and `## deferred` exactly as they are — do not reorder, reword, or remove anything in any section, including `## development`'s existing entries.
+Open `product/backlog/technical-debt.md`. Append each new entry to the end of its assigned section. Preserve all existing text and ordering.
 
 Before moving on, verify:
 
 1. `git status` shows `product/backlog/technical-debt.md` as the **only** changed file. No file under `src/` may appear. If one does, you moved something, which this task never does — revert it.
-2. `git diff` shows the only changes are new lines appended inside `## development` — nothing removed, nothing changed elsewhere in the file.
+2. `git diff` shows only additions at the ends of `## development` or `## deferred`.
 3. Every new entry is a complete Change Item, with both scores and all three paragraphs, spaced as the guideline's “Common rules” section says.
-4. Every new entry names its target directory and ends its change plan with the trigger sentence in the exact form given in Step 5.
-5. None of the new entries duplicate an item from Step 1's dedupe set.
+4. Every new entry names its target directory and ends its change plan with the trigger sentence in the exact form given in Step 4.
+5. Each blocked group appears once in `## deferred` with its blockers explained. Each unblocked group appears once in `## development`. No entry duplicates an item from Step 1.
 
 If anything else changed on disk, revert it (`git checkout -- <file>`) before committing.
 
 ---
 
-## Step 7 — Commit and push
+## Step 6 — Commit and push
 
 Execute [`quick-commit.md`](../workspace/quick-commit.md) in full to commit the result on `master` and push it to the remote. Use a `chore` type subject, e.g.:
 
@@ -176,16 +160,16 @@ chore(backlog): log namespacing opportunities
 
 ---
 
-## Step 8 — Report
+## Step 7 — Report
 
 Give the user a short report in this exact shape:
 
 ```
 Prefix clusters seen:  <count from Step 2>
-Blocked or skipped:    <count> (<prefix>: <one-line reason>, …)
-New entries added:     <count> (to product/backlog/technical-debt.md, ## development)
-Entries:               <one line per new entry: prefix, target dir, file counts, complexity, risk — or "none found">
-Commit:                <short-sha> pushed to master | push failed (see above)
+Skipped:               <count> (<base>/<prefix>: <one-line reason>, …)
+New entries added:     <total> (product/backlog/technical-debt.md, ## development: <count>, ## deferred: <count>)
+Entries:               <one line per new entry: section, qualified prefix, target dir, file counts, complexity, risk, blockers if deferred — or "none found">
+Commit:                <short-sha> pushed to master | push failed (see above) | none (no changes)
 ```
 
 Keep it brief. Done.
