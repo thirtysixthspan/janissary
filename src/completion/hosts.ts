@@ -3,7 +3,7 @@ import { completeWord } from './helpers.js';
 import { isHostName } from '../plugins/hosts/hosts-values.js';
 import { parseShellArgument } from '../plugins/shell/parse-argument.js';
 import { parseHarnessCommand } from '../harness/command-parse.js';
-import { parseAgentCommand } from '../agent/command-parser.js';
+import { parseAgentCommand } from '../agent/command/parser.js';
 
 function placeholderFor(text: string, seed: string): string {
   let value = seed;

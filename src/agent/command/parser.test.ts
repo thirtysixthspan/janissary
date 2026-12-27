@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAgentCommand } from './command-parser.js';
+import { parseAgentCommand } from './parser.js';
 
 describe('parseAgentCommand', () => {
   it('parses clauses in any order, quotes, and the untouched parameter tail', () => {

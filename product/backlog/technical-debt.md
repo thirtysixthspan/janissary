@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group agent command dispatch by moving `src/agent/command-*` into `src/agent/command/`.
-Complexity: 4/10, Risk: 2/10
-Move 3 prefixed sources from `src/agent/` into `src/agent/command/` and drop `command-` from their names. The files are `command-invocation.ts`, `command-parser.ts`, `command-tools.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `command-parser.test.ts`, `command-tools.test.ts`. The target directory does not exist yet. Update imports in about 6 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/agent/command-*` prefix.
-The parser, invocation builder and tool runner turn a command into a call with the caller's grants. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A stale invocation import could prevent an agent command from starting.
-
-
 * Group application command parsing by moving `src/commands/parse-*` into `src/commands/parse/`.
 Complexity: 4/10, Risk: 2/10
 Move 3 prefixed sources from `src/commands/` into `src/commands/parse/` and drop `parse-` from their names. The files are `parse-close.ts`, `parse-layout.ts`, `parse-tab.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `parse-layout.test.ts`, `parse-tab.test.ts`. The target directory does not exist yet. Update imports in about 14 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/commands/parse-*` prefix.

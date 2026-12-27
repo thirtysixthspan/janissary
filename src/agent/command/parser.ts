@@ -1,5 +1,5 @@
-import type { AgentLaunch } from './types.js';
-import { readToken, skipSpaces, type Token } from '../command/quoted-token.js';
+import type { AgentLaunch } from '../types.js';
+import { readToken, skipSpaces, type Token } from '../../command/quoted-token.js';
 type Fields = { host?: string; inTab: boolean; group?: string; workspace?: string; skills: string[]; model?: string; effort?: string };
 type ParseStep = { next: number } | { error: string };
 
