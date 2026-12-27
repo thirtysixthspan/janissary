@@ -3,6 +3,7 @@ import { notify } from '../notifications/index.js';
 import type { Managers } from '../managers.js';
 import type { RemoteSessionAction, RemoteSessionView } from '../protocol.js';
 import { resumeRemote } from '../remote/attach.js';
+import { tabRuntime } from '../tab/runtime.js';
 import { runSessionAction, type SessionAction, type SessionActionResult } from './actions.js';
 import { isTerminateSessionLabel } from './terminate-session.js';
 import { composeSessionRows, type SessionTerminated, type SessionsSnapshot } from './rows.js';
@@ -32,10 +33,6 @@ export class SessionsManager {
   // a flag left set leaves a row permanently claiming to be mid-terminate.
   private terminating = new Set<string>();
   private terminated: SessionTerminated[] = [];
-  // When each row was first seen. A remote session has no cheap per-byte activity signal — output
-  // arrives per keystroke, and stamping on it would make this a high-frequency broadcast (principle
-  // 8) — so what the column reports is when the session last changed state.
-  private stamps = new Map<string, number>();
   // The record follows what is live, so it is written when the live set moves rather than when
   // someone happens to read the list. `RemoteManager` raises this on every channel transition — a
   // launch, a join, a spawn, an exit, a release, a park, a lost transport — so a session opened with
@@ -160,7 +157,7 @@ export class SessionsManager {
     this.changed();
   }
 
-  dispose(): void { this.live.unsubscribe(); this.stamps.clear(); this.terminating.clear(); }
+  dispose(): void { this.live.unsubscribe(); this.terminating.clear(); }
 
   private act(action: SessionAction): boolean {
     // Every verb resolves a record, and the record has to describe what is live *now* rather than
@@ -219,9 +216,11 @@ export class SessionsManager {
   private snapshot(): SessionsSnapshot {
     const live = new Set<string>();
     const activity = (label: string): number => {
-      const stamp = this.stamps.get(label) ?? Date.now();
-      this.stamps.set(label, stamp);
-      return stamp;
+      const tab = this.managers.tab.byLabel(label);
+      if (!tab) return Date.now();
+      const runtime = tabRuntime(tab);
+      runtime.sessionSeenAt ??= Date.now();
+      return runtime.sessionSeenAt;
     };
     // The channel a terminate attempt opens carries the record's session id, but it is nobody's session:
     // it holds no tab, so it composes a member-less group the list drops, and counting its id as live

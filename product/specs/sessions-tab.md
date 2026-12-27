@@ -63,9 +63,10 @@ A session the channel lifecycle ends outright leaves no row at all: its record i
 channel, so a harness the user closes reads as one termination — never as a second, detached line for a
 peer that was already shut down. Only a session parked while its peer stays alive keeps a row.
 
-Rows are ordered by most recent activity, newest first. Rows sharing a connection are indented under
-the row that launched it, and a group stays together wherever its launching row sorts — so one glance
-shows what a single detach would take with it.
+Rows are ordered by most recent activity, newest first. A tab that reuses a closed tab's label takes
+its activity from when the list first sees the new tab, not from the tab that held the label before
+it. Rows sharing a connection are indented under the row that launched it, and a group stays together
+wherever its launching row sorts — so one glance shows what a single detach would take with it.
 
 ### Actions
 
