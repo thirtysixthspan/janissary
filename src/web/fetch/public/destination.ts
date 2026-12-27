@@ -1,8 +1,8 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { isExcludedAddress } from './public-addresses.js';
-import { isWebFetchUrl } from './command.js';
-import { urlHost } from './url-host.js';
+import { isExcludedAddress } from './addresses.js';
+import { isWebFetchUrl } from '../command.js';
+import { urlHost } from '../url-host.js';
 
 export const PUBLIC_FETCH_REFUSAL = 'Web fetch: only public HTTP(S) URLs are allowed.';
 

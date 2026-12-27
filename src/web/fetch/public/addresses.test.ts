@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isExcludedAddress } from './public-addresses.js';
+import { isExcludedAddress } from './addresses.js';
 
 const EXCLUDED_IPV4 = [
   '0.0.0.0',

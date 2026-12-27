@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { webProviderRegistry } from '../web/providers/default-registry.js';
 import type { WebFetchCommand } from '../web/fetch/command.js';
 import type { WebFetchDeps } from '../web/fetch/fetch.js';
-import { PUBLIC_FETCH_REFUSAL } from '../web/fetch/public-destination.js';
+import { PUBLIC_FETCH_REFUSAL } from '../web/fetch/public/destination.js';
 import type { WebSearchCommand } from '../web/search/command.js';
 import type { WebSearchDeps } from '../web/search/search.js';
-import type * as DestinationModule from '../web/fetch/public-destination.js';
+import type * as DestinationModule from '../web/fetch/public/destination.js';
 import type * as FetchModule from '../web/fetch/fetch.js';
 import type * as SearchModule from '../web/search/search.js';
 import { createWebExecutor, WEB_CANCELLED } from './web-executor.js';
@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   realDestination: null as ((value: string) => Promise<boolean>) | null,
 }));
 
-vi.mock('../web/fetch/public-destination.js', async (importOriginal) => {
+vi.mock('../web/fetch/public/destination.js', async (importOriginal) => {
   const original = await importOriginal<typeof DestinationModule>();
   mocks.realDestination = original.isPublicFetchDestination;
   return {

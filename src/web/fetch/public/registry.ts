@@ -1,22 +1,22 @@
-import { firstLine } from '../../models/providers/result.js';
-import type { ProjectTokens } from '../../project/tokens.js';
-import type { ReportDisabled } from '../providers/attempt-guards.js';
+import { firstLine } from '../../../models/providers/result.js';
+import type { ProjectTokens } from '../../../project/tokens.js';
+import type { ReportDisabled } from '../../providers/attempt-guards.js';
 import type {
   WebFetchFormat,
   WebFetchRequest,
   WebSearchCapability,
   WebSearchProviderManifest,
   WebSearchRequest,
-} from '../providers/contract.js';
-import type { AttemptOutcome, FetchAttemptOutcome, ProviderRegistry } from '../providers/registry.js';
-import type { AttemptResolution } from '../providers/resolution.js';
+} from '../../providers/contract.js';
+import type { AttemptOutcome, FetchAttemptOutcome, ProviderRegistry } from '../../providers/registry.js';
+import type { AttemptResolution } from '../../providers/resolution.js';
 import {
   isPublicFetchDestination,
   PUBLIC_FETCH_REFUSAL,
   resolveHostAddresses,
   type DestinationResolver,
-} from './public-destination.js';
-import { createPublicFetch, type PublicRequest } from './public-transport.js';
+} from './destination.js';
+import { createPublicFetch, type PublicRequest } from './transport.js';
 
 export type PublicRegistryDeps = {
   resolve?: DestinationResolver;

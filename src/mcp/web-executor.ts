@@ -9,8 +9,8 @@ import {
   isPublicFetchDestination,
   isPublicFetchRefusal,
   PUBLIC_FETCH_REFUSAL,
-} from '../web/fetch/public-destination.js';
-import { createPublicFetchRegistry } from '../web/fetch/public-registry.js';
+} from '../web/fetch/public/destination.js';
+import { createPublicFetchRegistry } from '../web/fetch/public/registry.js';
 import { runWebSearch } from '../web/search/search.js';
 import type { TypedToolExecutor } from './tools.js';
 import type { WebRequest } from './web-tool.js';

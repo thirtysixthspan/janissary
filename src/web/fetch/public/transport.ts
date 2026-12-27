@@ -8,15 +8,15 @@ import {
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { Readable } from 'node:stream';
-import { ProviderRequestError } from '../providers/contract.js';
-import { isExcludedAddress } from './public-addresses.js';
+import { ProviderRequestError } from '../../providers/contract.js';
+import { isExcludedAddress } from './addresses.js';
 import {
   isPublicFetchDestination,
   PUBLIC_FETCH_REFUSAL,
   resolveHostAddresses,
   type DestinationResolver,
-} from './public-destination.js';
-import { urlHost } from './url-host.js';
+} from './destination.js';
+import { urlHost } from '../url-host.js';
 
 export type PublicRequest = (url: URL, options: RequestOptions) => ClientRequest;
 
