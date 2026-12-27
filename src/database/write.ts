@@ -12,7 +12,7 @@ import { primaryKeyColumns, quoteIdentifier } from './schema.js';
 
 export type WriteOutcome =
   | { ok: true; changed: number; sql: string; parameters: (string | number | null)[] }
-  | { ok: false; error: string };
+  | { ok: false; error: string; missing?: true };
 
 const STALE_ROW = 'That row is no longer loaded. Refresh and try again.';
 const READ_ONLY = 'This table has no primary key, so its rows cannot be addressed.';

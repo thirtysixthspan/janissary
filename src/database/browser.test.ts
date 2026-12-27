@@ -469,7 +469,7 @@ describe('DatabaseBrowser', () => {
     const after = nextId();
     browser.schema('shop', after);
     expect(browser.view().results.find((result) => result.requestId === after))
-      .toMatchObject({ error: 'Database "shop" does not exist. Create it to start.' });
+      .toMatchObject({ error: 'Database "shop" does not exist. Create it to start.', missing: true });
     expect(existsSync(path.join(project, '.janissary', 'db', 'sqlite', 'shop.sqlite'))).toBe(false);
     browser.dispose();
   });
@@ -483,6 +483,7 @@ describe('DatabaseBrowser', () => {
     const answer = browser.view().results.find((result) => result.requestId === requestId);
     assert(answer?.kind === 'query', 'expected a query answer');
     expect(answer.error).toContain('does not exist');
+    expect(answer.missing).toBe(true);
     expect(answer.grid.rows).toEqual([]);
     browser.dispose();
   });
@@ -517,7 +518,7 @@ describe('DatabaseBrowser', () => {
       const requestId = nextId();
       write(requestId);
       expect(browser.view().results.find((result) => result.requestId === requestId))
-        .toMatchObject({ error: 'Database "shop" does not exist. Create it to start.' });
+        .toMatchObject({ error: 'Database "shop" does not exist. Create it to start.', missing: true });
     }
     expect(existsSync(path.join(project, '.janissary', 'db', 'sqlite', 'shop.sqlite'))).toBe(false);
     browser.dispose();

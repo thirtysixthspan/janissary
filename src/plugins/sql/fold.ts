@@ -1,5 +1,5 @@
 import type { DatabaseResultView, TabPluginResources } from '../api.js';
-import type { SqlExport, SqlObject, SqlPayload, SqlPending } from './shared.js';
+import type { SqlExport, SqlPayload, SqlPending } from './shared.js';
 import { planRequest, type SqlRequest } from './request.js';
 import { addExport, firstObject, type SqlTabs } from './tabs.js';
 
@@ -23,17 +23,17 @@ export function fold(
 ): SqlFold {
   const base: SqlPayload = { ...payload, pending: null };
   switch (answer.kind) {
-    case 'schema': { return foldSchema(base, answer.objects, answer.error);
+    case 'schema': { return foldSchema(base, answer);
     }
     case 'query': {
       return settled(answer.error
-        ? { ...base, ...missing(answer.error) }
+        ? { ...base, ...missing(answer) }
         : { ...base, grid: answer.grid, error: null });
     }
     case 'write': {
       // A statement that failed changed nothing the tab can show, so it asks for no re-read at all —
       // the failure is a notification, and `deliver` says it.
-      if (answer.error) return settled({ ...base, ...missing(answer.error) });
+      if (answer.error) return settled({ ...base, ...missing(answer) });
       // A write invalidates the page it changed, so the grid is re-read rather than patched.
       const written: SqlPayload = { ...base, error: null };
       // A statement the user typed is arbitrary SQL, so it may have changed anything at all — a table
@@ -59,8 +59,9 @@ function settled(payload: SqlPayload): SqlFold {
   return { payload, followUp: null };
 }
 
-function foldSchema(base: SqlPayload, objects: readonly SqlObject[], error: string | undefined): SqlFold {
-  if (error) return settled({ ...base, objects: [...objects], ...missing(error) });
+function foldSchema(base: SqlPayload, answer: Extract<DatabaseResultView, { kind: 'schema' }>): SqlFold {
+  const { objects, error } = answer;
+  if (error) return settled({ ...base, objects: [...objects], ...missing(answer) });
   const object = firstObject(objects, base.object);
   if (!object) return settled({ ...base, objects: [...objects], object, grid: null, error: null });
   const selected: SqlPayload = { ...base, objects: [...objects], object, error: null };
@@ -69,11 +70,11 @@ function foldSchema(base: SqlPayload, objects: readonly SqlObject[], error: stri
 
 // A database that is no longer there is not an ordinary read failure: the rows the tab is showing
 // describe a file that has been deleted, so keeping them would be showing something that is not true.
-// Drop the grid, say so, and let a re-create clear it.
-const MISSING_DATABASE = /^Database "[^"]*" does not exist\./u;
-
-function missing(error: string): { grid?: null; error: string } {
-  return MISSING_DATABASE.test(error) ? { grid: null, error } : { error };
+// Drop the grid, say so, and let a re-create clear it. The host marks such an answer rather than
+// leaving the tab to recognise its own sentence.
+function missing(answer: DatabaseResultView): { grid?: null; error: string } {
+  const error = answer.error ?? '';
+  return answer.missing ? { grid: null, error } : { error };
 }
 
 function foldExport(
@@ -82,7 +83,7 @@ function foldExport(
   answer: Extract<DatabaseResultView, { kind: 'export' }>,
   tabs: SqlTabs,
 ): SqlFold {
-  if (answer.error) return settled({ ...base, ...missing(answer.error) });
+  if (answer.error) return settled({ ...base, ...missing(answer) });
   tabs.rememberPath(key, answer.name, answer.path);
   const entry: SqlExport = { name: answer.name, size: answer.size, rows: answer.rows, ref: '' };
   return settled({ ...base, error: null, exports: addExport(base.exports, entry) });

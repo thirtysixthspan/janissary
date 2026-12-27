@@ -32,7 +32,7 @@ function emptyGrid(query: DatabaseGridQuery): DatabaseGridView {
 }
 
 export type RemoteBrowser = {
-  open: (database: string) => { handle: DatabaseSync } | { error: string };
+  open: (database: string) => { handle: DatabaseSync } | { error: string; missing?: true };
   onResult: (result: DatabaseResultView) => void;
 };
 
@@ -88,11 +88,11 @@ export class DatabaseBrowser {
    * database to exist. Every other read refuses, because a read that materializes a database is a
    * read with a side effect.
    */
-  private open(database: string, allowCreate = false): { handle: DatabaseSync } | { error: string } {
+  private open(database: string, allowCreate = false): { handle: DatabaseSync } | { error: string; missing?: true } {
     if (this.remote) return this.remote.open(database);
     if (path.isAbsolute(database)) return this.paths.open(database);
     if (!allowCreate && !databaseFileExists(database) && !isConnectionOpen(database)) {
-      return { error: `Database "${database}" does not exist. Create it to start.` };
+      return { error: `Database "${database}" does not exist. Create it to start.`, missing: true };
     }
     try {
       return { handle: getConnection(database) };
@@ -101,7 +101,7 @@ export class DatabaseBrowser {
     }
   }
 
-  private handleFor(database: string, object: string): { handle: DatabaseSync; columns: DatabaseColumnView[] } | { error: string } {
+  private handleFor(database: string, object: string): { handle: DatabaseSync; columns: DatabaseColumnView[] } | { error: string; missing?: true } {
     const opened = this.open(database);
     if ('error' in opened) return opened;
     try {
@@ -119,14 +119,14 @@ export class DatabaseBrowser {
     this.state.record(result);
   }
 
-  private schemaResult(requestId: string, database: string, objects: DatabaseObjectView[], error?: string): DatabaseResultView {
-    return { kind: 'schema', requestId, database, objects, ...(error && { error }) };
+  private schemaResult(requestId: string, database: string, objects: DatabaseObjectView[], error?: string, missing?: true): DatabaseResultView {
+    return { kind: 'schema', requestId, database, objects, ...(error && { error }), ...(missing && { missing }) };
   }
 
   /** Create the database if it is absent, then answer with its (possibly empty) object list. */
   create(database: string, requestId: string): void {
     const opened = this.open(database, true);
-    if ('error' in opened) { this.record(this.schemaResult(requestId, database, [], opened.error)); return; }
+    if ('error' in opened) { this.record(this.schemaResult(requestId, database, [], opened.error, opened.missing)); return; }
     this.forgetTotals(database);
     this.record(this.schemaRead(requestId, database, opened.handle));
   }
@@ -135,7 +135,7 @@ export class DatabaseBrowser {
     const opened = this.open(database);
     this.forgetTotals(database);
     this.record('error' in opened
-      ? this.schemaResult(requestId, database, [], opened.error)
+      ? this.schemaResult(requestId, database, [], opened.error, opened.missing)
       : this.schemaRead(requestId, database, opened.handle));
   }
 
@@ -153,7 +153,7 @@ export class DatabaseBrowser {
   query(database: string, requestId: string, query: DatabaseGridQuery): void {
     const opened = this.handleFor(database, query.object);
     if ('error' in opened) {
-      this.record({ kind: 'query', requestId, database, grid: emptyGrid(query), error: opened.error });
+      this.record({ kind: 'query', requestId, database, grid: emptyGrid(query), error: opened.error, ...(opened.missing && { missing: true }) });
       return;
     }
     try {
@@ -197,7 +197,7 @@ export class DatabaseBrowser {
     const opened = this.open(database);
     this.forgetTotals(database);
     if ('error' in opened) {
-      this.record({ kind: 'write', requestId, database, sql, parameters: [], changed: 0, error: opened.error });
+      this.record({ kind: 'write', requestId, database, sql, parameters: [], changed: 0, error: opened.error, ...(opened.missing && { missing: true }) });
       return;
     }
     try {
@@ -221,7 +221,7 @@ export class DatabaseBrowser {
     this.forgetTotals(database);
     this.record(outcome.ok
       ? { kind: 'write', requestId, database, sql: outcome.sql, parameters: outcome.parameters, changed: outcome.changed }
-      : { kind: 'write', requestId, database, sql: '', parameters: [], changed: 0, error: outcome.error });
+      : { kind: 'write', requestId, database, sql: '', parameters: [], changed: 0, error: outcome.error, ...(outcome.missing && { missing: true }) });
   }
 
   // A write the database refuses is an ordinary outcome, not a broken plugin: a `NOT NULL`, `UNIQUE`
@@ -234,7 +234,7 @@ export class DatabaseBrowser {
     action: (handle: DatabaseSync) => WriteOutcome,
   ): void {
     const opened = this.open(database);
-    if ('error' in opened) { this.write(database, requestId, { ok: false, error: opened.error }); return; }
+    if ('error' in opened) { this.write(database, requestId, { ok: false, error: opened.error, ...(opened.missing && { missing: true }) }); return; }
     try {
       this.write(database, requestId, action(opened.handle));
     } catch (error) {
@@ -260,8 +260,8 @@ export class DatabaseBrowser {
 
   exportObject(database: string, requestId: string, query: DatabaseGridQuery, format: 'csv' | 'json'): void {
     const opened = this.handleFor(database, query.object);
-    const fail = (error: string) => this.record({ kind: 'export', requestId, database, path: '', name: '', size: '', rows: 0, error });
-    if ('error' in opened) { fail(opened.error); return; }
+    const fail = (error: string, missing?: true) => this.record({ kind: 'export', requestId, database, path: '', name: '', size: '', rows: 0, error, ...(missing && { missing }) });
+    if ('error' in opened) { fail(opened.error, opened.missing); return; }
     try {
       const outcome = exportRows(opened.handle, path.basename(database), query, opened.columns, format, totals(opened.handle, query, opened.columns).total);
       if (!outcome.ok) { fail(outcome.error); return; }

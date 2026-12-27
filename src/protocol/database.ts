@@ -125,6 +125,9 @@ export type DatabaseResultView =
     database: string;
     objects: DatabaseObjectView[];
     error?: string;
+    // The database file was not found. An answer carrying this has no page to show, so the tab
+    // drops its grid rather than keeping rows from a file that is gone.
+    missing?: true;
   }
   | {
     kind: 'query';
@@ -139,6 +142,7 @@ export type DatabaseResultView =
      */
     report?: DatabaseStatementReport;
     error?: string;
+    missing?: true;
   }
   | {
     kind: 'write';
@@ -150,6 +154,7 @@ export type DatabaseResultView =
     parameters: (string | number | null)[];
     changed: number;
     error?: string;
+    missing?: true;
   }
   | {
     kind: 'export';
@@ -160,6 +165,7 @@ export type DatabaseResultView =
     size: string;
     rows: number;
     error?: string;
+    missing?: true;
   };
 
 export function withholdRemotePaths(result: DatabaseResultView): DatabaseResultView {

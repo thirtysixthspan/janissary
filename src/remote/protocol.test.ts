@@ -1940,10 +1940,19 @@ describe('remote SQL frames', () => {
     expect(roundTrip(reply)).toEqual(reply);
   });
 
+  it('carries a missing-database mark through a SQL reply', () => {
+    const reply = {
+      type: 'sql-reply', id: 'r1', request: 'q1',
+      result: { ...schemaResult, error: 'Database "memory" does not exist. Create it to start.', missing: true },
+    } as const;
+    expect(roundTrip(reply)).toEqual(reply);
+  });
+
   it.each([
     [{ type: 'sql-request', session: 'session-1', id: '', request: 'q1', database: 'memory', operation: { action: 'schema' } }],
     [{ type: 'sql-request', session: 'session-1', id: 'r1', request: '', database: 'memory', operation: { action: 'schema' } }],
     [{ type: 'sql-reply', id: 'r1', request: 'q1', result: schemaResult, error: 'no' }],
+    [{ type: 'sql-reply', id: 'r1', request: 'q1', result: { ...schemaResult, missing: false } }],
     [{ type: 'sql-reply', id: '', request: 'q1' }],
     [{ type: 'store-ready', id: 'r1', store: '' }],
     [{ type: 'sql-artifact-request', session: 'session-1', id: 'r1', request: 'q1', kind: 'pdf', name: 'x' }],
