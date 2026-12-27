@@ -1,11 +1,11 @@
 import type { Managers } from '../managers.js';
-import { FILE_UNAUTHORIZED } from '../mcp/file-executor.js';
+import { FILE_UNAUTHORIZED } from '../mcp/file/executor.js';
 import {
   EDIT_TOOL,
   OPEN_TOOL,
   validateEditArgs,
   validateOpenArgs,
-} from '../mcp/file-tools.js';
+} from '../mcp/file/tools.js';
 import { validateQuestionArgs } from '../mcp/question-tool.js';
 import { QUESTION_TOOL, unknownToolError, type ToolIdentity } from '../mcp/tools.js';
 import type { ServerFrame } from './protocol-frames.js';

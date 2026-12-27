@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { canonicalPath } from '../file-read/canonical.js';
+import { canonicalPath } from '../../file-read/canonical.js';
 import {
   checkProtectedPath, checkRealTarget, createRequestedTargetCheck, isSecretPath, type FilePolicyFailure,
-} from '../file-read/policy.js';
-import { readBoundedEditorFile, readBoundedEditorFileAsync } from '../file-write/bounded-read.js';
-import { EDITOR_MAX_BYTES, editorSizeRefusal } from '../openers/editor.js';
+} from '../../file-read/policy.js';
+import { readBoundedEditorFile, readBoundedEditorFileAsync } from '../../file-write/bounded-read.js';
+import { EDITOR_MAX_BYTES, editorSizeRefusal } from '../../openers/editor.js';
 
 export type FileTargetResult =
   | { ok: true; path: string; newFile: boolean }

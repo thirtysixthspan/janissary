@@ -7,7 +7,7 @@ import { createHarnessExecutor, type HarnessCallerResolver } from '../harness/de
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { getProjectTokens } from '../project/tokens.js';
-import { createFileExecutor } from './file-executor.js';
+import { createFileExecutor } from './file/executor.js';
 import { QUESTION_ERROR } from './question-tool.js';
 import { byLabel, byLabelOrAlias } from '../tab/lookup.js';
 import { tabIncarnation } from '../tab/runtime.js';

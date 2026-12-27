@@ -11,7 +11,7 @@ import {
   openInputSchema,
   validateEditArgs,
   validateOpenArgs,
-} from './file-tools.js';
+} from './file/tools.js';
 import { validateQuestionArgs } from './question-tool.js';
 import { TTS_DESCRIPTION, TTS_TOOL, ttsInputSchema, validateTtsArgs } from './tts-tool.js';
 import { WEB_DESCRIPTION, WEB_TOOL, validateWebArgs, webInputSchema } from './web-tool.js';

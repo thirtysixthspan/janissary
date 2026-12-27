@@ -1,16 +1,16 @@
 import path from 'node:path';
-import type { Managers } from '../managers.js';
-import type { OpenContext } from '../openers/types.js';
-import { EDIT_TOOL, OPEN_TOOL, type EditArgs } from './file-tools.js';
-import { harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget } from './file-target.js';
-import type { ToolIdentity, ToolResult, TypedToolExecutor } from './tools.js';
-import { tabGroupName } from '../tab/groups.js';
-import type { Tab } from '../tab/types.js';
-import { freshFileNavigatorState } from '../file-navigator/state.js';
-import { openNavigatorFile } from '../file-navigator/manager/files.js';
-import { errorText } from '../error-text.js';
-import { REMOTE_UNAVAILABLE } from '../file-read/remote-tab-port.js';
-import { remoteFileToolPort } from './remote-file-port.js';
+import type { Managers } from '../../managers.js';
+import type { OpenContext } from '../../openers/types.js';
+import { EDIT_TOOL, OPEN_TOOL, type EditArgs } from './tools.js';
+import { harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget } from './target.js';
+import type { ToolIdentity, ToolResult, TypedToolExecutor } from '../tools.js';
+import { tabGroupName } from '../../tab/groups.js';
+import type { Tab } from '../../tab/types.js';
+import { freshFileNavigatorState } from '../../file-navigator/state.js';
+import { openNavigatorFile } from '../../file-navigator/manager/files.js';
+import { errorText } from '../../error-text.js';
+import { REMOTE_UNAVAILABLE } from '../../file-read/remote-tab-port.js';
+import { remoteFileToolPort } from '../remote-file-port.js';
 
 export const FILE_UNAUTHORIZED = 'Unauthorized';
 export const FILE_CANCELLED = 'File call cancelled.';

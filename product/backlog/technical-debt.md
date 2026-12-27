@@ -4,20 +4,6 @@
 
 ## ready
 
-* Group OpenCode transcript polling by moving `src/harness/transcript/opencode-*` into `src/harness/transcript/opencode/`.
-Complexity: 4/10, Risk: 2/10
-Move 3 prefixed sources from `src/harness/transcript/` into `src/harness/transcript/opencode/` and drop `opencode-` from their names. The files are `opencode-db.ts`, `opencode-poll.ts`, `opencode-v2.ts`. Rename the bare entry `opencode.ts` to `index.ts`. Move 1 colocated test with them, renaming `opencode.test.ts` to `index.test.ts`. The tests are `opencode.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/transcript/opencode-*` prefix.
-The source uses database helpers, layout detection and polling to follow OpenCode sessions. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A missed layout import could prevent a transcript from loading.
-
-
-* Group MCP file tools by moving `src/mcp/file-*` into `src/mcp/file/`.
-Complexity: 4/10, Risk: 2/10
-Move 3 prefixed sources from `src/mcp/` into `src/mcp/file/` and drop `file-` from their names. The files are `file-executor.ts`, `file-target.ts`, `file-tools.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `file-target.test.ts`, `file-tools.test.ts`. The target directory does not exist yet. Update imports in about 13 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/mcp/file-*` prefix.
-The schemas, target resolver and executor implement open and edit requests. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A stale resolver import could prevent a file tool from running.
-
-
 * Group remote child tabs by moving `src/remote/child-*` into `src/remote/child/`.
 Complexity: 3/10, Risk: 2/10
 Move 3 prefixed sources from `src/remote/` into `src/remote/child/` and drop `child-` from their names. The files are `child-parentage.ts`, `child-tab-options.ts`, `child-tabs.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/child-*` prefix.
@@ -847,6 +833,13 @@ Complexity: 4/10, Risk: 2/10
 Move 2 prefixed sources from `src/web/providers/` into `src/web/providers/local/` and drop `local-` from their names. The files are `local-body.ts`, `local-rules.ts`. Rename the bare entry `local.ts` to `index.ts`. Move 3 colocated tests with them, renaming `local.test.ts` to `index.test.ts`. The tests are `local-body.test.ts`, `local-rules.test.ts`, `local.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/web/providers/local-*` prefix.
 The provider reads a bounded response body and applies URL and content rules. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
 A stale body reader import could prevent a page from being fetched. Wait for a third related `local-` source before creating the directory.
+
+
+* Group OpenCode transcript polling by moving `src/harness/transcript/opencode-*` into `src/harness/transcript/opencode/`. — deferred: `ai/tasks/hygiene/improve-namespacing.md` is blocked because `eslint.test-lint.mjs` hard-codes `src/harness/transcript/opencode.test.ts` in its assertionHelpers registry; update that registration to `src/harness/transcript/opencode/index.test.ts` before running it.
+Complexity: 4/10, Risk: 2/10
+Move 3 prefixed sources from `src/harness/transcript/` into `src/harness/transcript/opencode/` and drop `opencode-` from their names. The files are `opencode-db.ts`, `opencode-poll.ts`, `opencode-v2.ts`. Rename the bare entry `opencode.ts` to `index.ts`. Move 1 colocated test with them, renaming `opencode.test.ts` to `index.test.ts`. The tests are `opencode.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/transcript/opencode-*` prefix.
+The source uses database helpers, layout detection and polling to follow OpenCode sessions. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed layout import could prevent a transcript from loading.
 
 
 ## declined

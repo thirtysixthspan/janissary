@@ -8,8 +8,8 @@ import { allocateBrowserPorts, reserveReachablePort } from '../browser/e2e-ports
 import { messageBus } from '../bus.js';
 import type { OpenCodeApiResult, OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
 import { initMemoryDirectory } from '../memory/directory.js';
-import { FILE_UNAUTHORIZED } from '../mcp/file-executor.js';
-import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
+import { FILE_UNAUTHORIZED } from '../mcp/file/executor.js';
+import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file/tools.js';
 import type * as HandlerModule from '../mcp/handler.js';
 import { validateQuestionArgs } from '../mcp/question-tool.js';
 import type { RolesSource } from '../mcp/roles-resource.js';

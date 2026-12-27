@@ -16,7 +16,7 @@ import {
   createHarnessExecutor,
   projectRunEvent,
 } from '../harness/delegation/tool.js';
-import { FILE_UNAUTHORIZED } from './file-executor.js';
+import { FILE_UNAUTHORIZED } from './file/executor.js';
 import { createToolDispatch } from './dispatch.js';
 import {
   EDIT_DESCRIPTION,
@@ -26,7 +26,7 @@ import {
   editInputSchema,
   openInputSchema,
   type EditArgs,
-} from './file-tools.js';
+} from './file/tools.js';
 import { createHandler } from './handler.js';
 import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
 import { harnessInputSchema, questionInputSchema, TOOLS, type ToolExecutor, type TypedToolExecutor } from './tools.js';

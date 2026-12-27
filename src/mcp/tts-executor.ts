@@ -5,8 +5,8 @@ import { getProjectTokens, type ProjectTokens } from '../project/tokens.js';
 import type { TtsCommand } from '../tts/command.js';
 import { runTts } from '../tts/run.js';
 import { reportProviderDisabled } from '../web/disabled-notice.js';
-import { FILE_UNAUTHORIZED } from './file-executor.js';
-import { harnessFileRoot } from './file-target.js';
+import { FILE_UNAUTHORIZED } from './file/executor.js';
+import { harnessFileRoot } from './file/target.js';
 import type { ToolResult, TypedToolExecutor } from './tools.js';
 
 export const TTS_CANCELLED = 'TTS call cancelled.';
