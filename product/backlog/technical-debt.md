@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group remote frame validation by moving `src/remote/frame-*` into `src/remote/frame/`.
-Complexity: 3/10, Risk: 2/10
-Move the single prefixed source from `src/remote/` into `src/remote/frame/` and drop `frame-` from its name. The source is `frame-type-tables.ts`. There is no bare entry. There are no colocated tests. The target directory already exists. It contains the frame decoders and line reader. The tables identify the frame types they handle. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/frame-*` prefix.
-The type tables enumerate the frames the decoder accepts. The split makes readers search two directories and leaves future helpers to follow a filename convention.
-A stale table import could prevent the protocol from decoding frames.
-
-
 * Group remote frame decoding by moving `src/remote/frame/decode-*` into `src/remote/frame/decode/`.
 Complexity: 5/10, Risk: 2/10
 Move 13 prefixed sources from `src/remote/frame/` into `src/remote/frame/decode/` and drop `decode-` from their names. The files are `decode-acp-run.ts`, `decode-acp.ts`, `decode-agent.ts`, `decode-child.ts`, `decode-detect.ts`, `decode-filesystem.ts`, `decode-history.ts`, `decode-lifecycle.ts`, `decode-provision.ts`, `decode-root.ts`, `decode-sessions.ts`, `decode-shared.ts`, `decode-sql.ts`. Rename the bare entry `decode.ts` to `index.ts`. Move the single colocated test, `decode-acp-run.test.ts`. The target directory does not exist yet. Update imports in about 10 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/frame/decode-*` prefix.
