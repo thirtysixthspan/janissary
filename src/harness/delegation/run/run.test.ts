@@ -53,7 +53,7 @@ import { createHarnessExecutor } from '../tool.js';
 import { DELIVERY_RETRY_MS, READINESS_PROBE } from '../delivery.js';
 import { localLaunchOptionsFor } from '../local/service.js';
 import { RESUME_ENTRY_ID } from '../../auto/resume.js';
-import type { KeepAliveSetting } from '../../keep-alive-setting.js';
+import type { KeepAliveSetting } from '../../keep/alive-setting.js';
 
 const caller = { label: 'caller', incarnation: 'caller-one' };
 const child = { label: 'child', processId: 'pty-one' };

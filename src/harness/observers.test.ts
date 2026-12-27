@@ -9,7 +9,7 @@ import type { Managers } from '../managers.js';
 import type { RemoteChannel } from '../remote/channel/index.js';
 import { notify } from '../notifications/index.js';
 import { HarnessRuntime } from './runtime.js';
-import type { KeepAliveHandle } from './keep-alive.js';
+import type { KeepAliveHandle } from './keep/alive.js';
 
 // `harnessRuntime()` has no dedicated test file today (`observers.test.ts` — the wiring it does is
 // only exercised indirectly through `harness/manager.test.ts`). This covers the one branch the

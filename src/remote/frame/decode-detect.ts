@@ -1,6 +1,6 @@
 import { malformed, nonEmptyString, type DecodeResult } from './decode-shared.js';
 import { decodeOrigin } from './decode-root.js';
-import { KEEP_ALIVE_STATES, type KeepAliveState } from '../../harness/keep-alive-setting.js';
+import { KEEP_ALIVE_STATES, type KeepAliveState } from '../../harness/keep/alive-setting.js';
 import type { ResumeReset } from '../../harness/auto/resume.js';
 import type { TimeOfDay } from '../../schedule/types.js';
 

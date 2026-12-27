@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group harness keep-alive by moving `src/harness/keep-*` into `src/harness/keep/`.
-Complexity: 6/10, Risk: 3/10
-Move 5 prefixed sources from `src/harness/` into `src/harness/keep/` and drop `keep-` from their names. The files are `keep-alive-keys.ts`, `keep-alive-setting.ts`, `keep-alive-state.ts`, `keep-alive-unobserved.ts`, `keep-alive.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `keep-alive-setting.test.ts`, `keep-alive-state.test.ts`, `keep-alive.test.ts`. The target directory does not exist yet. Update imports in about 32 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/keep-*` prefix.
-The setting, key tracking, idle detection and state reporter implement one keep-alive timer. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A missed setting import could prevent scheduled prompts from running.
-
-
 * Group role-based harness tabs by moving `src/harness/role-*` into `src/harness/role/`.
 Complexity: 3/10, Risk: 2/10
 Move 3 prefixed sources from `src/harness/` into `src/harness/role/` and drop `role-` from their names. The files are `role-tab-attempt.ts`, `role-tab-capture.ts`, `role-tab-walk.ts`. There is no bare entry. Move the single colocated test, `role-tab-attempt.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/role-*` prefix.
