@@ -6,7 +6,7 @@ import path from 'node:path';
 import { messageBus } from '../bus.js';
 import type { LogEntry, Tab } from '../tab/types.js';
 import { NotificationQueue } from '../notifications/queue.js';
-import { resolveTreeSelections } from './selection-request.js';
+import { resolveTreeSelections } from './selection/request.js';
 import { parseFileNavigatorArgs } from './args.js';
 
 const watchMock = vi.fn();

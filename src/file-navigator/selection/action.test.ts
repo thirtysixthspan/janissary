@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { tabPluginCatalog } from '../plugins/catalog.js';
-import { resolveSelectionPaths, selectionActionFor } from './selection-action.js';
+import { tabPluginCatalog } from '../../plugins/catalog.js';
+import { resolveSelectionPaths, selectionActionFor } from './action.js';
 
 // A tree with the file types the bundled plugins claim: audio contributes a selection action, image
 // does not, and `notes.txt` belongs to core's editor opener.

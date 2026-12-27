@@ -1,7 +1,7 @@
 import * as fileNavigatorRpc from './index.js';
 import { fileNavigatorSelectionAction, runFileNavigatorSelectionAction } from './selection.js';
 import { fileNavigatorCommit, fileNavigatorNothingToCommit } from './commit.js';
-import { resolveTreeSelections } from '../../../file-navigator/selection-request.js';
+import { resolveTreeSelections } from '../../../file-navigator/selection/request.js';
 import type { FileNavigatorDetail } from '../../../tab/types.js';
 import type { Managers } from '../../../managers.js';
 import { settleInBackground } from '../../../background.js';

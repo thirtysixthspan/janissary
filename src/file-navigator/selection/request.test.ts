@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { messageBus } from '../bus.js';
-import { requestTreeSelections, resolveTreeSelections } from './selection-request.js';
+import { messageBus } from '../../bus.js';
+import { requestTreeSelections, resolveTreeSelections } from './request.js';
 
 // The id the request emitted, captured off the bus — callers never see it directly.
 function nextRequest(): { id: number; selections: Promise<Map<string, { cursor?: string; selected: string[] }>> } {
