@@ -1,5 +1,5 @@
 import type { ScreenCapture } from './screen.js';
-import { detectPermissionGate } from './auto-approve.js';
+import { detectPermissionGate } from './auto/approve.js';
 import { permissionPromptIdentity } from './permission-prompt-identity.js';
 import type { CaptureObservation } from './capture/detect.js';
 import { BUSY_TABLE, classifyBusy, endsWithRecap } from './busy-classify.js';

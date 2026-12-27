@@ -1,6 +1,6 @@
 import { HARNESS_COMMANDS, HARNESS_NAMES } from './index.js';
-import { describeAutoApproveHarnesses, supportsHarnessAutoApprove } from './auto-approve.js';
-import { describeAutoResumeHarnesses, supportsHarnessAutoResume } from './auto-resume.js';
+import { describeAutoApproveHarnesses, supportsHarnessAutoApprove } from './auto/approve.js';
+import { describeAutoResumeHarnesses, supportsHarnessAutoResume } from './auto/resume.js';
 import { checkKeepAliveSetting, readKeepAliveMinutes, type KeepAliveSetting } from './keep-alive-setting.js';
 import { parseRemoteAddress, type RemoteAddress } from '../remote/address.js';
 import { isValidGroupSelector } from '../tab/groups.js';

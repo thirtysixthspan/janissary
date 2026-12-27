@@ -1,8 +1,8 @@
-import type { ScreenCapture } from './screen.js';
-import { HARNESS_NAMES } from './index.js';
-import { parseInterval, parseMonthDay, parseTimeOfDay } from '../schedule/parsing.js';
-import { fmtTime } from '../schedule/display.js';
-import type { ScheduleEntry, TimeOfDay } from '../schedule/types.js';
+import type { ScreenCapture } from '../screen.js';
+import { HARNESS_NAMES } from '../index.js';
+import { parseInterval, parseMonthDay, parseTimeOfDay } from '../../schedule/parsing.js';
+import { fmtTime } from '../../schedule/display.js';
+import type { ScheduleEntry, TimeOfDay } from '../../schedule/types.js';
 
 // How long after the stated reset the resume is typed in. The reset a harness names is the earliest
 // moment it will take work again, so the resume waits for it rather than racing it.

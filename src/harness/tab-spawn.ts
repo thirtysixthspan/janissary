@@ -5,7 +5,7 @@ import { harnessSpawnEnv } from './scratch-dir.js';
 import { optionalModelAndEffort } from './identity-env.js';
 import { reportBrowserGone } from './browser-gone.js';
 import { reportBrowserStarted } from './browser-started.js';
-import { autoApproveWithoutWorkspaceWarning } from './auto-approve.js';
+import { autoApproveWithoutWorkspaceWarning } from './auto/approve.js';
 import { notify } from '../notifications/index.js';
 import { makeToken } from '../security.js';
 import { harnessRuntime } from './observers.js';

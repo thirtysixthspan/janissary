@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Managers } from '../managers.js';
-import type { Tab } from '../tab/types.js';
-import { messageBus } from '../bus.js';
-import { reportAutoApproved } from './auto-approved.js';
+import type { Managers } from '../../managers.js';
+import type { Tab } from '../../tab/types.js';
+import { messageBus } from '../../bus.js';
+import { reportAutoApproved } from './approved.js';
 
 function harnessTab(label: string): Tab {
   return { label, harness: { name: 'claude', program: 'claude', ptyId: 'pty1', status: 'running' } } as unknown as Tab;

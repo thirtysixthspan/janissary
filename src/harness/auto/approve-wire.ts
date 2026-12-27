@@ -1,8 +1,8 @@
-import { HarnessAutoApprover } from './auto-approve.js';
-import { reportAutoApproved } from './auto-approved.js';
-import { writeCaptureFile } from './capture/file.js';
-import { notify } from '../notifications/index.js';
-import type { Managers } from '../managers.js';
+import { HarnessAutoApprover } from './approve.js';
+import { reportAutoApproved } from './approved.js';
+import { writeCaptureFile } from '../capture/file.js';
+import { notify } from '../../notifications/index.js';
+import type { Managers } from '../../managers.js';
 
 // Build a `-y`/`--yes` tab's auto-approver: it injects the approval keystroke back into the tab's
 // own PTY and reports each approval, and each stand-down on a gate it could not clear, to the

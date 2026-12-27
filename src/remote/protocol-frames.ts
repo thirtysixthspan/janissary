@@ -2,7 +2,7 @@ import type { FileWritePolicy } from '../file-write/types.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import type { GitIdentity } from '../git/identity.js';
 import type { RootRefusal } from './root-refusal.js';
-import type { ResumeReset } from '../harness/auto-resume.js';
+import type { ResumeReset } from '../harness/auto/resume.js';
 import type { HistoryStep } from '../file-navigator/moves.js';
 import type { AgentSnapshot } from '../agent/types.js';
 import type { AcpActivityKind } from '../acp/activity.js';

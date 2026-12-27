@@ -1,18 +1,18 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { parseHarnessCommand } from './command-parse.js';
-import { supportsHarnessAutoApprove } from './auto-approve.js';
-import { supportsHarnessAutoResume } from './auto-resume.js';
-import type * as AutoApprove from './auto-approve.js';
-import type * as AutoResume from './auto-resume.js';
+import { supportsHarnessAutoApprove } from './auto/approve.js';
+import { supportsHarnessAutoResume } from './auto/resume.js';
+import type * as AutoApprove from './auto/approve.js';
+import type * as AutoResume from './auto/resume.js';
 
 // Every bundled harness has a gate detector, so the unsupported-harness refusal is reachable only by
 // stubbing the support predicate; it otherwise passes through to the real gate table.
-vi.mock('./auto-approve.js', async (importOriginal) => {
+vi.mock('./auto/approve.js', async (importOriginal) => {
   const actual = await importOriginal<typeof AutoApprove>();
   return { ...actual, supportsHarnessAutoApprove: vi.fn(actual.supportsHarnessAutoApprove) };
 });
 
-vi.mock('./auto-resume.js', async (importOriginal) => {
+vi.mock('./auto/resume.js', async (importOriginal) => {
   const actual = await importOriginal<typeof AutoResume>();
   return { ...actual, supportsHarnessAutoResume: vi.fn(actual.supportsHarnessAutoResume) };
 });

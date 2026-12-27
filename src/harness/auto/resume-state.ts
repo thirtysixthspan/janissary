@@ -1,5 +1,5 @@
-import { messageBus } from '../bus.js';
-import type { Managers } from '../managers.js';
+import { messageBus } from '../../bus.js';
+import type { Managers } from '../../managers.js';
 
 // Auto-resume has scheduled a resume for this tab: the metadata row's flag reads `Auto-resuming`
 // and green until the resume is delivered. Both setters are the flag's only writers, for the same

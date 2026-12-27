@@ -1,4 +1,4 @@
-import { parseResetClause, type ResumeReset } from './auto-resume.js';
+import { parseResetClause, type ResumeReset } from './auto/resume.js';
 
 // The Claude half of usage-limit observation, kept out of `auto-resume.ts` so its table stays the
 // harnesses Janissary schedules for itself. Claude resumes itself by default, so what the delegated

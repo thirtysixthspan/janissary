@@ -10,10 +10,10 @@ import {
   RESUME_MARGIN_MS,
   RESUME_PROMPT,
   RESUME_ENTRY_ID,
-} from './auto-resume.js';
-import type { ScreenCapture } from './screen.js';
-import { observeClaudeLimit } from './claude-continuation.js';
-import { opencodeBanner, opencodeFooter, UNSCHEDULED_LIMITS } from './usage-limit-test-fixture.js';
+} from './resume.js';
+import type { ScreenCapture } from '../screen.js';
+import { observeClaudeLimit } from '../claude-continuation.js';
+import { opencodeBanner, opencodeFooter, UNSCHEDULED_LIMITS } from '../usage-limit-test-fixture.js';
 
 const BANNER = `■ You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at 1:20 PM.`;
 const ACCOUNT_BANNER = 'You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 12:33 PM.';

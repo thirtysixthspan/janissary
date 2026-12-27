@@ -1,9 +1,9 @@
-import type { ScreenCapture } from './screen.js';
-import { HARNESS_NAMES } from './index.js';
-import { detectClaudePermissionGate } from './claude-permission-gate.js';
-import { detectCodexPermissionGate, CODEX_APPROVAL_KEYSTROKE } from './codex-permission-gate.js';
-import { detectOpencodePermissionGate, OPENCODE_APPROVAL_KEYSTROKE } from './opencode-permission-gate.js';
-import { permissionPromptIdentity } from './permission-prompt-identity.js';
+import type { ScreenCapture } from '../screen.js';
+import { HARNESS_NAMES } from '../index.js';
+import { detectClaudePermissionGate } from '../claude-permission-gate.js';
+import { detectCodexPermissionGate, CODEX_APPROVAL_KEYSTROKE } from '../codex-permission-gate.js';
+import { detectOpencodePermissionGate, OPENCODE_APPROVAL_KEYSTROKE } from '../opencode-permission-gate.js';
+import { permissionPromptIdentity } from '../permission-prompt-identity.js';
 
 type GateEntry = {
   detect: (text: string) => boolean;

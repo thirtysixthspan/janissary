@@ -1,4 +1,4 @@
-import { RESUME_ENTRY_ID, RESUME_PROMPT } from '../harness/auto-resume.js';
+import { RESUME_ENTRY_ID, RESUME_PROMPT } from '../harness/auto/resume.js';
 import type { CallerWriteDeps } from '../harness/delegation/caller-writes.js';
 import { RunContinuation, type ContinuationLimitReporter } from '../harness/delegation/continuation.js';
 import { Delivery, type DeliveryDeps, type DeliveryTerminal } from '../harness/delegation/delivery.js';

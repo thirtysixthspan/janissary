@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Managers } from '../managers.js';
-import type { Tab } from '../tab/types.js';
-import type { ScheduleEntry } from '../schedule/types.js';
-import { buildAutoResumer } from './auto-resume-wire.js';
-import { notify } from '../notifications/index.js';
+import type { Managers } from '../../managers.js';
+import type { Tab } from '../../tab/types.js';
+import type { ScheduleEntry } from '../../schedule/types.js';
+import { buildAutoResumer } from './resume-wire.js';
+import { notify } from '../../notifications/index.js';
 
-vi.mock('../notifications/index.js', () => ({ notify: vi.fn() }));
-vi.mock('./capture/file.js', () => ({ writeCaptureFile: vi.fn(() => '/project/.janissary/captures/bot-now.txt') }));
+vi.mock('../../notifications/index.js', () => ({ notify: vi.fn() }));
+vi.mock('../capture/file.js', () => ({ writeCaptureFile: vi.fn(() => '/project/.janissary/captures/bot-now.txt') }));
 
 const BANNER = '■ You’ve hit your usage limit. Upgrade to Pro, or try again at 1:20 PM.';
 

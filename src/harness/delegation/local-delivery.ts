@@ -1,6 +1,6 @@
 import type { Managers } from '../../managers.js';
 import { tabIncarnation } from '../../tab/runtime.js';
-import { RESUME_ENTRY_ID, resumeEntry } from '../auto-resume.js';
+import { RESUME_ENTRY_ID, resumeEntry } from '../auto/resume.js';
 import type { CallerWrites } from './caller-writes.js';
 import { RunContinuation, type ContinuationLimitReporter } from './continuation.js';
 import { Delivery, type DeliveryDeps, type DeliveryTerminal } from './delivery.js';

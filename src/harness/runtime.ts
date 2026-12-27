@@ -1,5 +1,5 @@
-import type { HarnessAutoApprover } from './auto-approve.js';
-import type { HarnessAutoResumer } from './auto-resume.js';
+import type { HarnessAutoApprover } from './auto/approve.js';
+import type { HarnessAutoResumer } from './auto/resume.js';
 import type { HarnessRecorder } from './recorder.js';
 import type { HarnessScreenReader } from './screen.js';
 import type { HarnessTranscriptTailer } from './transcript/tailer.js';

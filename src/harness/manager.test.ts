@@ -9,7 +9,7 @@ import { HarnessRecorder } from './recorder.js';
 import { writeCaptureFile } from './capture/file.js';
 import { notify } from '../notifications/index.js';
 import { readHostsFile } from '../plugins/hosts/hosts-file.js';
-import { autoApproveWithoutWorkspaceWarning } from './auto-approve.js';
+import { autoApproveWithoutWorkspaceWarning } from './auto/approve.js';
 import { hasLeftoverWorkspace, isWorkspaceRunning, removeLeftoverWorkspace } from '../launch-name/leftover.js';
 import { messageBus } from '../bus.js';
 import * as config from '../config.js';

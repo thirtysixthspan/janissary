@@ -1,5 +1,5 @@
-import { supportsHarnessAutoApprove } from '../harness/auto-approve.js';
-import { supportsHarnessAutoResume } from '../harness/auto-resume.js';
+import { supportsHarnessAutoApprove } from '../harness/auto/approve.js';
+import { supportsHarnessAutoResume } from '../harness/auto/resume.js';
 import type { NormalizedLaunch, RoleSnapshot } from '../harness/delegation/admission.js';
 import { delegatedHarnessLabel } from '../harness/delegation/child-label.js';
 import { EventDelivery } from '../harness/delegation/events.js';

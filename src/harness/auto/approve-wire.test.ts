@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Managers } from '../managers.js';
-import type { Tab } from '../tab/types.js';
-import { buildAutoApprover } from './auto-approve-wire.js';
-import { writeCaptureFile } from './capture/file.js';
-import { notify } from '../notifications/index.js';
+import type { Managers } from '../../managers.js';
+import type { Tab } from '../../tab/types.js';
+import { buildAutoApprover } from './approve-wire.js';
+import { writeCaptureFile } from '../capture/file.js';
+import { notify } from '../../notifications/index.js';
 
-vi.mock('../notifications/index.js', () => ({ notify: vi.fn() }));
-vi.mock('./capture/file.js', () => ({ writeCaptureFile: vi.fn(() => '/project/.janissary/captures/bot-now.txt') }));
+vi.mock('../../notifications/index.js', () => ({ notify: vi.fn() }));
+vi.mock('../capture/file.js', () => ({ writeCaptureFile: vi.fn(() => '/project/.janissary/captures/bot-now.txt') }));
 
 const GATE = 'Do you want to proceed?\n❯ 1. Yes\n  2. No';
 

@@ -1,5 +1,5 @@
-import { messageBus } from '../bus.js';
-import type { Managers } from '../managers.js';
+import { messageBus } from '../../bus.js';
+import type { Managers } from '../../managers.js';
 
 // Auto-approve has cleared a permission prompt in the tab: lights the metadata row's auto-approve
 // flag green for the rest of the tab's life. The notification is the caller's job — the local
