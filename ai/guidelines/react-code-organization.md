@@ -32,7 +32,7 @@ A feature component composes views, calls hooks, and wires intents. Move data sh
 
 ## 6. Hooks are the seam between logic and view
 
-Use `use*` only for functions that call a React hook. Give each hook one purpose and name it, such as `useTranscriptScroll`. Generic lifecycle wrappers such as `useMount` and `useUpdateEffect` can hide dependencies from the linter. Keep them out of new code. A hook manages reactive state, subscriptions, and effect cleanup, then returns a small result that expresses its purpose. Keep sorting, formatting, parsing, and matching in plain functions that can run conditionally and be tested independently. Use a plain event handler for an effect that needs no subscription or lifecycle.
+Use `use*` only for functions that call a React hook. Give each hook one purpose and name it, such as `useTranscriptPin`. Generic lifecycle wrappers such as `useMount` and `useUpdateEffect` can hide dependencies from the linter. Keep them out of new code. A hook manages reactive state, subscriptions, and effect cleanup, then returns a small result that expresses its purpose. Keep sorting, formatting, parsing, and matching in plain functions that can run conditionally and be tested independently. Use a plain event handler for an effect that needs no subscription or lifecycle.
 
 Two hook calls have independent state. Lift shared state to a common owner or provide it through context. Extract a hook when logic repeats, an effect obscures the component, or the name clarifies the intent. A couple of duplicated lines can stay local.
 
