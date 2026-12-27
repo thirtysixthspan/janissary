@@ -1,6 +1,6 @@
 import { runMemoryAction } from '../memory/actions.js';
 import { validateMemoryArgs } from '../memory/validate.js';
-import { EDIT_TOOL, OPEN_TOOL, validateEditArgs, validateOpenArgs, type EditArgs } from './file-tools.js';
+import { EDIT_TOOL, OPEN_TOOL, validateEditArgs, validateOpenArgs, type EditArgs } from './file/tools.js';
 import { HARNESS_TOOL, validateHarnessArgs, type HarnessRequest } from '../harness/delegation/tool.js';
 import { validateQuestionArgs, type QuestionArgs } from './question-tool.js';
 import type { TtsCommand } from '../tts/command.js';

@@ -9,14 +9,14 @@ import {
   openInputSchema,
   validateEditArgs,
   validateOpenArgs,
-} from './file-tools.js';
-import { resolveFileTarget } from './file-target.js';
-import { createFileExecutor } from './file-executor.js';
-import { OpenFileManager } from '../open/file-manager.js';
-import { TabManager } from '../tab/manager.js';
-import { makeHarnessTab } from '../tab/index.js';
-import { seedRootTab } from '../tab/root-tab-test-fixture.js';
-import type { Managers } from '../managers.js';
+} from './tools.js';
+import { resolveFileTarget } from './target.js';
+import { createFileExecutor } from './executor.js';
+import { OpenFileManager } from '../../open/file-manager.js';
+import { TabManager } from '../../tab/manager.js';
+import { makeHarnessTab } from '../../tab/index.js';
+import { seedRootTab } from '../../tab/root-tab-test-fixture.js';
+import type { Managers } from '../../managers.js';
 
 const FILE = 'notes.md';
 const OUTSIDE = 'Outside the workspace';

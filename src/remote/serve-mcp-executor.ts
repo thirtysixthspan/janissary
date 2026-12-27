@@ -1,6 +1,6 @@
 import type { HarnessRequest } from '../harness/delegation/tool.js';
 import { createToolDispatch } from '../mcp/dispatch.js';
-import type { EditArgs } from '../mcp/file-tools.js';
+import type { EditArgs } from '../mcp/file/tools.js';
 import { questionArguments, type QuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor, TypedToolExecutor } from '../mcp/tools.js';
 import { createFarSideTtsExecutor } from '../mcp/tts-executor.js';

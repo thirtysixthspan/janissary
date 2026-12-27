@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { runMemoryAction } from '../memory/actions.js';
 import { HARNESS_TOOL, type HarnessRequest } from '../harness/delegation/tool.js';
 import { createToolDispatch } from './dispatch.js';
-import { EDIT_TOOL, type EditArgs } from './file-tools.js';
+import { EDIT_TOOL, type EditArgs } from './file/tools.js';
 import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
 import { MEMORY_TOOL, QUESTION_TOOL, unknownToolError, type TypedToolExecutor } from './tools.js';
 import { TTS_TEXT_REQUIRED, TTS_TOOL } from './tts-tool.js';

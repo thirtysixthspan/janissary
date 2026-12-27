@@ -4,10 +4,10 @@ import type * as NodeFs from 'node:fs';
 import type * as NodeFsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { EDITOR_MAX_BYTES } from '../openers/editor.js';
+import { EDITOR_MAX_BYTES } from '../../openers/editor.js';
 import {
   classifyTextFile, classifyTextFileAsync, harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget,
-} from './file-target.js';
+} from './target.js';
 
 const reads = vi.hoisted(() => [] as string[]);
 const asyncReads = vi.hoisted(() => [] as string[]);

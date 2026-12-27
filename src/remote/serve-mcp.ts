@@ -5,7 +5,7 @@ import { settleInBackground } from '../background.js';
 import type { Subscription } from '../bus.js';
 import { reserveReachablePort, type ReservedPort } from '../browser/e2e-ports.js';
 import { REMOTE_RECONNECT_WINDOW_MS } from '../harness/delegation/run/link.js';
-import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
+import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file/tools.js';
 import type { ScopedBearer } from '../mcp/guard.js';
 import { forwardCatalogChanges } from '../mcp/catalog-updates.js';
 import { createHandler } from '../mcp/handler.js';

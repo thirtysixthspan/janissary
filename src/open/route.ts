@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline } from 'node:stream';
-import { classifyTextFileAsync } from '../mcp/file-target.js';
+import { classifyTextFileAsync } from '../mcp/file/target.js';
 
 export type ByteRange = { start: number; end: number };
 
