@@ -11,6 +11,7 @@ import {
 } from './tab-helpers.js';
 import type { Entry } from './tab-helpers.js';
 import { errorText } from '../error-text.js';
+import type { CloseOutcome } from '../connection/types.js';
 
 type Launch = { release: { released: boolean }; entry: Promise<Entry> };
 
@@ -110,10 +111,12 @@ export class BrowserManager {
         case 'close': {
           const entry = this.browsers.get(label);
           if (!entry?.current) return 'No browser window to close.';
-          return await closeBrowserWindow(this.browsers, label, entry.current);
+          const outcome = await closeBrowserWindow(this.browsers, label, entry.current);
+          return outcome.text;
         }
         case 'closeWindow': {
-          return await closeBrowserWindow(this.browsers, label, parsed.id);
+          const outcome = await closeBrowserWindow(this.browsers, label, parsed.id);
+          return outcome.text;
         }
         case 'goto': {
           return await runGoto(await this.entryFor(label, true), parsed.url);
@@ -132,6 +135,14 @@ export class BrowserManager {
       return `Browser error: ${errorText(error)}`;
     }
     return '';
+  }
+
+  async closeWindow(label: string, id: string): Promise<CloseOutcome> {
+    try {
+      return await closeBrowserWindow(this.browsers, label, id);
+    } catch (error) {
+      return { closed: false, text: `Browser error: ${errorText(error)}` };
+    }
   }
 
   runInteractive(command: string, label: string, onDone?: (output: string) => void): void {
