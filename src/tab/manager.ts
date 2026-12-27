@@ -8,7 +8,7 @@ import { messageBus } from '../bus.js';
 import { TabTranscriptState } from './transcript/state.js';
 import { FileRegistry } from './file-registry.js';
 import { spawnPluginTerminal } from './plugin-terminals.js';
-import { spawnRemotePluginTerminal } from './remote-plugin-terminal.js';
+import { spawnRemotePluginTerminal } from './remote/plugin-terminal.js';
 import { ZshStartupDirectory } from '../shell/zsh-startup/directory.js';
 import { disposeDwell } from './dwell.js';
 import { clearEditorCommit } from './runtime.js';
@@ -21,7 +21,7 @@ import { retargetEditorTab as retargetEditorTabOp } from './retarget-editor.js';
 import { inheritGroupNames } from './groups.js';
 import { userCloseTab } from './user-close.js';
 import { arrangeTab, type TabArrangement } from './arrange.js';
-import { remoteWorkspaceOf as remoteWorkspaceOfOp } from './remote-workspace.js';
+import { remoteWorkspaceOf as remoteWorkspaceOfOp } from './remote/workspace.js';
 
 export class TabManager extends TabTranscriptState {
   tabs: Tab[] = [];

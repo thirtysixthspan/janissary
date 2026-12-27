@@ -5,8 +5,8 @@ import type { ConnectionView, PendingBatchView, PendingQuestionView, ScheduleVie
 import type { TabPluginDeclaration } from '../plugins/api.js';
 import { abbreviateWorkspacePath } from '../paths.js';
 import { flattenBuffer } from './formatting.js';
-import { remoteFileNavigatorRoot } from './remote-file-navigator-root.js';
-import { remoteFileNavigatorTarget } from './remote-file-navigator-view.js';
+import { remoteFileNavigatorRoot } from './remote/file-navigator-root.js';
+import { remoteFileNavigatorTarget } from './remote/file-navigator-view.js';
 import { tabGroupName } from './groups.js';
 import { backgroundRepliesFor, pendingAcpReplyNamesFor } from './background-replies.js';
 import { editorRevealBlocked } from '../file-navigator/reveal-editor.js';

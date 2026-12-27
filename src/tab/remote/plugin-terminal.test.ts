@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PseudoterminalManager } from '../pseudoterminal-manager.js';
-import type { RemoteChannel } from '../remote/channel/index.js';
-import { TabPluginRejection } from '../plugins/api-capabilities.js';
-import { spawnRemotePluginTerminal } from './remote-plugin-terminal.js';
+import type { PseudoterminalManager } from '../../pseudoterminal-manager.js';
+import type { RemoteChannel } from '../../remote/channel/index.js';
+import { TabPluginRejection } from '../../plugins/api-capabilities.js';
+import { spawnRemotePluginTerminal } from './plugin-terminal.js';
 
 describe('spawnRemotePluginTerminal', () => {
   it('registers a labelled remote shell with cwd, offline mode, and zsh hooks without a local root check', () => {

@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group remote tab support by moving `src/tab/remote-*` into `src/tab/remote/`.
-Complexity: 4/10, Risk: 2/10
-Move 4 prefixed sources from `src/tab/` into `src/tab/remote/` and drop `remote-` from their names. The files are `remote-file-navigator-root.ts`, `remote-file-navigator-view.ts`, `remote-plugin-terminal.ts`, `remote-workspace.ts`. There is no bare entry. Move the single colocated test, `remote-plugin-terminal.test.ts`. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/tab/remote-*` prefix.
-The workspace resolver, navigator display helpers and plugin terminal all use a tab's remote context. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A stale workspace import could prevent a terminal from opening in the intended directory.
-
-
 * Group tab view construction by moving `src/tab/view-*` into `src/tab/view/`.
 Complexity: 4/10, Risk: 2/10
 Move 5 prefixed sources from `src/tab/` into `src/tab/view/` and drop `view-` from their names. The files are `view-facts.ts`, `view-flags.ts`, `view-guards.ts`, `view-operations.ts`, `view-union.ts`. Rename the bare entry `view.ts` to `index.ts`. Move 2 colocated tests with them, renaming `view.test.ts` to `index.test.ts`. The tests are `view-guards.test.ts`, `view.test.ts`. The target directory does not exist yet. Update imports in about 12 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/tab/view-*` prefix.

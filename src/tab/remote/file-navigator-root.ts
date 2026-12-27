@@ -1,4 +1,4 @@
-import { abbreviateWorkspacePath } from '../paths.js';
+import { abbreviateWorkspacePath } from '../../paths.js';
 
 // A remote file navigator's root in the `$workspace` form its header shows — the one place a remote
 // navigator's own root is read as display text, which is why it comes from the shared rule rather
