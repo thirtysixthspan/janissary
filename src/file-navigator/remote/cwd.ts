@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { expandUserPath } from '../paths.js';
-import type { Managers } from '../managers.js';
+import { expandUserPath } from '../../paths.js';
+import type { Managers } from '../../managers.js';
 
 export type RemoteCwd = { cwd: string; label: string; workspace: string; home?: string };
 

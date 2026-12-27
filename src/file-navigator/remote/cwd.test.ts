@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Managers } from '../managers.js';
-import { remoteCwd } from './remote-cwd.js';
+import type { Managers } from '../../managers.js';
+import { remoteCwd } from './cwd.js';
 
 function harness(options: { cwd?: string; workspace?: string; home?: string } = {}) {
   const out = vi.fn();
