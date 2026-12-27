@@ -2,7 +2,8 @@ import { existsSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { atomicWriteFile } from '../atomic-write.js';
-import { readJsonConfigFile } from '../plugins/files.js';
+import { readJsonConfigFile, readProjectOrHomeFile } from '../plugins/files.js';
+import type { ProjectOrHomeAttempt } from '../plugins/files.js';
 import { listApplicationCommands } from '../application-commands.js';
 import { normalizeCommandName } from '../shared/command-matching.js';
 import { decodeCommandSettings } from './decode.js';
@@ -10,12 +11,11 @@ import type { CommandSetting, CommandSettingsRead } from './settings-types.js';
 
 const FILE_NAME = 'commands.json';
 
-function readAt(filePath: string):
-  { ok: true; values: Record<string, CommandSetting>; malformed: boolean } | { ok: false; problem: string } {
+function readAt(filePath: string): ProjectOrHomeAttempt<Record<string, CommandSetting>> {
   const read = readJsonConfigFile(filePath, FILE_NAME, (parsed, text) =>
     decodeCommandSettings(parsed, text), 'is unusable');
   if (read.problem !== undefined) return { ok: false, problem: read.problem };
-  return { ok: true, values: read.value.values, malformed: read.value.malformed };
+  return { ok: true, value: read.value.values };
 }
 
 export function homeRestrictionsLifted(
@@ -26,7 +26,7 @@ export function homeRestrictionsLifted(
   const home = readAt(homePath);
   if (!home.ok) return [];
   const lifted = (name: string): boolean => {
-    const homeSetting = home.values[name];
+    const homeSetting = home.value[name];
     if (homeSetting === undefined) return false;
     const project = projectValues[name] ?? { enabled: true, agentAccess: true };
     return (!homeSetting.enabled && project.enabled) || (!homeSetting.agentAccess && project.agentAccess);
@@ -39,33 +39,22 @@ export function readCommandSettings(
   home = os.homedir(),
 ): CommandSettingsRead {
   const homePath = path.join(home, '.janissary', FILE_NAME);
-  const projectPath = path.join(root, '.janissary', FILE_NAME);
-  const candidates: Array<{ path: string; source: 'home' | 'project' }> = [];
-  if (existsSync(projectPath)) candidates.push({ path: projectPath, source: 'project' });
-  if (existsSync(homePath)) candidates.push({ path: homePath, source: 'home' });
-  let problem: string | undefined;
-  let brokenPath = projectPath;
-  for (const candidate of candidates) {
-    const read = readAt(candidate.path);
-    if (!read.ok) {
-      problem ??= read.problem;
-      brokenPath = candidate.path;
-      continue;
-    }
-    const overridden = candidate.source === 'project' ? homeRestrictionsLifted(homePath, read.values) : [];
+  const result = readProjectOrHomeFile(root, home, FILE_NAME, readAt);
+  if (result.kind === 'chosen') {
+    const overridden = result.source === 'project' ? homeRestrictionsLifted(homePath, result.value) : [];
     return {
-      values: read.values, source: candidate.source, path: candidate.path,
+      values: result.value, source: result.source, path: result.path,
       ...(overridden.length > 0 && { overridden }),
-      ...(problem !== undefined && { problem: `${problem} — showing the ${candidate.source} commands file.` }),
+      ...(result.skippedProblem !== undefined && { problem: `${result.skippedProblem} — showing the ${result.source} commands file.` }),
     };
   }
-  if (problem !== undefined) {
+  if (result.kind === 'broken') {
     return {
-      values: {}, source: 'default', path: brokenPath, unusablePath: brokenPath,
-      problem: `${problem} — showing default commands.`,
+      values: {}, source: 'default', path: result.path, unusablePath: result.path,
+      problem: `${result.problem} — showing default commands.`,
     };
   }
-  return { values: {}, source: 'default', path: homePath };
+  return { values: {}, source: 'default', path: result.homePath };
 }
 
 export function serializeCommandSettings(
