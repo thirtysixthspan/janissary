@@ -95,7 +95,7 @@ Take notes; you will act on them in Step 4.
 
 Edit the plan file according to your Step 3 notes:
 
-- **Rung 1 hits:** remove the unneeded work outright — the section, step, or sentence describing it, not just a note that it's optional.
+- **Rung 1 hits:** remove the unneeded work outright — the section, step, or sentence describing it, not just a note calling it optional.
 - **Rung 2–5 hits:** replace the from-scratch description with a reference to the existing helper, standard library function, platform feature, or dependency. Record it in [Existing functionality](../../guidelines/plan-template.md#existing-functionality) using the template's format.
 - **Rung 6 hits:** rewrite the design decision to describe the smaller mechanism directly, in prose — still no code blocks.
 - **Silent corner-cuts found in Step 3:** add one sentence naming the ceiling and the upgrade path, so a deliberate simplification reads as deliberate instead of accidental.

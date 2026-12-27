@@ -4,7 +4,7 @@
 
 - Write to one person in a consistent, grounded voice. Match formality to context and let word choice carry personality. Avoid a formal presenter tone or corporate-neutral default.
 - Use concrete words, plain verbs, and natural contractions. Prefer `use`, `show`, and `help` to `utilize`, `demonstrate`, and `facilitate`.
-- Avoid `utilize`, `leverage`, `delve`, `robust`, `seamlessly`, `foster`, `comprehensive`, `multifaceted`, `nuanced`, `pivotal`, `transformative`, and `holistic`. Omit filler such as “It's worth noting that,” “In conclusion,” “It's important to remember,” “It goes without saying,” and “As we can see.”
+- Avoid `utilize`, `leverage`, `delve`, `robust`, `seamlessly`, `foster`, `comprehensive`, `multifaceted`, `nuanced`, `pivotal`, `transformative`, and `holistic`. Omit filler such as `It's worth noting that`, `In conclusion`, `It's important to remember`, `It goes without saying`, and `As we can see`.
 - Ban the expressions `tailwind` and `through line` and em dashes in prose. Avoid subphrases and prefer short, simple sentences.
 - Mix short and long sentences for rhythm. Prefer active voice and use passive voice deliberately. Start sentences with And, But, So, or Because when natural. Break grammar rules deliberately when it improves clarity or tone.
 

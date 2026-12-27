@@ -106,7 +106,7 @@ Follow this checklist while writing (full detail in [`user-documentation.md`](..
 - [ ] Commands, flags, file paths, and key chords are in `monospace` (`Ctrl+R`, not "control R").
 - [ ] Headings are sentence case and describe the task (`Close a page tab`, not `Closing`).
 - [ ] Second person, active voice, present tense.
-- [ ] Short sentences, one idea each, plain words over fancy ones, no filler phrases ("it's worth noting that", "in conclusion").
+- [ ] Short sentences, one idea each, plain words over fancy ones, no filler phrases (`it's worth noting that`, `in conclusion`).
 - [ ] No em dashes, no AI-sounding words (utilize, leverage, delve, robust, seamlessly, comprehensive, nuanced, pivotal), no formulaic three-point structure.
 - [ ] If a concept is fully explained on another page, link to it instead of repeating it.
 
