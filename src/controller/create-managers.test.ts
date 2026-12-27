@@ -16,7 +16,7 @@ import type { AcpOptions } from '../acp/types.js';
 import type { AcpPendingPrompt } from '../acp/prompt-state.js';
 import { tabIncarnation, tabRuntime } from '../tab/runtime.js';
 import { executeAgentRun } from '../agent/execute.js';
-import { localDelegationService } from '../harness/delegation/local-service.js';
+import { localDelegationService } from '../harness/delegation/local/service.js';
 import { attachRunChild, transitionRun } from '../harness/delegation/run-settlement.js';
 
 const acpMock = vi.hoisted(() => ({ connect: vi.fn() }));

@@ -1,14 +1,14 @@
-import { errorText } from '../../error-text.js';
-import type { CommandInvocationContext } from '../../commands/types.js';
-import type { Managers } from '../../managers.js';
-import type { HarnessLaunch } from '../command-parse.js';
-import type { KeepAliveSetting } from '../keep-alive-setting.js';
-import type { CallerWrites } from './caller-writes.js';
-import { startEventDelivery } from './local-delivery.js';
-import type { RunRecord } from './run-record.js';
-import { RunLaunchOutcome } from './run-launch-outcome.js';
-import type { OpenCodeSession } from './opencode-session.js';
-import type { RoleAdvanceHandler, RoleAttemptReporter } from './run-advance.js';
+import { errorText } from '../../../error-text.js';
+import type { CommandInvocationContext } from '../../../commands/types.js';
+import type { Managers } from '../../../managers.js';
+import type { HarnessLaunch } from '../../command-parse.js';
+import type { KeepAliveSetting } from '../../keep-alive-setting.js';
+import type { CallerWrites } from '../caller-writes.js';
+import { startEventDelivery } from './delivery.js';
+import type { RunRecord } from '../run-record.js';
+import { RunLaunchOutcome } from '../run-launch-outcome.js';
+import type { OpenCodeSession } from '../opencode-session.js';
+import type { RoleAdvanceHandler, RoleAttemptReporter } from '../run-advance.js';
 
 // What the local launch needs from the admitted request. The first prompt is delivered by
 // local-delivery.ts.

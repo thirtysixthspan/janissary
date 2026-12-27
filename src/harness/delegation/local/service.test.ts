@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from 'vitest';
-import type { Managers } from '../../managers.js';
-import { delegationServiceFor, disposeLocalDelegation, localDelegationService, localLaunchOptionsFor } from './local-service.js';
+import type { Managers } from '../../../managers.js';
+import { delegationServiceFor, disposeLocalDelegation, localDelegationService, localLaunchOptionsFor } from './service.js';
 
 function managers(): Managers {
   return {

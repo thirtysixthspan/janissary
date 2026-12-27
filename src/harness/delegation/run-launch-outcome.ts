@@ -4,7 +4,7 @@ import type { Managers } from '../../managers.js';
 import { tabIncarnation } from '../../tab/runtime.js';
 import type { HarnessLaunchOutcome } from '../spawn-options.js';
 import type { Delivery } from './delivery.js';
-import { startContinuation, startDelivery } from './local-delivery.js';
+import { startContinuation, startDelivery } from './local/delivery.js';
 import type { RunRecord } from './run-record.js';
 import { attachRunChild, attachRunChildLabel, settleRun, transitionRun } from './run-settlement.js';
 import type { OpenCodeSession } from './opencode-session.js';

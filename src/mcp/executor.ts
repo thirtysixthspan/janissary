@@ -1,6 +1,6 @@
 import { messageBus } from '../bus.js';
 import { askCaller } from '../harness/delegation/caller-question.js';
-import { delegationServiceFor, localDelegationService } from '../harness/delegation/local-service.js';
+import { delegationServiceFor, localDelegationService } from '../harness/delegation/local/service.js';
 import { runResourceResult } from '../harness/delegation/run-action.js';
 import type { RunCaller } from '../harness/delegation/run-record.js';
 import { createHarnessExecutor, type HarnessCallerResolver } from '../harness/delegation/tool.js';
