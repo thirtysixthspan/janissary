@@ -357,7 +357,7 @@ export type RemoteHandshake = { version: number; session?: string; refusal?: str
 import { BINARY_FIELDS } from './base64-fields.js';
 import { decodeKnownFrame } from './frame/decode.js';
 import type { RemoteFrame } from './protocol-frames.js';
-import { CLIENT_FRAME_TYPES, SERVER_FRAME_TYPES } from './frame-type-tables.js';
+import { CLIENT_FRAME_TYPES, SERVER_FRAME_TYPES } from './frame/type-tables.js';
 
 // A predicate rather than a bare membership test, so the narrowed type reaches `decodeKnownFrame`
 // and its switch can be exhaustive over the union instead of over `string`.

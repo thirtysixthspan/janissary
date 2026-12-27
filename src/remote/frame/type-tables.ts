@@ -1,4 +1,4 @@
-import type { ClientFrame, ServerFrame } from './protocol-frames.js';
+import type { ClientFrame, ServerFrame } from '../protocol-frames.js';
 
 // The admitted frame types as data, keyed by the `ClientFrame` and `ServerFrame` unions in
 // `protocol-frames.ts` rather than re-listed as strings —
