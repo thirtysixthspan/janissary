@@ -56,7 +56,7 @@ describe('a launch origin', () => {
 
     const openPluginTab = managers.tab.openPluginTab as unknown as ReturnType<typeof vi.fn>;
     expect(openPluginTab).toHaveBeenCalledOnce();
-    expect(openPluginTab.mock.calls[0].at(-1)).toEqual({ label: 'janus' });
+    expect(openPluginTab.mock.calls[0][0].preset).toEqual({ label: 'janus' });
   });
 
   it('still answers null for an ordinary origin whose tab is gone', () => {
@@ -90,9 +90,11 @@ describe('TabManager.openPluginTab with a fixed label', () => {
     const managers = { sessions: { view: () => [] } } as unknown as Managers;
     managers.tab = new TabManager(managers, '/repo');
 
-    managers.tab.openPluginTab(
-      'fixture', 'fixture', 'shell-1', 1, 'janus', () => ({ title: 'shell', payload: {} }), { label: 'janus' },
-    );
+    managers.tab.openPluginTab({
+      pluginId: 'fixture', labelPrefix: 'fixture', instanceKey: 'shell-1', schemaVersion: 1, sourceLabel: 'janus',
+      factory: () => ({ title: 'shell', payload: {} }),
+      preset: { label: 'janus' },
+    });
 
     expect(managers.tab.tabs).toHaveLength(1);
     expect(managers.tab.tabs[0]).toMatchObject({

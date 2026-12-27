@@ -270,11 +270,12 @@ describe('SystemShellManager', () => {
 
   it('reports a completed command without a valid shell and cleans up only its invalid tab', async () => {
     vi.spyOn(managers.plugins, 'runCommandResult').mockImplementation(async () => {
-      managers.tab.openPluginTab(
-        'shell', 'shell', 'invalid-system', SHELL_PAYLOAD_SCHEMA_VERSION, 'janus',
-        () => ({ title: 'shell', payload: { ptyId: 'missing' } }),
-        { label: 'system', cwd: projectDir },
-      );
+      managers.tab.openPluginTab({
+        pluginId: 'shell', labelPrefix: 'shell', instanceKey: 'invalid-system',
+        schemaVersion: SHELL_PAYLOAD_SCHEMA_VERSION, sourceLabel: 'janus',
+        factory: () => ({ title: 'shell', payload: { ptyId: 'missing' } }),
+        preset: { label: 'system', cwd: projectDir },
+      });
       return { status: 'ok', value: undefined };
     });
 

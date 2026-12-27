@@ -146,19 +146,21 @@ export function createPluginContext(
       const answering = answeringLabel !== undefined && managers.tab.byLabel(answeringLabel) ? answeringLabel : undefined;
       if (!answering && !origin.launch && managers.tab.tabs.every((tab) => tab.label !== origin.label)) return;
       const existed = ownedPluginTabs(managers.tab.tabs, declaration.id, instanceKey).length > 0;
-      managers.tab.openPluginTab(
-        declaration.id,
-        declaration.tabLabelPrefix,
+      managers.tab.openPluginTab({
+        pluginId: declaration.id,
+        labelPrefix: declaration.tabLabelPrefix,
         instanceKey,
-        declaration.payloadSchemaVersion,
-        answering ?? origin.label,
-        (resources) => {
+        schemaVersion: declaration.payloadSchemaVersion,
+        sourceLabel: answering ?? origin.label,
+        factory: (resources) => {
           const created = factory(declaredResources(declaration, resources));
           validateTabValue(activation, created);
           return created;
         },
-        origin.launch ? { label: origin.label } : declaration.agentNamedTabs === true,
-      );
+        ...(origin.launch
+          ? { preset: { label: origin.label } }
+          : { agentNamed: declaration.agentNamedTabs === true }),
+      });
       if (!existed) {
         const created = ownedPluginTabs(managers.tab.tabs, declaration.id, instanceKey)[0]?.tab;
         if (created) registerTab(created.label);

@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { TabManager } from './manager.js';
+import type { PluginTabRequest } from './openers.js';
 import { makeTab } from './index.js';
 import type { Managers } from '../managers.js';
 import { TabPluginRejection, type TabPluginResources } from '../plugins/api.js';
@@ -83,6 +84,24 @@ function makeTabManagerWithManagers(): { tm: TabManager; managers: Managers } {
   seedRootTab(managers.tab);
   Object.assign(managers, makeManagers());
   return { tm: managers.tab, managers };
+}
+
+function pluginTabRequest(overrides: Partial<PluginTabRequest> = {}): PluginTabRequest {
+  return {
+    pluginId: 'shell',
+    labelPrefix: 'shell',
+    instanceKey: 'shell-1',
+    schemaVersion: 1,
+    sourceLabel: 'janus',
+    factory: () => ({ title: 'shell', payload: {} }),
+    ...overrides,
+  };
+}
+
+function openPlugin(
+  tm: TabManager, factory: PluginTabRequest['factory'], overrides: Partial<PluginTabRequest> = {},
+): void {
+  tm.openPluginTab(pluginTabRequest({ ...overrides, factory }));
 }
 
 // The project directory here is `/repo`, not the process's own, which is the case the fallback is
@@ -259,8 +278,8 @@ describe('TabManager queue', () => {
   it('openPluginTab creates a new tab when the instance key differs', () => {
     const tm = makeTabManager();
     const payload = (path: string) => ({ title: path, payload: { path } });
-    tm.openPluginTab('image', 'image', '/test/a.png', 1, 'janus', () => payload('/test/a.png'));
-    tm.openPluginTab('image', 'image', '/test/b.png', 1, 'janus', () => payload('/test/b.png'));
+    openPlugin(tm, () => payload('/test/a.png'), { pluginId: 'image', labelPrefix: 'image', instanceKey: '/test/a.png' });
+    openPlugin(tm, () => payload('/test/b.png'), { pluginId: 'image', labelPrefix: 'image', instanceKey: '/test/b.png' });
     expect(tm.tabs.length).toBe(3); // janus + a.png + b.png
   });
 
@@ -270,7 +289,7 @@ describe('TabManager queue', () => {
   it('adopts a terminal a plugin spawned onto the label its new tab was given', () => {
     const { tm, managers } = makeTabManagerWithManagers();
 
-    tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', (resources) => {
+    openPlugin(tm, (resources) => {
       const terminal = resources.spawnTerminal({ cwd: '/repo', shell: '/bin/zsh', args: [] });
       return { title: 'shell', payload: { ptyId: terminal.ptyId } };
     });
@@ -283,7 +302,7 @@ describe('TabManager queue', () => {
     const { tm, managers } = makeTabManagerWithManagers();
     managers.plugins.declarations.push({ id: 'shell', recordsTerminal: true });
 
-    tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', (resources) => {
+    openPlugin(tm, (resources) => {
       const terminal = resources.spawnTerminal({ cwd: '/repo', shell: '/bin/zsh', args: [] });
       return { title: 'shell', payload: { ptyId: terminal.ptyId } };
     });
@@ -298,10 +317,10 @@ describe('TabManager queue', () => {
   it('records nothing for a plugin whose declaration did not ask for it', () => {
     const { tm, managers } = makeTabManagerWithManagers();
 
-    tm.openPluginTab('other', 'other', 'other-1', 1, 'janus', (resources) => {
+    openPlugin(tm, (resources) => {
       resources.spawnTerminal({ cwd: '/repo', shell: '/bin/bash', args: [] });
       return { title: 'other', payload: {} };
-    });
+    }, { pluginId: 'other', labelPrefix: 'other', instanceKey: 'other-1' });
 
     // The claim is read from the declaration rather than from a list of plugin names here, so a
     // third-party plugin cannot quietly have its terminal's output written to disk.
@@ -315,7 +334,7 @@ describe('TabManager queue', () => {
     const { tm, managers } = makeTabManagerWithManagers();
     managers.plugins.declarations.push({ id: 'shell', recordsTerminal: true });
 
-    tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', (resources) => {
+    openPlugin(tm, (resources) => {
       resources.spawnTerminal({ cwd: '/repo', shell: '/bin/zsh', args: [] });
       return { title: 'shell', payload: {} };
     });
@@ -328,7 +347,7 @@ describe('TabManager queue', () => {
     managers.plugins.declarations.push({ id: 'shell', recordsTerminal: true });
     projectConfig({ logEnabled: false });
 
-    tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', (resources) => {
+    openPlugin(tm, (resources) => {
       resources.spawnTerminal({ cwd: '/repo', shell: '/bin/zsh', args: [] });
       return { title: 'shell', payload: {} };
     });
@@ -349,7 +368,7 @@ describe('TabManager queue', () => {
     });
 
     try {
-      tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', () => ({ title: 'shell', payload: {} }));
+      openPlugin(tm, () => ({ title: 'shell', payload: {} }));
     } finally {
       subscription.unsubscribe();
     }
@@ -364,10 +383,10 @@ describe('TabManager queue', () => {
     const { tm } = makeTabManagerWithManagers();
     projectConfig({ logEnabled: false });
 
-    tm.openPluginTab('other', 'other', 'other-1', 1, 'janus', (resources) => {
+    openPlugin(tm, (resources) => {
       resources.spawnTerminal({ cwd: '/repo', shell: '/bin/bash', args: [] });
       return { title: 'other', payload: {} };
-    });
+    }, { pluginId: 'other', labelPrefix: 'other', instanceKey: 'other-1' });
 
     const tab = tm.tabs.find((candidate) => candidate.plugin?.instanceKey === 'other-1')!;
     expect(tab.recordingOff).toBeUndefined();
@@ -377,7 +396,7 @@ describe('TabManager queue', () => {
     const { tm, managers } = makeTabManagerWithManagers();
     managers.plugins.declarations.push({ id: 'shell', recordsTerminal: true });
 
-    tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', () => ({ title: 'shell', payload: {} }));
+    openPlugin(tm, () => ({ title: 'shell', payload: {} }));
 
     const tab = tm.tabs.find((candidate) => candidate.plugin?.instanceKey === 'shell-1')!;
     expect(tab.recordingOff).toBeUndefined();
@@ -387,7 +406,7 @@ describe('TabManager queue', () => {
     const { tm, managers } = makeTabManagerWithManagers();
     managers.plugins.declarations.push({ id: 'shell', recordsTerminal: true });
 
-    tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', (resources) => {
+    openPlugin(tm, (resources) => {
       resources.spawnTerminal({ cwd: '/repo', shell: '/bin/zsh', args: [] });
       resources.spawnTerminal({ cwd: '/repo', shell: '/bin/zsh', args: [] });
       return { title: 'shell', payload: {} };
@@ -412,7 +431,7 @@ describe('TabManager queue', () => {
         resources.spawnTerminal({ cwd: '/repo/clone/subdir', workspace: { dir: '/repo/clone' } });
         return { title: 'shell', payload: { cwd: '/wrong', workspace: false } };
       };
-      tm.openPluginTab('shell', 'shell', 'first', 1, source.label, factory);
+      openPlugin(tm, factory, { instanceKey: 'first', sourceLabel: source.label });
       const shell = tm.cur();
       expect(shell).toMatchObject({ workspaceDir: '/repo/clone', offline: true });
       expect(tm.cwdOf(shell.label)).toBe('/repo/clone/subdir');
@@ -420,7 +439,7 @@ describe('TabManager queue', () => {
       tm.closeTab(tm.tabs.findIndex((tab) => tab.label === source.label));
       vi.runOnlyPendingTimers();
       expect(references).toBe(1);
-      tm.openPluginTab('shell', 'shell', 'nested', 1, shell.label, factory);
+      openPlugin(tm, factory, { instanceKey: 'nested', sourceLabel: shell.label });
       const nested = tm.cur();
       expect(nested).toMatchObject({ workspaceDir: '/repo/clone', offline: true });
       expect(managers.pty.spawn).toHaveBeenLastCalledWith(
@@ -444,10 +463,10 @@ describe('TabManager queue', () => {
     source.offline = true;
     tm.tabs.push(source);
     tm.setCwd(source.label, '/tmp');
-    tm.openPluginTab('shell', 'shell', 'fallback', 1, source.label, (resources) => {
+    openPlugin(tm, (resources) => {
       resources.spawnTerminal({ cwd: '/repo/clone', workspace: { dir: '/repo/clone' } });
       return { title: 'shell', payload: {} };
-    });
+    }, { instanceKey: 'fallback', sourceLabel: source.label });
     const shell = tm.cur();
     expect(tm.cwdOf(shell.label)).toBe('/repo/clone');
     expect(shell).toMatchObject({ workspaceDir: '/repo/clone', offline: true });
@@ -456,29 +475,29 @@ describe('TabManager queue', () => {
   it('records the project-root fallback rather than the source directory', () => {
     const { tm } = makeTabManagerWithManagers();
     tm.setCwd(tm.tabs[0].label, '/repo/a');
-    tm.openPluginTab('shell', 'shell', 'root', 1, tm.tabs[0].label, (resources) => {
+    openPlugin(tm, (resources) => {
       resources.spawnTerminal({ cwd: '/repo' });
       return { title: 'shell', payload: {} };
-    });
+    }, { instanceKey: 'root', sourceLabel: tm.tabs[0].label });
     expect(tm.cwdOf(tm.cur().label)).toBe('/repo');
   });
 
   it('does not retain a workspace for nonterminal tabs or failed factories', () => {
     const { tm, managers } = makeTabManagerWithManagers();
     tm.tabs[0].workspaceDir = '/repo/clone';
-    tm.openPluginTab('image', 'image', 'image', 1, 'janus', () => ({ title: 'image', payload: {} }));
+    openPlugin(tm, () => ({ title: 'image', payload: {} }), { pluginId: 'image', labelPrefix: 'image', instanceKey: 'image' });
     expect(tm.cur().workspaceDir).toBeUndefined();
-    expect(() => tm.openPluginTab('shell', 'shell', 'failed', 1, 'janus', (resources) => {
+    expect(() => openPlugin(tm, (resources) => {
       resources.spawnTerminal({ cwd: '/repo' });
       throw new Error('failed factory');
-    })).toThrow('failed factory');
+    }, { instanceKey: 'failed' })).toThrow('failed factory');
     expect(managers.workspace.retain).not.toHaveBeenCalled();
   });
 
   it('kills a terminal rather than leaving it running when the factory that started it fails', () => {
     const { tm, managers } = makeTabManagerWithManagers();
 
-    expect(() => tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', (resources) => {
+    expect(() => openPlugin(tm, (resources) => {
       resources.spawnTerminal({ cwd: '/repo', shell: '/bin/zsh', args: [] });
       throw new Error('produced an invalid payload');
     })).toThrow(/invalid payload/);
@@ -490,7 +509,7 @@ describe('TabManager queue', () => {
   it('refuses to start a terminal outside a payload factory', () => {
     const { tm } = makeTabManagerWithManagers();
     let stashed: TabPluginResources | undefined;
-    tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', (resources) => {
+    openPlugin(tm, (resources) => {
       stashed = resources;
       return { title: 'shell', payload: {} };
     });
@@ -501,7 +520,7 @@ describe('TabManager queue', () => {
   it('adopts every terminal one factory started, not only the first', () => {
     const { tm, managers } = makeTabManagerWithManagers();
 
-    tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', (resources) => {
+    openPlugin(tm, (resources) => {
       resources.spawnTerminal({ cwd: '/repo', shell: '/bin/zsh', args: [] });
       resources.spawnTerminal({ cwd: '/repo', shell: '/bin/zsh', args: [] });
       return { title: 'shell', payload: {} };
@@ -562,7 +581,7 @@ describe('TabManager queue', () => {
     const { tm, managers } = makeTabManagerWithManagers();
     const before = tm.tabs.length;
 
-    expect(() => tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', (resources) => {
+    expect(() => openPlugin(tm, (resources) => {
       const terminal = resources.spawnTerminal({ cwd: '/root/.ssh', shell: '/bin/zsh', args: [] });
       return { title: 'shell', payload: { ptyId: terminal.ptyId } };
     })).toThrow(/outside the project root/);
@@ -587,14 +606,14 @@ describe('TabManager queue', () => {
   it('refuses a second terminal when an open tab already holds this instance key', () => {
     const { tm, managers } = makeTabManagerWithManagers();
 
-    tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', (resources) => {
+    openPlugin(tm, (resources) => {
       resources.spawnTerminal({ cwd: '/repo', shell: '/bin/zsh', args: [] });
       return { title: 'shell', payload: {} };
     });
     const before = managers.pty.spawn.mock.calls.length;
     // Same instance key: the de-dupe at the top of `openPluginTab` focuses the open tab and returns,
     // so the factory never runs and no process is started for a tab that will not exist.
-    tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', (resources) => {
+    openPlugin(tm, (resources) => {
       resources.spawnTerminal({ cwd: '/repo', shell: '/bin/zsh', args: [] });
       return { title: 'shell', payload: {} };
     });

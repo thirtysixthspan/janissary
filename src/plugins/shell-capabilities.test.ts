@@ -236,9 +236,8 @@ describe('spawnTerminal as a declared resource', () => {
     const seen: TabPluginResources[] = [];
     const opened = managers.tab.openPluginTab as ReturnType<typeof vi.fn>;
     opened.mockImplementation((
-      _id: string, _prefix: string, _key: string, _schema: number, _source: string,
-      factory: (resources: TabPluginResources) => TabPluginPayload,
-    ) => { factory({ registerFile: vi.fn(), spawnTerminal: vi.fn() }); });
+      request: { factory: (resources: TabPluginResources) => TabPluginPayload },
+    ) => { request.factory({ registerFile: vi.fn(), spawnTerminal: vi.fn() }); });
     const declared = {
       ...declaration(['openOrFocusTab']),
       ...(spawnTerminal !== undefined && { spawnTerminal }),

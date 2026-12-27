@@ -48,13 +48,12 @@ function hostCapabilities(file: string, options: { live?: boolean } = {}) {
       closeTab: vi.fn(),
       cur: () => tabs[0],
       launchDir: '/repo',
-      openPluginTab: (
-        _pluginId: string, _prefix: string, key: string,
-        _schemaVersion: number, _sourceLabel: string,
+      openPluginTab: (request: {
+        instanceKey: string,
         factory: (resources: TabPluginResources) => TabPluginPayload,
-      ) => {
-        keys.push(key);
-        opened.push(factory({ registerFile: (abs) => `/open/ref-${abs.length}` }));
+      }) => {
+        keys.push(request.instanceKey);
+        opened.push(request.factory({ registerFile: (abs) => `/open/ref-${abs.length}` }));
       },
       ...fakeNotificationsHost(tabs),
     },

@@ -18,9 +18,11 @@ describe('agent monitor plugin', () => {
     const caller = managers.agent.captureCaller(seedRootTab(managers.tab));
     const first = managers.agent.create({ caller, snapshot });
     const second = managers.agent.create({ caller, snapshot });
-    managers.tab.openPluginTab('agent-monitor', 'agent-monitor', first.id, 1, caller.label, () => ({
-      title: 'Agent: task.md', payload: { runId: first.id },
-    }));
+    managers.tab.openPluginTab({
+      pluginId: 'agent-monitor', labelPrefix: 'agent-monitor', instanceKey: first.id,
+      schemaVersion: 1, sourceLabel: caller.label,
+      factory: () => ({ title: 'Agent: task.md', payload: { runId: first.id } }),
+    });
     const monitor = managers.tab.pluginTabByInstanceKey('agent-monitor', first.id);
     assert(monitor, 'monitor tab missing');
     monitor.plugin.agentRunId = first.id;
@@ -39,9 +41,11 @@ describe('agent monitor plugin', () => {
     const { managers } = controller;
     const caller = managers.agent.captureCaller(seedRootTab(managers.tab));
     const run = managers.agent.create({ caller, snapshot });
-    managers.tab.openPluginTab('agent-monitor', 'agent-monitor', run.id, 1, caller.label, () => ({
-      title: 'Agent: task.md', payload: { runId: run.id },
-    }));
+    managers.tab.openPluginTab({
+      pluginId: 'agent-monitor', labelPrefix: 'agent-monitor', instanceKey: run.id,
+      schemaVersion: 1, sourceLabel: caller.label,
+      factory: () => ({ title: 'Agent: task.md', payload: { runId: run.id } }),
+    });
     const monitor = managers.tab.pluginTabByInstanceKey('agent-monitor', run.id);
     assert(monitor, 'monitor tab missing');
     monitor.plugin.agentRunId = run.id;

@@ -412,9 +412,8 @@ describe('capability revocation', () => {
   it('refuses a tab title that is empty or only whitespace', () => {
     const { managers } = makeManagers();
     const openPluginTab = vi.fn((
-      _id: string, _prefix: string, _key: string, _schema: number, _source: string,
-      factory: (resources: { registerFile(file: string): string }) => unknown,
-    ) => { factory({ registerFile: () => '/open/ref' }); });
+      request: { factory: (resources: { registerFile(file: string): string }) => unknown },
+    ) => { request.factory({ registerFile: () => '/open/ref' }); });
     managers.tab.openPluginTab = openPluginTab as unknown as typeof managers.tab.openPluginTab;
     const capabilities = createPluginContext(
       managers,
@@ -446,7 +445,7 @@ describe('capability revocation', () => {
     named.openOrFocusTab('one', () => ({ title: 'shell', payload: {} }));
     plain.openOrFocusTab('two', () => ({ title: 'shell', payload: {} }));
 
-    expect(openPluginTab.mock.calls.map((call) => call.at(-1))).toEqual([true, false]);
+    expect(openPluginTab.mock.calls.map((call) => call[0].agentNamed)).toEqual([true, false]);
   });
 
   // The tab `originTab` reports: a ➕ sibling opened from a plugin tab's intent lands beside that tab
@@ -465,7 +464,7 @@ describe('capability revocation', () => {
     capabilities.openOrFocusTab('key', () => ({ title: 'shell', payload: {} }));
 
     expect(openPluginTab).toHaveBeenCalledOnce();
-    expect(openPluginTab.mock.calls[0]?.[4]).toBe('shell1');
+    expect(openPluginTab.mock.calls[0]?.[0].sourceLabel).toBe('shell1');
   });
 
   it('queues a claimed open for the host rather than running it inside the guarded call', () => {
