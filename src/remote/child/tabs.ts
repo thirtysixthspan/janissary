@@ -1,16 +1,16 @@
-import { messageBus } from '../bus.js';
-import type { Managers } from '../managers.js';
-import type { Tab } from '../tab/types.js';
-import { uniqueLabel } from '../tab/utils.js';
-import type { RemoteEntry } from './attach.js';
-import { placeBranchUnderCaller } from '../tab/branch-placement.js';
+import { messageBus } from '../../bus.js';
+import type { Managers } from '../../managers.js';
+import type { Tab } from '../../tab/types.js';
+import { uniqueLabel } from '../../tab/utils.js';
+import type { RemoteEntry } from '../attach.js';
+import { placeBranchUnderCaller } from '../../tab/branch-placement.js';
 import {
   RemoteChildParentage, frameOfRetained, launchFlagFields, mergeLaunchFlags, retainedChildOf, resolveVerifiedCaller,
   type RetainedChild, type VerifiedCaller,
-} from './child-parentage.js';
-import { projectedChildOptions } from './child-tab-options.js';
-import type { ChildClosedFrame, ChildCreatedFrame, ChildStateFrame, RemoteChildFrame } from './frame/decode-child.js';
-import type { RemoteProcessState } from './protocol-frames.js';
+} from './parentage.js';
+import { projectedChildOptions } from './tab-options.js';
+import type { ChildClosedFrame, ChildCreatedFrame, ChildStateFrame, RemoteChildFrame } from '../frame/decode-child.js';
+import type { RemoteProcessState } from '../protocol-frames.js';
 
 // The caller-side projection of delegated children. The far side owns each run's record; this side
 // owns only a view: one harness tab per run, keyed by the stable run id, whose terminal is the

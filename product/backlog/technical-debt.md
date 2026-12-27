@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group remote child tabs by moving `src/remote/child-*` into `src/remote/child/`.
-Complexity: 3/10, Risk: 2/10
-Move 3 prefixed sources from `src/remote/` into `src/remote/child/` and drop `child-` from their names. The files are `child-parentage.ts`, `child-tab-options.ts`, `child-tabs.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/child-*` prefix.
-The parentage tracker and option builder supply the projected child tabs. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A stale parentage import could prevent a child from appearing.
-
-
 * Group remote web operations by moving `src/remote/filesystem/web-*` into `src/remote/filesystem/web/`.
 Complexity: 3/10, Risk: 2/10
 Move 3 prefixed sources from `src/remote/filesystem/` into `src/remote/filesystem/web/` and drop `web-` from their names. The files are `web-fetch-operation.ts`, `web-operations.ts`, `web-search-operation.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/filesystem/web-*` prefix.
