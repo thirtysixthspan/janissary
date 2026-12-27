@@ -1,6 +1,6 @@
-import { messageBus } from '../../bus.js';
-import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
-import { recordRunEvent } from './events.js';
+import { messageBus } from '../../../bus.js';
+import { QUESTION_CANCELLED, type QuestionAnswer } from '../../../questions.js';
+import { recordRunEvent } from '../events.js';
 import type {
   HarnessRunEvent,
   RunChild,
@@ -8,7 +8,7 @@ import type {
   RunRecord,
   RunStatus,
   TerminalRunStatus,
-} from './run-record.js';
+} from './record.js';
 
 export type NonTerminalRunStatus = Exclude<RunStatus, TerminalRunStatus>;
 

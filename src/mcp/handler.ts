@@ -6,7 +6,7 @@ import {
   type CallToolResult,
   type McpHttpHandler,
 } from '@modelcontextprotocol/server';
-import { RUN_RESOURCE_TEMPLATE } from '../harness/delegation/run-status.js';
+import { RUN_RESOURCE_TEMPLATE } from '../harness/delegation/run/status.js';
 import { registerCatalogResources, type CatalogReader } from './catalog-resource.js';
 import { MCP_INSTRUCTIONS } from './instructions.js';
 import { registerRolesResources, type RolesSource } from './roles-resource.js';

@@ -3,7 +3,7 @@ import type { RoleEntry } from '../../plugins/roles/shared.js';
 import { HARNESS_COMMANDS } from '../index.js';
 import { checkKeepAliveSetting, type KeepAliveSetting } from '../keep-alive-setting.js';
 import { REMOTE_CALLER_DISCONNECTED_REASON, refusal, type Refusal } from './refusals.js';
-import type { RunStatus } from './run-record.js';
+import type { RunStatus } from './run/record.js';
 
 // A launch may ask for at most a day. The deadline's start, default, and pause behavior live in
 // run-service.ts and run-lifecycle.ts; admission only rejects a value outside this range.

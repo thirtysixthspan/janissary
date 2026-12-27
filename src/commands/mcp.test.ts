@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { Managers } from '../managers.js';
 import type { McpStatus } from '../mcp/manager.js';
 import type { CommandInvocationContext } from './types.js';
-import { RUN_RESOURCE_TEMPLATE } from '../harness/delegation/run-status.js';
+import { RUN_RESOURCE_TEMPLATE } from '../harness/delegation/run/status.js';
 import { CATALOG_RESOURCE_URI, HARNESS_CATALOG_TEMPLATE } from '../mcp/catalog-resource.js';
 import { ROLES_RESOURCE_URI, ROLE_RESOURCE_TEMPLATE } from '../mcp/roles-resource.js';
 import { command } from './mcp.js';

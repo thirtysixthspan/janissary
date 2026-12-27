@@ -1,7 +1,7 @@
 import type { HarnessPty } from '../input.js';
 import { CallerWrites } from './caller-writes.js';
 import { DELIVERY_RETRY_MS, type DeliveryTerminal } from './delivery.js';
-import type { HarnessRunEvent, RunEventEntry, RunRecord } from './run-record.js';
+import type { HarnessRunEvent, RunEventEntry, RunRecord } from './run/record.js';
 import { projectRunEvent, type HarnessEventView } from './tool.js';
 
 // One structured prompt per event: a header naming the run and the event, then the same status

@@ -1,9 +1,9 @@
-import type { ToolResult } from '../../mcp/tools.js';
-import { refusal } from './refusals.js';
-import type { RunCaller, RunRecord } from './run-record.js';
-import type { RunService } from './run-service.js';
-import { projectRunResult, projectRunStatus } from './run-status.js';
-import { projection, refusalResult } from './tool-result.js';
+import type { ToolResult } from '../../../mcp/tools.js';
+import { refusal } from '../refusals.js';
+import type { RunCaller, RunRecord } from './record.js';
+import type { RunService } from './service.js';
+import { projectRunResult, projectRunStatus } from './status.js';
+import { projection, refusalResult } from '../tool-result.js';
 
 // The run-addressed half of the harness tool. The caller identity is already resolved at this
 // point, and each action has exactly one owner, so every read starts from the owned lookup.

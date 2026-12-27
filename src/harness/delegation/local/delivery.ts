@@ -5,7 +5,7 @@ import type { CallerWrites } from '../caller-writes.js';
 import { RunContinuation, type ContinuationLimitReporter } from '../continuation.js';
 import { Delivery, type DeliveryDeps, type DeliveryTerminal } from '../delivery.js';
 import { EventDelivery } from '../events.js';
-import type { RunCaller, RunRecord } from '../run-record.js';
+import type { RunCaller, RunRecord } from '../run/record.js';
 
 // The local terminal as the delivery gate reads it: live only while the recorded child tab is
 // still running the same PTY. The busy tracker and question manager report whether it can take

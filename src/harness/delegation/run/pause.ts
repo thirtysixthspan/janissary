@@ -1,5 +1,5 @@
-import type { RunContinuation, RunRecord } from './run-record.js';
-import { transitionRun } from './run-settlement.js';
+import type { RunContinuation, RunRecord } from './record.js';
+import { transitionRun } from './settlement.js';
 
 // The status half of usage-limit continuation. Detecting the limit and scheduling the resume
 // belong to continuation.ts; these two transitions keep the record honest while a resume

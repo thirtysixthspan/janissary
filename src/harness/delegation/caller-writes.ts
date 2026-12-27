@@ -1,7 +1,7 @@
 import { messageBus } from '../../bus.js';
 import { typeIntoHarness, type HarnessPty } from '../input.js';
 import { canDeliver, DELIVERY_RETRY_MS, type DeliveryTerminal } from './delivery.js';
-import type { RunCaller } from './run-record.js';
+import type { RunCaller } from './run/record.js';
 
 // One caller terminal as its write queue reads it: the PTY the prompt goes to, the harness name
 // that decides paste framing, and whether the harness is busy or waiting on a question.

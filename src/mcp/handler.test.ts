@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { RunRegistry } from '../harness/delegation/run-registry.js';
+import { RunRegistry } from '../harness/delegation/run/registry.js';
 import {
   attachRunChild,
   setRunClarification,
   setRunProgress,
   settleRun,
-} from '../harness/delegation/run-settlement.js';
+} from '../harness/delegation/run/settlement.js';
 import type { RoleResolution } from '../harness/delegation/admission.js';
-import { RunService } from '../harness/delegation/run-service.js';
+import { RunService } from '../harness/delegation/run/service.js';
 import { REFUSAL_MESSAGES } from '../harness/delegation/refusals.js';
 import {
   HARNESS_ACTIONS,

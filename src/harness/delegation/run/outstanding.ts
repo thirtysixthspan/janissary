@@ -1,5 +1,5 @@
-import type { CallerWrites } from './caller-writes.js';
-import type { RunRegistry } from './run-registry.js';
+import type { CallerWrites } from '../caller-writes.js';
+import type { RunRegistry } from './registry.js';
 
 export function isRunOutstanding(incarnation: string, runs: RunRegistry, writes: CallerWrites): boolean {
   if (writes.hasPendingWrites(incarnation)) return true;

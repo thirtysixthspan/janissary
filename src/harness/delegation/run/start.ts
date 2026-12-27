@@ -1,7 +1,7 @@
-import type { NormalizedLaunch, RoleSnapshot } from './admission.js';
-import { roleAttemptWiring, type RoleStartRun } from './run-advance.js';
-import type { RunRecord } from './run-record.js';
-import type { RunRegistry } from './run-registry.js';
+import type { NormalizedLaunch, RoleSnapshot } from '../admission.js';
+import { roleAttemptWiring, type RoleStartRun } from './advance.js';
+import type { RunRecord } from './record.js';
+import type { RunRegistry } from './registry.js';
 
 export function queueRunStart(
   start: RoleStartRun | undefined,

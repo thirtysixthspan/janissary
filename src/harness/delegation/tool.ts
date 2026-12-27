@@ -1,11 +1,11 @@
 import type { ToolIdentity, ToolResult, TypedToolExecutor } from '../../mcp/tools.js';
 import type { LaunchOutcome, LaunchReceipt, LaunchRequest } from './admission.js';
 import { refusal, refusalText } from './refusals.js';
-import { runActionResult } from './run-action.js';
-import type { HarnessRunEvent, RunCaller, RunRecord, RunStatus } from './run-record.js';
-import type { RunService } from './run-service.js';
-import { isTerminalRunStatus, projectRunStatus, runLink, type RunStatusView } from './run-status.js';
-import { isResultWaitMs, MAX_RESULT_WAIT_MS } from './run-wait.js';
+import { runActionResult } from './run/action.js';
+import type { HarnessRunEvent, RunCaller, RunRecord, RunStatus } from './run/record.js';
+import type { RunService } from './run/service.js';
+import { isTerminalRunStatus, projectRunStatus, runLink, type RunStatusView } from './run/status.js';
+import { isResultWaitMs, MAX_RESULT_WAIT_MS } from './run/wait.js';
 import { projection, refusalResult } from './tool-result.js';
 
 export const HARNESS_TOOL = 'harness';

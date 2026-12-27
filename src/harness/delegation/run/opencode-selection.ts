@@ -1,8 +1,8 @@
-import type { Managers } from '../../managers.js';
-import { openCodeSessionFor, selectOpenCodeSession } from './opencode-session.js';
-import { runOpenCodeApi } from './opencode-api.js';
-import type { RunRecord } from './run-record.js';
-import type { RunLaunchOutcomeOptions } from './run-launch-outcome.js';
+import type { Managers } from '../../../managers.js';
+import { openCodeSessionFor, selectOpenCodeSession } from '../opencode-session.js';
+import { runOpenCodeApi } from '../opencode-api.js';
+import type { RunRecord } from './record.js';
+import type { RunLaunchOutcomeOptions } from './launch-outcome.js';
 
 // OpenCode has no effort flag, so its model variant is applied to the private session the child's
 // own standalone server owns, before any first prompt. The TUI creates that session shortly after

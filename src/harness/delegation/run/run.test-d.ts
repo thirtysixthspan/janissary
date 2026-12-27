@@ -1,6 +1,6 @@
-import type { RunRecord } from './run-record.js';
-import type { RunServiceOptions } from './run-service.js';
-import { transitionRun } from './run-settlement.js';
+import type { RunRecord } from './record.js';
+import type { RunServiceOptions } from './service.js';
+import { transitionRun } from './settlement.js';
 
 // Never called: every assignment below must stay a type error, and @ts-expect-error pins that.
 function reassignIdentity(record: RunRecord): void {

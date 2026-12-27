@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group delegated run lifecycle by moving `src/harness/delegation/run-*` into `src/harness/delegation/run/`.
-Complexity: 6/10, Risk: 3/10
-Move 17 prefixed sources from `src/harness/delegation/` into `src/harness/delegation/run/` and drop `run-` from their names. The files are `run-action.ts`, `run-advance.ts`, `run-launch-outcome.ts`, `run-lifecycle.ts`, `run-link.ts`, `run-opencode-selection.ts`, `run-outstanding.ts`, `run-ownership.ts`, `run-pause.ts`, `run-record.ts`, `run-registry.ts`, `run-retry.ts`, `run-service.ts`, `run-settlement.ts`, `run-start.ts`, `run-status.ts`, `run-wait.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `run-advance.test.ts`, `run-outstanding.test.ts`, `run.test.ts`. Keep the group suite's name `run.test.ts`. The target directory does not exist yet. Update imports in about 31 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/delegation/run-*` prefix.
-The registry, service, state transitions, delivery controls and result views track a run from admission through settlement. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A stale import could prevent a run from completing or a caller from reading its result.
-
-
 * Group harness keep-alive by moving `src/harness/keep-*` into `src/harness/keep/`.
 Complexity: 6/10, Risk: 3/10
 Move 5 prefixed sources from `src/harness/` into `src/harness/keep/` and drop `keep-` from their names. The files are `keep-alive-keys.ts`, `keep-alive-setting.ts`, `keep-alive-state.ts`, `keep-alive-unobserved.ts`, `keep-alive.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `keep-alive-setting.test.ts`, `keep-alive-state.test.ts`, `keep-alive.test.ts`. The target directory does not exist yet. Update imports in about 32 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/keep-*` prefix.
