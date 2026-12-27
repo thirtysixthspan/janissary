@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group remote filesystem port by moving `src/file-navigator/remote/port-*` into `src/file-navigator/remote/port/`.
-Complexity: 6/10, Risk: 3/10
-Move 9 prefixed sources from `src/file-navigator/remote/` into `src/file-navigator/remote/port/` and drop `port-` from their names. The files are `port-git.ts`, `port-history.ts`, `port-mapped.ts`, `port-moves.ts`, `port-path-free.ts`, `port-paths.ts`, `port-reads.ts`, `port-requests.ts`, `port-watchers.ts`. Rename the bare entry `port.ts` to `index.ts`. Move 6 colocated tests with them, renaming `port.test.ts` to `index.test.ts`. The tests are `port-git.test.ts`, `port-mapped.test.ts`, `port-moves.test.ts`, `port-paths.test.ts`, `port-requests.test.ts`, `port.test.ts`. The target directory does not exist yet. Update imports in about 19 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-navigator/remote/port-*` prefix.
-The port coordinates requests, path mapping, watches and remote file operations. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A stale request import could prevent remote reads or writes.
-
-
 * Group navigator selection by moving `src/file-navigator/selection-*` into `src/file-navigator/selection/`.
 Complexity: 4/10, Risk: 2/10
 Move 3 prefixed sources from `src/file-navigator/` into `src/file-navigator/selection/` and drop `selection-` from their names. The files are `selection-action.ts`, `selection-fallback.ts`, `selection-request.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `selection-action.test.ts`, `selection-fallback.test.ts`, `selection-request.test.ts`. The target directory does not exist yet. Update imports in about 7 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-navigator/selection-*` prefix.

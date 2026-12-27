@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RemoteFilesystemArguments, RemoteFilesystemOperation } from '../../remote/protocol-frames.js';
+import type { RemoteFilesystemArguments, RemoteFilesystemOperation } from '../../../remote/protocol-frames.js';
 import {
   ENDED_REASON, LONG_REQUEST_DEADLINE_MS, REQUEST_DEADLINE_MS, RemotePortRequests, TIMED_OUT_REASON, requestDeadline,
-} from './port-requests.js';
+} from './requests.js';
 
 function track(
   requests: RemotePortRequests, request: string, operation: RemoteFilesystemOperation, args: RemoteFilesystemArguments = {},

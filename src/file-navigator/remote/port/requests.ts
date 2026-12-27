@@ -1,11 +1,11 @@
-import { refusalValueFor } from '../../remote/filesystem/refusal.js';
-import { decodeFilesystemResult, type RemoteFilesystemOperationResult } from '../../remote/filesystem/operations.js';
-import { PendingRequests, type Settlement } from '../../remote/channel/pending-requests.js';
-import { GIT_COMMAND_TIMEOUT_MS, GIT_READ_TIMEOUT_MS } from '../../git/timeouts.js';
+import { refusalValueFor } from '../../../remote/filesystem/refusal.js';
+import { decodeFilesystemResult, type RemoteFilesystemOperationResult } from '../../../remote/filesystem/operations.js';
+import { PendingRequests, type Settlement } from '../../../remote/channel/pending-requests.js';
+import { GIT_COMMAND_TIMEOUT_MS, GIT_READ_TIMEOUT_MS } from '../../../git/timeouts.js';
 import type {
   RemoteFilesystemArguments, RemoteFilesystemOperation, RemoteFilesystemOperationRequest,
   RemoteFilesystemOperationRequestFor,
-} from '../../remote/protocol-frames.js';
+} from '../../../remote/protocol-frames.js';
 
 // One remote session's outstanding filesystem requests, and how each one is settled when no answer
 // is coming. Split out of `RemoteFileSystemPort` to keep it under the file-size limit — see

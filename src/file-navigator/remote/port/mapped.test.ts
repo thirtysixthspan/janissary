@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RemotePortPaths } from './port-paths.js';
-import { remoteReplay, remoteSearch, remoteStatRows } from './port-mapped.js';
-import type { HistoryStep } from '../moves.js';
+import { RemotePortPaths } from './paths.js';
+import { remoteReplay, remoteSearch, remoteStatRows } from './mapped.js';
+import type { HistoryStep } from '../../moves.js';
 
 // The far side speaks workspace-relative paths, so every path an operation names crosses the mapper
 // here — out in the request, and back in the answer. These tests hold the mapper to exactly that.

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RemotePortPaths } from './port-paths.js';
-import { remoteGitCommit, remoteGitMetadata, remoteGitPull } from './port-git.js';
-import type { GitFileStatus } from '../../git/status.js';
+import { RemotePortPaths } from './paths.js';
+import { remoteGitCommit, remoteGitMetadata, remoteGitPull } from './git.js';
+import type { GitFileStatus } from '../../../git/status.js';
 
 function pathsFor(workspace: string) {
   return new RemotePortPaths(Promise.resolve(workspace));

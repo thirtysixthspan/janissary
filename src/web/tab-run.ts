@@ -1,5 +1,5 @@
 import type { Managers } from '../managers.js';
-import type { RemoteFileSystemPort } from '../file-navigator/remote/port.js';
+import type { RemoteFileSystemPort } from '../file-navigator/remote/port/index.js';
 import type { ProviderTabDeps } from './tab-route.js';
 import { routeProviderCommandInTab } from './tab-route.js';
 

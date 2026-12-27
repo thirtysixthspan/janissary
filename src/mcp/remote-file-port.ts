@@ -2,7 +2,7 @@ import type { Managers } from '../managers.js';
 import type { RemoteChannel } from '../remote/channel/index.js';
 import { remoteCacheOwner } from '../remote/attach.js';
 import type { RemoteFileCacheOwner } from '../file-navigator/remote/file-cache.js';
-import { RemoteFileSystemPort } from '../file-navigator/remote/port.js';
+import { RemoteFileSystemPort } from '../file-navigator/remote/port/index.js';
 
 export type RemoteFileToolPort = {
   channel: RemoteChannel;

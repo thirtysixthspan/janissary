@@ -10,7 +10,7 @@ import type { NavigatorListener } from '../remote/channel/types.js';
 import type { ClientFrame } from '../remote/protocol-frames.js';
 import { RemoteFileNavigators } from '../remote/serve-file-navigator.js';
 import { OUTSIDE_ROOT_REASON } from '../file-navigator/file-operation-result.js';
-import { REQUEST_DEADLINE_MS } from '../file-navigator/remote/port-requests.js';
+import { REQUEST_DEADLINE_MS } from '../file-navigator/remote/port/requests.js';
 import type * as grepModule from './grep.js';
 import { FILE_GREP_USAGE, type FileGrepArgs } from './command.js';
 import { grepWorkspace } from './grep.js';

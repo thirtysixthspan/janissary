@@ -1,8 +1,8 @@
-import type { RemoteFilesystemArguments, RemoteFilesystemOperation } from '../../remote/protocol-frames.js';
-import type { CommitResult } from '../../git/commit.js';
-import type { GitMetadata } from '../filesystem-port.js';
-import type { RemotePortPaths } from './port-paths.js';
-import type { RemoteFilesystemOperationResult } from '../../remote/filesystem/operations.js';
+import type { RemoteFilesystemArguments, RemoteFilesystemOperation } from '../../../remote/protocol-frames.js';
+import type { CommitResult } from '../../../git/commit.js';
+import type { GitMetadata } from '../../filesystem-port.js';
+import type { RemotePortPaths } from './paths.js';
+import type { RemoteFilesystemOperationResult } from '../../../remote/filesystem/operations.js';
 
 // `RemoteFileSystemPort`'s three git operations, extracted so that file stays under the size limit —
 // the same split `port-history.ts`, `port-paths.ts`, `port-requests.ts`, and

@@ -6,7 +6,7 @@ import { makeTab } from '../tab/index.js';
 import { messageBus } from '../bus.js';
 import { notify } from '../notifications/index.js';
 import { clearRemoteFileCacheForWorkspace } from '../file-navigator/remote/file-cache.js';
-import { ENDED_REASON } from '../file-navigator/remote/port-requests.js';
+import { ENDED_REASON } from '../file-navigator/remote/port/requests.js';
 import { tabIncarnation, tabRuntime } from '../tab/runtime.js';
 import { repairSelections as repairSelectionsOp, type TabSelectionPort } from '../tab/selection-operations.js';
 import { placeBranchUnderCaller } from '../tab/branch-placement.js';

@@ -1,9 +1,9 @@
-import type { WebFetchCommand } from '../../web/fetch/command.js';
-import type { WebSearchCommand } from '../../web/search/command.js';
-import type { TtsCommand } from '../../tts/command.js';
-import type { RemoteFilesystemOperationResult } from '../../remote/filesystem/operations.js';
-import type { RemoteRequest } from './port-git.js';
-import { remoteWebFetch, remoteWebSearch } from './port-reads.js';
+import type { WebFetchCommand } from '../../../web/fetch/command.js';
+import type { WebSearchCommand } from '../../../web/search/command.js';
+import type { TtsCommand } from '../../../tts/command.js';
+import type { RemoteFilesystemOperationResult } from '../../../remote/filesystem/operations.js';
+import type { RemoteRequest } from './git.js';
+import { remoteWebFetch, remoteWebSearch } from './reads.js';
 
 export type TtsSpeakResult = RemoteFilesystemOperationResult<'tts'>;
 

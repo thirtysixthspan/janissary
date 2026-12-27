@@ -7,8 +7,8 @@ import type { Managers } from '../../managers.js';
 import type { FileSystemPort } from '../filesystem-port.js';
 import type { RemoteChannel } from '../../remote/channel/index.js';
 import type { NavigatorListener } from '../../remote/channel/types.js';
-import { RemoteFileSystemPort } from './port.js';
-import { ENDED_REASON } from './port-requests.js';
+import { RemoteFileSystemPort } from './port/index.js';
+import { ENDED_REASON } from './port/requests.js';
 import {
   clearRemoteFileCache, clearRemoteFileCacheForWorkspace, forgetRemoteFilesOf, initRemoteFileCache,
   isRemoteCacheFile, materializeRemoteFile, remoteFileFor,

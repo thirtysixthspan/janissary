@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
 import type { NavigatorListener } from '../remote/channel/types.js';
 import type { ClientFrame } from '../remote/protocol-frames.js';
-import { LONG_REQUEST_DEADLINE_MS } from '../file-navigator/remote/port-requests.js';
+import { LONG_REQUEST_DEADLINE_MS } from '../file-navigator/remote/port/requests.js';
 import { FILE_POLICY_MAX_BYTES } from '../file-read/policy.js';
 import { mutateFileInTab } from './tab-write.js';
 

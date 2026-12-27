@@ -1,37 +1,37 @@
-import type { BulkConflictPolicy } from '../../protocol.js';
-import type { RemoteChannel } from '../../remote/channel/index.js';
-import type { NavigatorListener } from '../../remote/channel/types.js';
-import type { RemoteFilesystemArguments, RemoteFilesystemOperation, RemoteFilesystemRequest } from '../../remote/protocol-frames.js';
-import { decodeFilesystemResult, type RemoteFilesystemOperationResult } from '../../remote/filesystem/operations.js';
-import type { DeleteManyResult, MoveManyResult } from '../batch.js';
-import type { FileOperationResult } from '../file-operation-result.js';
-import type { MoveOneResult } from '../filesystem.js';
-import type { RenameItemResult } from '../filesystem.js';
+import type { BulkConflictPolicy } from '../../../protocol.js';
+import type { RemoteChannel } from '../../../remote/channel/index.js';
+import type { NavigatorListener } from '../../../remote/channel/types.js';
+import type { RemoteFilesystemArguments, RemoteFilesystemOperation, RemoteFilesystemRequest } from '../../../remote/protocol-frames.js';
+import { decodeFilesystemResult, type RemoteFilesystemOperationResult } from '../../../remote/filesystem/operations.js';
+import type { DeleteManyResult, MoveManyResult } from '../../batch.js';
+import type { FileOperationResult } from '../../file-operation-result.js';
+import type { MoveOneResult } from '../../filesystem.js';
+import type { RenameItemResult } from '../../filesystem.js';
 import type {
   FileSystemPort, GitMetadata, ReplayResult, WatchHandle,
-} from '../filesystem-port.js';
-import type { FileNavigatorEntry } from '../index.js';
-import type { PasteManyResult } from '../paste.js';
-import type { RowStat } from '../stats.js';
-import type { HistoryStep } from '../moves.js';
-import type { DiffSource } from '../../plugins/diff/shared.js';
-import { remoteGitCommit, remoteGitMetadata, remoteGitPull, type RemoteRequest } from './port-git.js';
-import { remoteMove, remoteMoveMany } from './port-moves.js';
+} from '../../filesystem-port.js';
+import type { FileNavigatorEntry } from '../../index.js';
+import type { PasteManyResult } from '../../paste.js';
+import type { RowStat } from '../../stats.js';
+import type { HistoryStep } from '../../moves.js';
+import type { DiffSource } from '../../../plugins/diff/shared.js';
+import { remoteGitCommit, remoteGitMetadata, remoteGitPull, type RemoteRequest } from './git.js';
+import { remoteMove, remoteMoveMany } from './moves.js';
 import {
   remoteApplyPatch, remoteEditFile, remoteGlobPaths, remoteGrepFiles, remoteHeadLines, remoteListDirectory, remotePathExists, remoteReadLines, remoteStatPath, remoteTailLines, remoteWriteFile,
-} from './port-reads.js';
-import { createPathFreeRequests, type RemotePathFreeRequests } from './port-path-free.js';
-import type { FileGlobArgs } from '../../file-glob/command.js';
-import type { FileGrepArgs } from '../../file-grep/command.js';
-import type { FileEditValue, FileWritePolicy } from '../../file-write/types.js';
-import { remoteCreateItem, remoteDeleteMany, remotePaste, remoteReadFile, remoteReplay, remoteRename, remoteSearch, remoteStatRows } from './port-mapped.js';
-import type { CommitResult } from '../../git/commit.js';
-import type { SearchMatch, SearchRequest } from '../../search/types.js';
-import { RemotePortPaths, resolveRemoteWorkspace } from './port-paths.js';
+} from './reads.js';
+import { createPathFreeRequests, type RemotePathFreeRequests } from './path-free.js';
+import type { FileGlobArgs } from '../../../file-glob/command.js';
+import type { FileGrepArgs } from '../../../file-grep/command.js';
+import type { FileEditValue, FileWritePolicy } from '../../../file-write/types.js';
+import { remoteCreateItem, remoteDeleteMany, remotePaste, remoteReadFile, remoteReplay, remoteRename, remoteSearch, remoteStatRows } from './mapped.js';
+import type { CommitResult } from '../../../git/commit.js';
+import type { SearchMatch, SearchRequest } from '../../../search/types.js';
+import { RemotePortPaths, resolveRemoteWorkspace } from './paths.js';
 import {
   CLOSED_REASON, ENDED_REASON, RemotePortRequests, unavailableResult,
-} from './port-requests.js';
-import { RemotePortWatchers } from './port-watchers.js';
+} from './requests.js';
+import { RemotePortWatchers } from './watchers.js';
 
 export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
   private requestNumber = 0;

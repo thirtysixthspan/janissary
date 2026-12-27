@@ -8,7 +8,7 @@ import { materializeRemoteFile, remoteCacheFilePath } from '../remote/file-cache
 import { editorSizeRefusal } from '../../openers/editor.js';
 import { findOpenEditor } from '../../tab/open-editor-tab.js';
 import { remoteCacheOwner } from '../../remote/attach.js';
-import { ENDED_REASON } from '../remote/port-requests.js';
+import { ENDED_REASON } from '../remote/port/requests.js';
 import type { FilesTabState } from '../state.js';
 
 export type NavigatorFileOptions = {
