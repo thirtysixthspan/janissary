@@ -1,7 +1,7 @@
-import type { Token } from '../command/quoted-token.js';
-import type { TabArrangement } from '../tab/arrange.js';
-import { readToken, skipSpaces } from '../command/quoted-token.js';
-import { isValidGroupSelector } from '../tab/groups.js';
+import type { Token } from '../../command/quoted-token.js';
+import type { TabArrangement } from '../../tab/arrange.js';
+import { readToken, skipSpaces } from '../../command/quoted-token.js';
+import { isValidGroupSelector } from '../../tab/groups.js';
 
 export const TAB_SUBCOMMANDS = ['focus', 'move', 'pane', 'split', 'color', 'group', 'dock', 'undock'] as const;
 

@@ -2,7 +2,7 @@ import type { Command } from './types.js';
 import { resolveTarget } from './resolve-target.js';
 import { supportsCommandQueue } from '../command-queue/support.js';
 import { appendCommandOutput } from '../command/append.js';
-import { readWords } from './parse-tab.js';
+import { readWords } from './parse/tab.js';
 
 /** Parse a `queue <shell-tab> <command...>` command (the leading `queue` is optional). */
 export function parseQueueCommand(input: string): { label: string; text: string } | { error: string } {

@@ -1,4 +1,4 @@
-import { isCloseCommand } from '@shared/commands/parse-close';
+import { isCloseCommand } from '@shared/commands/parse/close';
 import type { CommandBarVerdict } from './classify-submit';
 
 function blockedCommandWord(line: string, closeVerdict: boolean): 'quit' | 'close' {

@@ -1,5 +1,5 @@
 import type { TabView } from '@shared/protocol';
-import { isCloseCommand, parseClose } from '@shared/commands/parse-close';
+import { isCloseCommand, parseClose } from '@shared/commands/parse/close';
 import { matchesLabelOrAlias } from '@shared/tab/name-match';
 import { closeQuitsApp } from '@shared/tab/placement';
 import { overlayClaimedByCommand } from '../contributed-overlays';

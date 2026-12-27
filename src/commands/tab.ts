@@ -1,7 +1,7 @@
 import type { Command } from './types.js';
 import { resolveTarget } from './resolve-target.js';
 import { appendCommandOutput } from '../command/append.js';
-import { parseTabCommand } from './parse-tab.js';
+import { parseTabCommand } from './parse/tab.js';
 import { isTabCommandLine } from './tab-primer.js';
 import { notify } from '../notifications/index.js';
 

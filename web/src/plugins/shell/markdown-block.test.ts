@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Terminal } from '@xterm/xterm';
 import { parseHarnessCommand } from '@shared/harness/command-parse';
-import { parseTabCommand } from '@shared/commands/parse-tab';
+import { parseTabCommand } from '@shared/commands/parse/tab';
 import { parseQuestionCommand } from '@shared/question-command';
 import { FILE_READ_USAGE } from '@shared/file-read/command';
 import { insertMarkdownBlock } from './markdown-block';

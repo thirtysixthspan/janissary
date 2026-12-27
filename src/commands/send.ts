@@ -6,7 +6,7 @@ import { typeIntoHarness } from '../harness/input.js';
 import { awaitsTerminal, ownsTerminal } from '../tab/plugin-terminals.js';
 import { supportsCommandQueue } from '../command-queue/support.js';
 import { appendCommandOutput } from '../command/append.js';
-import { readWords } from './parse-tab.js';
+import { readWords } from './parse/tab.js';
 
 /** Parse a `send <label> <text...>` command (the leading `send` is optional). */
 export function parseSendCommand(input: string): { label: string; text: string } | { error: string } {

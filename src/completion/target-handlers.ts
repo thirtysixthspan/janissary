@@ -1,7 +1,7 @@
 import type { CompletionCursor, CompletionResult } from './types.js';
 import { completeWord, longestCommonPrefix, replaceToken } from './helpers.js';
 import { readToken, skipSpaces } from '../command/quoted-token.js';
-import { TAB_SUBCOMMANDS } from '../commands/parse-tab.js';
+import { TAB_SUBCOMMANDS } from '../commands/parse/tab.js';
 
 // The label/target-completing handlers, split out of handlers.ts: each completes against a flat
 // list of tab labels, agent names, or connection ids, as opposed to the value-list completions
