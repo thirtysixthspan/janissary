@@ -18,9 +18,9 @@ import {
 } from './delivery.js';
 import { RunContinuation } from './continuation.js';
 import { EventDelivery } from './events.js';
-import { callerTerminalGone, startContinuation } from './local-delivery.js';
-import { LocalLaunch } from './local-launch.js';
-import { localLaunchOptionsFor } from './local-service.js';
+import { callerTerminalGone, startContinuation } from './local/delivery.js';
+import { LocalLaunch } from './local/launch.js';
+import { localLaunchOptionsFor } from './local/service.js';
 import { RESUME_ENTRY_ID } from '../auto/resume.js';
 import type { OpenCodeSession } from './opencode-session.js';
 import { createRunRecord, type RunRecord } from './run-record.js';

@@ -14,7 +14,7 @@ import {
   type RoleSnapshot,
 } from './admission.js';
 import { beginClarification, endClarification } from './caller-question.js';
-import { LocalLaunch } from './local-launch.js';
+import { LocalLaunch } from './local/launch.js';
 import {
   REFUSAL_CODES,
   REFUSAL_MESSAGES,
@@ -51,7 +51,7 @@ import { isTerminalRunStatus, projectRunList, projectRunResult, projectRunStatus
 import { MAX_RESULT_WAIT_MS } from './run-wait.js';
 import { createHarnessExecutor } from './tool.js';
 import { DELIVERY_RETRY_MS, READINESS_PROBE } from './delivery.js';
-import { localLaunchOptionsFor } from './local-service.js';
+import { localLaunchOptionsFor } from './local/service.js';
 import { RESUME_ENTRY_ID } from '../auto/resume.js';
 import type { KeepAliveSetting } from '../keep-alive-setting.js';
 

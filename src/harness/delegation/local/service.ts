@@ -1,9 +1,9 @@
-import { resolveRoleForLaunch } from '../../commands/roles.js';
-import type { Managers } from '../../managers.js';
-import type { NormalizedLaunch, RoleSnapshot } from './admission.js';
-import { CallerWrites } from './caller-writes.js';
-import { LocalLaunch, type LocalLaunchOptions } from './local-launch.js';
-import { RunService } from './run-service.js';
+import { resolveRoleForLaunch } from '../../../commands/roles.js';
+import type { Managers } from '../../../managers.js';
+import type { NormalizedLaunch, RoleSnapshot } from '../admission.js';
+import { CallerWrites } from '../caller-writes.js';
+import { LocalLaunch, type LocalLaunchOptions } from './launch.js';
+import { RunService } from '../run-service.js';
 
 // One run service per Managers instance, so the listener and every relay in the same app share the
 // same records instead of each answering from its own empty map.

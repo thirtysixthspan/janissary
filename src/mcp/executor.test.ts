@@ -17,7 +17,7 @@ import { EDIT_TOOL, OPEN_TOOL } from './file-tools.js';
 import { HARNESS_TOOL } from '../harness/delegation/tool.js';
 import { askCaller, endClarification } from '../harness/delegation/caller-question.js';
 import { CHILD_EXITED_REASON } from '../harness/delegation/run-launch-outcome.js';
-import { disposeLocalDelegation, localDelegationService } from '../harness/delegation/local-service.js';
+import { disposeLocalDelegation, localDelegationService } from '../harness/delegation/local/service.js';
 import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
 import { RunService } from '../harness/delegation/run-service.js';
 import { attachRunChild, settleRun } from '../harness/delegation/run-settlement.js';

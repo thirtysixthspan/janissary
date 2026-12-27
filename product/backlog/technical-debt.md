@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group local harness delegation by moving `src/harness/delegation/local-*` into `src/harness/delegation/local/`.
-Complexity: 4/10, Risk: 2/10
-Move 3 prefixed sources from `src/harness/delegation/` into `src/harness/delegation/local/` and drop `local-` from their names. The files are `local-delivery.ts`, `local-launch.ts`, `local-service.ts`. There is no bare entry. Move the single colocated test, `local-service.test.ts`. The target directory does not exist yet. Update imports in about 11 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/delegation/local-*` prefix.
-The local service starts child runs and delivers their events back to the caller. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A missed delivery import could prevent a caller from receiving a result.
-
-
 * Group delegated run lifecycle by moving `src/harness/delegation/run-*` into `src/harness/delegation/run/`.
 Complexity: 6/10, Risk: 3/10
 Move 17 prefixed sources from `src/harness/delegation/` into `src/harness/delegation/run/` and drop `run-` from their names. The files are `run-action.ts`, `run-advance.ts`, `run-launch-outcome.ts`, `run-lifecycle.ts`, `run-link.ts`, `run-opencode-selection.ts`, `run-outstanding.ts`, `run-ownership.ts`, `run-pause.ts`, `run-record.ts`, `run-registry.ts`, `run-retry.ts`, `run-service.ts`, `run-settlement.ts`, `run-start.ts`, `run-status.ts`, `run-wait.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `run-advance.test.ts`, `run-outstanding.test.ts`, `run.test.ts`. Keep the group suite's name `run.test.ts`. The target directory does not exist yet. Update imports in about 31 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/delegation/run-*` prefix.
