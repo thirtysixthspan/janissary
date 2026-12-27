@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { harnessArtifactFilename } from './artifact-name.js';
-import { reapFilesOlderThanDays } from '../state/retention.js';
+import { harnessArtifactFilename } from '../artifact-name.js';
+import { reapFilesOlderThanDays } from '../../state/retention.js';
 
 // `.janissary/transcripts/harness/`, beside `.janissary/transcripts/shell/` (shell session
 // transcripts). Transcripts are kept across launches and quitting; `reapHarnessTranscripts`,

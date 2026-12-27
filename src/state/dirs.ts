@@ -1,6 +1,6 @@
 import { initHarnessCaptureDirectory } from '../harness/capture/file.js';
 import { initHarnessRecordingDirectory } from '../harness/recording-file.js';
-import { initHarnessTranscriptDirectory } from '../harness/transcript-file.js';
+import { initHarnessTranscriptDirectory } from '../harness/transcript/file.js';
 import { initShellTranscriptDirectory } from '../shell/transcript/transcript-file.js';
 import { initMemoryDirectory } from '../memory/directory.js';
 import { initServerLogDirectory } from '../server-log/directory.js';

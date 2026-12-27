@@ -6,14 +6,14 @@ import {
   ensureHarnessTranscriptDirectory,
   harnessTranscriptPath,
   reapHarnessTranscripts,
-} from './transcript-file.js';
+} from './file.js';
 
 const { reapFilesOlderThan } = vi.hoisted(() => ({
   reapFilesOlderThan: vi.fn(),
 }));
 
 vi.mock('node:fs');
-vi.mock('../state/reaper.js', () => ({ reapFilesOlderThan }));
+vi.mock('../../state/reaper.js', () => ({ reapFilesOlderThan }));
 
 const mockFs = fs as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -64,7 +64,7 @@ describe('harness-transcript-file', () => {
     // The directory is module state, so a fresh import is the only way to stand where a process that
     // has not yet run its boot sequence stands.
     vi.resetModules();
-    const fresh = await import('./transcript-file.js');
+    const fresh = await import('./file.js');
     await expect(fresh.reapHarnessTranscripts(Date.now(), 7)).resolves.toBeUndefined();
     expect(reapFilesOlderThan).not.toHaveBeenCalled();
   });

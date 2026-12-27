@@ -26,7 +26,7 @@ vi.mock('../harness/capture/file.js', () => ({
 vi.mock('../harness/recording-file.js', () => ({
   initHarnessRecordingDirectory: mocks.initHarnessRecordingDirectory,
 }));
-vi.mock('../harness/transcript-file.js', () => ({
+vi.mock('../harness/transcript/file.js', () => ({
   initHarnessTranscriptDirectory: mocks.initHarnessTranscriptDirectory,
 }));
 vi.mock('../shell/transcript/transcript-file.js', () => ({

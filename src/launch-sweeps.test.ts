@@ -14,7 +14,7 @@ const sweeps = vi.hoisted(() => ({
 
 vi.mock('./harness/capture/file.js', () => ({ reapHarnessCaptures: sweeps.reapHarnessCaptures }));
 vi.mock('./harness/recording-file.js', () => ({ reapHarnessRecordings: sweeps.reapHarnessRecordings }));
-vi.mock('./harness/transcript-file.js', () => ({ reapHarnessTranscripts: sweeps.reapHarnessTranscripts }));
+vi.mock('./harness/transcript/file.js', () => ({ reapHarnessTranscripts: sweeps.reapHarnessTranscripts }));
 vi.mock('./shell/transcript/transcript-file.js', () => ({ reapShellTranscripts: sweeps.reapShellTranscripts }));
 vi.mock('./server-log/directory.js', () => ({ reapServerLogs: sweeps.reapServerLogs }));
 vi.mock('./memory/directory.js', () => ({ reapMemoryStores: sweeps.reapMemoryStores }));

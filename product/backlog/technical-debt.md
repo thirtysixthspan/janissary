@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group harness transcript storage by moving `src/harness/transcript-*` into `src/harness/transcript/`.
-Complexity: 3/10, Risk: 2/10
-Move the single prefixed source from `src/harness/` into `src/harness/transcript/` and drop `transcript-` from its name. The source is `transcript-file.ts`. There is no bare entry. Move the single colocated test, `transcript-file.test.ts`. The target directory already exists. It contains source readers and the tailer that uses the transcript paths. Update imports in about 6 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/transcript-*` prefix.
-The directory and retention helpers provide the paths used by the transcript tailer. The split makes readers search two directories and leaves future helpers to follow a filename convention.
-A stale file import could prevent transcript startup.
-
-
 * Group OpenCode transcript polling by moving `src/harness/transcript/opencode-*` into `src/harness/transcript/opencode/`.
 Complexity: 4/10, Risk: 2/10
 Move 3 prefixed sources from `src/harness/transcript/` into `src/harness/transcript/opencode/` and drop `opencode-` from their names. The files are `opencode-db.ts`, `opencode-poll.ts`, `opencode-v2.ts`. Rename the bare entry `opencode.ts` to `index.ts`. Move 1 colocated test with them, renaming `opencode.test.ts` to `index.test.ts`. The tests are `opencode.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/transcript/opencode-*` prefix.

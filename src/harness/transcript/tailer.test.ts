@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { PassThrough } from 'node:stream';
 import { HarnessTranscriptTailer } from './tailer.js';
-import { ensureHarnessTranscriptDirectory, harnessTranscriptPath } from '../transcript-file.js';
+import { ensureHarnessTranscriptDirectory, harnessTranscriptPath } from './file.js';
 import { createWriteStream } from 'node:fs';
 import { MAX_PENDING_APPEND_BYTES } from '../../bounded-append-file.js';
 import type { TranscriptSource } from './source.js';
 
-vi.mock('../transcript-file.js', () => ({
+vi.mock('./file.js', () => ({
   ensureHarnessTranscriptDirectory: vi.fn(),
   harnessTranscriptPath: vi.fn((label: string) => `/project/.janissary/transcripts/harness/${label}-now.txt`),
 }));
