@@ -1,9 +1,9 @@
-import type { PseudoterminalManager } from '../pseudoterminal-manager.js';
-import type { RemoteChannel } from '../remote/channel/index.js';
-import type { TabPluginTerminal, TabPluginTerminalOptions } from '../plugins/api.js';
-import { TabPluginRejection } from '../plugins/api-capabilities.js';
-import { SHELL_NAME, shellName } from '../shell/manager.js';
-import { isZshHookNonce } from '../shell/zsh-startup/script.js';
+import type { PseudoterminalManager } from '../../pseudoterminal-manager.js';
+import type { RemoteChannel } from '../../remote/channel/index.js';
+import type { TabPluginTerminal, TabPluginTerminalOptions } from '../../plugins/api.js';
+import { TabPluginRejection } from '../../plugins/api-capabilities.js';
+import { SHELL_NAME, shellName } from '../../shell/manager.js';
+import { isZshHookNonce } from '../../shell/zsh-startup/script.js';
 
 export function spawnRemotePluginTerminal(
   pty: PseudoterminalManager,

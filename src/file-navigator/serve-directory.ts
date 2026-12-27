@@ -5,7 +5,7 @@ import { notify } from '../notifications/index.js';
 import { containedPath } from '../path-containment.js';
 import { originWorkspace } from '../plugins/origin-workspace.js';
 import type { ServeDirectoryRequest } from '../protocol/file-navigator.js';
-import { remoteWorkspaceOf } from '../tab/remote-workspace.js';
+import { remoteWorkspaceOf } from '../tab/remote/workspace.js';
 import { findOpenFilesTab } from './manager/state.js';
 
 function workspaceSource(managers: Managers, navigator: NonNullable<ReturnType<typeof findOpenFilesTab>>): string | undefined {

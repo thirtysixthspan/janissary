@@ -1,5 +1,5 @@
-import type { RemoteTarget } from './types.js';
-import type { RemoteTargetView } from '../protocol/tab.js';
+import type { RemoteTarget } from '../types.js';
+import type { RemoteTargetView } from '../../protocol/tab.js';
 
 export function remoteFileNavigatorTarget(
   remote: RemoteTarget | undefined,
