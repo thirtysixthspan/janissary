@@ -5,11 +5,11 @@ import {
   deleteFileNavigatorItems, undoFileNavigatorItem, redoFileNavigatorItem, openFileNavigatorFor,
   revealInFileNavigator, fileNavigatorRevealApplied, fileNavigatorSearch, revealFileNavigatorItem, renameFileNavigatorItem, fileNavigatorOpeners,
   fileNavigatorCreateFile, fileNavigatorCreateDirectory,
-} from './navigator.js';
-import { fileNavigatorCommit, fileNavigatorNothingToCommit } from './navigator-commit.js';
-import { NOTIFICATIONS_LABEL } from '../../notifications/tab.js';
-import { NOTIFICATION_QUEUE_LIMIT, NotificationQueue } from '../../notifications/queue.js';
-import type { Managers } from '../../managers.js';
+} from './index.js';
+import { fileNavigatorCommit, fileNavigatorNothingToCommit } from './commit.js';
+import { NOTIFICATIONS_LABEL } from '../../../notifications/tab.js';
+import { NOTIFICATION_QUEUE_LIMIT, NotificationQueue } from '../../../notifications/queue.js';
+import type { Managers } from '../../../managers.js';
 
 function makeManagers(label: string | undefined, fileNavigator: Record<string, (...args: unknown[]) => unknown>) {
   return {

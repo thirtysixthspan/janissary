@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { tabPluginCatalog } from '../../plugins/catalog.js';
-import { fileNavigatorSelectionAction, runFileNavigatorSelectionAction } from './navigator-selection.js';
-import type { Managers } from '../../managers.js';
+import { tabPluginCatalog } from '../../../plugins/catalog.js';
+import { fileNavigatorSelectionAction, runFileNavigatorSelectionAction } from './selection.js';
+import type { Managers } from '../../../managers.js';
 
 // A tree holding two file types the bundled plugins claim: audio contributes a selection action,
 // image does not. The rows arrive tree-relative, so the tree has to exist on disk.

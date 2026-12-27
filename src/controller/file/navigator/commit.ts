@@ -1,7 +1,7 @@
-import type { Managers } from '../../managers.js';
-import { notify } from '../../notifications/index.js';
-import { NOTHING_TO_COMMIT_TEXT } from '../../file-navigator/commit-report.js';
-import { isOpenTab } from './navigator.js';
+import type { Managers } from '../../../managers.js';
+import { notify } from '../../../notifications/index.js';
+import { NOTHING_TO_COMMIT_TEXT } from '../../../file-navigator/commit-report.js';
+import { isOpenTab } from './index.js';
 
 // The `fileNavigatorCommit` RPC's controller entry, in a sibling module rather than in
 // `navigator.ts` — that file is already close to the size limit, and this is the same split
