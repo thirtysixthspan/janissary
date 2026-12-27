@@ -1,13 +1,13 @@
-import * as fileNavigatorRpc from './navigator.js';
-import { fileNavigatorSelectionAction, runFileNavigatorSelectionAction } from './navigator-selection.js';
-import { fileNavigatorCommit, fileNavigatorNothingToCommit } from './navigator-commit.js';
-import { resolveTreeSelections } from '../../file-navigator/selection-request.js';
-import type { FileNavigatorDetail } from '../../tab/types.js';
-import type { Managers } from '../../managers.js';
-import { settleInBackground } from '../../background.js';
-import { serveNavigatorDirectory } from '../../file-navigator/serve-directory.js';
-import type { ServeDirectoryRequest } from '../../protocol/file-navigator.js';
-import type { BulkConflictPolicy, FileOpenerResolution, FileSelectionAction, FileNavigatorSelectionRecord } from '../../protocol.js';
+import * as fileNavigatorRpc from './index.js';
+import { fileNavigatorSelectionAction, runFileNavigatorSelectionAction } from './selection.js';
+import { fileNavigatorCommit, fileNavigatorNothingToCommit } from './commit.js';
+import { resolveTreeSelections } from '../../../file-navigator/selection-request.js';
+import type { FileNavigatorDetail } from '../../../tab/types.js';
+import type { Managers } from '../../../managers.js';
+import { settleInBackground } from '../../../background.js';
+import { serveNavigatorDirectory } from '../../../file-navigator/serve-directory.js';
+import type { ServeDirectoryRequest } from '../../../protocol/file-navigator.js';
+import type { BulkConflictPolicy, FileOpenerResolution, FileSelectionAction, FileNavigatorSelectionRecord } from '../../../protocol.js';
 
 export type FileNavigatorControllerAdapter = {
   fileNavigatorToggle(index: number, path: string): void;

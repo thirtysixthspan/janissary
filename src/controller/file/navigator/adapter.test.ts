@@ -2,13 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createFileNavigatorControllerAdapter } from './navigator-adapter.js';
-import { tabPluginCatalog } from '../../plugins/catalog.js';
-import { requestTreeSelections } from '../../file-navigator/selection-request.js';
-import { messageBus } from '../../bus.js';
-import { NOTIFICATIONS_LABEL } from '../../notifications/tab.js';
-import { NotificationQueue } from '../../notifications/queue.js';
-import type { Managers } from '../../managers.js';
+import { createFileNavigatorControllerAdapter } from './adapter.js';
+import { tabPluginCatalog } from '../../../plugins/catalog.js';
+import { requestTreeSelections } from '../../../file-navigator/selection-request.js';
+import { messageBus } from '../../../bus.js';
+import { NOTIFICATIONS_LABEL } from '../../../notifications/tab.js';
+import { NotificationQueue } from '../../../notifications/queue.js';
+import type { Managers } from '../../../managers.js';
 
 // The adapter is pure wiring: it binds one `Managers` and forwards each RPC's arguments, in order, to
 // the manager call behind it. These tests therefore drive the real RPC layer and assert on the

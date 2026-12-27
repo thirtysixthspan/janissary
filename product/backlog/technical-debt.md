@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group file navigator controller actions by moving `src/controller/file/navigator-*` into `src/controller/file/navigator/`.
-Complexity: 4/10, Risk: 2/10
-Move 3 prefixed sources from `src/controller/file/` into `src/controller/file/navigator/` and drop `navigator-` from their names. The files are `navigator-adapter.ts`, `navigator-commit.ts`, `navigator-selection.ts`. Rename the bare entry `navigator.ts` to `index.ts`. Move 3 colocated tests with them, renaming `navigator.test.ts` to `index.test.ts`. The tests are `navigator-adapter.test.ts`, `navigator-selection.test.ts`, `navigator.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/controller/file/navigator-*` prefix.
-The adapter exposes the navigator's selection and commit actions to the controller. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A stale adapter import could prevent selection actions from reaching the navigator.
-
-
 * Group remote navigator paths by moving `src/file-navigator/remote-*` into `src/file-navigator/remote/`.
 Complexity: 3/10, Risk: 2/10
 Move the single prefixed source from `src/file-navigator/` into `src/file-navigator/remote/` and drop `remote-` from its name. The source is `remote-cwd.ts`. There is no bare entry. Move the single colocated test, `remote-cwd.test.ts`. The target directory already exists. It contains the remote filesystem port and file cache. The resolver supplies the remote paths those modules use. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-navigator/remote-*` prefix.
