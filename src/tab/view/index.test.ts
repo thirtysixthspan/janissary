@@ -3,19 +3,19 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { buildTabView } from './view.js';
-import type { BuildTabViewContext } from './view.js';
-import { tabIncarnation } from './runtime.js';
-import { buildManagedTabView, buildTabViews, managerTabView, managerView } from './view-operations.js';
-import { makeTab } from './index.js';
-import type { Managers } from '../managers.js';
-import type { ConnectionView, PendingQuestionView, ScheduleView } from '../protocol.js';
-import type { PendingBatchView } from '../protocol/tab.js';
-import type { Tab } from './types.js';
-import type { FileSystemPort } from '../file-navigator/filesystem-port.js';
+import { buildTabView } from './index.js';
+import type { BuildTabViewContext } from './index.js';
+import { tabIncarnation } from '../runtime.js';
+import { buildManagedTabView, buildTabViews, managerTabView, managerView } from './operations.js';
+import { makeTab } from '../index.js';
+import type { Managers } from '../../managers.js';
+import type { ConnectionView, PendingQuestionView, ScheduleView } from '../../protocol.js';
+import type { PendingBatchView } from '../../protocol/tab.js';
+import type { Tab } from '../types.js';
+import type { FileSystemPort } from '../../file-navigator/filesystem-port.js';
 import {
   clearRemoteFileCache, forgetRemoteFilesOf, initRemoteFileCache, materializeRemoteFile,
-} from '../file-navigator/remote/file-cache.js';
+} from '../../file-navigator/remote/file-cache.js';
 
 const defaultContext: BuildTabViewContext = {
   busy: false,

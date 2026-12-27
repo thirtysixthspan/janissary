@@ -1,4 +1,4 @@
-import type { Tab } from './types.js';
+import type { Tab } from '../types.js';
 
 // The tab's recording facts as a view carries them, each omitted rather than sent empty or false.
 export function recordingFields(tab: Tab): { recording?: string; recordingOff?: true } {

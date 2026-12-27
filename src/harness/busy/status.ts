@@ -8,7 +8,7 @@ import { messageBus } from '../../bus.js';
 import type { Managers } from '../../managers.js';
 import { recordGateNeedsUser } from '../../plugins/activity.js';
 import { tabIncarnation, tabRuntime } from '../../tab/runtime.js';
-import { isHarnessTab } from '../../tab/view-guards.js';
+import { isHarnessTab } from '../../tab/view/guards.js';
 import { subscribeBusyDelegation } from './delegation.js';
 import { delegationServiceFor } from '../delegation/local/service.js';
 import type { KeepAliveHandle } from '../keep/alive.js';

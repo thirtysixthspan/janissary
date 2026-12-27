@@ -1,8 +1,8 @@
-import type { Managers } from '../managers.js';
-import type { Tab } from './types.js';
-import type { ConnectionView, ScheduleView, TabView } from '../protocol.js';
-import { queueEntryLine } from '../command-queue/entry.js';
-import { buildTabView } from './view.js';
+import type { Managers } from '../../managers.js';
+import type { Tab } from '../types.js';
+import type { ConnectionView, ScheduleView, TabView } from '../../protocol.js';
+import { queueEntryLine } from '../../command-queue/entry.js';
+import { buildTabView } from './index.js';
 
 type Viewport = {
   tabs: Tab[];

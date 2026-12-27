@@ -1,4 +1,4 @@
-import { isPluginTab } from './view-guards.js';
+import { isPluginTab } from './view/guards.js';
 import { beginDwell } from './dwell.js';
 import type { Tab } from './types.js';
 import { isCenterActionTab } from './placement.js';

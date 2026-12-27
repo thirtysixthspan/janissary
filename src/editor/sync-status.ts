@@ -1,6 +1,6 @@
 import type { TabRuntime } from '../tab/types.js';
 import { tabRuntime } from '../tab/runtime.js';
-import { isEditorTab, type EditorTab } from '../tab/view-guards.js';
+import { isEditorTab, type EditorTab } from '../tab/view/guards.js';
 import type { Managers } from '../managers.js';
 
 export type EditorSyncToken = {

@@ -16,7 +16,7 @@ import * as tabOperations from './operations.js';
 import * as lookup from './lookup.js';
 import * as runtimeOperations from './runtime-operations.js';
 import * as selectionOperations from './selection-operations.js';
-import * as viewOperations from './view-operations.js';
+import * as viewOperations from './view/operations.js';
 import { retargetEditorTab as retargetEditorTabOp } from './retarget-editor.js';
 import { inheritGroupNames } from './groups.js';
 import { userCloseTab } from './user-close.js';

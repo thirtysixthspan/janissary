@@ -4,7 +4,7 @@ import { messageBus } from '../bus.js';
 import { closeTabResources } from './cleanup.js';
 import { closeQuitsApp } from './placement.js';
 import { removeTabs } from './reorder.js';
-import { isSshTab } from './view-guards.js';
+import { isSshTab } from './view/guards.js';
 import { beginDwell } from './dwell.js';
 import { tabRuntime } from './runtime.js';
 

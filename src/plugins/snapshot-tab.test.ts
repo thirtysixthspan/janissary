@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
 import { TabManager } from '../tab/manager.js';
-import { buildTabView } from '../tab/view.js';
+import { buildTabView } from '../tab/view/index.js';
 import {
   TAB_PLUGIN_API_VERSION,
   type TabPluginCapabilityName,

@@ -3,7 +3,7 @@ import type { RemoteSessionKind } from '../protocol.js';
 import { isEstablished, type RemoteEntry } from '../remote/attach.js';
 import type { Tab } from '../tab/types.js';
 import { tabRuntime } from '../tab/runtime.js';
-import { isFilesTab, isSshTab } from '../tab/view-guards.js';
+import { isFilesTab, isSshTab } from '../tab/view/guards.js';
 import type { SessionChannel, SessionMember, SessionSsh } from './rows.js';
 import type { RemoteProcessKind, RemoteSessionProcess, RemoteSessionRecord } from './store.js';
 import type { KeepAliveSetting } from '../harness/keep/alive-setting.js';
