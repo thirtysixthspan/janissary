@@ -33,7 +33,7 @@ afterAll(() => {
 });
 
 function complete(line: string) {
-  return completeCommandLine(line, line.length, cwd, files.labels, [], undefined, undefined, files);
+  return completeCommandLine(line, line.length, cwd, { labels: files.labels, files });
 }
 
 describe('files command completion', () => {

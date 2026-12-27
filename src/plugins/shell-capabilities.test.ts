@@ -287,14 +287,18 @@ describe('completeLine', () => {
     );
     capabilities.completeLine('l', 1);
     expect(completeCommandLine).toHaveBeenLastCalledWith(
-      'l', 1, '/repo/clone/subdir', ['janus', 'shell'], [], expect.any(Object),
-      { names: [], scripts: [], activeRecurringNames: [], pausedNames: [] },
-      expect.objectContaining({ labels: ['janus', 'shell'], navigators: [], workingDirOf: expect.any(Function) }),
-      expect.any(Function),
-      expect.objectContaining({ allows: expect.any(Function), names: expect.any(Array) }),
-      '/repo',
-      expect.any(Function),
-      undefined,
+      'l', 1, '/repo/clone/subdir', {
+        labels: ['janus', 'shell'],
+        connections: [],
+        monitor: expect.any(Object),
+        systemSchedule: { names: [], scripts: [], activeRecurringNames: [], pausedNames: [] },
+        files: expect.objectContaining({ labels: ['janus', 'shell'], navigators: [], workingDirOf: expect.any(Function) }),
+        modelsFor: expect.any(Function),
+        policy: expect.objectContaining({ allows: expect.any(Function), names: expect.any(Array) }),
+        fileReadRoot: '/repo',
+        hostNames: expect.any(Function),
+        readDirectory: undefined,
+      },
     );
     expect(managers.connection.completionConnections).toHaveBeenCalledWith('shell');
     expect(capabilities.originTab()).toEqual({ label: 'shell', cwd: '/repo/clone/subdir', root: '/repo' });
@@ -335,8 +339,18 @@ describe('completeLineAsync', () => {
     await expect(capabilities.completeLineAsync('l', 1)).resolves.toEqual({ matches: [], newInput: 'l', newCursor: 1 });
     expect(exempt).toHaveBeenCalledTimes(1);
     expect(completeCommandLine).toHaveBeenLastCalledWith(
-      'l', 1, '/repo/clone/subdir', ['janus', 'shell'], [], expect.any(Object), expect.any(Object), expect.any(Object),
-      expect.any(Function), expect.any(Object), '/repo', expect.any(Function), undefined,
+      'l', 1, '/repo/clone/subdir', {
+        labels: ['janus', 'shell'],
+        connections: [],
+        monitor: expect.any(Object),
+        systemSchedule: expect.any(Object),
+        files: expect.any(Object),
+        modelsFor: expect.any(Function),
+        policy: expect.any(Object),
+        fileReadRoot: '/repo',
+        hostNames: expect.any(Function),
+        readDirectory: undefined,
+      },
     );
     expect(managers.connection.completionConnections).toHaveBeenCalledWith('shell');
   });

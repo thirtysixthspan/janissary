@@ -239,17 +239,17 @@ describe('file grep completion integration', () => {
     expect(completeFileReadCommand(at('file '), root, policy)?.matches)
       .toEqual(['exists', 'glob', 'head', 'list', 'ls', 'read', 'stat', 'tail']);
     expect(completeFileReadCommand(at('file gr'), root, policy)?.matches).toEqual([]);
-    expect(completeCommandLine('file ', 5, cwd, [], [], undefined, undefined, undefined, undefined, policy).matches)
+    expect(completeCommandLine('file ', 5, cwd, { policy }).matches)
       .toEqual(['exists', 'glob', 'head', 'list', 'ls', 'read', 'stat', 'tail']);
     const line = 'file grep --p';
-    expect(completeCommandLine(line, line.length, cwd, [], [], undefined, undefined, undefined, undefined, policy))
+    expect(completeCommandLine(line, line.length, cwd, { policy }))
       .toEqual({ newInput: line, newCursor: line.length, matches: [] });
   });
 
   it('suppresses every file candidate and argument under a disabled file parent', () => {
     const policy = policyWith({ file: { enabled: false } });
     for (const line of ['file ', 'file grep --path do']) {
-      expect(completeCommandLine(line, line.length, cwd, [], [], undefined, undefined, undefined, undefined, policy))
+      expect(completeCommandLine(line, line.length, cwd, { policy }))
         .toEqual({ newInput: line, newCursor: line.length, matches: [] });
     }
   });
@@ -266,10 +266,9 @@ describe('file grep completion integration', () => {
   it('completes grep paths from the file-read root rather than the shell directory', () => {
     const line = 'file grep --path not';
     const completed = 'file grep --path notable.md ';
-    expect(completeCommandLine(line, line.length, cwd, [], [], undefined, undefined, undefined, undefined, undefined, root))
+    expect(completeCommandLine(line, line.length, cwd, { fileReadRoot: root }))
       .toEqual({ newInput: completed, newCursor: completed.length, matches: ['notable.md'] });
-    expect(completeCommandLine('file grep --path cwd', 20, cwd, [], [], undefined, undefined, undefined, undefined,
-      undefined, root).matches).toEqual([]);
+    expect(completeCommandLine('file grep --path cwd', 20, cwd, { fileReadRoot: root }).matches).toEqual([]);
   });
 
   it('offers no grep paths without a file-read root even when the shell directory matches', () => {
