@@ -5,6 +5,7 @@ import type { JanusClient } from '../shared/ws/ws';
 import type { DirtyTabHandle } from '../shared/tab/handles';
 import { useSaveConfirm } from './useSaveConfirm';
 import { useQuitWalk } from './useQuitWalk';
+import { useCloseSave } from './useCloseSave';
 import { SaveChangesDialog } from './SaveChangesDialog';
 
 type Properties = {
@@ -33,24 +34,14 @@ export function CloseSaveGuard({
   const localWalkOpenRef = useRef(false);
   const effectiveWalkOpenRef = saveWalkOpenRef ?? localWalkOpenRef;
   const tabsRef = useLatestRef(tabs);
-  const pendingFocusLabelRef = useRef<string | undefined>(undefined);
-
-  useEffect(() => {
-    const label = pendingFocusLabelRef.current;
-    if (!label) return;
-    if (tabs.every((tab) => tab.label !== label)) {
-      pendingFocusLabelRef.current = undefined;
-      return;
-    }
-    if (tabs[activeTab]?.label !== label) return;
-    pendingFocusLabelRef.current = undefined;
-    const frame = requestAnimationFrame(() => tabHandles.current.get(label)?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [activeTab, tabs, tabHandles]);
 
   const { start: startQuitWalk, save, discard, cancel, title } = useQuitWalk({
     tabs, tabHandles, client, onQuit, revealDocked, saveWalkOpenRef: effectiveWalkOpenRef,
     request, startSave, isCurrentAttempt, openQuitWalk, advanceQuitWalk, dismiss,
+  });
+
+  const { save: closeSave, discard: closeDiscard, cancel: closeCancel } = useCloseSave({
+    tabs, activeTab, tabHandles, client, revealDocked, labelRef, startSave, isCurrentAttempt, dismiss,
   });
 
   useEffect(() => {
@@ -92,68 +83,12 @@ export function CloseSaveGuard({
     );
   }
 
-  // The dialog was raised for one tab; everything below names that tab by label and resolves it
-  // against the list as it stands at that moment, rather than reusing the position it held when the
-  // dialog opened. A tab arriving or leaving in between — an agent opening one, a schedule firing, a
-  // monitor's reporting tab — shifts every position after it.
-  const targetHandle = () => tabHandles.current.get(labelRef.current);
-
-  // `closeTab` names the tab by label and the server resolves it on receipt, so a tab that is gone
-  // by then closes nothing rather than closing whatever took its place.
-  const closeTarget = (label: string) => {
-    client.send({ method: 'closeTab', params: { label } });
-  };
-
-  const revealAndFocusCloseTarget = () => {
-    const label = labelRef.current;
-    const targetExists = tabsRef.current.some((tab) => tab.label === label);
-    const handle = targetHandle();
-    if (!targetExists || !handle) return;
-    if (revealDocked(label)) {
-      handle.focus();
-      return;
-    }
-    if (tabsRef.current[activeTab]?.label === label) {
-      handle.focus();
-      return;
-    }
-    pendingFocusLabelRef.current = label;
-    client.send({ method: 'focusTab', params: { label } });
-  };
-
   return (
     <SaveChangesDialog
       saving={saving}
-      onSave={async () => {
-        const attempt = startSave();
-        if (!attempt) return;
-        const handle = tabHandles.current.get(attempt.label);
-        if (handle) {
-          try {
-            await handle.save();
-          } catch {
-            if (!isCurrentAttempt(attempt)) return;
-            // The work is still unsaved (see `DirtyTabHandle`), so the tab stays. This dialog is
-            // dismissed rather than held open because it is modal: whatever the surface raised in
-            // its place — a save error, an overwrite prompt — is only reachable once it is gone.
-            dismiss();
-            handle.focus();
-            return;
-          }
-        }
-        if (!isCurrentAttempt(attempt)) return;
-        dismiss();
-        closeTarget(attempt.label);
-      }}
-      onDiscard={() => {
-        const label = labelRef.current;
-        dismiss();
-        closeTarget(label);
-      }}
-      onCancel={() => {
-        dismiss();
-        revealAndFocusCloseTarget();
-      }}
+      onSave={closeSave}
+      onDiscard={closeDiscard}
+      onCancel={closeCancel}
     />
   );
 }
