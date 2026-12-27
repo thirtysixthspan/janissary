@@ -4,7 +4,6 @@ import { faFileExport, faFileImport, faPlus, faRotate } from '@fortawesome/free-
 import type { HostRow, HostsPayload } from '@shared/plugins/hosts/shared';
 import {
   ConfirmDialog,
-  fireIntent,
   nextListSelection,
   PluginActionsHeader,
   useListSelection,
@@ -15,14 +14,7 @@ import { HostRowActions, type HostRowAction } from './HostRowActions';
 import {
   hostClickSelection, hostIdentity, hostTooltip, type HostIdentity,
 } from './hosts-keys';
-
-async function settleDelete(intent: TabPluginClientCapabilities['intent'], name: string): Promise<void> {
-  try {
-    await intent('delete', { name });
-  } catch {
-    return;
-  }
-}
+import { useHostsController } from './useHostsController';
 
 export function HostList({
   payload,
@@ -34,19 +26,21 @@ export function HostList({
   const { listRef, selected, rowClicked, navigate, select } = useListSelection(payload.rows.length);
   const lastClicked = useRef<HostIdentity | null>(null);
   const [editing, setEditing] = useState<HostRow | 'new' | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<HostRow | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const [focusName, setFocusName] = useState<string | null>(null);
 
   const wasActive = useRef(capabilities.active);
   const { active, intent } = capabilities;
+  const {
+    refresh, importHosts, exportHosts, open,
+    pendingDelete, deleting, requestDelete, confirmDelete, cancelDelete,
+  } = useHostsController(intent);
   useEffect(() => {
     if (active) {
       listRef.current?.focus();
-      if (!wasActive.current) fireIntent({ intent }, 'refresh', {});
+      if (!wasActive.current) refresh();
     }
     wasActive.current = active;
-  }, [active, intent, listRef]);
+  }, [active, refresh, listRef]);
 
   useEffect(() => {
     if (focusName === null) return;
@@ -57,11 +51,6 @@ export function HostList({
     if (capabilities.active) listRef.current?.focus();
     setFocusName(null);
   }, [focusName, payload.rows, select, capabilities.active, listRef]);
-
-  const refresh = () => { fireIntent({ intent }, 'refresh', {}); };
-  const importHosts = () => { fireIntent({ intent }, 'import', {}); };
-  const exportHosts = () => { fireIntent({ intent }, 'export', {}); };
-  const open = (row: HostRow) => { fireIntent({ intent }, 'open', { name: row.name }); };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
@@ -92,18 +81,9 @@ export function HostList({
 
   const onRowAction = (row: HostRow, action: HostRowAction) => {
     if (action === 'edit') setEditing(row);
-    else setPendingDelete(row);
+    else requestDelete(row);
   };
 
-  const confirmDelete = async () => {
-    if (pendingDelete === null || deleting) return;
-    setDeleting(true);
-    await settleDelete(intent, pendingDelete.name);
-    setDeleting(false);
-    setPendingDelete(null);
-  };
-
-  const cancelDelete = () => { if (!deleting) setPendingDelete(null); };
   const onHostSaved = (name: string) => { setEditing(null); setFocusName(name); };
 
   return (
