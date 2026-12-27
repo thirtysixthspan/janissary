@@ -1,4 +1,4 @@
-import { parentPath } from './index.js';
+import { parentPath } from '../index.js';
 
 export type CommandSelection = {
   cursor?: string | null;

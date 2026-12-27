@@ -1,5 +1,5 @@
-import { messageBus } from '../bus.js';
-import type { FileNavigatorSelectionRecord } from '../protocol/file-navigator.js';
+import { messageBus } from '../../bus.js';
+import type { FileNavigatorSelectionRecord } from '../../protocol/file-navigator.js';
 
 // The round trip for a file navigator's client-only state. A tree's expanded directories live on
 // the server, but its cursor, range anchor, and multi-row selection are React state in the web

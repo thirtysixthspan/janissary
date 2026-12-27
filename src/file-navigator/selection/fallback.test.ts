@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { selectionAfterCollapse, type CommandSelection } from './selection-fallback.js';
+import { selectionAfterCollapse, type CommandSelection } from './fallback.js';
 
 function selection(overrides: Partial<CommandSelection> = {}): CommandSelection {
   return {

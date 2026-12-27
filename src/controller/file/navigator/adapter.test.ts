@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createFileNavigatorControllerAdapter } from './adapter.js';
 import { tabPluginCatalog } from '../../../plugins/catalog.js';
-import { requestTreeSelections } from '../../../file-navigator/selection-request.js';
+import { requestTreeSelections } from '../../../file-navigator/selection/request.js';
 import { messageBus } from '../../../bus.js';
 import { NOTIFICATIONS_LABEL } from '../../../notifications/tab.js';
 import { NotificationQueue } from '../../../notifications/queue.js';

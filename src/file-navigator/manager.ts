@@ -5,7 +5,7 @@ import type { FileNavigatorOpenArgs } from './args.js';
 import { applyViewSteps } from './restore-command.js';
 import { toTreePath } from './view-paths.js';
 import { expandUserPath } from '../paths.js';
-import { requestTreeSelections } from './selection-request.js';
+import { requestTreeSelections } from './selection/request.js';
 import { formatFilesCommand } from './print-command.js';
 import {
   createDirectoryIn, deleteItem, deleteItems, moveItem, moveItems, pasteItems, renameItem,
