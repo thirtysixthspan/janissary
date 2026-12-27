@@ -2,15 +2,11 @@
 
 Your job: read through the codebase and use your own judgment to spot likely sources of technical debt — code smells, architecture drift, inconsistency, and maintenance risk — then log what you find as new Change Items under the `## development` section of `product/backlog/technical-debt.md`. This task **researches and records** debt; it does not fix it, and other tasks own resolving what lands here ([`resolve-technical-debt.md`](../resolve-technical-debt.md), [`reduce-complexity.md`](../hygiene/reduce-complexity.md), [`remove-deadcode.md`](../hygiene/remove-deadcode.md), [`remove-duplication.md`](../hygiene/remove-duplication.md), [`improve-modularity.md`](../hygiene/improve-modularity.md)).
 
-**Never run repository tools to assess debt.** Do not run `npm run lint`, `npm run typecheck`, `npm run test`, `npm run quality`, `$janissary/scripts/run.mjs check-diff`, FTA, or any other build/lint/test/analysis tooling — not even the diff-scoped fast commands. Those tools already have dedicated tasks that consume their output. This task's job is to **read the code yourself** and make a judgment call, the same way a human reviewer skimming the codebase would. Plain read-only shell commands used only to navigate (`ls`, `wc -l`, `grep`, `git log`) are fine — the restriction is on running the project's build/lint/test/quality machinery, not on looking at files.
-
 This task edits **one file only**: `product/backlog/technical-debt.md`, and only its `## development` section. You will never touch application source code, tests, specs, documentation, or config, and you will never modify the `## ready` or `## deferred` sections.
 
-Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” and “Run autonomously” sections at this point.
 
 Do the steps below **in order**. Do not skip steps. Do not invent your own process.
-
-**Run autonomously.** Do not ask the user questions or wait for feedback at any step.
 
 ---
 
@@ -27,15 +23,10 @@ This task follows the common industry framing of technical debt, so keep it in m
 
 ## Step 0 — Prepare the workspace
 
-This task only reads files and runs git — it never builds, tests, lints, or runs the app — so it does not need the full [`prepare-workspace.md`](../workspace/prepare-workspace.md) install. Do this instead:
-
 1. `git checkout master` and `git pull origin master`.
-2. Skip `npm install` entirely.
-3. Confirm a clean starting point with `git status`.
+2. Confirm a clean starting point with `git status`.
 
 Read `ai/shared/agents.md` in full and follow the “The working tree must be clean” section at this point.
-
-**Command hygiene for the whole run:** run each command plainly and read its output from the result — no piping into `tail`/`head`, no `>` redirects, no `$(...)` capture. These trigger permission prompts or hook rejections in this repo (see AGENTS.md) and cost a wasted call each time.
 
 ---
 
@@ -60,8 +51,6 @@ Read broadly across `src/` and `web/src/`, using your own judgment — not a too
 - **Coupling and architecture drift.** Modules that reach into another module's internals instead of its public surface, circular-feeling dependencies, or code that no longer matches the shape described in `product/specs/` or `ai/guidelines/`.
 - **Type and safety erosion.** Liberal use of `any`, type assertions used to silence a mismatch rather than express a real invariant, or unsafe patterns that suggest the types stopped being trusted.
 - **Test gaps you can see by inspection.** A module with clearly risky logic (parsing, state transitions, error paths) sitting next to a test file that only covers the happy path, or no colocated test file at all for a non-trivial module.
-
-You do not need to cover the entire codebase exhaustively in one run — read enough of `src/` and `web/src/` (favor areas you have not looked at recently, or that recent `git log` activity suggests are churning) to form a genuine, evidence-based list. Skim broadly first, then read closely wherever something looks off.
 
 For every candidate, note the file(s) it lives in and the specific thing you observed — you need this to write a concrete entry in Step 4.
 
