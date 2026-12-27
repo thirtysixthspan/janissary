@@ -1,5 +1,5 @@
-import { TERMINAL_RUN_STATUSES, type RunRecord, type RunStatus, type TerminalRunStatus } from './run-record.js';
-import type { RoleAttempt, RoleWalkEntry } from './role-walk.js';
+import { TERMINAL_RUN_STATUSES, type RunRecord, type RunStatus, type TerminalRunStatus } from './record.js';
+import type { RoleAttempt, RoleWalkEntry } from '../role-walk.js';
 
 export type RunStatusView = Readonly<{
   runId: string;

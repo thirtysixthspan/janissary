@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { messageBus } from '../../bus.js';
+import { messageBus } from '../../../bus.js';
 import {
   admitLaunch,
   MAX_LAUNCH_TIMEOUT_MS,
@@ -10,28 +10,28 @@ import {
   type LaunchRefusal,
   type LaunchRequest,
   type RoleResolution,
-} from './admission.js';
-import { answerClarification } from './caller-question.js';
-import { CallerWrites } from './caller-writes.js';
-import { createDelivery, enqueuePrompt } from './delivery.js';
+} from '../admission.js';
+import { answerClarification } from '../caller-question.js';
+import { CallerWrites } from '../caller-writes.js';
+import { createDelivery, enqueuePrompt } from '../delivery.js';
 import {
   CALLER_SESSION_ENDED_REASON,
   RunLifecycle,
   SERVER_SHUTDOWN_REASON,
   type ProvisioningHooks,
-} from './run-lifecycle.js';
-import { refusal, type Refusal } from './refusals.js';
-import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
-import { ownsRun, type OwnedRunAction } from './run-ownership.js';
-import type { RoleStartRun } from './run-advance.js';
-import { createRoleWalk } from './role-walk.js';
-import { RunRegistry } from './run-registry.js';
-import { isRunOutstanding } from './run-outstanding.js';
-import { launchFingerprint, RunRetryIndex } from './run-retry.js';
-import { queueRunProgressEvent, writeRunProgress } from './run-settlement.js';
-import { queueRunStart } from './run-start.js';
-import type { RunList, RunResultView } from './run-status.js';
-import { isResultWaitMs, MAX_RESULT_WAIT_MS, waitForRunResult } from './run-wait.js';
+} from './lifecycle.js';
+import { refusal, type Refusal } from '../refusals.js';
+import type { RunCaller, RunRecord, RunStatus } from './record.js';
+import { ownsRun, type OwnedRunAction } from './ownership.js';
+import type { RoleStartRun } from './advance.js';
+import { createRoleWalk } from '../role-walk.js';
+import { RunRegistry } from './registry.js';
+import { isRunOutstanding } from './outstanding.js';
+import { launchFingerprint, RunRetryIndex } from './retry.js';
+import { queueRunProgressEvent, writeRunProgress } from './settlement.js';
+import { queueRunStart } from './start.js';
+import type { RunList, RunResultView } from './status.js';
+import { isResultWaitMs, MAX_RESULT_WAIT_MS, waitForRunResult } from './wait.js';
 
 export type RunServiceOptions = Readonly<{
   now?: () => string;

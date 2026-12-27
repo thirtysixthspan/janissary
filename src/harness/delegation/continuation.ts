@@ -1,8 +1,8 @@
 import { observeClaudeLimit, type ClaudeLimitObservation } from '../claude-continuation.js';
 import { observeResumeLimit, resumeInstant } from '../auto/resume.js';
 import type { ScreenCapture } from '../screen.js';
-import type { RunContinuation as PendingContinuation, RunRecord } from './run-record.js';
-import { pauseForUsageLimit, resumeFromUsageLimit } from './run-pause.js';
+import type { RunContinuation as PendingContinuation, RunRecord } from './run/record.js';
+import { pauseForUsageLimit, resumeFromUsageLimit } from './run/pause.js';
 
 // The role-walk gate on a limit observation: asked whether the attempt has committed, and, when
 // it has not, told to report the limit to the walker instead of parking the run. Absent for

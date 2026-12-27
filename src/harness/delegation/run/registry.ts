@@ -3,8 +3,8 @@ import {
   type RunCaller,
   type RunRecord,
   type RunRecordInit,
-} from './run-record.js';
-import { projectRunList, type RunList } from './run-status.js';
+} from './record.js';
+import { projectRunList, type RunList } from './status.js';
 
 const NO_RECORDS: ReadonlySet<RunRecord> = new Set();
 

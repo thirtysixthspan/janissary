@@ -1,6 +1,6 @@
-import { deferred } from '../../deferred.js';
-import type { RunRecord } from './run-record.js';
-import { projectRunResult, type RunResultView } from './run-status.js';
+import { deferred } from '../../../deferred.js';
+import type { RunRecord } from './record.js';
+import { projectRunResult, type RunResultView } from './status.js';
 
 export const MAX_RESULT_WAIT_MS = 30_000;
 

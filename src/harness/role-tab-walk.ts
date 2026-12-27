@@ -8,7 +8,7 @@ import { tabIncarnation } from '../tab/runtime.js';
 import { RESUME_ENTRY_ID } from './auto/resume.js';
 import type { HarnessLaunch, HarnessRoleLaunch } from './command-parse.js';
 import type { RoleSignal } from './delegation/role-walk-classify.js';
-import { CHILD_EXITED_REASON } from './delegation/run-launch-outcome.js';
+import { CHILD_EXITED_REASON } from './delegation/run/launch-outcome.js';
 import { createRoleWalk, formatRoleExhaustion, type RoleWalk, type RoleWalkEntry } from './delegation/role-walk.js';
 import { oneShotRunEntry } from './one-shot-run.js';
 import { buildRoleAttemptLaunch, rolePreferenceRefusal, roleReplacementTab, roleSignalForCapture } from './role-tab-attempt.js';

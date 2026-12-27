@@ -1,9 +1,9 @@
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { messageBus } from '../../bus.js';
-import type { Managers } from '../../managers.js';
-import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
-import type { QuestionArgs } from '../../mcp/question-tool.js';
-import { HARNESS_NAMES, buildHarnessCommand } from '../index.js';
+import { messageBus } from '../../../bus.js';
+import type { Managers } from '../../../managers.js';
+import { QUESTION_CANCELLED, type QuestionAnswer } from '../../../questions.js';
+import type { QuestionArgs } from '../../../mcp/question-tool.js';
+import { HARNESS_NAMES, buildHarnessCommand } from '../../index.js';
 import {
   admitLaunch,
   MAX_LAUNCH_TIMEOUT_MS,
@@ -12,16 +12,16 @@ import {
   type NormalizedLaunch,
   type RoleResolution,
   type RoleSnapshot,
-} from './admission.js';
-import { beginClarification, endClarification } from './caller-question.js';
-import { LocalLaunch } from './local/launch.js';
+} from '../admission.js';
+import { beginClarification, endClarification } from '../caller-question.js';
+import { LocalLaunch } from '../local/launch.js';
 import {
   REFUSAL_CODES,
   REFUSAL_MESSAGES,
   REMOTE_CALLER_DISCONNECTED_REASON,
   refusal,
   refusalText,
-} from './refusals.js';
+} from '../refusals.js';
 import {
   createOpenCodeSession,
   openCodeSessionFor,
@@ -29,31 +29,31 @@ import {
   type OpenCodeSession,
   type OpenCodeSessionHost,
   type OpenCodeSessionSnapshot,
-} from './opencode-session.js';
-import { runResourceResult } from './run-action.js';
+} from '../opencode-session.js';
+import { runResourceResult } from './action.js';
 import {
   NON_TERMINAL_RUN_STATUSES,
   RUN_STATUSES,
   TERMINAL_RUN_STATUSES,
   type RunRecord,
-} from './run-record.js';
-import { RunRegistry } from './run-registry.js';
-import { awaitRunWorkspace, CALLER_SESSION_ENDED_REASON, RunLifecycle, type WorkspaceRequest } from './run-lifecycle.js';
-import { RunService, type RunServiceOptions } from './run-service.js';
+} from './record.js';
+import { RunRegistry } from './registry.js';
+import { awaitRunWorkspace, CALLER_SESSION_ENDED_REASON, RunLifecycle, type WorkspaceRequest } from './lifecycle.js';
+import { RunService, type RunServiceOptions } from './service.js';
 import {
   attachRunChild,
   settleRun,
   setRunClarification,
   setRunProgress,
   transitionRun,
-} from './run-settlement.js';
-import { isTerminalRunStatus, projectRunList, projectRunResult, projectRunStatus } from './run-status.js';
-import { MAX_RESULT_WAIT_MS } from './run-wait.js';
-import { createHarnessExecutor } from './tool.js';
-import { DELIVERY_RETRY_MS, READINESS_PROBE } from './delivery.js';
-import { localLaunchOptionsFor } from './local/service.js';
-import { RESUME_ENTRY_ID } from '../auto/resume.js';
-import type { KeepAliveSetting } from '../keep-alive-setting.js';
+} from './settlement.js';
+import { isTerminalRunStatus, projectRunList, projectRunResult, projectRunStatus } from './status.js';
+import { MAX_RESULT_WAIT_MS } from './wait.js';
+import { createHarnessExecutor } from '../tool.js';
+import { DELIVERY_RETRY_MS, READINESS_PROBE } from '../delivery.js';
+import { localLaunchOptionsFor } from '../local/service.js';
+import { RESUME_ENTRY_ID } from '../../auto/resume.js';
+import type { KeepAliveSetting } from '../../keep-alive-setting.js';
 
 const caller = { label: 'caller', incarnation: 'caller-one' };
 const child = { label: 'child', processId: 'pty-one' };

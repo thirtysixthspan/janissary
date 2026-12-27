@@ -5,9 +5,9 @@ import { validateBatchAnswer, type BatchQuestion } from '../../shared/question-b
 import { refusesQuestionAnswer } from '../../shared/question-choice.js';
 import { tabIncarnation } from '../../tab/runtime.js';
 import { callerTerminal, callerTerminalGone } from './local/delivery.js';
-import type { RunCaller, RunRecord } from './run-record.js';
-import type { RunService } from './run-service.js';
-import { releaseRunClarification, setRunClarification, transitionRun } from './run-settlement.js';
+import type { RunCaller, RunRecord } from './run/record.js';
+import type { RunService } from './run/service.js';
+import { releaseRunClarification, setRunClarification, transitionRun } from './run/settlement.js';
 
 export const CALLER_QUESTION_NO_RUN = 'audience caller needs a delegated child tab.';
 export const CALLER_QUESTION_ENDED = 'The delegated run has ended.';

@@ -1,14 +1,14 @@
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { messageBus, type BusChannels, type Subscription } from '../../bus.js';
-import { ENTER_DELAY_MS } from '../input.js';
-import { WriteBoundary } from '../write-boundary.js';
-import { RunContinuation } from './continuation.js';
-import { DELIVERY_RETRY_MS, firstPrompt } from './delivery.js';
-import { EventDelivery } from './events.js';
-import { NON_TERMINAL_RUN_STATUSES, type RunRecord } from './run-record.js';
-import { RunRegistry } from './run-registry.js';
-import { RunService } from './run-service.js';
-import { attachRunChild, settleRun, transitionRun } from './run-settlement.js';
+import { messageBus, type BusChannels, type Subscription } from '../../../bus.js';
+import { ENTER_DELAY_MS } from '../../input.js';
+import { WriteBoundary } from '../../write-boundary.js';
+import { RunContinuation } from '../continuation.js';
+import { DELIVERY_RETRY_MS, firstPrompt } from '../delivery.js';
+import { EventDelivery } from '../events.js';
+import { NON_TERMINAL_RUN_STATUSES, type RunRecord } from './record.js';
+import { RunRegistry } from './registry.js';
+import { RunService } from './service.js';
+import { attachRunChild, settleRun, transitionRun } from './settlement.js';
 
 const NOW = '2026-01-01T00:00:00.000Z';
 const caller = { label: 'caller', incarnation: 'caller-one' };

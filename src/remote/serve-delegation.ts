@@ -1,11 +1,11 @@
 import { messageBus } from '../bus.js';
 import { waitForCallerAnswer } from '../harness/delegation/caller-question.js';
-import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
-import { runResourceResult } from '../harness/delegation/run-action.js';
-import { RunLink } from '../harness/delegation/run-link.js';
+import type { RunCaller, RunRecord } from '../harness/delegation/run/record.js';
+import { runResourceResult } from '../harness/delegation/run/action.js';
+import { RunLink } from '../harness/delegation/run/link.js';
 import { refusal, REMOTE_CALLER_DISCONNECTED_REASON } from '../harness/delegation/refusals.js';
 import type { OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
-import { RunService } from '../harness/delegation/run-service.js';
+import { RunService } from '../harness/delegation/run/service.js';
 import { refusalResult } from '../harness/delegation/tool-result.js';
 import { createHarnessExecutor, identityRefusal, launchResult, type HarnessRequest } from '../harness/delegation/tool.js';
 import type { CatalogReader } from '../mcp/catalog-resource.js';

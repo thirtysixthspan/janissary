@@ -1,7 +1,7 @@
 import { typeIntoHarness, type HarnessPty } from '../input.js';
 import type { ScreenCapture } from '../screen.js';
 import { CODEX_SIGN_IN_REQUIRED, isCodexSignInScreen } from './codex-login.js';
-import type { RunDelivery, RunRecord } from './run-record.js';
+import type { RunDelivery, RunRecord } from './run/record.js';
 
 export const DELIVERY_RETRY_MS = 250;
 

@@ -1,8 +1,8 @@
 import {
   createRoleAttemptReporter,
   type RoleAttemptReporter,
-} from '../harness/delegation/run-advance.js';
-import type { RunRecord } from '../harness/delegation/run-record.js';
+} from '../harness/delegation/run/advance.js';
+import type { RunRecord } from '../harness/delegation/run/record.js';
 
 // One attempt's transport identity on the far host. The generation guard names which far child an
 // edge belongs to, so a stale child's later edges are dropped before reporting to the walker.

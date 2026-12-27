@@ -1,4 +1,4 @@
-import type { RunCaller, RunRecord } from './run-record.js';
+import type { RunCaller, RunRecord } from './record.js';
 
 // Launch and list are caller-scoped before any record exists. Every action that names a run has
 // exactly one owner, decided here.

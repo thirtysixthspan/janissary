@@ -17,7 +17,7 @@ import type { Tab } from '../tab/types.js';
 import type * as FetchModule from '../web/fetch/fetch.js';
 import type * as SearchModule from '../web/search/search.js';
 import { REFUSAL_MESSAGES } from '../harness/delegation/refusals.js';
-import { runLink } from '../harness/delegation/run-status.js';
+import { runLink } from '../harness/delegation/run/status.js';
 import { HARNESS_ERROR } from '../harness/delegation/tool.js';
 import type { BackgroundLaunch } from '../harness/spawn-options.js';
 import { encodeModelCatalog, type ModelCatalog } from '../models/catalog-file.js';

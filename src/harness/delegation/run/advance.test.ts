@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { NormalizedLaunch } from './admission.js';
-import { firstPrompt } from './delivery.js';
-import { requeueRoleFirstPrompt, roleEntryLaunch } from './run-advance.js';
-import { createRunRecord, type RunRecord } from './run-record.js';
+import type { NormalizedLaunch } from '../admission.js';
+import { firstPrompt } from '../delivery.js';
+import { requeueRoleFirstPrompt, roleEntryLaunch } from './advance.js';
+import { createRunRecord, type RunRecord } from './record.js';
 
 const retained: NormalizedLaunch = {
   role: 'Planning',
