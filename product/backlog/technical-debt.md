@@ -4,9 +4,6 @@
 
 ## ready
 
-
-## development
-
 * Group agent command dispatch by moving `src/agent/command-*` into `src/agent/command/`.
 Complexity: 4/10, Risk: 2/10
 Move 3 prefixed sources from `src/agent/` into `src/agent/command/` and drop `command-` from their names. The files are `command-invocation.ts`, `command-parser.ts`, `command-tools.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `command-parser.test.ts`, `command-tools.test.ts`. The target directory does not exist yet. Update imports in about 6 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/agent/command-*` prefix.
@@ -181,6 +178,7 @@ Move 3 prefixed sources from `src/web/` into `src/web/tab/` and drop `tab-` from
 The command dispatcher, route selector and runner send search and fetch requests to the chosen workspace. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
 A stale route import could prevent a tab from running a web command.
 
+## development
 
 ## deferred
 
