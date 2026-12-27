@@ -7,6 +7,181 @@
 
 ## development
 
+* Group agent command dispatch by moving `src/agent/command-*` into `src/agent/command/`.
+Complexity: 4/10, Risk: 2/10
+Move 3 prefixed sources from `src/agent/` into `src/agent/command/` and drop `command-` from their names. The files are `command-invocation.ts`, `command-parser.ts`, `command-tools.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `command-parser.test.ts`, `command-tools.test.ts`. The target directory does not exist yet. Update imports in about 6 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/agent/command-*` prefix.
+The parser, invocation builder and tool runner turn a command into a call with the caller's grants. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale invocation import could prevent an agent command from starting.
+
+
+* Group application command parsing by moving `src/commands/parse-*` into `src/commands/parse/`.
+Complexity: 4/10, Risk: 2/10
+Move 3 prefixed sources from `src/commands/` into `src/commands/parse/` and drop `parse-` from their names. The files are `parse-close.ts`, `parse-layout.ts`, `parse-tab.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `parse-layout.test.ts`, `parse-tab.test.ts`. The target directory does not exist yet. Update imports in about 14 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/commands/parse-*` prefix.
+The close, layout and tab parsers interpret command text before dispatch. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+The web save guard also imports the close parser through @shared.
+
+
+* Group file navigator controller actions by moving `src/controller/file/navigator-*` into `src/controller/file/navigator/`.
+Complexity: 4/10, Risk: 2/10
+Move 3 prefixed sources from `src/controller/file/` into `src/controller/file/navigator/` and drop `navigator-` from their names. The files are `navigator-adapter.ts`, `navigator-commit.ts`, `navigator-selection.ts`. Rename the bare entry `navigator.ts` to `index.ts`. Move 3 colocated tests with them, renaming `navigator.test.ts` to `index.test.ts`. The tests are `navigator-adapter.test.ts`, `navigator-selection.test.ts`, `navigator.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/controller/file/navigator-*` prefix.
+The adapter exposes the navigator's selection and commit actions to the controller. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale adapter import could prevent selection actions from reaching the navigator.
+
+
+* Group remote navigator paths by moving `src/file-navigator/remote-*` into `src/file-navigator/remote/`.
+Complexity: 3/10, Risk: 2/10
+Move the single prefixed source from `src/file-navigator/` into `src/file-navigator/remote/` and drop `remote-` from its name. The source is `remote-cwd.ts`. There is no bare entry. Move the single colocated test, `remote-cwd.test.ts`. The target directory already exists. It contains the remote filesystem port and file cache. The resolver supplies the remote paths those modules use. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-navigator/remote-*` prefix.
+The working directory resolver maps a tab's input into the remote workspace used by the port. The split makes readers search two directories and leaves future helpers to follow a filename convention.
+A stale resolver import could prevent a remote tree from opening.
+
+
+* Group remote filesystem port by moving `src/file-navigator/remote/port-*` into `src/file-navigator/remote/port/`.
+Complexity: 6/10, Risk: 3/10
+Move 9 prefixed sources from `src/file-navigator/remote/` into `src/file-navigator/remote/port/` and drop `port-` from their names. The files are `port-git.ts`, `port-history.ts`, `port-mapped.ts`, `port-moves.ts`, `port-path-free.ts`, `port-paths.ts`, `port-reads.ts`, `port-requests.ts`, `port-watchers.ts`. Rename the bare entry `port.ts` to `index.ts`. Move 6 colocated tests with them, renaming `port.test.ts` to `index.test.ts`. The tests are `port-git.test.ts`, `port-mapped.test.ts`, `port-moves.test.ts`, `port-paths.test.ts`, `port-requests.test.ts`, `port.test.ts`. The target directory does not exist yet. Update imports in about 19 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-navigator/remote/port-*` prefix.
+The port coordinates requests, path mapping, watches and remote file operations. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale request import could prevent remote reads or writes.
+
+
+* Group navigator selection by moving `src/file-navigator/selection-*` into `src/file-navigator/selection/`.
+Complexity: 4/10, Risk: 2/10
+Move 3 prefixed sources from `src/file-navigator/` into `src/file-navigator/selection/` and drop `selection-` from their names. The files are `selection-action.ts`, `selection-fallback.ts`, `selection-request.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `selection-action.test.ts`, `selection-fallback.test.ts`, `selection-request.test.ts`. The target directory does not exist yet. Update imports in about 7 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-navigator/selection-*` prefix.
+The request, action and fallback helpers resolve what a tree command should act on. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed fallback import could break selection after collapse.
+
+
+* Group automatic harness approval and resumption by moving `src/harness/auto-*` into `src/harness/auto/`.
+Complexity: 5/10, Risk: 3/10
+Move 6 prefixed sources from `src/harness/` into `src/harness/auto/` and drop `auto-` from their names. The files are `auto-approve-wire.ts`, `auto-approve.ts`, `auto-approved.ts`, `auto-resume-state.ts`, `auto-resume-wire.ts`, `auto-resume.ts`. There is no bare entry. Move 7 colocated tests with them. The tests are `auto-approve-queue.test.ts`, `auto-approve-repeat.test.ts`, `auto-approve-wire.test.ts`, `auto-approve.test.ts`, `auto-approved.test.ts`, `auto-resume-wire.test.ts`, `auto-resume.test.ts`. The target directory does not exist yet. Update imports in about 28 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/auto-*` prefix.
+The gate and limit observers, their wiring and status reports automate unattended turns. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed observer import could leave a harness waiting at a prompt.
+
+
+* Group harness busy state by moving `src/harness/busy-*` into `src/harness/busy/`.
+Complexity: 3/10, Risk: 2/10
+Move 3 prefixed sources from `src/harness/` into `src/harness/busy/` and drop `busy-` from their names. The files are `busy-classify.ts`, `busy-delegation.ts`, `busy-status.ts`. There is no bare entry. Move the single colocated test, `busy-status.test.ts`. The target directory does not exist yet. Update imports in about 6 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/busy-*` prefix.
+The classifier interprets captures, the tracker applies transitions and delegation events trigger fresh checks. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed subscription import could leave a tab marked busy.
+
+
+* Group local harness delegation by moving `src/harness/delegation/local-*` into `src/harness/delegation/local/`.
+Complexity: 4/10, Risk: 2/10
+Move 3 prefixed sources from `src/harness/delegation/` into `src/harness/delegation/local/` and drop `local-` from their names. The files are `local-delivery.ts`, `local-launch.ts`, `local-service.ts`. There is no bare entry. Move the single colocated test, `local-service.test.ts`. The target directory does not exist yet. Update imports in about 11 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/delegation/local-*` prefix.
+The local service starts child runs and delivers their events back to the caller. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed delivery import could prevent a caller from receiving a result.
+
+
+* Group delegated run lifecycle by moving `src/harness/delegation/run-*` into `src/harness/delegation/run/`.
+Complexity: 6/10, Risk: 3/10
+Move 17 prefixed sources from `src/harness/delegation/` into `src/harness/delegation/run/` and drop `run-` from their names. The files are `run-action.ts`, `run-advance.ts`, `run-launch-outcome.ts`, `run-lifecycle.ts`, `run-link.ts`, `run-opencode-selection.ts`, `run-outstanding.ts`, `run-ownership.ts`, `run-pause.ts`, `run-record.ts`, `run-registry.ts`, `run-retry.ts`, `run-service.ts`, `run-settlement.ts`, `run-start.ts`, `run-status.ts`, `run-wait.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `run-advance.test.ts`, `run-outstanding.test.ts`, `run.test.ts`. Keep the group suite's name `run.test.ts`. The target directory does not exist yet. Update imports in about 31 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/delegation/run-*` prefix.
+The registry, service, state transitions, delivery controls and result views track a run from admission through settlement. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale import could prevent a run from completing or a caller from reading its result.
+
+
+* Group harness keep-alive by moving `src/harness/keep-*` into `src/harness/keep/`.
+Complexity: 6/10, Risk: 3/10
+Move 5 prefixed sources from `src/harness/` into `src/harness/keep/` and drop `keep-` from their names. The files are `keep-alive-keys.ts`, `keep-alive-setting.ts`, `keep-alive-state.ts`, `keep-alive-unobserved.ts`, `keep-alive.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `keep-alive-setting.test.ts`, `keep-alive-state.test.ts`, `keep-alive.test.ts`. The target directory does not exist yet. Update imports in about 32 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/keep-*` prefix.
+The setting, key tracking, idle detection and state reporter implement one keep-alive timer. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed setting import could prevent scheduled prompts from running.
+
+
+* Group role-based harness tabs by moving `src/harness/role-*` into `src/harness/role/`.
+Complexity: 3/10, Risk: 2/10
+Move 3 prefixed sources from `src/harness/` into `src/harness/role/` and drop `role-` from their names. The files are `role-tab-attempt.ts`, `role-tab-capture.ts`, `role-tab-walk.ts`. There is no bare entry. Move the single colocated test, `role-tab-attempt.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/role-*` prefix.
+The walk driver launches attempts and reads their captures to choose the next role entry. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale capture import could interrupt role fallback.
+
+
+* Group harness transcript storage by moving `src/harness/transcript-*` into `src/harness/transcript/`.
+Complexity: 3/10, Risk: 2/10
+Move the single prefixed source from `src/harness/` into `src/harness/transcript/` and drop `transcript-` from its name. The source is `transcript-file.ts`. There is no bare entry. Move the single colocated test, `transcript-file.test.ts`. The target directory already exists. It contains source readers and the tailer that uses the transcript paths. Update imports in about 6 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/transcript-*` prefix.
+The directory and retention helpers provide the paths used by the transcript tailer. The split makes readers search two directories and leaves future helpers to follow a filename convention.
+A stale file import could prevent transcript startup.
+
+
+* Group OpenCode transcript polling by moving `src/harness/transcript/opencode-*` into `src/harness/transcript/opencode/`.
+Complexity: 4/10, Risk: 2/10
+Move 3 prefixed sources from `src/harness/transcript/` into `src/harness/transcript/opencode/` and drop `opencode-` from their names. The files are `opencode-db.ts`, `opencode-poll.ts`, `opencode-v2.ts`. Rename the bare entry `opencode.ts` to `index.ts`. Move 1 colocated test with them, renaming `opencode.test.ts` to `index.test.ts`. The tests are `opencode.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/transcript/opencode-*` prefix.
+The source uses database helpers, layout detection and polling to follow OpenCode sessions. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed layout import could prevent a transcript from loading.
+
+
+* Group MCP file tools by moving `src/mcp/file-*` into `src/mcp/file/`.
+Complexity: 4/10, Risk: 2/10
+Move 3 prefixed sources from `src/mcp/` into `src/mcp/file/` and drop `file-` from their names. The files are `file-executor.ts`, `file-target.ts`, `file-tools.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `file-target.test.ts`, `file-tools.test.ts`. The target directory does not exist yet. Update imports in about 13 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/mcp/file-*` prefix.
+The schemas, target resolver and executor implement open and edit requests. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale resolver import could prevent a file tool from running.
+
+
+* Group remote child tabs by moving `src/remote/child-*` into `src/remote/child/`.
+Complexity: 3/10, Risk: 2/10
+Move 3 prefixed sources from `src/remote/` into `src/remote/child/` and drop `child-` from their names. The files are `child-parentage.ts`, `child-tab-options.ts`, `child-tabs.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/child-*` prefix.
+The parentage tracker and option builder supply the projected child tabs. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale parentage import could prevent a child from appearing.
+
+
+* Group remote web operations by moving `src/remote/filesystem/web-*` into `src/remote/filesystem/web/`.
+Complexity: 3/10, Risk: 2/10
+Move 3 prefixed sources from `src/remote/filesystem/` into `src/remote/filesystem/web/` and drop `web-` from their names. The files are `web-fetch-operation.ts`, `web-operations.ts`, `web-search-operation.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/filesystem/web-*` prefix.
+The operation table registers search and fetch for the remote filesystem channel. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed registration import could prevent remote web requests.
+
+
+* Group remote frame validation by moving `src/remote/frame-*` into `src/remote/frame/`.
+Complexity: 3/10, Risk: 2/10
+Move the single prefixed source from `src/remote/` into `src/remote/frame/` and drop `frame-` from its name. The source is `frame-type-tables.ts`. There is no bare entry. There are no colocated tests. The target directory already exists. It contains the frame decoders and line reader. The tables identify the frame types they handle. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/frame-*` prefix.
+The type tables enumerate the frames the decoder accepts. The split makes readers search two directories and leaves future helpers to follow a filename convention.
+A stale table import could prevent the protocol from decoding frames.
+
+
+* Group remote frame decoding by moving `src/remote/frame/decode-*` into `src/remote/frame/decode/`.
+Complexity: 5/10, Risk: 2/10
+Move 13 prefixed sources from `src/remote/frame/` into `src/remote/frame/decode/` and drop `decode-` from their names. The files are `decode-acp-run.ts`, `decode-acp.ts`, `decode-agent.ts`, `decode-child.ts`, `decode-detect.ts`, `decode-filesystem.ts`, `decode-history.ts`, `decode-lifecycle.ts`, `decode-provision.ts`, `decode-root.ts`, `decode-sessions.ts`, `decode-shared.ts`, `decode-sql.ts`. Rename the bare entry `decode.ts` to `index.ts`. Move the single colocated test, `decode-acp-run.test.ts`. The target directory does not exist yet. Update imports in about 10 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/frame/decode-*` prefix.
+The dispatcher and family decoders use shared field checks to validate incoming frames. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed decoder import could prevent a remote session from connecting.
+
+
+* Group scheduled runscript management by moving `src/schedule/system/runscript-*` into `src/schedule/system/runscript/`.
+Complexity: 5/10, Risk: 3/10
+Move 3 prefixed sources from `src/schedule/system/` into `src/schedule/system/runscript/` and drop `runscript-` from their names. The files are `runscript-files.ts`, `runscript-refresh.ts`, `runscript-rows.ts`. Rename the bare entry `runscript.ts` to `index.ts`. Move 4 colocated tests with them, renaming `runscript.test.ts` to `index.test.ts`. The tests are `runscript-files.test.ts`, `runscript-refresh.test.ts`, `runscript-rows.test.ts`, `runscript.test.ts`. The target directory does not exist yet. Update imports in about 16 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/schedule/system/runscript-*` prefix.
+The parser, file operations, row builder and refresh subscription maintain the same runscript catalog. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale refresh import could leave the schedule view out of date.
+
+
+* Group shared question handling by moving `src/shared/question-*` into `src/shared/question/`.
+Complexity: 5/10, Risk: 3/10
+Move 3 prefixed sources from `src/shared/` into `src/shared/question/` and drop `question-` from their names. The files are `question-batch.ts`, `question-choice.ts`, `question-single.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `question-batch.test.ts`, `question-choice.test.ts`, `question-single.test.ts`. The target directory does not exist yet. Update imports in about 23 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/shared/question-*` prefix.
+The single, choice and batch modules validate prompts and answers for the same question flow. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed answer validator import could prevent a response from being submitted.
+
+
+* Group remote tab support by moving `src/tab/remote-*` into `src/tab/remote/`.
+Complexity: 4/10, Risk: 2/10
+Move 4 prefixed sources from `src/tab/` into `src/tab/remote/` and drop `remote-` from their names. The files are `remote-file-navigator-root.ts`, `remote-file-navigator-view.ts`, `remote-plugin-terminal.ts`, `remote-workspace.ts`. There is no bare entry. Move the single colocated test, `remote-plugin-terminal.test.ts`. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/tab/remote-*` prefix.
+The workspace resolver, navigator display helpers and plugin terminal all use a tab's remote context. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale workspace import could prevent a terminal from opening in the intended directory.
+
+
+* Group tab view construction by moving `src/tab/view-*` into `src/tab/view/`.
+Complexity: 4/10, Risk: 2/10
+Move 5 prefixed sources from `src/tab/` into `src/tab/view/` and drop `view-` from their names. The files are `view-facts.ts`, `view-flags.ts`, `view-guards.ts`, `view-operations.ts`, `view-union.ts`. Rename the bare entry `view.ts` to `index.ts`. Move 2 colocated tests with them, renaming `view.test.ts` to `index.test.ts`. The tests are `view-guards.test.ts`, `view.test.ts`. The target directory does not exist yet. Update imports in about 12 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/tab/view-*` prefix.
+The view builder uses the guards, flags, facts, union and manager operations to produce tab snapshots. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed view import could prevent state updates from reaching clients.
+
+
+* Group public web fetches by moving `src/web/fetch/public-*` into `src/web/fetch/public/`.
+Complexity: 4/10, Risk: 2/10
+Move 4 prefixed sources from `src/web/fetch/` into `src/web/fetch/public/` and drop `public-` from their names. The files are `public-addresses.ts`, `public-destination.ts`, `public-registry.ts`, `public-transport.ts`. There is no bare entry. Move 4 colocated tests with them. The tests are `public-addresses.test.ts`, `public-destination.test.ts`, `public-registry.test.ts`, `public-transport.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/web/fetch/public-*` prefix.
+The address rules, destination checks, registry and transport implement public URL fetching. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed destination import could prevent fetches from reaching the transport.
+
+
+* Group tab web commands by moving `src/web/tab-*` into `src/web/tab/`.
+Complexity: 4/10, Risk: 2/10
+Move 3 prefixed sources from `src/web/` into `src/web/tab/` and drop `tab-` from their names. The files are `tab-route.ts`, `tab-run.ts`, `tab-web.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `tab-route.test.ts`, `tab-run.test.ts`, `tab-web.test.ts`. The target directory does not exist yet. Update imports in about 8 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/web/tab-*` prefix.
+The command dispatcher, route selector and runner send search and fetch requests to the chosen workspace. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale route import could prevent a tab from running a web command.
+
+
 ## deferred
 
 * Retire the ambiguous `promptAcp` capability and make the ACP command gate use `promptAcpResult`. — deferred: complexity 6/10, retires a published v3 capability and needs a deprecation-window and backward-compatibility decision across the contract union and table, two manifests, the ACP gate, and six pinned test suites.
@@ -73,6 +248,566 @@ Existing Risk: 5/10 - While disconnected or refused, user actions in those tabs 
 Proposal Risk: 3/10 - Routing the bare sites through the one fire-and-forget helper removes the unhandled rejections and puts the policy in a single place, but that helper's current policy is a console warning nobody sees, so migrated user-action intents would still fail invisibly until the helper itself learns a visible surface.
 
 Proposal: Decide the policy by intent class and write it into the `intent` contract beside `TabPluginClientCapabilities` in `web/src/plugins/api.ts`: request/response callers keep awaiting and catching into their existing refusal or error surfaces (`web/src/plugins/roles/RoleCard.tsx`, `web/src/plugins/connections/useConnectionsController.ts`, `web/src/plugins/launcher/launcher-actions.ts` stay as they are), and fire-and-forget callers go through `fireIntent` in `web/src/plugins/fire-intent.ts` — extended if needed so its failure is at least as visible as the shell's `reportFailure` path in `web/src/plugins/shell/report-shell-intent-failure.ts` for actions a user just took, while background refreshes (`web/src/plugins/diff/useDiffRefresh.ts`, the models, commands, sessions and schedules refresh buttons) may stay quiet by design. Migrate the bare sites in `web/src/plugins/diff/DiffTab.tsx`, `web/src/plugins/scripts/ScriptsTab.tsx`, `web/src/plugins/conversations/ConversationList.tsx`, `web/src/plugins/sessions/SessionList.tsx`, `web/src/plugins/search/SearchTab.tsx`, `web/src/plugins/video/VideoTab.tsx` and the refresh buttons named above, keeping each tab's existing success behavior identical. Extend `web/src/plugins/fire-intent.test.ts` beyond its current console-warn pin and add one rejection test per migrated tab (the existing tab suites mock `capabilities.intent`; make one case reject and assert the chosen surface).
+
+
+* Group ACP reply commands by moving `src/acp/command-*` into `src/acp/command/`.
+Complexity: 5/10, Risk: 3/10
+Move 4 prefixed sources from `src/acp/` into `src/acp/command/` and drop `command-` from their names. The files are `command-block.ts`, `command-example.ts`, `command-line.ts`, `command-protocol.ts`. There is no bare entry. Move 4 colocated tests with them. The tests are `command-block.test.ts`, `command-example.test.ts`, `command-line.test.ts`, `command-protocol.test.ts`. Keep `command-path.ts` and `command-path.test.ts` in `src/acp/` for executable lookup. The target directory does not exist yet. Update imports in about 22 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/acp/command-*` prefix.
+The primer and examples explain the syntax that the block and line readers accept. The flat list mixes reply handling with executable lookup and makes each new reply helper repeat the prefix.
+The loop could miss a fenced command if its extractor import is stale.
+
+
+* Group ACP internal tool restrictions by moving `src/acp/internal-*` into `src/acp/internal/`.
+Complexity: 4/10, Risk: 3/10
+Move 2 prefixed sources from `src/acp/` into `src/acp/internal/` and drop `internal-` from their names. The files are `internal-tools-test-fixture.ts`, `internal-tools.ts`. There is no bare entry. Move the single colocated test, `internal-tools.test.ts`. The target directory does not exist yet. Update imports in about 8 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/acp/internal-*` prefix.
+The denial policy and its independent fixture describe which built-in tools a role may use. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+Wait for a third related `internal-` source before creating the directory. The spec lookup in `src/acp/internal-tools.test.ts` uses `../../product/specs/acp.md`. Make it independent of the test directory first.
+
+
+* Group ACP prompt admission and cancellation by moving `src/acp/prompt-*` into `src/acp/prompt/`.
+Complexity: 5/10, Risk: 3/10
+Move 2 prefixed sources from `src/acp/` into `src/acp/prompt/` and drop `prompt-` from their names. The files are `prompt-control.ts`, `prompt-state.ts`. There is no bare entry. Move the single colocated test, `prompt-control.test.ts`. The target directory does not exist yet. Update imports in about 15 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/acp/prompt-*` prefix.
+The pending prompt types describe the turns that the control object releases. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale type import would fail compilation in the prompt runner. Wait for a third related `prompt-` source before creating the directory.
+
+
+* Group ACP subagent message delivery by moving `src/acp/subagent-*` into `src/acp/subagent/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/acp/` into `src/acp/subagent/` and drop `subagent-` from their names. The files are `subagent-delivery.ts`, `subagent-queue.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `subagent-delivery.test.ts`, `subagent-queue.test.ts`. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/acp/subagent-*` prefix.
+The queue and its drain logic handle messages waiting for the same session. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed delivery import could prevent the queue from draining. Wait for a third related `subagent-` source before creating the directory.
+
+
+* Group ACP tool selection by moving `src/acp/tool-*` into `src/acp/tool/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/acp/` into `src/acp/tool/` and drop `tool-` from their names. The files are `tool-primers.ts`, `tool-table.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `tool-primers.test.ts`, `tool-table.test.ts`. The target directory does not exist yet. Update imports in about 8 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/acp/tool-*` prefix.
+The tool table uses the web and speech primers to describe available commands. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed primer import could leave a tool without instructions. Wait for a third related `tool-` source before creating the directory.
+
+
+* Group nested agent runs by moving `src/agent/nested-*` into `src/agent/nested/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/agent/` into `src/agent/nested/` and drop `nested-` from their names. The files are `nested-policy.ts`, `nested-run.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/agent/nested-*` prefix.
+The policy limits a child to its parent's grants and the run helpers track that child. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale import could stop child runs from starting. Wait for a third related `nested-` source before creating the directory.
+
+
+* Group local agent workspaces by moving `src/agent/workspace-*` into `src/agent/workspace/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/agent/` into `src/agent/workspace/` and drop `workspace-` from their names. The files are `workspace-execution.ts`, `workspace-types.ts`. There is no bare entry. Move the single colocated test, `workspace-execution.test.ts`. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/agent/workspace-*` prefix.
+The execution module consumes the workspace and launch types to start a run. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed type path would surface during compilation. Wait for a third related `workspace-` source before creating the directory.
+
+
+* Group browser sessions for end-to-end testing by moving `src/browser/e2e-*` into `src/browser/e2e/`.
+Complexity: 6/10, Risk: 6/10
+Move 14 prefixed sources from `src/browser/` into `src/browser/e2e/` and drop `e2e-` from their names. The files are `e2e-child-command.ts`, `e2e-child.ts`, `e2e-exit.ts`, `e2e-frame-filter.ts`, `e2e-guard.ts`, `e2e-loopback.ts`, `e2e-ports.ts`, `e2e-ready.ts`, `e2e-refusal.ts`, `e2e-scratch.ts`, `e2e-server-test-fixture.ts`, `e2e-server.ts`, `e2e-session.ts`, `e2e-spawn.ts`. There is no bare entry. Move 11 colocated tests with them. The tests are `e2e-child-command.test.ts`, `e2e-child.test.ts`, `e2e-exit.test.ts`, `e2e-frame-filter.test.ts`, `e2e-guard.test.ts`, `e2e-ports.test.ts`, `e2e-ready.test.ts`, `e2e-scratch.test.ts`, `e2e-server-launch.test.ts`, `e2e-server-lazy.test.ts`, `e2e-server-lifecycle.test.ts`. The target directory does not exist yet. Update imports in about 11 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/browser/e2e-*` prefix.
+Child launch, port allocation, frame filtering and session cleanup all serve the same browser endpoint. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+The child could start from the wrong installation or fail to find the entry point. First make `src/browser/e2e-child-command.ts` locate `main.ts` or `main.js` independently of the caller's depth. `src/browser/e2e-spawn.ts` also walks up twice to find the installation. Adapt that lookup and the path fixtures in `src/browser/e2e-child-command.test.ts` before moving.
+
+
+* Group Chrome DevTools Protocol window control by moving `src/cdp-*` into `src/cdp/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/` into `src/cdp/` and drop `cdp-` from their names. The files are `cdp-pipe.ts`, `cdp-window-resize.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `cdp-pipe.test.ts`, `cdp-window-resize.test.ts`. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/cdp-*` prefix.
+The resize helper uses the pipe to read and set the app window bounds. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale pipe import would break window resizing. Wait for a third related `cdp-` source before creating the directory.
+
+
+* Group CLI argument handling by moving `src/cli-*` into `src/cli/`.
+Complexity: 4/10, Risk: 3/10
+Move 2 prefixed sources from `src/` into `src/cli/` and drop `cli-` from their names. The files are `cli-args.ts`, `cli-info.ts`. There is no bare entry. Move the single colocated test, `cli-args.test.ts`. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/cli-*` prefix.
+The parser and usage text describe the same flags and subcommands. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+Version reporting depends on the package manifest's location. Wait for a third related `cli-` source before creating the directory. First decouple the `../package.json` lookups in `src/cli-info.ts` and `src/cli-args.test.ts` from their directory depth.
+
+
+* Group quoted command tokens by moving `src/command/quoted-*` into `src/command/quoted/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/command/` into `src/command/quoted/` and drop `quoted-` from their names. The files are `quoted-token.ts`, `quoted-words.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in about 10 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/command/quoted-*` prefix.
+The word reader uses the token scanner to preserve quoted arguments. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed scanner import would break quoted paths. Wait for a third related `quoted-` source before creating the directory.
+
+
+* Group command name completion by moving `src/completion/command-*` into `src/completion/command/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/completion/` into `src/completion/command/` and drop `command-` from their names. The files are `command-names.ts`, `command-policy.ts`. There is no bare entry. Move the single colocated test, `command-policy.test.ts`. The target directory does not exist yet. Update imports in about 13 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/completion/command-*` prefix.
+The name completer uses the policy to filter candidates by availability. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale policy import would prevent disabled commands from being filtered. Wait for a third related `command-` source before creating the directory.
+
+
+* Group file command completion by moving `src/completion/file-*` into `src/completion/file/`.
+Complexity: 3/10, Risk: 3/10
+Move 2 prefixed sources from `src/completion/` into `src/completion/file/` and drop `file-` from their names. The files are `file-grep.ts`, `file-read.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `file-grep.test.ts`, `file-read.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/completion/file-*` prefix.
+The read completer delegates grep arguments to the grep completer. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale import would interrupt flag or path completion. Wait for a third related `file-` source before creating the directory. The proposal to define file and web command flags once rewrites `src/completion/file-read.ts` and `src/completion/file-grep.ts`. Settle that proposal and refresh its paths first.
+
+
+* Group controller setup by moving `src/controller/create-*` into `src/controller/create/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/controller/` into `src/controller/create/` and drop `create-` from their names. The files are `create-adapters.ts`, `create-managers.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `create-adapters.test.ts`, `create-managers.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/controller/create-*` prefix.
+The manager factory assembles the services that the adapters expose to the controller. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed factory import could stop controller initialization. Wait for a third related `create-` source before creating the directory.
+
+
+* Group file command output by moving `src/file-*` into `src/file/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/` into `src/file/` and drop `file-` from their names. The files are `file-failure.ts`, `file-row.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `file-failure.test.ts`, `file-row.test.ts`. The target directory does not exist yet. Update imports in about 6 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-*` prefix.
+The list and stat commands use both the failure formatter and the metadata row formatter. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed formatter import could break file listings. Wait for a third related `file-` source before creating the directory.
+
+
+* Group grep worker filtering by moving `src/file-grep/filter-*` into `src/file-grep/filter/`.
+Complexity: 4/10, Risk: 4/10
+Move 3 prefixed sources from `src/file-grep/` into `src/file-grep/filter/` and drop `filter-` from their names. The files are `filter-worker-entry.ts`, `filter-worker-protocol.ts`, `filter-worker.ts`. There is no bare entry. Move the single colocated test, `filter-worker.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-grep/filter-*` prefix.
+The worker client, entry point and message types implement one path filter. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+The worker could fail to load in either the source or compiled tree. First make `src/file-grep/filter-worker.ts` resolve the renamed `worker-entry.ts` and `worker-entry.js` URLs. Update the old paths in `src/file-grep/filter-worker.test.ts` and `src/file-grep/grep.test.ts` before moving.
+
+
+* Group file mutation tracking by moving `src/file-navigator/file-*` into `src/file-navigator/file/`.
+Complexity: 6/10, Risk: 3/10
+Move 2 prefixed sources from `src/file-navigator/` into `src/file-navigator/file/` and drop `file-` from their names. The files are `file-identity.ts`, `file-operation-result.ts`. There is no bare entry. Move the single colocated test, `file-operation-result.test.ts`. The target directory does not exist yet. Update imports in about 47 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-navigator/file-*` prefix.
+The navigator records file identities for undo and uses operation results to report failed moves and copies. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed result import could interrupt refusal reporting across file commands. Wait for a third related `file-` source before creating the directory. The shared file-operations proposal assigns `src/file-navigator/file-operation-result.ts` and `src/file-navigator/file-operation-result.test.ts` to `src/file-operations/`. Decide their destination first. That move would leave only `file-identity.ts` here.
+
+
+* Group navigator filesystem access by moving `src/file-navigator/filesystem-*` into `src/file-navigator/filesystem/`.
+Complexity: 6/10, Risk: 3/10
+Move 2 prefixed sources from `src/file-navigator/` into `src/file-navigator/filesystem/` and drop `filesystem-` from their names. The files are `filesystem-cache.ts`, `filesystem-port.ts`. Rename the bare entry `filesystem.ts` to `index.ts`. Move 4 colocated tests with them, renaming `filesystem.test.ts` to `index.test.ts`. The tests are `filesystem-cache.test.ts`, `filesystem-port-policy.test.ts`, `filesystem-port.test.ts`, `filesystem.test.ts`. The target directory does not exist yet. Update imports in about 51 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-navigator/filesystem-*` prefix.
+The local operations, filesystem port and listing cache serve the same tree and its mutations. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed port import could prevent a navigator from opening. Wait for a third related `filesystem-` source before creating the directory.
+
+
+* Group navigator Git status by moving `src/file-navigator/git-*` into `src/file-navigator/git/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/file-navigator/` into `src/file-navigator/git/` and drop `git-` from their names. The files are `git-mark.ts`, `git-refresh.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-navigator/git-*` prefix.
+The refresh gathers repository status and the marking helper applies it to tree rows. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale import could prevent status badges from appearing. Wait for a third related `git-` source before creating the directory.
+
+
+* Group navigator view commands by moving `src/file-navigator/view-*` into `src/file-navigator/view/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/file-navigator/` into `src/file-navigator/view/` and drop `view-` from their names. The files are `view-args.ts`, `view-paths.ts`. There is no bare entry. Move the single colocated test, `view-paths.test.ts`. The target directory does not exist yet. Update imports in about 5 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-navigator/view-*` prefix.
+The argument reader parses view steps and the path helper resolves their targets in the same tree. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale path import could break cursor movement. Wait for a third related `view-` source before creating the directory.
+
+
+* Group patch volume case sensitivity by moving `src/file-patch/volume-*` into `src/file-patch/volume/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/file-patch/` into `src/file-patch/volume/` and drop `volume-` from their names. The files are `volume-case-test-fixture.ts`, `volume-case.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in about 4 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-patch/volume-*` prefix.
+The patch view probes case sensitivity and the fixture checks the same property independently. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale fixture import would prevent the case-sensitive tests from loading. Wait for a third related `volume-` source before creating the directory.
+
+
+* Group harness browser lifecycle by moving `src/harness/browser-*` into `src/harness/browser/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/harness/` into `src/harness/browser/` and drop `browser-` from their names. The files are `browser-gone.ts`, `browser-started.ts`. There is no bare entry. Move the single colocated test, `browser-started.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/browser-*` prefix.
+The two reporters announce a browser starting and disappearing for the same harness. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale import could suppress a browser status update. Wait for a third related `browser-` source before creating the directory.
+
+
+* Group asciicast recording by moving `src/harness/cast-*` into `src/harness/cast/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/harness/` into `src/harness/cast/` and drop `cast-` from their names. The files are `cast-header.ts`, `cast-interval-clock.ts`. There is no bare entry. Move the single colocated test, `cast-header.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/cast-*` prefix.
+The header and interval clock encode the metadata and timings for the same recording format. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale clock import could interrupt recording. Wait for a third related `cast-` source before creating the directory.
+
+
+* Group Claude screen detection by moving `src/harness/claude-*` into `src/harness/claude/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/harness/` into `src/harness/claude/` and drop `claude-` from their names. The files are `claude-continuation.ts`, `claude-permission-gate.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in about 7 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/claude-*` prefix.
+Both observers interpret Claude's screen to determine whether a turn can proceed after a limit or a permission prompt. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed observer import could prevent a delegated turn from advancing. Wait for a third related `claude-` source before creating the directory.
+
+
+* Group Codex permission handling by moving `src/harness/codex-*` into `src/harness/codex/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/harness/` into `src/harness/codex/` and drop `codex-` from their names. The files are `codex-permission-gate.ts`, `codex-workspace-trust.ts`. There is no bare entry. Move the single colocated test, `codex-permission-gate.test.ts`. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/codex-*` prefix.
+The workspace trust wrapper and approval detector handle permission prompts at launch and during a turn. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale import could leave a Codex prompt waiting for input. Wait for a third related `codex-` source before creating the directory.
+
+
+* Group delegation caller delivery by moving `src/harness/delegation/caller-*` into `src/harness/delegation/caller/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/harness/delegation/` into `src/harness/delegation/caller/` and drop `caller-` from their names. The files are `caller-question.ts`, `caller-writes.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in about 13 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/delegation/caller-*` prefix.
+The caller question flow and write queue coordinate messages sent back to the requesting session. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale queue import could interrupt clarification delivery. Wait for a third related `caller-` source before creating the directory.
+
+
+* Group OpenCode delegation sessions by moving `src/harness/delegation/opencode-*` into `src/harness/delegation/opencode/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/harness/delegation/` into `src/harness/delegation/opencode/` and drop `opencode-` from their names. The files are `opencode-api.ts`, `opencode-session.ts`. There is no bare entry. Move the single colocated test, `opencode-api.test.ts`. The target directory does not exist yet. Update imports in about 11 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/delegation/opencode-*` prefix.
+The API runner supplies session data for delegated session selection. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale API import could prevent the child session from being selected. Wait for a third related `opencode-` source before creating the directory.
+
+
+* Group delegated role attempts by moving `src/harness/delegation/role-*` into `src/harness/delegation/role/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/harness/delegation/` into `src/harness/delegation/role/` and drop `role-` from their names. The files are `role-walk-classify.ts`, `role-walk.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `role-walk-classify.test.ts`, `role-walk.test.ts`. The target directory does not exist yet. Update imports in about 8 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/delegation/role-*` prefix.
+The role walk uses signal classification to decide when to advance to the next entry. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed classifier import could interrupt fallback. Wait for a third related `role-` source before creating the directory.
+
+
+* Group harness launch preparation by moving `src/harness/launch-*` into `src/harness/launch/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/harness/` into `src/harness/launch/` and drop `launch-` from their names. The files are `launch-dialog.ts`, `launch-dir.ts`. There is no bare entry. Move the single colocated test, `launch-dir.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/launch-*` prefix.
+The dialog provides launch choices and the directory resolver prepares the workspace for that launch. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale resolver import could prevent a harness from starting. Wait for a third related `launch-` source before creating the directory.
+
+
+* Group OpenCode harness integration by moving `src/harness/opencode-*` into `src/harness/opencode/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/harness/` into `src/harness/opencode/` and drop `opencode-` from their names. The files are `opencode-config.ts`, `opencode-permission-gate.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `opencode-config.test.ts`, `opencode-permission-gate.test.ts`. The target directory does not exist yet. Update imports in about 7 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/opencode-*` prefix.
+The launch configuration supplies the model and effort while the permission detector interprets the resulting session's prompts. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed detector import could prevent automatic approval. Wait for a third related `opencode-` source before creating the directory.
+
+
+* Group harness runtime storage by moving `src/harness/runtime-*` into `src/harness/runtime/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/harness/` into `src/harness/runtime/` and drop `runtime-` from their names. The files are `runtime-access.ts`, `runtime-registry.ts`. Rename the bare entry `runtime.ts` to `index.ts`. Move the single colocated test, `runtime-registry.test.ts`. The target directory does not exist yet. Update imports in about 6 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/runtime-*` prefix.
+The runtime record, registry and accessors expose live resources for each harness. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed registry import could prevent access to a recording. Wait for a third related `runtime-` source before creating the directory.
+
+
+* Group harness tab creation by moving `src/harness/tab-*` into `src/harness/tab/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/harness/` into `src/harness/tab/` and drop `tab-` from their names. The files are `tab-record.ts`, `tab-spawn.ts`. There is no bare entry. Move the single colocated test, `tab-spawn.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/tab-*` prefix.
+The spawn path creates the initial tab record before starting the process. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed record import could prevent new tabs from opening. Wait for a third related `tab-` source before creating the directory.
+
+
+* Group help page lookup by moving `src/help-*` into `src/help/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/` into `src/help/` and drop `help-` from their names. The files are `help-page-files.ts`, `help-pages.ts`. There is no bare entry. Move the single colocated test, `help-pages.test.ts`. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/help-*` prefix.
+The page reader uses the file helper to find readable help pages. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale lookup import could break help navigation. Wait for a third related `help-` source before creating the directory.
+
+
+* Group MCP catalog publication by moving `src/mcp/catalog-*` into `src/mcp/catalog/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/mcp/` into `src/mcp/catalog/` and drop `catalog-` from their names. The files are `catalog-resource.ts`, `catalog-updates.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `catalog-resource.test.ts`, `catalog-updates.test.ts`. The target directory does not exist yet. Update imports in about 9 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/mcp/catalog-*` prefix.
+The resource registration and update forwarder expose the same catalog to clients. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed subscription import could leave clients with stale choices. Wait for a third related `catalog-` source before creating the directory.
+
+
+* Group MCP speech requests by moving `src/mcp/tts-*` into `src/mcp/tts/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/mcp/` into `src/mcp/tts/` and drop `tts-` from their names. The files are `tts-executor.ts`, `tts-tool.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `tts-executor.test.ts`, `tts-tool.test.ts`. The target directory does not exist yet. Update imports in about 7 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/mcp/tts-*` prefix.
+The tool schema and executor validate and run speech requests. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed schema import could prevent speech requests from reaching the provider. Wait for a third related `tts-` source before creating the directory.
+
+
+* Group MCP web requests by moving `src/mcp/web-*` into `src/mcp/web/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/mcp/` into `src/mcp/web/` and drop `web-` from their names. The files are `web-executor.ts`, `web-tool.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `web-executor.test.ts`, `web-tool.test.ts`. The target directory does not exist yet. Update imports in about 9 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/mcp/web-*` prefix.
+The tool schema and executor validate and run web requests. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale executor import could interrupt web tool calls. Wait for a third related `web-` source before creating the directory.
+
+
+* Group harness monitor feeds by moving `src/monitor/harness-*` into `src/monitor/harness/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/monitor/` into `src/monitor/harness/` and drop `harness-` from their names. The files are `harness-feed.ts`, `harness-transcript-feed.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `harness-feed.test.ts`, `harness-transcript-feed.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/monitor/harness-*` prefix.
+The screen and transcript readers supply the monitor's harness entries. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed feed import could hide new activity. Wait for a third related `harness-` source before creating the directory.
+
+
+* Group native command settings by moving `src/native-commands/settings-*` into `src/native-commands/settings/`.
+Complexity: 5/10, Risk: 3/10
+Move 2 prefixed sources from `src/native-commands/` into `src/native-commands/settings/` and drop `settings-` from their names. The files are `settings-file.ts`, `settings-types.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in about 16 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/native-commands/settings-*` prefix.
+The file reader and writer use the same settings types for snapshots and edits. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale type path would surface in command settings consumers. Wait for a third related `settings-` source before creating the directory.
+
+
+* Group file opening by moving `src/open/file-*` into `src/open/file/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/open/` into `src/open/file/` and drop `file-` from their names. The files are `file-command.ts`, `file-manager.ts`. There is no bare entry. Move the single colocated test, `file-manager.test.ts`. The target directory does not exist yet. Update imports in about 7 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/open/file-*` prefix.
+The manager delegates command resolution and dispatch to the extracted command handler. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed handler import could prevent a file from opening. Wait for a third related `file-` source before creating the directory.
+
+
+* Group the server plugin contract by moving `src/plugins/api-*` into `src/plugins/api/`.
+Complexity: 7/10, Risk: 6/10
+Move 12 prefixed sources from `src/plugins/` into `src/plugins/api/` and drop `api-` from their names. The files are `api-capabilities.ts`, `api-host-state.ts`, `api-launch.ts`, `api-origin-tab.ts`, `api-own-tab.ts`, `api-project.ts`, `api-remote-workspace.ts`, `api-topic-action-capability.ts`, `api-topics-commands.ts`, `api-topics-connections.ts`, `api-topics-models.ts`, `api-topics.ts`. Rename the bare entry `api.ts` to `index.ts`. Move 3 colocated tests with them. The tests are `api-contract.test.ts`, `api-topic-action-capability.test.ts`, `api-topics.test.ts`. The target directory does not exist yet. Update imports in about 246 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/api-*` prefix.
+The API entry, capability definitions, launch types and topic contracts describe the same host surface. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale contract path could prevent bundled plugins from loading. The proposal to retire `promptAcp` edits `src/plugins/api.ts` and `src/plugins/api-capabilities.ts`. Settle it first. `eslint.config.mjs` exempts `src/plugins/api.ts` from the re-export rule. Update that exception and the plugin import rules in `eslint.plugin-boundaries.mjs` for `api/index.js`. Make `src/plugins/api-contract.test.ts` find the plugin root. Update the `src/plugins/api.ts` reads in `web/src/plugins/commands/chunk-imports.test.ts`, `web/src/plugins/models/chunk-imports.test.ts` and `web/src/plugins/roles/chunk-imports.test.ts`. Update the `../api.js` matcher in the contract test and settle how the frozen `src/plugins/fixture-v1/activate.ts` can keep importing the API before relocating it.
+
+
+* Group command settings notifications by moving `src/plugins/commands-*` into `src/plugins/commands/`.
+Complexity: 4/10, Risk: 3/10
+Move the single prefixed source from `src/plugins/` into `src/plugins/commands/` and drop `commands-` from its name. The source is `commands-topic.ts`. There is no bare entry. There are no colocated tests. The target directory already exists. It contains the commands tab's activation, payload and manifest. The adapter supplies its settings data. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/commands-*` prefix.
+The topic adapter reads the settings and delivers updates to the commands tab. Keeping the adapter outside the directory makes it harder to find the full feature and gives new helpers two possible homes.
+A broken subscription could leave the commands list stale. The host adapter imports `../managers.js` and `../bus.js` in `src/plugins/commands-topic.ts`. First allow the host topic under `src/plugins/commands/` in `eslint.plugin-boundaries.mjs` and permit `src/plugins/topics.ts` to import it without exposing plugin activation.
+
+
+* Group connection notifications by moving `src/plugins/connections-*` into `src/plugins/connections/`.
+Complexity: 4/10, Risk: 4/10
+Move 3 prefixed sources from `src/plugins/` into `src/plugins/connections/` and drop `connections-` from their names. The files are `connections-topic-actions.ts`, `connections-topic-rows.ts`, `connections-topic.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `connections-topic-rows.test.ts`, `connections-topic.test.ts`. The target directory already exists. It contains the connections tab, its payload and its lookup handlers. The adapter supplies the rows and actions they use. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/connections-*` prefix.
+The topic builds connection rows, handles actions and sends updates to the connections tab. Keeping the adapter outside the directory makes it harder to find the full feature and gives new helpers two possible homes.
+A missed adapter import could prevent connection updates. The rules in `eslint.plugin-boundaries.mjs` would forbid `src/plugins/topics.ts` from importing `./connections/topic.js` and block the adapter's access to managers and `src/connection/catalog.ts`. First allow these host modules under `src/plugins/connections/` while keeping activation lazy.
+
+
+* Group plugin declaration helpers by moving `src/plugins/define-*` into `src/plugins/define/`.
+Complexity: 4/10, Risk: 3/10
+Move 2 prefixed sources from `src/plugins/` into `src/plugins/define/` and drop `define-` from their names. The files are `define-intents.ts`, `define-list-tab.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `define-intents.test.ts`, `define-list-tab.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/define-*` prefix.
+The intent and list tab builders let a plugin declare its handlers and presentation. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed builder import could break plugin registration. Wait for a third related `define-` source before creating the directory. First adapt `eslint.plugin-boundaries.mjs` for host helpers under `src/plugins/define/`. The current rule would reject the imports from `src/plugins/api.ts` and the helpers' access to the host API.
+
+
+* Group diff context expansion by moving `src/plugins/diff/context-*` into `src/plugins/diff/context/`.
+Complexity: 4/10, Risk: 3/10
+Move 2 prefixed sources from `src/plugins/diff/` into `src/plugins/diff/context/` and drop `context-` from their names. The files are `context-diff.ts`, `context-results.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `context-cancellation.test.ts`, `context-diff.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/diff/context-*` prefix.
+The expansion helper reads full files while the result helper preserves context errors. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale import could prevent a diff from expanding. Wait for a third related `context-` source before creating the directory. First extend `eslint.plugin-boundaries.mjs` for `src/plugins/diff/context/diff.ts` to reach `src/error-text.ts`, `src/plugins/diff/git.ts` and `src/plugins/diff/parse-diff.ts` from the deeper directory.
+
+
+* Group plugin host lifecycle by moving `src/plugins/host-*` into `src/plugins/host/`.
+Complexity: 6/10, Risk: 4/10
+Move 4 prefixed sources from `src/plugins/` into `src/plugins/host/` and drop `host-` from their names. The files are `host-channels.ts`, `host-dispose.ts`, `host-records.ts`, `host-state.ts`. Rename the bare entry `host.ts` to `index.ts`. Move 2 colocated tests with them, renaming `host.test.ts` to `index.test.ts`. The tests are `host-state.test.ts`, `host.test.ts`. The target directory does not exist yet. Update imports in about 30 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/host-*` prefix.
+The host builds records, subscribes to channels, publishes state and disposes activations. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed import could prevent the host from starting or releasing resources. First adapt the host rules in `eslint.plugin-boundaries.mjs` for `src/plugins/host/` and its callers, including the `src/plugins/host.ts` cases in `src/eslint-plugin-boundaries.test.ts`. Make `src/plugins/host.test.ts` resolve `src/plugins/catalog.ts` independently of its own location.
+
+
+* Group saved host storage by moving `src/plugins/hosts/hosts-*` into `src/plugins/hosts/hosts/`.
+Complexity: 5/10, Risk: 3/10
+Move 2 prefixed sources from `src/plugins/hosts/` into `src/plugins/hosts/hosts/` and drop `hosts-` from their names. The files are `hosts-file.ts`, `hosts-values.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `hosts-file.test.ts`, `hosts-values.test.ts`. The target directory does not exist yet. Update imports in about 17 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/hosts/hosts-*` prefix.
+The file reader and writer use the value decoder to validate the saved host catalog. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale decoder import could interrupt catalog loading. Wait for a third related `hosts-` source before creating the directory. First adjust `eslint.plugin-boundaries.mjs` so the two files under `src/plugins/hosts/hosts/` can still reach `src/plugins/files.ts` and `src/plugins/api.ts`.
+
+
+* Group SSH config exchange by moving `src/plugins/hosts/ssh-*` into `src/plugins/hosts/ssh/`.
+Complexity: 4/10, Risk: 3/10
+Move 3 prefixed sources from `src/plugins/hosts/` into `src/plugins/hosts/ssh/` and drop `ssh-` from their names. The files are `ssh-config-file.ts`, `ssh-config-target.ts`, `ssh-intents.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `ssh-config-file.test.ts`, `ssh-config-target.test.ts`. The target directory does not exist yet. Update imports in about 4 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/hosts/ssh-*` prefix.
+The intents resolve a config target and read or write it during host import and export. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale target import could prevent SSH config exchange. First extend `eslint.plugin-boundaries.mjs` for `src/plugins/hosts/ssh/` to reach its plugin's catalog helpers and the host's `src/plugins/files.ts` and `src/plugins/api.ts`.
+
+
+* Group plugin tab launches by moving `src/plugins/launch-*` into `src/plugins/launch/`.
+Complexity: 4/10, Risk: 3/10
+Move 4 prefixed sources from `src/plugins/` into `src/plugins/launch/` and drop `launch-` from their names. The files are `launch-tab-label.ts`, `launch-tab-remote-reuse.ts`, `launch-tab-remote.ts`, `launch-tab.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `launch-origin.test.ts`, `launch-tab-remote.test.ts`, `launch-tab.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/launch-*` prefix.
+The launch capability, label chooser and remote reuse helpers coordinate one tab launch. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed reuse import could prevent a remote tab from joining its workspace. First change `eslint.plugin-boundaries.mjs` to allow `src/plugins/context.ts` to import the launch helpers and preserve their host access to `src/harness/remote-launch.ts` and `src/workspace/manager.ts`.
+
+
+* Group model notifications by moving `src/plugins/models-*` into `src/plugins/models/`.
+Complexity: 4/10, Risk: 3/10
+Move the single prefixed source from `src/plugins/` into `src/plugins/models/` and drop `models-` from its name. The source is `models-topic.ts`. There is no bare entry. There are no colocated tests. The target directory already exists. It contains the models tab's activation, manifest and shared payload. The adapter supplies that payload. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/models-*` prefix.
+The adapter reads model groups and handles actions for the models tab. Keeping the adapter outside the directory makes it harder to find the full feature and gives new helpers two possible homes.
+A stale subscription could leave the model list out of date. First adapt `eslint.plugin-boundaries.mjs` for the host adapter in `src/plugins/models/`. The current rules would reject the import from `src/plugins/topics.ts` and the adapter's access to `src/managers.ts`.
+
+
+* Group plugin origin workspaces by moving `src/plugins/origin-*` into `src/plugins/origin/`.
+Complexity: 4/10, Risk: 3/10
+Move 3 prefixed sources from `src/plugins/` into `src/plugins/origin/` and drop `origin-` from their names. The files are `origin-workspace-kinds.ts`, `origin-workspace-records.ts`, `origin-workspace.ts`. There is no bare entry. Move the single colocated test, `origin-workspace.test.ts`. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/origin-*` prefix.
+The resolver chooses a workspace from tab kinds and local or remote records. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale resolver import could prevent a plugin from finding its origin workspace. First adapt `eslint.plugin-boundaries.mjs` for `src/plugins/origin/` and its host callers. The rules would reject the import from `src/plugins/line-capabilities.ts` and the resolver's access to `src/tab/types.ts`.
+
+
+* Group plugin tab ownership by moving `src/plugins/own-*` into `src/plugins/own/`.
+Complexity: 4/10, Risk: 3/10
+Move 2 prefixed sources from `src/plugins/` into `src/plugins/own/` and drop `own-` from their names. The files are `own-tab-capabilities.ts`, `own-tab.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in about 5 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/own-*` prefix.
+The capability implementation uses the ownership check before acting on a tab. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale check import could block tab actions. Wait for a third related `own-` source before creating the directory. First allow host helpers under `src/plugins/own/` in `eslint.plugin-boundaries.mjs` so `src/plugins/context.ts` can import them and they can access `src/tab/lookup.ts`.
+
+
+* Group plugin command queues by moving `src/plugins/queue-*` into `src/plugins/queue/`.
+Complexity: 4/10, Risk: 3/10
+Move 2 prefixed sources from `src/plugins/` into `src/plugins/queue/` and drop `queue-` from their names. The files are `queue-capabilities.ts`, `queue-capability-types.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/queue-*` prefix.
+The queue capability functions implement the accompanying receipt and command types. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed type path would surface when compiling the plugin API. Wait for a third related `queue-` source before creating the directory. First allow host helpers under `src/plugins/queue/` in `eslint.plugin-boundaries.mjs` so `src/plugins/api.ts` and `src/plugins/context.ts` can import them and they can access `src/command-queue/receipts.ts`.
+
+
+* Group remote plugin resources by moving `src/plugins/remote-*` into `src/plugins/remote/`.
+Complexity: 4/10, Risk: 3/10
+Move 3 prefixed sources from `src/plugins/` into `src/plugins/remote/` and drop `remote-` from their names. The files are `remote-capabilities.ts`, `remote-join-capabilities.ts`, `remote-resources.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `remote-capabilities.test.ts`, `remote-join-capabilities.test.ts`. The target directory does not exist yet. Update imports in about 5 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/remote-*` prefix.
+The capability and join handlers share the resource owner for remote workspaces. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale resource import could prevent remote file access. First adapt `eslint.plugin-boundaries.mjs` for `src/plugins/remote/` so `src/plugins/host.ts` can import the resource owner and it can reach `src/remote/channel/index.ts`.
+
+
+* Group search scope by moving `src/plugins/search/scope-*` into `src/plugins/search/scope/`.
+Complexity: 4/10, Risk: 3/10
+Move 3 prefixed sources from `src/plugins/search/` into `src/plugins/search/scope/` and drop `scope-` from their names. The files are `scope-files.ts`, `scope-gone.ts`, `scope-ride.ts`. Rename the bare entry `scope.ts` to `index.ts`. Move 3 colocated tests with them, renaming `scope.test.ts` to `index.test.ts`. The tests are `scope-gone.test.ts`, `scope-ride.test.ts`, `scope.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/search/scope-*` prefix.
+The scope decision controls file access, workspace selection and refusal when the origin disappears. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed scope import could prevent a search from starting. First adjust `eslint.plugin-boundaries.mjs` for `src/plugins/search/scope/` to allow access to `src/plugins/api.ts`, `src/plugins/search/scan.ts` and `src/search/types.ts` from the deeper directory.
+
+
+* Group SQL tab opening by moving `src/plugins/sql/open-*` into `src/plugins/sql/open/`.
+Complexity: 4/10, Risk: 3/10
+Move 2 prefixed sources from `src/plugins/sql/` into `src/plugins/sql/open/` and drop `open-` from their names. The files are `open-sibling.ts`, `open-tab.ts`. There is no bare entry. Move the single colocated test, `open-tab.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/sql/open-*` prefix.
+The database opener and sibling helper select the tab for a database or memory store. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale import could prevent a sibling tab from opening. Wait for a third related `open-` source before creating the directory. First allow `src/plugins/sql/open/` to reach `src/plugins/sql/tabs.ts` and `src/plugins/api.ts` in `eslint.plugin-boundaries.mjs`.
+
+
+* Group video snapshots by moving `src/plugins/video/snapshot-*` into `src/plugins/video/snapshot/`.
+Complexity: 4/10, Risk: 3/10
+Move 2 prefixed sources from `src/plugins/video/` into `src/plugins/video/snapshot/` and drop `snapshot-` from their names. The files are `snapshot-ffmpeg.ts`, `snapshot-parse.ts`. Rename the bare entry `snapshot.ts` to `index.ts`. Move 3 colocated tests with them, renaming `snapshot.test.ts` to `index.test.ts`. The tests are `snapshot-ffmpeg.test.ts`, `snapshot-parse.test.ts`, `snapshot.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/video/snapshot-*` prefix.
+The command parser and frame extractor support the snapshot entry point. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed extractor import could prevent a video frame from being saved. Wait for a third related `snapshot-` source before creating the directory. First allow `src/plugins/video/snapshot/index.ts` to reach `src/plugins/api.ts` in `eslint.plugin-boundaries.mjs`.
+
+
+* Group project initialization by moving `src/project/init-*` into `src/project/init/`.
+Complexity: 4/10, Risk: 4/10
+Move 2 prefixed sources from `src/project/` into `src/project/init/` and drop `init-` from their names. The files are `init-command.ts`, `init-commit.ts`. Rename the bare entry `init.ts` to `index.ts`. Move 3 colocated tests with them, renaming `init.test.ts` to `index.test.ts`. The tests are `init-command.test.ts`, `init-commit.test.ts`, `init.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/project/init-*` prefix.
+The command scaffolds project files and offers to commit the edits. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+The initializer could look for the settings templates in the wrong directory. Wait for a third related `init-` source before creating the directory. First make the `../..` template lookups in `src/project/init.ts` and `src/project/init.test.ts` independent of the module depth so they still find `.codex/` and `.claude/`.
+
+
+* Group question commands by moving `src/question-*` into `src/question/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/` into `src/question/` and drop `question-` from their names. The files are `question-batch-command.ts`, `question-command.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `question-batch-command.test.ts`, `question-command.test.ts`. The target directory does not exist yet. Update imports in about 6 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/question-*` prefix.
+The command handler reads both single and batch questions. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale parser import could prevent a batch from opening. Wait for a third related `question-` source before creating the directory.
+
+
+* Group remote ACP sessions by moving `src/remote/acp-*` into `src/remote/acp/`.
+Complexity: 5/10, Risk: 3/10
+Move 2 prefixed sources from `src/remote/` into `src/remote/acp/` and drop `acp-` from their names. The files are `acp-session-run.ts`, `acp-session.ts`. There is no bare entry. Move the single colocated test, `acp-session.test.ts`. The target directory does not exist yet. Update imports in about 16 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/acp-*` prefix.
+The session and run modules carry ACP turns across the remote channel. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed run import could interrupt a remote reply. Wait for a third related `acp-` source before creating the directory.
+
+
+* Group remote SQL replies by moving `src/remote/channel/sql-*` into `src/remote/channel/sql/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/remote/channel/` into `src/remote/channel/sql/` and drop `sql-` from their names. The files are `sql-artifact-staging.ts`, `sql-requests.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `sql-artifact-staging.test.ts`, `sql-requests.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/channel/sql-*` prefix.
+The request tracker and artifact staging code assemble SQL replies for the requesting tab. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale staging import could interrupt a large result transfer. Wait for a third related `sql-` source before creating the directory.
+
+
+* Group remote entry setup by moving `src/remote/entry-*` into `src/remote/entry/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/remote/` into `src/remote/entry/` and drop `entry-` from their names. The files are `entry-factory.ts`, `entry-transcripts.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in about 5 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/entry-*` prefix.
+The factory creates a remote entry and the transcript helper routes its process output. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale import could prevent an entry from receiving transcripts. Wait for a third related `entry-` source before creating the directory.
+
+
+* Group remote grep operations by moving `src/remote/filesystem/grep-*` into `src/remote/filesystem/grep/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/remote/filesystem/` into `src/remote/filesystem/grep/` and drop `grep-` from their names. The files are `grep-files-arguments.ts`, `grep-files-operation.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `grep-files-arguments.test.ts`, `grep-files-operation.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/filesystem/grep-*` prefix.
+The argument decoder validates requests for the grep operation. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale decoder import could prevent remote grep from running. Wait for a third related `grep-` source before creating the directory.
+
+
+* Group remote head and tail operations by moving `src/remote/filesystem/head-*` into `src/remote/filesystem/head/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/remote/filesystem/` into `src/remote/filesystem/head/` and drop `head-` from their names. The files are `head-lines-operation.ts`, `head-tail-support.ts`. There is no bare entry. Move the single colocated test, `head-lines-operation.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/filesystem/head-*` prefix.
+The head operation uses shared line count checks for head and tail. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale validator import could interrupt remote line reads. Wait for a third related `head-` source before creating the directory.
+
+
+* Group remote filesystem dispatch by moving `src/remote/filesystem/operation-*` into `src/remote/filesystem/operation/`.
+Complexity: 5/10, Risk: 3/10
+Move 2 prefixed sources from `src/remote/filesystem/` into `src/remote/filesystem/operation/` and drop `operation-` from their names. The files are `operation-dispatch.ts`, `operation-types.ts`. There is no bare entry. Move the single colocated test, `operation-dispatch.test.ts`. The target directory does not exist yet. Update imports in about 26 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/filesystem/operation-*` prefix.
+The dispatcher applies the descriptor types and routes operations to their handlers. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed descriptor import could prevent a remote request from running. Wait for a third related `operation-` source before creating the directory.
+
+
+* Group remote connection management by moving `src/remote/manager-*` into `src/remote/manager/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/remote/` into `src/remote/manager/` and drop `manager-` from their names. The files are `manager-closed.ts`, `manager-reports.ts`. Rename the bare entry `manager.ts` to `index.ts`. Move 2 colocated tests with them, renaming `manager.test.ts` to `index.test.ts`. The tests are `manager-reports.test.ts`, `manager.test.ts`. The target directory does not exist yet. Update imports in about 9 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/manager-*` prefix.
+The manager handles channel closure and reports readiness, refusal and other connection events. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale cleanup import could leave a disconnected tab open. Wait for a third related `manager-` source before creating the directory.
+
+
+* Group remote MCP relay by moving `src/remote/mcp-*` into `src/remote/mcp/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/remote/` into `src/remote/mcp/` and drop `mcp-` from their names. The files are `mcp-relay-call.ts`, `mcp-relay.ts`. There is no bare entry. Move the single colocated test, `mcp-relay.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/mcp-*` prefix.
+The relay decodes a call before forwarding it to the remote handler. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale decoder import could interrupt tool forwarding. Wait for a third related `mcp-` source before creating the directory.
+
+
+* Group remote wire protocol by moving `src/remote/protocol-*` into `src/remote/protocol/`.
+Complexity: 7/10, Risk: 4/10
+Move 2 prefixed sources from `src/remote/` into `src/remote/protocol/` and drop `protocol-` from their names. The files are `protocol-frames.ts`, `protocol-spawn-frame.ts`. Rename the bare entry `protocol.ts` to `index.ts`. Move 1 colocated test with them, renaming `protocol.test.ts` to `index.test.ts`. The tests are `protocol.test.ts`. The target directory does not exist yet. Update imports in about 115 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/protocol-*` prefix.
+The codec, frame unions and spawn frame describe the messages exchanged by both peers. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed codec import could prevent a remote connection from starting. Wait for a third related `protocol-` source before creating the directory. First change the source changelog lookup in `src/remote/protocol.test.ts` to follow the entry when `src/remote/protocol.ts` becomes `src/remote/protocol/index.ts`.
+
+
+* Group remote server execution by moving `src/remote/serve-*` into `src/remote/serve/`.
+Complexity: 7/10, Risk: 6/10
+Move 48 prefixed sources from `src/remote/` into `src/remote/serve/` and drop `serve-` from their names. The files are `serve-acp-frames.ts`, `serve-acp-loop.ts`, `serve-acp-shutdown.ts`, `serve-acp.ts`, `serve-adopt.ts`, `serve-agent-resolution.ts`, `serve-delegation-attach.ts`, `serve-delegation-launch.ts`, `serve-delegation-role-token.ts`, `serve-delegation-role-walk.ts`, `serve-delegation-roles.ts`, `serve-delegation-terminal.ts`, `serve-delegation.ts`, `serve-detach-capture.ts`, `serve-detach-query.ts`, `serve-detach-terminate.ts`, `serve-detach.ts`, `serve-file-navigator.ts`, `serve-harness-env.ts`, `serve-mcp-executor.ts`, `serve-mcp.ts`, `serve-notice.ts`, `serve-pending-questions.ts`, `serve-pending-spawns.ts`, `serve-pipe-process.ts`, `serve-processes-cwd.ts`, `serve-processes-delegating.ts`, `serve-processes-detect.ts`, `serve-processes-dispose.ts`, `serve-processes-reads.ts`, `serve-processes-store.ts`, `serve-processes-types.ts`, `serve-processes-writes.ts`, `serve-processes.ts`, `serve-provision.ts`, `serve-root-lock.ts`, `serve-root-offer.ts`, `serve-root-settle.ts`, `serve-root.ts`, `serve-run-clones.ts`, `serve-shutdown.ts`, `serve-sql-artifacts.ts`, `serve-sql-authorizer.ts`, `serve-sql.ts`, `serve-start.ts`, `serve-store-ready.ts`, `serve-transcript.ts`, `serve-write.ts`. Rename the bare entry `serve.ts` to `index.ts`. Move 23 colocated tests with them, renaming `serve.test.ts` to `index.test.ts`. The tests are `serve-acp-frames.test.ts`, `serve-acp-loop.test.ts`, `serve-acp.test.ts`, `serve-agent-resolution.test.ts`, `serve-delegation-roles.test.ts`, `serve-detach-query.test.ts`, `serve-file-navigator.test.ts`, `serve-mcp.test.ts`, `serve-notice.test.ts`, `serve-processes-browser-lazy.test.ts`, `serve-processes-browser.test.ts`, `serve-processes.test.ts`, `serve-provision.test.ts`, `serve-root-lock.test.ts`, `serve-root-offer.test.ts`, `serve-root-settle.test.ts`, `serve-root.test.ts`, `serve-run-clones.test.ts`, `serve-sql-artifacts.test.ts`, `serve-sql.test.ts`, `serve-start.test.ts`, `serve-transcript.test.ts`, `serve.test.ts`. The target directory does not exist yet. Update imports in about 14 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/serve-*` prefix.
+The server handles frame dispatch, process lifetimes, workspace setup, delegation and shutdown on the far side. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed startup import could prevent remote sessions from connecting. First decouple `src/remote/serve-start.test.ts` from `../../.nvmrc` and update the generated module URLs in `src/remote/serve.test.ts` for `serve.ts`, `serve-start.ts`, the workspace modules and config. Coordinate `src/remote/serve-file-navigator.ts` and `src/remote/serve-file-navigator.test.ts` with the shared file-operations proposal, which changes the result import and expects the test at its current path.
+
+
+* Group search matcher workers by moving `src/search/matcher-*` into `src/search/matcher/`.
+Complexity: 4/10, Risk: 4/10
+Move 2 prefixed sources from `src/search/` into `src/search/matcher/` and drop `matcher-` from their names. The files are `matcher-worker-entry.ts`, `matcher-worker-protocol.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in about 7 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/search/matcher-*` prefix.
+The entry point and message types define how a worker receives searches and returns matches. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+The worker could fail to load when the client resolves the old entry URL. Wait for a third related `matcher-` source before creating the directory. First adapt the worker URL in `src/search/matching-worker.ts` and its path expectations in `src/search/matching-worker.test.ts` for `worker-entry.ts` and `worker-entry.js`. Update `eslint.plugin-boundaries.mjs` to allow `src/plugins/search/scan.ts` to import the protocol at `src/search/matcher/worker-protocol.ts`.
+
+
+* Group SSH launches by moving `src/ssh-*` into `src/ssh/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/` into `src/ssh/` and drop `ssh-` from their names. The files are `ssh-manager.ts`, `ssh-saved-host.ts`. Rename the bare entry `ssh.ts` to `index.ts`. Move 3 colocated tests with them, renaming `ssh.test.ts` to `index.test.ts`. The tests are `ssh-manager.test.ts`, `ssh-saved-host.test.ts`, `ssh.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/ssh-*` prefix.
+The command parser, saved host lookup and manager prepare a connection. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale lookup import could prevent a saved host from connecting. Wait for a third related `ssh-` source before creating the directory.
+
+
+* Group instance shutdown by moving `src/stop-*` into `src/stop/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/` into `src/stop/` and drop `stop-` from their names. The files are `stop-instance.ts`, `stop-request.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `stop-instance.test.ts`, `stop-request.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/stop-*` prefix.
+The stop command and request watcher coordinate shutdown of a running instance. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed watcher import could leave a stop request unhandled. Wait for a third related `stop-` source before creating the directory.
+
+
+* Group subagent attempts by moving `src/subagent/attempt-*` into `src/subagent/attempt/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/subagent/` into `src/subagent/attempt/` and drop `attempt-` from their names. The files are `attempt-host.ts`, `attempt-session.ts`. Rename the bare entry `attempt.ts` to `index.ts`. Move 3 colocated tests with them, renaming `attempt.test.ts` to `index.test.ts`. The tests are `attempt-host.test.ts`, `attempt-session.test.ts`, `attempt.test.ts`. The target directory does not exist yet. Update imports in about 4 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/subagent/attempt-*` prefix.
+The attempt runner uses the host and session helpers to open a child and collect a result. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale session import could interrupt a subagent run. Wait for a third related `attempt-` source before creating the directory.
+
+
+* Group harness tab state by moving `src/tab/harness-*` into `src/tab/harness/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/tab/` into `src/tab/harness/` and drop `harness-` from their names. The files are `harness-runtime-state.ts`, `harness-view.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in about 7 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/tab/harness-*` prefix.
+The harness view and runtime types describe the visible and live state of one tab. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed type path would surface in the protocol or tab factory. Wait for a third related `harness-` source before creating the directory.
+
+
+* Group tab opening by moving `src/tab/open-*` into `src/tab/open/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/tab/` into `src/tab/open/` and drop `open-` from their names. The files are `open-editor-tab.ts`, `open-result.ts`. There is no bare entry. There are no colocated tests. The target directory does not exist yet. Update imports in about 4 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/tab/open-*` prefix.
+The editor opener creates or reuses a tab and the result helper applies the resulting pane selection. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale import could prevent an opened tab from receiving focus. Wait for a third related `open-` source before creating the directory.
+
+
+* Group tab command queues by moving `src/tab/queue-*` into `src/tab/queue/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/tab/` into `src/tab/queue/` and drop `queue-` from their names. The files are `queue-commands.ts`, `queue-state.ts`. Rename the bare entry `queue.ts` to `index.ts`. Move the single colocated test, `queue-state.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/tab/queue-*` prefix.
+The queue primitives, command helpers and state methods manage queued lines and receipts. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed queue import could prevent queued commands from running. Wait for a third related `queue-` source before creating the directory.
+
+
+* Group tab renaming by moving `src/tab/rename-*` into `src/tab/rename/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/tab/` into `src/tab/rename/` and drop `rename-` from their names. The files are `rename-editor.ts`, `rename-limits.ts`. Rename the bare entry `rename.ts` to `index.ts`. Move the single colocated test, `rename-editor.test.ts`. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/tab/rename-*` prefix.
+The rename operation, editor handling and label limits govern the same rename request. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale limit import could prevent a rename from completing. Wait for a third related `rename-` source before creating the directory.
+
+
+* Group ElevenLabs speech synthesis by moving `src/tts/providers/elevenlabs-*` into `src/tts/providers/elevenlabs/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/tts/providers/` into `src/tts/providers/elevenlabs/` and drop `elevenlabs-` from their names. The files are `elevenlabs-request.ts`, `elevenlabs-voices.ts`. Rename the bare entry `elevenlabs.ts` to `index.ts`. Move 3 colocated tests with them, renaming `elevenlabs.test.ts` to `index.test.ts`. The tests are `elevenlabs-request.test.ts`, `elevenlabs-voices.test.ts`, `elevenlabs.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/tts/providers/elevenlabs-*` prefix.
+The provider uses the request and voice lookup helpers to synthesize speech. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale voice lookup import could prevent speech generation. Wait for a third related `elevenlabs-` source before creating the directory.
+
+
+* Group tab speech commands by moving `src/tts/tab-*` into `src/tts/tab/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/tts/` into `src/tts/tab/` and drop `tab-` from their names. The files are `tab-tts.test-d.ts`, `tab-tts.ts`. There is no bare entry. Move the single colocated test, `tab-tts.test.ts`. The count includes the type assertions in `tab-tts.test-d.ts`. The target directory does not exist yet. Update imports in about 4 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/tts/tab-*` prefix.
+The tab runner and its type assertions define which callers may request speech or playback. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A missed import could prevent playback or its type checks. Wait for a third related `tab-` source before creating the directory.
+
+
+* Group web fetch provider results by moving `src/web/providers/fetch-*` into `src/web/providers/fetch/`.
+Complexity: 3/10, Risk: 2/10
+Move 2 prefixed sources from `src/web/providers/` into `src/web/providers/fetch/` and drop `fetch-` from their names. The files are `fetch-resolution.ts`, `fetch-result.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `fetch-resolution.test.ts`, `fetch-result.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/web/providers/fetch-*` prefix.
+The attempt resolver and result decoder handle provider responses and refusals. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale decoder import could interrupt result handling. Wait for a third related `fetch-` source before creating the directory.
+
+
+* Group local web fetching by moving `src/web/providers/local-*` into `src/web/providers/local/`.
+Complexity: 4/10, Risk: 2/10
+Move 2 prefixed sources from `src/web/providers/` into `src/web/providers/local/` and drop `local-` from their names. The files are `local-body.ts`, `local-rules.ts`. Rename the bare entry `local.ts` to `index.ts`. Move 3 colocated tests with them, renaming `local.test.ts` to `index.test.ts`. The tests are `local-body.test.ts`, `local-rules.test.ts`, `local.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/web/providers/local-*` prefix.
+The provider reads a bounded response body and applies URL and content rules. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale body reader import could prevent a page from being fetched. Wait for a third related `local-` source before creating the directory.
 
 
 ## declined
