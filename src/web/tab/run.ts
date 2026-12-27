@@ -1,7 +1,7 @@
-import type { Managers } from '../managers.js';
-import type { RemoteFileSystemPort } from '../file-navigator/remote/port/index.js';
-import type { ProviderTabDeps } from './tab-route.js';
-import { routeProviderCommandInTab } from './tab-route.js';
+import type { Managers } from '../../managers.js';
+import type { RemoteFileSystemPort } from '../../file-navigator/remote/port/index.js';
+import type { ProviderTabDeps } from './route.js';
+import { routeProviderCommandInTab } from './route.js';
 
 export type WebTabSpec<P extends object> = {
   parse: (input: string) => P | { error: string };

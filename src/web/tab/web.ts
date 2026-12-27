@@ -1,7 +1,7 @@
-import type { Managers } from '../managers.js';
-import { WEB_USAGE, webSubcommand } from './command-line.js';
-import { fetchWebInTab } from './fetch/tab-fetch.js';
-import { searchWebInTab } from './search/tab-search.js';
+import type { Managers } from '../../managers.js';
+import { WEB_USAGE, webSubcommand } from '../command-line.js';
+import { fetchWebInTab } from '../fetch/tab-fetch.js';
+import { searchWebInTab } from '../search/tab-search.js';
 
 export async function runWebInTab(managers: Managers, label: string, input: string, signal?: AbortSignal): Promise<string> {
   const subcommand = webSubcommand(input);

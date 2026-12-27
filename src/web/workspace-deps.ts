@@ -1,5 +1,5 @@
 import { getProjectTokens } from '../project/tokens.js';
-import type { ProviderTabDeps } from './tab-route.js';
+import type { ProviderTabDeps } from './tab/route.js';
 
 export type ProviderWorkspaceOptions = Partial<Pick<ProviderTabDeps, 'tokens' | 'fetch' | 'reportDisabled'>>;
 

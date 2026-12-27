@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Managers } from '../managers.js';
-import type { WebTabSpec } from './tab-run.js';
-import { runWebSubcommandInTab } from './tab-run.js';
-import type { ProviderTabDeps } from './tab-route.js';
+import type { Managers } from '../../managers.js';
+import type { WebTabSpec } from './run.js';
+import { runWebSubcommandInTab } from './run.js';
+import type { ProviderTabDeps } from './route.js';
 
 const mocks = vi.hoisted(() => ({
   localReadRoot: vi.fn(),
@@ -13,10 +13,10 @@ const mocks = vi.hoisted(() => ({
   remote: vi.fn(),
 }));
 
-vi.mock('../file-read/tab-read.js', () => ({ localReadRoot: mocks.localReadRoot }));
-vi.mock('../file-read/remote-tab-port.js', () => ({ withRemoteTabPort: mocks.withRemoteTabPort }));
-vi.mock('../project/tokens.js', () => ({ getProjectTokens: mocks.getProjectTokens }));
-vi.mock('../notifications/index.js', () => ({ notify: mocks.notify }));
+vi.mock('../../file-read/tab-read.js', () => ({ localReadRoot: mocks.localReadRoot }));
+vi.mock('../../file-read/remote-tab-port.js', () => ({ withRemoteTabPort: mocks.withRemoteTabPort }));
+vi.mock('../../project/tokens.js', () => ({ getProjectTokens: mocks.getProjectTokens }));
+vi.mock('../../notifications/index.js', () => ({ notify: mocks.notify }));
 
 const TOKENS = { tavily: 'tavily-key' };
 const managers = {} as Managers;

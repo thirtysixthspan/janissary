@@ -1,7 +1,7 @@
 import type { Command } from './types.js';
 import { appendCommandOutput } from '../command/append.js';
 import { isWebCommandLine } from '../web/command-line.js';
-import { runWebInTab } from '../web/tab-web.js';
+import { runWebInTab } from '../web/tab/web.js';
 
 export const command: Command = {
   name: 'web',

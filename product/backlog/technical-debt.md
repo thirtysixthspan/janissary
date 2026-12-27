@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group tab web commands by moving `src/web/tab-*` into `src/web/tab/`.
-Complexity: 4/10, Risk: 2/10
-Move 3 prefixed sources from `src/web/` into `src/web/tab/` and drop `tab-` from their names. The files are `tab-route.ts`, `tab-run.ts`, `tab-web.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `tab-route.test.ts`, `tab-run.test.ts`, `tab-web.test.ts`. The target directory does not exist yet. Update imports in about 8 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/web/tab-*` prefix.
-The command dispatcher, route selector and runner send search and fetch requests to the chosen workspace. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A stale route import could prevent a tab from running a web command.
-
-
 * Resolve the nine remaining `filler-phrase` warnings in agent instructions.
 Complexity: 4/10, Risk: 2/10
 Revise the five examples in `ai/guidelines/human-writing-guidelines.md` and the two in `ai/tasks/documentation/update-documentation.md` so readers can still identify the phrases to avoid. Rephrase the monitor’s duty to summarize recent activity in `ai/personas/monitor/activity.md` and the optionality example in `ai/tasks/planning/improve-plan-with-minimalism.md`. Check each passage against its original meaning and verify the rule with `npm run lint:agents`.
