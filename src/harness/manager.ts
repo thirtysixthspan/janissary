@@ -6,7 +6,7 @@ import { opencodeEffortRefusal } from './opencode-config.js';
 import { resolveRemoteLaunchAddress } from '../remote/saved-host.js';
 import { resolveLaunchDir } from './launch-dir.js';
 import { errorText } from '../error-text.js';
-import { RoleTabWalkDriver, type RoleAttemptOpenResult } from './role-tab-walk.js';
+import { RoleTabWalkDriver, type RoleAttemptOpenResult } from './role/tab-walk.js';
 import type { HarnessLaunchView } from '../protocol.js';
 import type { ScreenCapture } from './screen.js';
 import { recordingOf, screenTextOf, tailerOf } from './runtime-access.js';

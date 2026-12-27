@@ -1,25 +1,25 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { supportsHarnessAutoApprove } from './auto/approve.js';
-import { supportsHarnessAutoResume } from './auto/resume.js';
-import type * as AutoApprove from './auto/approve.js';
-import type * as AutoResume from './auto/resume.js';
-import { parseHarnessCommand, type HarnessParsed, type HarnessRoleLaunch } from './command-parse.js';
-import type { RemoteAddress } from '../remote/address.js';
+import { supportsHarnessAutoApprove } from '../auto/approve.js';
+import { supportsHarnessAutoResume } from '../auto/resume.js';
+import type * as AutoApprove from '../auto/approve.js';
+import type * as AutoResume from '../auto/resume.js';
+import { parseHarnessCommand, type HarnessParsed, type HarnessRoleLaunch } from '../command-parse.js';
+import type { RemoteAddress } from '../../remote/address.js';
 import {
   buildRoleAttemptLaunch,
   rolePreferenceRefusal,
   roleSignalForCapture,
   withoutUnsupportedPreferences,
-} from './role-tab-attempt.js';
+} from './tab-attempt.js';
 
 // Every bundled harness has both detectors, so an unsupported harness is reachable only by
 // stubbing the support predicates, as the parser tests already do.
-vi.mock('./auto/approve.js', async (importOriginal) => {
+vi.mock('../auto/approve.js', async (importOriginal) => {
   const actual = await importOriginal<typeof AutoApprove>();
   return { ...actual, supportsHarnessAutoApprove: vi.fn(actual.supportsHarnessAutoApprove) };
 });
 
-vi.mock('./auto/resume.js', async (importOriginal) => {
+vi.mock('../auto/resume.js', async (importOriginal) => {
   const actual = await importOriginal<typeof AutoResume>();
   return { ...actual, supportsHarnessAutoResume: vi.fn(actual.supportsHarnessAutoResume) };
 });

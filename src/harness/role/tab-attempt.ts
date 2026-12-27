@@ -1,13 +1,13 @@
-import { describeAutoApproveHarnesses, supportsHarnessAutoApprove } from './auto/approve.js';
-import { describeAutoResumeHarnesses, detectResumeLimit, supportsHarnessAutoResume } from './auto/resume.js';
-import { observeClaudeLimit } from './claude-continuation.js';
-import { parseHarnessFlags, type HarnessLaunch, type HarnessRoleLaunch } from './command-parse.js';
-import { CODEX_SIGN_IN_REQUIRED, isCodexSignInScreen } from './delegation/codex-login.js';
-import type { RoleWalkEntry } from './delegation/role-walk.js';
-import type { RoleSignal } from './delegation/role-walk-classify.js';
-import { opencodeEffortRefusal } from './opencode-config.js';
-import type { RemoteAddress } from '../remote/address.js';
-import type { Tab } from '../tab/types.js';
+import { describeAutoApproveHarnesses, supportsHarnessAutoApprove } from '../auto/approve.js';
+import { describeAutoResumeHarnesses, detectResumeLimit, supportsHarnessAutoResume } from '../auto/resume.js';
+import { observeClaudeLimit } from '../claude-continuation.js';
+import { parseHarnessFlags, type HarnessLaunch, type HarnessRoleLaunch } from '../command-parse.js';
+import { CODEX_SIGN_IN_REQUIRED, isCodexSignInScreen } from '../delegation/codex-login.js';
+import type { RoleWalkEntry } from '../delegation/role-walk.js';
+import type { RoleSignal } from '../delegation/role-walk-classify.js';
+import { opencodeEffortRefusal } from '../opencode-config.js';
+import type { RemoteAddress } from '../../remote/address.js';
+import type { Tab } from '../../tab/types.js';
 
 // Per-attempt launch construction, replacement-tab selection, and capture-to-signal mapping for
 // an interactive role walk: the pure half of the tab driver in `role-tab-walk.ts`. Walker state
