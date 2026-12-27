@@ -1,6 +1,6 @@
-import { dispatchQuestionTokens, QUESTION_USAGE, QUESTION_VALUE_FLAGS, valueFlagsForKind } from './shared/question-single.js';
-import type { BatchQuestion } from './shared/question-batch.js';
-import { validateBatchShape } from './shared/question-batch.js';
+import { dispatchQuestionTokens, QUESTION_USAGE, QUESTION_VALUE_FLAGS, valueFlagsForKind } from './shared/question/single.js';
+import type { BatchQuestion } from './shared/question/batch.js';
+import { validateBatchShape } from './shared/question/batch.js';
 
 export type ParsedBatchQuestion = { kind: 'batch'; questions: BatchQuestion[] };
 

@@ -1,8 +1,8 @@
 import type { Managers } from '../../managers.js';
 import type { QuestionArgs } from '../../mcp/question-tool.js';
 import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
-import { validateBatchAnswer, type BatchQuestion } from '../../shared/question-batch.js';
-import { refusesQuestionAnswer } from '../../shared/question-choice.js';
+import { validateBatchAnswer, type BatchQuestion } from '../../shared/question/batch.js';
+import { refusesQuestionAnswer } from '../../shared/question/choice.js';
 import { tabIncarnation } from '../../tab/runtime.js';
 import { callerTerminal, callerTerminalGone } from './local/delivery.js';
 import type { RunCaller, RunRecord } from './run/record.js';

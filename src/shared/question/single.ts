@@ -1,6 +1,6 @@
-import type { QuestionKind } from '../protocol.js';
-import type { QuestionChoice } from '../protocol/tab.js';
-import { validateChoiceRequest, validatePickRequest } from './question-choice.js';
+import type { QuestionKind } from '../../protocol.js';
+import type { QuestionChoice } from '../../protocol/tab.js';
+import { validateChoiceRequest, validatePickRequest } from './choice.js';
 
 export const QUESTION_USAGE = [
   'Usage: question ask "<question>"',

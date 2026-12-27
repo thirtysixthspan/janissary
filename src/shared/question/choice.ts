@@ -1,6 +1,6 @@
-import type { QuestionKind } from '../protocol.js';
-import type { QuestionChoice } from '../protocol/tab.js';
-import { isRecord } from '../value-guards.js';
+import type { QuestionKind } from '../../protocol.js';
+import type { QuestionChoice } from '../../protocol/tab.js';
+import { isRecord } from '../../value-guards.js';
 
 // The reserved label for the choice that lets a user type a free-form answer. Shared by server
 // validation and the web panel so neither hard-codes the words.

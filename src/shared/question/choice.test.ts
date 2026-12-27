@@ -6,7 +6,7 @@ import {
   validateChoiceRequest,
   validatePickAnswer,
   validatePickRequest,
-} from './question-choice.js';
+} from './choice.js';
 
 describe('validateChoiceRequest', () => {
   it('accepts a valid list with descriptions and a default, keeping labels and descriptions verbatim', () => {

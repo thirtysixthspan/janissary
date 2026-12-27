@@ -4,7 +4,7 @@ import type {
   PendingBatchView,
   PendingQuestionView,
 } from '@shared/protocol';
-import { CUSTOM_ANSWER_LABEL, refusesQuestionAnswer } from '@shared/shared/question-choice';
+import { CUSTOM_ANSWER_LABEL, refusesQuestionAnswer } from '@shared/shared/question/choice';
 import {
   clearAllPickLabels,
   initialPickSelection,

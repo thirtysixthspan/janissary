@@ -1,6 +1,6 @@
 import React from 'react';
 import type { PendingQuestionView } from '@shared/protocol';
-import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
+import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question/choice';
 import type { PickSelectionState } from './pick-selection';
 
 type Properties = {

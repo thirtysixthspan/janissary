@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PendingQuestionView } from '@shared/protocol';
-import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
+import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question/choice';
 import { PickQuestionForm } from './PickQuestionForm';
 
 const choices: NonNullable<PendingQuestionView['choices']> = [

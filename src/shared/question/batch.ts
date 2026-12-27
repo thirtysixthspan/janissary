@@ -1,5 +1,5 @@
-import type { PendingBatchDraft, PendingBatchView, QuestionChoice, QuestionKind } from '../protocol/tab.js';
-import { refusesQuestionAnswer } from './question-choice.js';
+import type { PendingBatchDraft, PendingBatchView, QuestionChoice, QuestionKind } from '../../protocol/tab.js';
+import { refusesQuestionAnswer } from './choice.js';
 
 // One step of a batch. The caller's id travels with the question fields a single QuestionRequest
 // carries; the tab belongs to the batch as a whole, not to each step.

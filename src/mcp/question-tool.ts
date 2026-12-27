@@ -1,9 +1,9 @@
 import type { QuestionKind } from '../protocol.js';
 import type { QuestionChoice } from '../protocol/tab.js';
 import type { BatchQuestionRequest } from '../questions.js';
-import type { BatchQuestion } from '../shared/question-batch.js';
-import { validateBatchShape } from '../shared/question-batch.js';
-import { validateChoiceRequest, validatePickRequest } from '../shared/question-choice.js';
+import type { BatchQuestion } from '../shared/question/batch.js';
+import { validateBatchShape } from '../shared/question/batch.js';
+import { validateChoiceRequest, validatePickRequest } from '../shared/question/choice.js';
 
 export const QUESTION_ERROR = {
   noTab: (tab: string) => `No tab named "${tab}".`,

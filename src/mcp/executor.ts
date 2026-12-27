@@ -13,7 +13,7 @@ import { byLabel, byLabelOrAlias } from '../tab/lookup.js';
 import { tabIncarnation } from '../tab/runtime.js';
 import type { HarnessView } from '../tab/harness-view.js';
 import type { Tab } from '../tab/types.js';
-import { formatQuestionAnswer } from '../shared/question-choice.js';
+import { formatQuestionAnswer } from '../shared/question/choice.js';
 import { createToolDispatch } from './dispatch.js';
 import type { RunResourceReader } from './handler.js';
 import type { ToolExecutor, ToolIdentity } from './tools.js';

@@ -1,5 +1,5 @@
 import type { PendingQuestionView } from '@shared/protocol';
-import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
+import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question/choice';
 import { describe, expect, it } from 'vitest';
 import {
   clearAllPickLabels,
