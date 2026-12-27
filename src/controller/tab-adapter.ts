@@ -34,7 +34,7 @@ export function createTabControllerAdapter(managers: Managers): TabControllerAda
     moveTab: (dir) => managers.tab.moveTab(dir),
     reorderTab: (dir) => managers.tab.reorderTab(dir),
     reorderTabTo: (from, to) => managers.tab.reorderTabTo(from, to),
-    reorderTabToSibling: (parentIdentity, sourceIdentity, destinationIdentity) => managers.tab.reorderTabTo(parentIdentity, sourceIdentity, destinationIdentity),
+    reorderTabToSibling: (parentIdentity, sourceIdentity, destinationIdentity) => managers.tab.reorderTabToSibling(parentIdentity, sourceIdentity, destinationIdentity),
     closeTab: (label, terminalExited) => {
       const index = managers.tab.findIndex(label);
       const tab = managers.tab.tabs[index];

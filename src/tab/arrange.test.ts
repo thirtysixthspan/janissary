@@ -137,8 +137,8 @@ describe('TabManager.arrangeTab move', () => {
   });
 });
 
-describe('TabManager.reorderTabTo string form', () => {
-  it('moves a child forward into the destination sibling’s prior position through the string dispatch', () => {
+describe('TabManager.reorderTabToSibling', () => {
+  it('moves a child forward into the destination sibling’s prior position', () => {
     const parent = nested('parent', 'parent-incarnation');
     const first = nested('first', 'first-incarnation', 'parent-incarnation');
     const second = nested('second', 'second-incarnation', 'parent-incarnation');
@@ -146,7 +146,7 @@ describe('TabManager.reorderTabTo string form', () => {
     const unrelated = nested('unrelated', 'unrelated-incarnation');
     const manager = setup([parent, first, second, third, unrelated]);
 
-    manager.reorderTabTo(tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(third));
+    manager.reorderTabToSibling(tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(third));
 
     expect(manager.tabs.map((entry) => entry.label)).toEqual(['parent', 'second', 'third', 'first', 'unrelated']);
   });

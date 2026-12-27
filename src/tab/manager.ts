@@ -185,7 +185,9 @@ export class TabManager extends TabTranscriptState {
 
   reorderTab(dir: -1 | 1): void { tabOperations.reorderTab(this, dir); }
 
-  reorderTabTo(from: number, to: number): void; reorderTabTo(parentIdentity: string, sourceIdentity: string, destinationIdentity: string): void; reorderTabTo(...args: [number, number] | [string, string, string]): void { const [first, second, third] = args; if (typeof first === 'string' && typeof second === 'string' && typeof third === 'string') tabOperations.reorderTabToSibling(this, first, second, third); else if (typeof first === 'number' && typeof second === 'number') tabOperations.reorderTabTo(this, first, second); }
+  reorderTabTo(from: number, to: number): void { tabOperations.reorderTabTo(this, from, to); }
+
+  reorderTabToSibling(parentIdentity: string, sourceIdentity: string, destinationIdentity: string): void { tabOperations.reorderTabToSibling(this, parentIdentity, sourceIdentity, destinationIdentity); }
 
   closeTab(index: number): Promise<void> | undefined { return tabOperations.closeTab(this, index); }
 
