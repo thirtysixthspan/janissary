@@ -1,10 +1,9 @@
 import { distinctColor } from '../tab/colors.js';
-import { resolveLocalLaunchName } from '../launch-name/local.js';
-import { suffixCandidates } from '../launch-name/check.js';
 import { parseHarnessCommand, type HarnessLaunch } from './command-parse.js';
 import { opencodeEffortRefusal } from './opencode-config.js';
 import { resolveRemoteLaunchAddress } from '../remote/saved-host.js';
 import { resolveLaunchDir } from './launch-dir.js';
+import { resolveLaunchLabel, type OpenLabel, type OpenRetry } from './open-label.js';
 import { errorText } from '../error-text.js';
 import { RoleTabWalkDriver, type RoleAttemptOpenResult } from './role/tab-walk.js';
 import type { HarnessLaunchView } from '../protocol.js';
@@ -21,7 +20,6 @@ import { centerPane, isCenterActionTab } from '../tab/placement.js';
 import { oneShotRunEntry } from './one-shot-run.js';
 import { cancelHarnessIdleEscalation, disposeHarnessIdleEscalations } from './idle-notification.js';
 import { disposeHarnessDelegation } from './busy/delegation.js';
-import { delegatedHarnessLabel } from './delegation/child-label.js';
 import { resolveTabGroup } from '../tab/groups.js';
 import type { CommandInvocationContext } from '../commands/types.js';
 import { HarnessLaunchDialogState } from './launch-dialog.js';
@@ -32,7 +30,10 @@ function reportCallerGone(background: BackgroundLaunch | undefined): void {
   background?.report({ type: 'refused', message: 'The caller tab is no longer open.' });
 }
 
-type OpenRetry = { creator: Tab; cwd: string; tried: readonly string[]; systemSchedule?: true; baseLabel?: string };
+type PreparedOpen =
+  | { error: string }
+  | { refused: string }
+  | { label: string; start: () => void };
 
 // Owns harness command handling: launching a harness `<name>` as a PTY-backed tab (optionally in a
 // fresh `--workspace` git clone, and optionally under a custom `as <label>`) and naming it uniquely.
@@ -136,51 +137,67 @@ export class HarnessManager extends HarnessTabSpawn {
     invocation?: CommandInvocationContext,
     retry?: OpenRetry,
     background?: BackgroundLaunch,
-    roleRefused?: (message: string) => void,
   ): string | undefined {
+    const prepared = this.prepareOpen(launch, invocation, retry, background);
+    if ('error' in prepared) return prepared.error;
+    if ('refused' in prepared) return undefined;
+    prepared.start();
+    return undefined;
+  }
+
+  private prepareOpen(
+    launch: HarnessLaunch,
+    invocation?: CommandInvocationContext,
+    retry?: OpenRetry,
+    background?: BackgroundLaunch,
+  ): PreparedOpen {
     const {
       name, workspace, offline, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, keepAlive, prompt, remote, role,
     } = launch;
     const creator = retry?.creator ?? (invocation === undefined
       ? this.managers.tab.cur()
       : this.managers.tab.byLabel(invocation.caller.label));
-    if (!creator) {
+    if (creator === undefined) {
       reportCallerGone(background);
-      return undefined;
+      return { refused: 'The caller tab is no longer open.' };
     }
     const fallbackCwd = retry?.cwd ?? invocation?.caller.cwd ?? this.managers.tab.cwdOf(creator.label) ?? process.cwd();
-    const resolved = this.resolveOpenLabel(launch, creator, fallbackCwd, invocation, retry, background, roleRefused);
-    if (resolved === undefined) return undefined;
+    const resolved = this.resolveOpenLabel(launch, creator, fallbackCwd, invocation, retry, background);
+    if ('refused' in resolved) return resolved;
     const { label, nameRetry } = resolved;
 
     const dir = resolveLaunchDir(this.managers, workspace && !remote, label, fallbackCwd);
-    if (typeof dir === 'string') return dir;
+    if (typeof dir === 'string') return { error: dir };
     const { cwd, workspaceDir, workspaceCancel, ready } = dir;
     const dotColor = distinctColor(this.managers.tab.tabs.map((t) => t.dotColor));
     const group = resolveTabGroup(this.managers.tab.tabs, launch.group, creator, dotColor);
-    if (background !== undefined) this.backgroundLaunches.set(label, background);
-    const callerIncarnation = invocation?.caller.incarnation;
-    const parentIncarnation = background !== undefined
-      && callerIncarnation !== undefined
-      && tabIncarnation(creator) === callerIncarnation
-      && validateParentCandidate(this.managers.tab.tabs, creator)
-      ? callerIncarnation
-      : undefined;
-    this.spawnTab({
-      name, label, cwd, workspaceDir, offline, group: group.id, groupName: group.name, groupColor: group.color,
-      dotColor, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, keepAlive, role, ready, workspaceCancel, remote,
-      ...(nameRetry && { nameRetry }),
-      ...(background !== undefined && { background }),
-      ...(parentIncarnation !== undefined && { parentIncarnation }),
-      ...(parentIncarnation !== undefined && isCenterActionTab(creator) && { pane: centerPane(creator) }),
-    });
-    if (prompt) this.managers.schedule.set(label, [oneShotRunEntry('run-1', prompt)]);
-    return undefined;
+    return {
+      label,
+      start: () => {
+        if (background !== undefined) this.backgroundLaunches.set(label, background);
+        const callerIncarnation = invocation?.caller.incarnation;
+        const parentIncarnation = background !== undefined
+          && callerIncarnation !== undefined
+          && tabIncarnation(creator) === callerIncarnation
+          && validateParentCandidate(this.managers.tab.tabs, creator)
+          ? callerIncarnation
+          : undefined;
+        this.spawnTab({
+          name, label, cwd, workspaceDir, offline, group: group.id, groupName: group.name, groupColor: group.color,
+          dotColor, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, keepAlive, role, ready, workspaceCancel, remote,
+          ...(nameRetry && { nameRetry }),
+          ...(background !== undefined && { background }),
+          ...(parentIncarnation !== undefined && { parentIncarnation }),
+          ...(parentIncarnation !== undefined && isCenterActionTab(creator) && { pane: centerPane(creator) }),
+        });
+        if (prompt) this.managers.schedule.set(label, [oneShotRunEntry('run-1', prompt)]);
+      },
+    };
   }
 
   // The launch's tab label from the local name check, and for an `on <address>` launch how a host's
-  // own name refusal relaunches under the next free name. Undefined once the check refused the name,
-  // which it has already reported to the background run and the role walk.
+  // own name refusal relaunches under the next free name. A refusal is returned as its text, after
+  // being reported to the background run.
   private resolveOpenLabel(
     launch: HarnessLaunch,
     creator: Tab,
@@ -188,39 +205,10 @@ export class HarnessManager extends HarnessTabSpawn {
     invocation: CommandInvocationContext | undefined,
     retry: OpenRetry | undefined,
     background: BackgroundLaunch | undefined,
-    roleRefused: ((message: string) => void) | undefined,
-  ) {
-    const { name, workspace, label: label_, remote } = launch;
-    const report = background?.report;
-    const explicit = label_ !== undefined;
-    const tried = retry?.tried ?? [];
-    const systemSchedule = invocation?.systemSchedule !== undefined || retry?.systemSchedule === true;
-    const defaultLabel = background !== undefined && invocation !== undefined
-      ? delegatedHarnessLabel(invocation.runId)
-      : name;
-    const baseLabel = retry?.baseLabel ?? label_ ?? defaultLabel;
-    const label = resolveLocalLaunchName(this.managers, {
-      creator: creator.label,
-      name: baseLabel,
-      explicit: systemSchedule ? false : explicit,
-      workspace: workspace && !remote,
-      skip: tried,
-      ...(systemSchedule && { candidates: suffixCandidates(baseLabel) }),
-      suffixOnClash: systemSchedule || background !== undefined,
-      onRefused: (message: string) => { report?.({ type: 'refused', message }); roleRefused?.(message); },
+  ): OpenLabel {
+    return resolveLaunchLabel(this.managers, launch, creator, fallbackCwd, invocation, retry, background, (nextRetry) => {
+      this.open(launch, undefined, nextRetry);
     });
-    if (label === undefined) return;
-    const nameRetry = remote && {
-      creator: creator.label, explicit: systemSchedule ? false : explicit, tried: [...tried, label],
-      ...(systemSchedule && { systemSchedule: true as const, baseLabel }),
-      relaunch: (next: readonly string[]) => {
-        this.open(launch, undefined, {
-          creator, cwd: fallbackCwd, tried: next,
-          ...(systemSchedule && { systemSchedule: true as const, baseLabel }),
-        });
-      },
-    };
-    return { label, nameRetry };
   }
 
   // Reopen a harness tab for a process already running on a peer being attached. Everything a
@@ -239,24 +227,21 @@ export class HarnessManager extends HarnessTabSpawn {
     return this.open(launch, invocation, undefined, background);
   }
 
-  // One interactive role attempt through the ordinary `open` above (never the background
-  // channel, so the tab focuses and labels exactly as a typed launch does): the label diff
-  // around the synchronous call names the attempt tab, a returned error string is the refusal
-  // verbatim, and a name refusal with no new label is captured at `open`'s `onRefused` site.
+  // One interactive role attempt through the ordinary launch path above (never the background
+  // channel, so the tab focuses and labels exactly as a typed launch does): `prepareOpen`
+  // names the attempt tab and its refusal or error before anything starts, and starting it
+  // closes that known label if the spawn throws after inserting the tab.
   openRoleAttempt(launch: HarnessLaunch, invocation?: CommandInvocationContext): RoleAttemptOpenResult {
-    const before = new Set(this.managers.tab.tabs.map((tab) => tab.label));
-    let refused: string | undefined;
-    let failure: string | undefined;
+    const prepared = this.prepareOpen(launch, invocation, undefined, undefined);
+    if ('error' in prepared) return { error: prepared.error };
+    if ('refused' in prepared) return { refused: prepared.refused };
     try {
-      failure = this.open(launch, invocation, undefined, undefined, (message) => { refused = message; });
+      prepared.start();
     } catch (error) {
-      failure = errorText(error);
-      const orphan = this.managers.tab.tabs.find((t) => !before.has(t.label));
-      if (orphan !== undefined) this.closeRoleAttempt(orphan.label);
+      this.closeRoleAttempt(prepared.label);
+      return { error: errorText(error) };
     }
-    if (failure !== undefined) return { error: failure };
-    const label = this.managers.tab.tabs.find((tab) => !before.has(tab.label))?.label;
-    return label === undefined ? { refused: refused ?? 'The caller tab is no longer open.' } : { label };
+    return { label: prepared.label };
   }
 
   closeRoleAttempt(label: string): void {

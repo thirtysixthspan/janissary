@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { HarnessManager } from './manager.js';
+import type { SpawnTabOptions } from './spawn-options.js';
 import { TerminalRuntimeManager } from '../terminal-runtime/manager.js';
 import { HarnessScreenReader } from './screen.js';
 import { HarnessRecorder } from './recorder.js';
@@ -2465,6 +2466,25 @@ describe('HarnessManager interactive role walk', () => {
     expect(manager.run('harness --role planning')).toBeUndefined();
     expect(labels()).toEqual(['janus', 'claude']);
     expect(managers.tab.harnessTab('claude')?.harness).toMatchObject({ ptyId: 'pty-1', status: 'running' });
+  });
+
+  it('closes the prepared label when spawnTab throws after inserting the tab', () => {
+    const { managers, tabs } = makeManagers();
+    class ThrowingSpawnManager extends HarnessManager {
+      protected spawnTab(options: SpawnTabOptions): void {
+        this.managers.tab.insertTabInGroup({ label: options.label, log: [] } as unknown as Tab);
+        throw new Error('spawn boom');
+      }
+    }
+    const manager = new ThrowingSpawnManager(managers);
+
+    const result = manager.openRoleAttempt({
+      name: 'claude', workspace: false, offline: false, autoApprove: true, autoResume: true,
+      browser: true, mcp: true, memory: true,
+    });
+
+    expect(result).toEqual({ error: 'spawn boom' });
+    expect(tabs.map((tab) => tab.label)).toEqual(['janus']);
   });
 
   it('settles silently when the attempt tab is left in exited status, watching it no further', async () => {
