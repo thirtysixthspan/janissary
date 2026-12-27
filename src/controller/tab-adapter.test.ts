@@ -22,6 +22,7 @@ function makeManagers(labels: string[] = ['agent']) {
   const setActiveTab = vi.fn((index: number) => { active.label = tabs[index]?.label ?? active.label; });
   const moveTabToOtherPane = vi.fn();
   const reorderTabTo = vi.fn();
+  const reorderTabToSibling = vi.fn();
   const managers = {
     tab: {
       tabs,
@@ -30,6 +31,7 @@ function makeManagers(labels: string[] = ['agent']) {
       setActiveTab,
       moveTabToOtherPane,
       reorderTabTo,
+      reorderTabToSibling,
       userCloseTab: vi.fn(),
       ...fakeNotificationsHost(tabs),
     },
@@ -39,7 +41,7 @@ function makeManagers(labels: string[] = ['agent']) {
   } as unknown as Managers;
   // The fixture's own no-op would shadow the recorder, so the two are merged with the recorder last.
   Object.assign((managers.tab as Record<string, unknown>), { setActiveTab });
-  return { managers, setActiveTab, moveTabToOtherPane, reorderTabTo, tabs };
+  return { managers, setActiveTab, moveTabToOtherPane, reorderTabTo, reorderTabToSibling, tabs };
 }
 
 describe('tab adapter focus', () => {
@@ -210,9 +212,10 @@ describe('tab adapter focus', () => {
   });
 
   it('reorderTabToSibling forwards the three identities to the tab manager', () => {
-    const { managers, reorderTabTo } = makeManagers();
+    const { managers, reorderTabTo, reorderTabToSibling } = makeManagers();
     createTabControllerAdapter(managers).reorderTabToSibling('parent-identity', 'source-identity', 'destination-identity');
-    expect(reorderTabTo).toHaveBeenCalledExactlyOnceWith('parent-identity', 'source-identity', 'destination-identity');
+    expect(reorderTabToSibling).toHaveBeenCalledExactlyOnceWith('parent-identity', 'source-identity', 'destination-identity');
+    expect(reorderTabTo).not.toHaveBeenCalled();
   });
 });
 
