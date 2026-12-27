@@ -1,5 +1,5 @@
-import { decodeKeepAliveSetting, malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './decode-shared.js';
-import type { KeepAliveSetting } from '../../harness/keep/alive-setting.js';
+import { decodeKeepAliveSetting, malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './shared.js';
+import type { KeepAliveSetting } from '../../../harness/keep/alive-setting.js';
 
 // The decoders for the delegated-child projection family. Three narrow frames carry a child's tab
 // from its execution host to the caller's side: the identity that creates it, one lifecycle edge at

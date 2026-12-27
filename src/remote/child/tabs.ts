@@ -9,7 +9,7 @@ import {
   type RetainedChild, type VerifiedCaller,
 } from './parentage.js';
 import { projectedChildOptions } from './tab-options.js';
-import type { ChildClosedFrame, ChildCreatedFrame, ChildStateFrame, RemoteChildFrame } from '../frame/decode-child.js';
+import type { ChildClosedFrame, ChildCreatedFrame, ChildStateFrame, RemoteChildFrame } from '../frame/decode/child.js';
 import type { RemoteProcessState } from '../protocol-frames.js';
 
 // The caller-side projection of delegated children. The far side owns each run's record; this side

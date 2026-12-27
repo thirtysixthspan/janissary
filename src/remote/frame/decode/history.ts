@@ -1,5 +1,5 @@
-import type { ShellHistoryRun } from '../protocol-frames.js';
-import { malformed, nonEmptyString, type DecodeResult } from './decode-shared.js';
+import type { ShellHistoryRun } from '../../protocol-frames.js';
+import { malformed, nonEmptyString, type DecodeResult } from './shared.js';
 
 // The `shell-history` decoder, in its own module for the same reason `decode-sessions.ts` has
 // one: `decode.ts` is the dispatcher, and a frame carrying a list of records is more validation

@@ -1,5 +1,5 @@
-import type { DatabaseGridQuery, DatabaseResultView, DatabaseStatementReport } from '../../protocol.js';
-import { withholdRemotePaths } from '../../protocol/database.js';
+import type { DatabaseGridQuery, DatabaseResultView, DatabaseStatementReport } from '../../../protocol.js';
+import { withholdRemotePaths } from '../../../protocol/database.js';
 import type {
   RemoteSqlArtifactAckFrame,
   RemoteSqlArtifactChunkFrame,
@@ -8,9 +8,9 @@ import type {
   RemoteSqlOperation,
   RemoteSqlRequestFrame,
   RemoteStoreReadyFrame,
-} from '../sql-frames.js';
-import { SQL_ARTIFACT_CHUNK_BYTES } from '../sql-frames.js';
-import { malformed, nonEmptyString, nonNegativeInteger, type DecodeResult } from './decode-shared.js';
+} from '../../sql-frames.js';
+import { SQL_ARTIFACT_CHUNK_BYTES } from '../../sql-frames.js';
+import { malformed, nonEmptyString, nonNegativeInteger, type DecodeResult } from './shared.js';
 
 type WireRecord = Record<string, unknown>;
 

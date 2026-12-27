@@ -1,8 +1,8 @@
-import { stringValue } from '../filesystem/argument-checks.js';
-import { filesystemRequestFrame } from '../filesystem/operation-dispatch.js';
-import { isFilesystemOperation, isRemoteFilesystemOperationResult, operationDescriptor } from '../filesystem/operations.js';
-import { malformed, nonEmptyString, type DecodeResult } from './decode-shared.js';
-import { isRecord } from '../../value-guards.js';
+import { stringValue } from '../../filesystem/argument-checks.js';
+import { filesystemRequestFrame } from '../../filesystem/operation-dispatch.js';
+import { isFilesystemOperation, isRemoteFilesystemOperationResult, operationDescriptor } from '../../filesystem/operations.js';
+import { malformed, nonEmptyString, type DecodeResult } from './shared.js';
+import { isRecord } from '../../../value-guards.js';
 
 const REPLY = 'filesystem-reply';
 

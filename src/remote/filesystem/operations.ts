@@ -3,7 +3,7 @@ import {
   history, historyPaths, optionalPolicy, optionalRoot, requireBoolean, requireDirection, requireHistory,
   requirePasteMode, requireString, requireStringArray, stringArray, stringValue, policy,
 } from './argument-checks.js';
-import { nonEmptyString } from '../frame/decode-shared.js';
+import { nonEmptyString } from '../frame/decode/shared.js';
 import {
   refusedDeleteMany, refusedItem, refusedPaste, refusedReplay,
 } from './refusal-shapes.js';

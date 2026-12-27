@@ -1,8 +1,8 @@
-import { malformed, nonEmptyString, type DecodeResult } from './decode-shared.js';
-import { decodeOrigin } from './decode-root.js';
-import { KEEP_ALIVE_STATES, type KeepAliveState } from '../../harness/keep/alive-setting.js';
-import type { ResumeReset } from '../../harness/auto/resume.js';
-import type { TimeOfDay } from '../../schedule/types.js';
+import { malformed, nonEmptyString, type DecodeResult } from './shared.js';
+import { decodeOrigin } from './root.js';
+import { KEEP_ALIVE_STATES, type KeepAliveState } from '../../../harness/keep/alive-setting.js';
+import type { ResumeReset } from '../../../harness/auto/resume.js';
+import type { TimeOfDay } from '../../../schedule/types.js';
 
 // The decoders for the version-18 detection family — `capture-request`/`capture-reply` and
 // `gate-event`/`busy-transition` — in their own module for the same reason `decode-history.ts`

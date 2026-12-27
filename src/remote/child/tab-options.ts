@@ -4,7 +4,7 @@ import { distinctColor } from '../../tab/colors.js';
 import { centerPane, isCenterActionTab } from '../../tab/placement.js';
 import type { Tab } from '../../tab/types.js';
 import type { RemoteEntry } from '../attach.js';
-import type { ChildCreatedFrame } from '../frame/decode-child.js';
+import type { ChildCreatedFrame } from '../frame/decode/child.js';
 
 // The spawn options a projected delegated child tab is created from: its far-side launch facts
 // (harness, model, effort, role, and the five launch flags) adopted over the caller's existing

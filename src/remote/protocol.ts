@@ -355,7 +355,7 @@ export type RemoteHandshake = { version: number; session?: string; refusal?: str
 
 // The frame shapes live in `protocol-frames.ts`; this module is the codec over them.
 import { BINARY_FIELDS } from './base64-fields.js';
-import { decodeKnownFrame } from './frame/decode.js';
+import { decodeKnownFrame } from './frame/decode/index.js';
 import type { RemoteFrame } from './protocol-frames.js';
 import { CLIENT_FRAME_TYPES, SERVER_FRAME_TYPES } from './frame/type-tables.js';
 

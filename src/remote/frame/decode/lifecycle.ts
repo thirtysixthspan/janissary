@@ -1,9 +1,9 @@
-import { decodeCloned, decodeOrigin } from './decode-root.js';
+import { decodeCloned, decodeOrigin } from './root.js';
 import {
   decodeKeepAliveSetting, malformed, nonEmptyString, optionalNonEmptyString, positiveInteger, type DecodeResult,
-} from './decode-shared.js';
-import { isShellMarkerNonce } from '../../value-guards.js';
-import { optionalModelAndEffort } from '../../harness/identity-env.js';
+} from './shared.js';
+import { isShellMarkerNonce } from '../../../value-guards.js';
+import { optionalModelAndEffort } from '../../../harness/identity-env.js';
 
 // The decoders for the frames that run and end one remote session's process — attach, spawn, the
 // addressed data and resize in between, the two ways it stops, and the workspace outcome it reports.

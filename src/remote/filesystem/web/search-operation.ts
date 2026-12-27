@@ -3,7 +3,7 @@ import {
 } from '../argument-checks.js';
 import { descriptorFor } from '../operation-types.js';
 import { resultDecoders } from '../result-decoders.js';
-import { nonEmptyString } from '../../frame/decode-shared.js';
+import { nonEmptyString } from '../../frame/decode/shared.js';
 import {
   WEB_SEARCH_MAX_CHARS, WEB_SEARCH_MAX_RESULTS, WEB_SEARCH_MIN_CHARS, WEB_SEARCH_MIN_RESULTS,
   type WebSearchDepth,

@@ -3,7 +3,7 @@ import { validateParentCandidate } from '../../tab/hierarchy.js';
 import { tabIncarnation } from '../../tab/runtime.js';
 import type { Tab } from '../../tab/types.js';
 import type { RemoteEntry } from '../attach.js';
-import type { ChildCreatedFrame } from '../frame/decode-child.js';
+import type { ChildCreatedFrame } from '../frame/decode/child.js';
 import type { KeepAliveSetting } from '../../harness/keep/alive-setting.js';
 
 export type RetainedChild = {

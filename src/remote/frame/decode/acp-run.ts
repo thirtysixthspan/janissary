@@ -1,6 +1,6 @@
-import type { AcpRunSnapshot, AcpRunSnapshotRow } from '../../acp/types.js';
-import { isRecord } from '../../value-guards.js';
-import { malformed, nonEmptyString, nonNegativeInteger, type DecodeResult } from './decode-shared.js';
+import type { AcpRunSnapshot, AcpRunSnapshotRow } from '../../../acp/types.js';
+import { isRecord } from '../../../value-guards.js';
+import { malformed, nonEmptyString, nonNegativeInteger, type DecodeResult } from './shared.js';
 
 export function decodeAcpRun(record: Record<string, unknown>): DecodeResult {
   const snapshot = decodeAcpRunSnapshot(record.snapshot);

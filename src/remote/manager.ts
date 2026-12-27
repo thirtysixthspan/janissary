@@ -3,7 +3,7 @@ import type { Managers } from '../managers.js';
 import type { RemoteTarget, Tab } from '../tab/types.js';
 import type { RemoteAddress } from './address.js';
 import type { RemoteChannel } from './channel/index.js';
-import type { RemoteChildFrame } from './frame/decode-child.js';
+import type { RemoteChildFrame } from './frame/decode/child.js';
 import type { RemoteProcessState, ServerFrame } from './protocol-frames.js';
 import type { RootRefusal } from './root-refusal.js';
 import type { RemoteTranscriptSource } from './transcript-source.js';
