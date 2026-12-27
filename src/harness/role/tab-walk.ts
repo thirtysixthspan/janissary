@@ -26,10 +26,10 @@ import type { ScreenCapture } from '../screen.js';
 export type RoleAttemptOpenResult = Readonly<{ label?: string; error?: string; refused?: string }>;
 
 // The manager callbacks the driver opens and closes attempts through, plus the local reader
-// lookup. `openRoleAttempt` snapshots tab labels around the synchronous ordinary `open` and
-// diffs them for the attempt label, capturing a name refusal at `open`'s existing `onRefused`
-// site; `closeRoleAttempt` closes by label. Keeping the seam here leaves the manager with only
-// the role branch, these callbacks, the tab-close forward, and the dispose forward.
+// lookup. `openRoleAttempt` reports the attempt tab's label, error, or name refusal directly
+// from the ordinary launch preparation; `closeRoleAttempt` closes by label. Keeping the seam
+// here leaves the manager with only the role branch, these callbacks, the tab-close forward,
+// and the dispose forward.
 export type RoleTabOpener = {
   openRoleAttempt: (launch: HarnessLaunch, invocation?: CommandInvocationContext) => RoleAttemptOpenResult;
   closeRoleAttempt: (label: string) => void;
