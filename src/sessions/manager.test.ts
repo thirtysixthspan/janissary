@@ -56,12 +56,15 @@ function entry(overrides: Partial<RemoteEntry> = {}): RemoteEntry {
   } as unknown as RemoteEntry;
 }
 
+type FakeTab = { label: string; view: string; dotColor?: string; group?: number; groupColor?: string; plugin?: { id: string } };
+
 type Harness = {
   sessions: SessionsManager;
   detach: ReturnType<typeof vi.fn>;
   close: ReturnType<typeof vi.fn>;
   closeTab: ReturnType<typeof vi.fn>;
   entries: RemoteEntry[];
+  tabs: FakeTab[];
 };
 
 const created: SessionsManager[] = [];
@@ -84,7 +87,7 @@ function harness(
     return true;
   });
   const closeTab = vi.fn();
-  const tabs: { label: string; view: string; dotColor?: string; group?: number; groupColor?: string; plugin?: { id: string } }[] = open
+  const tabs: FakeTab[] = open
     .map((label) => ({ label, view: 'harness', dotColor: '#111', group: 1, groupColor: '#111' }));
   if (sessionsTab) tabs.push({ label: sessionsTab.label, view: 'plugin', plugin: { id: 'sessions' } });
   const managers = {
@@ -95,9 +98,7 @@ function harness(
     },
     tab: {
       tabs,
-      byLabel: (label: string) => (open.includes(label)
-        ? { label, view: 'harness', title: undefined }
-        : undefined),
+      byLabel: (label: string) => tabs.find((candidate) => candidate.label === label),
       findIndex: (label: string) => (open.includes(label) ? open.indexOf(label) : -1),
       closeTab,
       setActiveTab: vi.fn(),
@@ -108,7 +109,7 @@ function harness(
   // Every manager subscribes to the global bus, so one left alive would mirror its own entries into
   // the next case's store the moment that case raises the signal.
   created.push(sessions);
-  return { sessions, detach, close, closeTab, entries };
+  return { sessions, detach, close, closeTab, entries, tabs };
 }
 
 function settle(outcome: AttachOutcome): void {
@@ -124,6 +125,25 @@ describe('SessionsManager view', () => {
     const rows = h.sessions.view();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ label: 'claude', state: 'active', kind: 'harness' });
+  });
+
+  it('stamps a tab that reuses a closed tab\'s label with its own first-seen time', () => {
+    const h = harness([entry()]);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
+    try {
+      expect(h.sessions.view()[0].activity).toBe(1000);
+      expect(h.sessions.view()[0].activity).toBe(1000);
+
+      const index = h.tabs.findIndex((tab) => tab.label === 'claude');
+      h.tabs.splice(index, 1);
+      h.tabs.push({ label: 'claude', view: 'harness', dotColor: '#111', group: 1, groupColor: '#111' });
+      now.mockReturnValue(2000);
+
+      expect(h.sessions.view()[0].activity).toBe(2000);
+      expect(h.sessions.view()[0].activity).toBe(2000);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('lists a record with no live channel as detached', () => {

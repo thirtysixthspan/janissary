@@ -280,6 +280,11 @@ export type TabRuntime = HarnessTabRuntimeState & {
   // a `LogEntry` carries no timestamp, and adding one would touch every producer, the wire
   // projection, and every persisted shape for a value only a reader wants. In-memory only.
   lastActivity?: number;
+  // When the sessions list first saw this tab, in epoch milliseconds. In-memory only, beside
+  // `lastActivity`: held on the tab so a label reused by a new tab starts fresh instead of
+  // inheriting a closed tab's stamp from a manager-side label map. A remote session has no cheap
+  // per-byte activity signal, so this first-seen time is what the column reports.
+  sessionSeenAt?: number;
   // How many times this tab's transcript has actually been written. A reader's cursor cannot watch
   // the log's length instead, because two real writes leave it alone: output streamed into a running
   // entry rewrites in place, and an append to a log already at its cap drops the oldest to make
