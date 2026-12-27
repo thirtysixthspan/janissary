@@ -4,13 +4,6 @@
 
 ## ready
 
-* Resolve the `generic-instruction` warning in the plan review checklist.
-Complexity: 1/10, Risk: 1/10
-In `ai/tasks/planning/improve-plan.md`, replace the quoted “handle errors” example under Ambiguity with an example that still illustrates missing error behavior. Verify with `npm run lint:agents` and check that the reviewer still has to identify unspecified outcomes.
-The checklist quotes a vague instruction to help reviewers recognize it in plans.
-An example that specifies the outcome could obscure the ambiguity the reviewer needs to catch.
-
-
 * Shorten the four passages flagged by `overlong-instruction` in agent tasks.
 Complexity: 3/10, Risk: 3/10
 In `ai/tasks/feature/build-a-complex-feature.md`, split the 295-word review request and the 407-word backlog triage item into steps of at most 200 words. Update the numbered references throughout the review loop. In `ai/tasks/fix-agent-linter-warnings.md`, divide the 121- and 133-word sentences under Fix automatically into sentences of at most 100 words. Preserve the alternatives and their conditions. Trace the review loop and rerun `npm run lint:agents`.
