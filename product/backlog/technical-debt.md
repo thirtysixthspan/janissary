@@ -4,12 +4,6 @@
 
 ## ready
 
-* Shorten the four passages flagged by `overlong-instruction` in agent tasks.
-Complexity: 3/10, Risk: 3/10
-In `ai/tasks/feature/build-a-complex-feature.md`, split the 295-word review request and the 407-word backlog triage item into steps of at most 200 words. Update the numbered references throughout the review loop. In `ai/tasks/fix-agent-linter-warnings.md`, divide the 121- and 133-word sentences under Fix automatically into sentences of at most 100 words. Preserve the alternatives and their conditions. Trace the review loop and rerun `npm run lint:agents`.
-The review steps combine several decisions in each item. The lint task packs multiple exceptions into each sentence.
-A stale step reference could skip a review or repair. A misplaced condition could authorize an edit that changes the original meaning.
-
 ## development
 
 * Share one strip-drag gesture hook between the main tab strips and the nested harness strip, so a fix to dragging reaches both.
