@@ -2,8 +2,8 @@ import type { Command } from './types.js';
 import { appendCommandOutput } from '../command/append.js';
 import { existsSync } from 'node:fs';
 import { resolveTabPath } from '../tab/resolve-path.js';
-import { isRunscriptName } from '../schedule/system/runscript.js';
-import { readRunscript } from '../schedule/system/runscript-files.js';
+import { isRunscriptName } from '../schedule/system/runscript/index.js';
+import { readRunscript } from '../schedule/system/runscript/files.js';
 
 // `edit <file>` — open the in-app plain-text editor on any file, regardless of which opener owns
 // its extension (`open readme.md` keeps the rendered view; `edit readme.md` opens the editor).

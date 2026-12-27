@@ -6,7 +6,7 @@ import path from 'node:path';
 import type * as Fs from 'node:fs';
 import { clearStateDirectories } from '../../state/dirs.js';
 import { initBrowserLogDirectory } from '../../browser/browser-log.js';
-import { catalogRunscripts } from './runscript-files.js';
+import { catalogRunscripts } from './runscript/files.js';
 import { SystemScheduleStore } from './store.js';
 
 vi.mock('node:fs', async (importOriginal) => {

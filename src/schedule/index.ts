@@ -5,7 +5,7 @@ import type { ScheduleBodyResult, ScheduleParseResult } from './types.js';
 import { parseAtSchedule, parseOnSchedule } from './helpers.js';
 import { parseEverySchedule } from './every-schedule.js';
 import { SCHEDULE_USAGE, SYSTEM_SCHEDULE_USAGE } from './usage.js';
-import { isRunscriptName } from './system/runscript.js';
+import { isRunscriptName } from './system/runscript/index.js';
 
 // Parse a trailing `in <tab>` clause starting at `tokens[index]`. Returns the target label,
 // an empty object when the clause is absent, or an error when it is malformed or followed

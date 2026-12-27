@@ -1,8 +1,8 @@
 import type { Command } from './types.js';
 import type { Managers } from '../managers.js';
 import { appendCommandOutput } from '../command/append.js';
-import { isRunscriptName } from '../schedule/system/runscript.js';
-import { readRunscript } from '../schedule/system/runscript-files.js';
+import { isRunscriptName } from '../schedule/system/runscript/index.js';
+import { readRunscript } from '../schedule/system/runscript/files.js';
 
 export async function runRunscriptNow(managers: Managers, name: string): Promise<string | undefined> {
   let runscript;

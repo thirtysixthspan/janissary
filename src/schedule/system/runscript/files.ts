@@ -1,9 +1,9 @@
 import { lstatSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { nextFreeName } from '../../editor/next-free-name.js';
-import { errorText, hasErrorCode } from '../../error-text.js';
-import { ensureSystemScheduleExcluded } from './local-exclude.js';
-import { isRunscriptName, parseRunscriptText } from './runscript.js';
+import { nextFreeName } from '../../../editor/next-free-name.js';
+import { errorText, hasErrorCode } from '../../../error-text.js';
+import { ensureSystemScheduleExcluded } from '../local-exclude.js';
+import { isRunscriptName, parseRunscriptText } from './index.js';
 
 function assertDirectory(directory: string): boolean {
   let stat;

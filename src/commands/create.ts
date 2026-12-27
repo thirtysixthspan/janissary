@@ -1,7 +1,7 @@
 import type { Command } from './types.js';
 import { appendCommandOutput } from '../command/append.js';
-import { isRunscriptName } from '../schedule/system/runscript.js';
-import { createRunscript } from '../schedule/system/runscript-files.js';
+import { isRunscriptName } from '../schedule/system/runscript/index.js';
+import { createRunscript } from '../schedule/system/runscript/files.js';
 
 const USAGE = 'Usage: create script <name>';
 

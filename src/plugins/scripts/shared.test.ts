@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRunscriptRows } from '../../schedule/system/runscript-rows.js';
+import { buildRunscriptRows } from '../../schedule/system/runscript/rows.js';
 import {
   isCreateIntent,
   isNameIntent,

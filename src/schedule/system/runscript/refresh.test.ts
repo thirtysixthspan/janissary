@@ -3,14 +3,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Managers } from '../../managers.js';
-import type { Tab } from '../../tab/types.js';
-import type { SystemScheduleEntry } from './types.js';
-import { makeTab } from '../../tab/index.js';
-import { messageBus } from '../../bus.js';
-import * as files from './runscript-files.js';
-import { runscriptFilePath } from './runscript-files.js';
-import { createRunscriptRefresh, subscribeRunscriptRefresh } from './runscript-refresh.js';
+import type { Managers } from '../../../managers.js';
+import type { Tab } from '../../../tab/types.js';
+import type { SystemScheduleEntry } from '../types.js';
+import { makeTab } from '../../../tab/index.js';
+import { messageBus } from '../../../bus.js';
+import * as files from './files.js';
+import { runscriptFilePath } from './files.js';
+import { createRunscriptRefresh, subscribeRunscriptRefresh } from './refresh.js';
 
 const listens = (pluginId: string) => pluginId === 'scripts';
 

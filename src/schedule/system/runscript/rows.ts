@@ -1,7 +1,7 @@
-import type { Managers } from '../../managers.js';
-import type { RunscriptRow } from '../../plugins/scripts/shared.js';
-import type { RunscriptRowView, RunscriptsView } from '../../protocol/runscripts.js';
-import { catalogRunscripts, runscriptFilePath } from './runscript-files.js';
+import type { Managers } from '../../../managers.js';
+import type { RunscriptRow } from '../../../plugins/scripts/shared.js';
+import type { RunscriptRowView, RunscriptsView } from '../../../protocol/runscripts.js';
+import { catalogRunscripts, runscriptFilePath } from './files.js';
 
 export function buildRunscriptRows(
   names: readonly string[],

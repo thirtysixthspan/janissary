@@ -1,9 +1,9 @@
-import { messageBus } from '../../bus.js';
-import type { Subscription } from '../../bus.js';
-import type { Managers } from '../../managers.js';
-import type { Tab } from '../../tab/types.js';
-import type { RunscriptRowView } from '../../protocol/runscripts.js';
-import { readRunscriptRows } from './runscript-rows.js';
+import { messageBus } from '../../../bus.js';
+import type { Subscription } from '../../../bus.js';
+import type { Managers } from '../../../managers.js';
+import type { Tab } from '../../../tab/types.js';
+import type { RunscriptRowView } from '../../../protocol/runscripts.js';
+import { readRunscriptRows } from './rows.js';
 
 export type RunscriptRefresh = { tick(): void; dispose(): void };
 

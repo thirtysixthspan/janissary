@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group scheduled runscript management by moving `src/schedule/system/runscript-*` into `src/schedule/system/runscript/`.
-Complexity: 5/10, Risk: 3/10
-Move 3 prefixed sources from `src/schedule/system/` into `src/schedule/system/runscript/` and drop `runscript-` from their names. The files are `runscript-files.ts`, `runscript-refresh.ts`, `runscript-rows.ts`. Rename the bare entry `runscript.ts` to `index.ts`. Move 4 colocated tests with them, renaming `runscript.test.ts` to `index.test.ts`. The tests are `runscript-files.test.ts`, `runscript-refresh.test.ts`, `runscript-rows.test.ts`, `runscript.test.ts`. The target directory does not exist yet. Update imports in about 16 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/schedule/system/runscript-*` prefix.
-The parser, file operations, row builder and refresh subscription maintain the same runscript catalog. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A stale refresh import could leave the schedule view out of date.
-
-
 * Group shared question handling by moving `src/shared/question-*` into `src/shared/question/`.
 Complexity: 5/10, Risk: 3/10
 Move 3 prefixed sources from `src/shared/` into `src/shared/question/` and drop `question-` from their names. The files are `question-batch.ts`, `question-choice.ts`, `question-single.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `question-batch.test.ts`, `question-choice.test.ts`, `question-single.test.ts`. The target directory does not exist yet. Update imports in about 23 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/shared/question-*` prefix.

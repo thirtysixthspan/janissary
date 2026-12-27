@@ -1,7 +1,7 @@
 import type { Managers } from '../../managers.js';
 import { errorText } from '../../error-text.js';
 import { computeNextRun } from '../time.js';
-import { readRunscript } from './runscript-files.js';
+import { readRunscript } from './runscript/files.js';
 import { notifySystemScheduleRun } from './notices.js';
 import type { SystemScheduleEntry } from './types.js';
 

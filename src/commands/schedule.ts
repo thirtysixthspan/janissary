@@ -6,7 +6,7 @@ import { formatSchedule, fmtNextRun } from '../schedule/display.js';
 import { byLabelOrAlias } from '../tab/lookup.js';
 import { canRunSchedules } from '../schedule/targets.js';
 import { appendCommandOutput } from '../command/append.js';
-import { readRunscript } from '../schedule/system/runscript-files.js';
+import { readRunscript } from '../schedule/system/runscript/files.js';
 import { normalizeCommandName } from '../shared/command-matching.js';
 
 // Resolve the tab a schedule operation applies to: the issuing tab by default, or the

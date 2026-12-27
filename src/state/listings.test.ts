@@ -9,7 +9,7 @@ const catalogRunscripts = vi.fn<(projectDir: string) => string[]>();
 
 vi.mock('../tasks.js', () => ({ listTasks: (projectDir: string) => listTasks(projectDir) }));
 vi.mock('../profiles.js', () => ({ listProfileRows: () => listProfileRows() }));
-vi.mock('../schedule/system/runscript-files.js', () => ({
+vi.mock('../schedule/system/runscript/files.js', () => ({
   catalogRunscripts: (projectDir: string) => catalogRunscripts(projectDir),
 }));
 
