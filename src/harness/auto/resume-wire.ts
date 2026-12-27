@@ -1,9 +1,9 @@
-import { HarnessAutoResumer, RESUME_ENTRY_ID, resumeEntry } from './auto-resume.js';
-import { reportAutoResumeScheduled, reportAutoResumed } from './auto-resume-state.js';
-import { writeCaptureFile } from './capture/file.js';
-import { fmtNextRun } from '../schedule/display.js';
-import { notify } from '../notifications/index.js';
-import type { Managers } from '../managers.js';
+import { HarnessAutoResumer, RESUME_ENTRY_ID, resumeEntry } from './resume.js';
+import { reportAutoResumeScheduled, reportAutoResumed } from './resume-state.js';
+import { writeCaptureFile } from '../capture/file.js';
+import { fmtNextRun } from '../../schedule/display.js';
+import { notify } from '../../notifications/index.js';
+import type { Managers } from '../../managers.js';
 
 // Build an auto-resume tab's resumer: it appends the pending resume to the tab's own schedule — so
 // the wait shows in the schedule window, survives a harness that is not yet running, and can be

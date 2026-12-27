@@ -5,7 +5,7 @@ import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import type { RemoteAddress } from '../remote/address.js';
 import { tabIncarnation } from '../tab/runtime.js';
-import { RESUME_ENTRY_ID } from './auto-resume.js';
+import { RESUME_ENTRY_ID } from './auto/resume.js';
 import type { HarnessLaunch, HarnessRoleLaunch } from './command-parse.js';
 import type { RoleSignal } from './delegation/role-walk-classify.js';
 import { CHILD_EXITED_REASON } from './delegation/run-launch-outcome.js';

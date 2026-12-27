@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group automatic harness approval and resumption by moving `src/harness/auto-*` into `src/harness/auto/`.
-Complexity: 5/10, Risk: 3/10
-Move 6 prefixed sources from `src/harness/` into `src/harness/auto/` and drop `auto-` from their names. The files are `auto-approve-wire.ts`, `auto-approve.ts`, `auto-approved.ts`, `auto-resume-state.ts`, `auto-resume-wire.ts`, `auto-resume.ts`. There is no bare entry. Move 7 colocated tests with them. The tests are `auto-approve-queue.test.ts`, `auto-approve-repeat.test.ts`, `auto-approve-wire.test.ts`, `auto-approve.test.ts`, `auto-approved.test.ts`, `auto-resume-wire.test.ts`, `auto-resume.test.ts`. The target directory does not exist yet. Update imports in about 28 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/auto-*` prefix.
-The gate and limit observers, their wiring and status reports automate unattended turns. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A missed observer import could leave a harness waiting at a prompt.
-
-
 * Group harness busy state by moving `src/harness/busy-*` into `src/harness/busy/`.
 Complexity: 3/10, Risk: 2/10
 Move 3 prefixed sources from `src/harness/` into `src/harness/busy/` and drop `busy-` from their names. The files are `busy-classify.ts`, `busy-delegation.ts`, `busy-status.ts`. There is no bare entry. Move the single colocated test, `busy-status.test.ts`. The target directory does not exist yet. Update imports in about 6 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/busy-*` prefix.

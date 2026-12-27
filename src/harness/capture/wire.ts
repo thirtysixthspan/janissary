@@ -1,12 +1,12 @@
-import { buildAutoApprover } from '../auto-approve-wire.js';
-import { buildAutoResumer } from '../auto-resume-wire.js';
+import { buildAutoApprover } from '../auto/approve-wire.js';
+import { buildAutoResumer } from '../auto/resume-wire.js';
 import { busyStatusHandler } from '../busy-status.js';
 import { createKeepAlive, type KeepAliveHandle } from '../keep-alive.js';
 import { reportKeepAliveState } from '../keep-alive-state.js';
 import type { KeepAliveSetting } from '../keep-alive-setting.js';
 import { detectCapture } from './detect.js';
-import type { HarnessAutoApprover } from '../auto-approve.js';
-import type { HarnessAutoResumer } from '../auto-resume.js';
+import type { HarnessAutoApprover } from '../auto/approve.js';
+import type { HarnessAutoResumer } from '../auto/resume.js';
 import type { ScreenCapture } from '../screen.js';
 import type { Managers } from '../../managers.js';
 

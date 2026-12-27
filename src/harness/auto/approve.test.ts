@@ -2,8 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   detectPermissionGate, HarnessAutoApprover, autoApproveWithoutWorkspaceWarning, supportsHarnessAutoApprove,
   autoApproveHarnessNames, describeAutoApproveHarnesses,
-} from './auto-approve.js';
-import type { ScreenCapture } from './screen.js';
+} from './approve.js';
+import type { ScreenCapture } from '../screen.js';
 
 // The five claude gate variants captured live (see the plan's Ground truth section).
 const BASH_IN_PROJECT = [

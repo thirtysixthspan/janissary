@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { HarnessAutoApprover, AUTO_APPROVED_MESSAGE, AUTO_APPROVE_STUCK_MESSAGE } from './auto-approve.js';
+import { HarnessAutoApprover, AUTO_APPROVED_MESSAGE, AUTO_APPROVE_STUCK_MESSAGE } from './approve.js';
 
 // Prompts that several subagents raise at once. The harness shows them one at a time, each replacing
 // the one just approved, so no capture between them is free of a gate. Within each harness the

@@ -10,7 +10,7 @@ import { KEEP_ALIVE_PROMPT } from '../harness/keep-alive.js';
 import type { KeepAliveSetting } from '../harness/keep-alive-setting.js';
 import { DELIVERY_RETRY_MS } from '../harness/delegation/delivery.js';
 import { buildHarnessCommand } from '../harness/index.js';
-import { RESUME_PROMPT } from '../harness/auto-resume.js';
+import { RESUME_PROMPT } from '../harness/auto/resume.js';
 import { UNSCHEDULED_LIMITS } from '../harness/usage-limit-test-fixture.js';
 import { spawnPty } from '../pty.js';
 import { killShellGroup, spawnShell } from '../shell/index.js';

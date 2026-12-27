@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { HarnessAutoApprover, AUTO_APPROVED_MESSAGE, AUTO_APPROVE_STUCK_MESSAGE } from './auto-approve.js';
+import { HarnessAutoApprover, AUTO_APPROVED_MESSAGE, AUTO_APPROVE_STUCK_MESSAGE } from './approve.js';
 
 // A subagent's gate as captured live in a claude tab whose subagent re-ran the same command, so the
 // identical prompt came straight back after it was approved.

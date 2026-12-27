@@ -4,8 +4,8 @@ import { rolesListing } from '../commands/roles.js';
 import type { Managers } from '../managers.js';
 import type { HarnessLaunchView } from '../protocol.js';
 import { readRolesFile } from '../plugins/roles/roles-file.js';
-import { autoApproveHarnessNames } from './auto-approve.js';
-import { autoResumeHarnessNames } from './auto-resume.js';
+import { autoApproveHarnessNames } from './auto/approve.js';
+import { autoResumeHarnessNames } from './auto/resume.js';
 import { EFFORT_LEVELS } from './effort-levels.js';
 import { HARNESS_NAMES } from './index.js';
 

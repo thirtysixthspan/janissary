@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { detectCapture } from './detect.js';
-import type { HarnessAutoApprover } from '../auto-approve.js';
-import type { HarnessAutoResumer } from '../auto-resume.js';
+import type { HarnessAutoApprover } from '../auto/approve.js';
+import type { HarnessAutoResumer } from '../auto/resume.js';
 import type { ScreenCapture } from '../screen.js';
 
 const GATE = ' Do you want to proceed?\n ❯ 1. Yes\n   2. No';

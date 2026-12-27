@@ -1,5 +1,5 @@
-import { detectPermissionGate, type HarnessAutoApprover } from '../auto-approve.js';
-import { observeResumeLimit, type HarnessAutoResumer } from '../auto-resume.js';
+import { detectPermissionGate, type HarnessAutoApprover } from '../auto/approve.js';
+import { observeResumeLimit, type HarnessAutoResumer } from '../auto/resume.js';
 import { observeClaudeLimit } from '../claude-continuation.js';
 import type { ScreenCapture } from '../screen.js';
 

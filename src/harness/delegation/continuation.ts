@@ -1,5 +1,5 @@
 import { observeClaudeLimit, type ClaudeLimitObservation } from '../claude-continuation.js';
-import { observeResumeLimit, resumeInstant } from '../auto-resume.js';
+import { observeResumeLimit, resumeInstant } from '../auto/resume.js';
 import type { ScreenCapture } from '../screen.js';
 import type { RunContinuation as PendingContinuation, RunRecord } from './run-record.js';
 import { pauseForUsageLimit, resumeFromUsageLimit } from './run-pause.js';
