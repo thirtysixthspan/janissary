@@ -1,6 +1,6 @@
-import { malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './decode-shared.js';
-import { isAcpActivityKind } from '../../acp/activity.js';
-import { isRecord } from '../../value-guards.js';
+import { malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './shared.js';
+import { isAcpActivityKind } from '../../../acp/activity.js';
+import { isRecord } from '../../../value-guards.js';
 
 // The ACP family's decoders, in their own module for the same reason `decode-history.ts` has
 // one: `decode.ts` is the dispatcher, and six frame shapes are more validation than a

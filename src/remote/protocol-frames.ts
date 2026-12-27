@@ -14,7 +14,7 @@ import type { WebFetchCommand } from '../web/fetch/command.js';
 import type { TtsCommand } from '../tts/command.js';
 import type { AnyRemoteFilesystemOperationResult } from './filesystem/operations.js';
 import type { SqlClientFrames, SqlServerFrames } from './sql-frames.js';
-import type { RemoteChildFrame } from './frame/decode-child.js';
+import type { RemoteChildFrame } from './frame/decode/child.js';
 import type { RemoteRunCloneAction, RemoteRunCloneResult } from './run-clone-frames.js';
 import type { RemoteSpawnFrame } from './protocol-spawn-frame.js';
 import type { ModelCatalog } from '../models/catalog-file.js';

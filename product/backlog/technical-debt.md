@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group remote frame decoding by moving `src/remote/frame/decode-*` into `src/remote/frame/decode/`.
-Complexity: 5/10, Risk: 2/10
-Move 13 prefixed sources from `src/remote/frame/` into `src/remote/frame/decode/` and drop `decode-` from their names. The files are `decode-acp-run.ts`, `decode-acp.ts`, `decode-agent.ts`, `decode-child.ts`, `decode-detect.ts`, `decode-filesystem.ts`, `decode-history.ts`, `decode-lifecycle.ts`, `decode-provision.ts`, `decode-root.ts`, `decode-sessions.ts`, `decode-shared.ts`, `decode-sql.ts`. Rename the bare entry `decode.ts` to `index.ts`. Move the single colocated test, `decode-acp-run.test.ts`. The target directory does not exist yet. Update imports in about 10 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/frame/decode-*` prefix.
-The dispatcher and family decoders use shared field checks to validate incoming frames. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A missed decoder import could prevent a remote session from connecting.
-
-
 * Group scheduled runscript management by moving `src/schedule/system/runscript-*` into `src/schedule/system/runscript/`.
 Complexity: 5/10, Risk: 3/10
 Move 3 prefixed sources from `src/schedule/system/` into `src/schedule/system/runscript/` and drop `runscript-` from their names. The files are `runscript-files.ts`, `runscript-refresh.ts`, `runscript-rows.ts`. Rename the bare entry `runscript.ts` to `index.ts`. Move 4 colocated tests with them, renaming `runscript.test.ts` to `index.test.ts`. The tests are `runscript-files.test.ts`, `runscript-refresh.test.ts`, `runscript-rows.test.ts`, `runscript.test.ts`. The target directory does not exist yet. Update imports in about 16 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/schedule/system/runscript-*` prefix.

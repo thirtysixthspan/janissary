@@ -1,9 +1,9 @@
-import type { RemoteFrame } from '../protocol-frames.js';
-import { ROOT_REFUSAL_FIELDS, type RootRefusal, type RootRefusalKind } from '../root-refusal.js';
+import type { RemoteFrame } from '../../protocol-frames.js';
+import { ROOT_REFUSAL_FIELDS, type RootRefusal, type RootRefusalKind } from '../../root-refusal.js';
 import {
   malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult,
-} from './decode-shared.js';
-import { isRecord } from '../../value-guards.js';
+} from './shared.js';
+import { isRecord } from '../../../value-guards.js';
 
 // The decoders for settling a remote project root: the clone offer and its answer, the structured
 // refusal, and the two fields that ride on older frames (`provision.origin` and

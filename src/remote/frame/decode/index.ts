@@ -1,32 +1,32 @@
-import type { RemoteFrame } from '../protocol-frames.js';
+import type { RemoteFrame } from '../../protocol-frames.js';
 import {
   decodeAcpRun, decodeAcpRunEnd, decodeAcpToolRequest, decodeAcpToolResult, decodeAcpToolStep, decodeAcpTurn,
-} from './decode-acp-run.js';
-import { malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './decode-shared.js';
-import { decodeFilesystemFrame } from './decode-filesystem.js';
+} from './acp-run.js';
+import { malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './shared.js';
+import { decodeFilesystemFrame } from './filesystem.js';
 import {
   decodeAgentResolve, decodeAgentResolveResult, decodeRunClone, decodeRunCloneResult,
-} from './decode-agent.js';
-import { decodeSessionStateResult } from './decode-sessions.js';
-import { decodeChildClosed, decodeChildCreated, decodeChildState } from './decode-child.js';
-import { decodeShellHistory } from './decode-history.js';
+} from './agent.js';
+import { decodeSessionStateResult } from './sessions.js';
+import { decodeChildClosed, decodeChildCreated, decodeChildState } from './child.js';
+import { decodeShellHistory } from './history.js';
 import {
   decodeCloneAnswer, decodeCloneOffer, decodeRootRefused,
-} from './decode-root.js';
+} from './root.js';
 import {
   decodeCaptureRequest, decodeCaptureReply, decodeGateEvent, decodeBusyTransition, decodeKeepAliveState, decodeResumeEvent, decodeResumeAddressed,
-} from './decode-detect.js';
+} from './detect.js';
 import {
   decodeArtifactAck, decodeArtifactChunk, decodeArtifactRequest, decodeSqlReply, decodeSqlRequest, decodeStoreReady,
-} from './decode-sql.js';
+} from './sql.js';
 import {
   decodeAcpOpen, decodeAcpText, decodeAcpAddressed, decodeAcpError, decodeAcpActivity, decodeAcpClosed,
-} from './decode-acp.js';
-import { decodeModelsCatalog, decodeProvision } from './decode-provision.js';
+} from './acp.js';
+import { decodeModelsCatalog, decodeProvision } from './provision.js';
 import {
   decodeAddressedData, decodeAttach, decodeAttachResult, decodeBrowserExited, decodeBrowserStarted, decodeExit, decodeKill, decodeNameInUse,
   decodeResize, decodeSpawn, decodeTranscript, decodeWorkspaceFailed, decodeWorkspaceReady,
-} from './decode-lifecycle.js';
+} from './lifecycle.js';
 
 // The `default` branch of the switch below. The `never` parameter is the point: the call only
 // typechecks while every frame type in the union has a case, so a type added to `RemoteFrame` but

@@ -1,7 +1,7 @@
 import { requireString, stringValue } from './argument-checks.js';
 import { descriptorFor } from './operation-types.js';
 import { resultDecoders } from './result-decoders.js';
-import { nonEmptyString } from '../frame/decode-shared.js';
+import { nonEmptyString } from '../frame/decode/shared.js';
 import { isRecord } from '../../value-guards.js';
 import { TTS_FORMATS, type TtsFormat } from '../../tts/format.js';
 import type { TtsVoice } from '../../tts/providers/contract.js';

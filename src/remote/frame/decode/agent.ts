@@ -1,5 +1,5 @@
-import type { AgentSnapshot } from '../../agent/types.js';
-import { malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './decode-shared.js';
+import type { AgentSnapshot } from '../../../agent/types.js';
+import { malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './shared.js';
 
 function stringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');

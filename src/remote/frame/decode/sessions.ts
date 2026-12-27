@@ -1,8 +1,8 @@
-import type { RemoteProcessState } from '../protocol-frames.js';
+import type { RemoteProcessState } from '../../protocol-frames.js';
 import {
   decodeKeepAliveSetting, malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult,
-} from './decode-shared.js';
-import { isShellMarkerNonce } from '../../value-guards.js';
+} from './shared.js';
+import { isShellMarkerNonce } from '../../../value-guards.js';
 
 // The `session-state-result` decoder, in its own module for the same reason the filesystem frames
 // have one: `decode.ts` is the dispatcher, and a frame carrying a list of records is more

@@ -1,8 +1,8 @@
-import { PROJECT_TOKENS, type ProjectTokens } from '../../project/tokens.js';
-import type { GitIdentity } from '../../git/identity.js';
-import { decodeModelCatalog, type ModelCatalog } from '../../models/catalog-file.js';
-import { decodeOrigin } from './decode-root.js';
-import { malformed, nonEmptyString, positiveInteger, type DecodeResult } from './decode-shared.js';
+import { PROJECT_TOKENS, type ProjectTokens } from '../../../project/tokens.js';
+import type { GitIdentity } from '../../../git/identity.js';
+import { decodeModelCatalog, type ModelCatalog } from '../../../models/catalog-file.js';
+import { decodeOrigin } from './root.js';
+import { malformed, nonEmptyString, positiveInteger, type DecodeResult } from './shared.js';
 
 // The `provision` decoder, in its own module for the same reason `decode-history.ts` has one:
 // `decode.ts` is the dispatcher, and a frame carrying two records of adopted settings is more

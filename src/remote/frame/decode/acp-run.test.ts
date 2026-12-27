@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from 'vitest';
-import { decodeAcpRunSnapshot } from './decode-acp-run.js';
+import { decodeAcpRunSnapshot } from './acp-run.js';
 
 const row = { name: 'file read', effectiveEnabled: false, effectiveAgentAccess: false };
 const core = { kind: 'core', role: 'ask', roleName: 'reader', grants: ['file read'], rows: [row], withoutTools: false };
