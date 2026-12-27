@@ -1,22 +1,21 @@
-import type { CompletionResult } from './types.js';
+import type { CompletionResult, CompletionSources } from './types.js';
 import {
   completeHelpCommand, completeMonitorCommand, completeSearchCommand, completeSyntaxTheme, completeHarnessModel,
   completeLayoutCommand,
-  type MonitorCompletions,
 } from './handlers.js';
 import {
   completeSendTarget, completeScheduleTarget, completeConnectionClose, completeTabCommand,
 } from './target-handlers.js';
 import { completeBrowserCommand } from './browser.js';
-import { completeFilePath, readLocalDirectory, type DirectoryReader } from './fs.js';
+import { completeFilePath, readLocalDirectory } from './fs.js';
 import { readCompletionCursor } from './cursor.js';
 import { completeApplicationCommandName } from './command-names.js';
-import { ALL_ENABLED_POLICY, type CompletionPolicy } from './command-policy.js';
+import { ALL_ENABLED_POLICY } from './command-policy.js';
 import { unchanged } from './candidates.js';
 import { SYNTAX_THEMES } from '../syntax-themes.js';
-import { completeSystemSchedule, type SystemScheduleCompletions } from './system-schedule.js';
+import { completeSystemSchedule } from './system-schedule.js';
 import { completeRunscriptCommand } from './runscript-commands.js';
-import { completeFilesCommand, type FilesCompletions } from './files.js';
+import { completeFilesCommand } from './files.js';
 import { completeFileReadCommand } from './file-read.js';
 import { completeWebCommand } from './web.js';
 import { completeTtsCommand } from './tts.js';
@@ -68,16 +67,18 @@ export function completeCommandLine(
   input: string,
   cursorOffset: number,
   cwd: string,
-  labels: string[] = [],
-  connections: string[] = [],
-  monitor?: MonitorCompletions,
-  systemSchedule?: SystemScheduleCompletions,
-  files?: FilesCompletions,
-  modelsFor?: (harness: string) => string[],
-  policy: CompletionPolicy = ALL_ENABLED_POLICY,
-  fileReadRoot?: string,
-  hostNames?: () => string[],
-  readDirectory: DirectoryReader = readLocalDirectory,
+  {
+    labels = [],
+    connections = [],
+    monitor,
+    systemSchedule,
+    files,
+    modelsFor,
+    policy = ALL_ENABLED_POLICY,
+    fileReadRoot,
+    hostNames,
+    readDirectory = readLocalDirectory,
+  }: CompletionSources = {},
 ): CompletionResult {
   const cursor = readCompletionCursor(input, cursorOffset);
   const prefix = cursor.preceding.join(' ');

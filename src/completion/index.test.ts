@@ -96,12 +96,12 @@ describe('completeCommandLine', () => {
 
   it('routes files completion through its command-specific handler', () => {
     const files = { labels: [], navigators: [], workingDirOf: () => { return; } };
-    expect(completeCommandLine('files on l', 10, dir, [], [], undefined, undefined, files).newInput)
+    expect(completeCommandLine('files on l', 10, dir, { files }).newInput)
       .toBe('files on left ');
   });
 
   it('routes tab subcommand completion through the command-line chain', () => {
-    expect(completeCommandLine('tab mo', 6, dir, ['janus']).newInput).toBe('tab move ');
+    expect(completeCommandLine('tab mo', 6, dir, { labels: ['janus'] }).newInput).toBe('tab move ');
   });
 });
 
@@ -110,13 +110,13 @@ describe('completeCommandLine — schedule `in <tab>` target', () => {
   const noFiles = '/no/such/dir/xyz';
 
   it('completes the tab label after `in` for add, list/clear, and cancel forms', () => {
-    expect(completeCommandLine('schedule standup in cl', 22, noFiles, labels).newInput).toBe('schedule standup in claude ');
-    expect(completeCommandLine('schedule list in wo', 19, noFiles, labels).newInput).toBe('schedule list in worker ');
-    expect(completeCommandLine('schedule cancel standup in cl', 29, noFiles, labels).newInput).toBe('schedule cancel standup in claude ');
+    expect(completeCommandLine('schedule standup in cl', 22, noFiles, { labels }).newInput).toBe('schedule standup in claude ');
+    expect(completeCommandLine('schedule list in wo', 19, noFiles, { labels }).newInput).toBe('schedule list in worker ');
+    expect(completeCommandLine('schedule cancel standup in cl', 29, noFiles, { labels }).newInput).toBe('schedule cancel standup in claude ');
   });
 
   it('does not treat `in` inside the scheduled command as a target slot', () => {
-    const r = completeCommandLine('schedule t every 5m echo built in cl', 36, noFiles, labels);
+    const r = completeCommandLine('schedule t every 5m echo built in cl', 36, noFiles, { labels });
     expect(r.newInput).toBe('schedule t every 5m echo built in cl');
   });
 });
@@ -131,45 +131,45 @@ describe('completeCommandLine — system schedule grammar', () => {
   const noFiles = '/no/such/dir/xyz';
 
   it('completes system subcommands, form keywords, and recurrence alternatives', () => {
-    expect(completeCommandLine('schedule sys', 12, noFiles, [], [], undefined, options).newInput)
+    expect(completeCommandLine('schedule sys', 12, noFiles, { systemSchedule: options }).newInput)
       .toBe('schedule system ');
-    expect(completeCommandLine('schedule system ca', 18, noFiles, [], [], undefined, options).newInput)
+    expect(completeCommandLine('schedule system ca', 18, noFiles, { systemSchedule: options }).newInput)
       .toBe('schedule system cancel ');
-    expect(completeCommandLine('schedule system job ', 20, noFiles, [], [], undefined, options).matches)
+    expect(completeCommandLine('schedule system job ', 20, noFiles, { systemSchedule: options }).matches)
       .toEqual(['at', 'every', 'on']);
-    expect(completeCommandLine('schedule system job every ', 27, noFiles, [], [], undefined, options).matches)
+    expect(completeCommandLine('schedule system job every ', 27, noFiles, { systemSchedule: options }).matches)
       .toContain('monday');
-    expect(completeCommandLine('schedule system job every monday ', 34, noFiles, [], [], undefined, options).newInput)
+    expect(completeCommandLine('schedule system job every monday ', 34, noFiles, { systemSchedule: options }).newInput)
       .toBe('schedule system job every monday at ');
-    expect(completeCommandLine('schedule system job on 8/12 ', 29, noFiles, [], [], undefined, options).newInput)
+    expect(completeCommandLine('schedule system job on 8/12 ', 29, noFiles, { systemSchedule: options }).newInput)
       .toBe('schedule system job on 8/12 at ');
   });
 
   it('completes system cancellation names and script catalog names only in their slots', () => {
-    expect(completeCommandLine('schedule system cancel ni', 25, noFiles, [], [], undefined, options).newInput)
+    expect(completeCommandLine('schedule system cancel ni', 25, noFiles, { systemSchedule: options }).newInput)
       .toBe('schedule system cancel nightly ');
-    expect(completeCommandLine('schedule system job at 3pm script dep', 37, noFiles, [], [], undefined, options).newInput)
+    expect(completeCommandLine('schedule system job at 3pm script dep', 37, noFiles, { systemSchedule: options }).newInput)
       .toBe('schedule system job at 3pm script deploy ');
-    expect(completeCommandLine('schedule system job at 3pm script ', 35, noFiles, [], [], undefined, options).matches)
+    expect(completeCommandLine('schedule system job at 3pm script ', 35, noFiles, { systemSchedule: options }).matches)
       .toEqual(['deploy', 'test-suite']);
   });
 
   it('offers pause and resume at the verb slot beside the existing verbs', () => {
-    const result = completeCommandLine('schedule system ', 16, noFiles, [], [], undefined, options);
+    const result = completeCommandLine('schedule system ', 16, noFiles, { systemSchedule: options });
 
     expect(result.matches.toSorted((a, b) => a.localeCompare(b)))
       .toEqual(['cancel', 'clear', 'list', 'pause', 'resume']);
   });
 
   it('offers only active recurring names after pause, never a paused one', () => {
-    const result = completeCommandLine('schedule system pause ', 22, noFiles, [], [], undefined, options);
+    const result = completeCommandLine('schedule system pause ', 22, noFiles, { systemSchedule: options });
 
     expect(result.matches).toEqual(['alpha', 'daily']);
     expect(result.matches).not.toContain('nightly');
   });
 
   it('offers only paused names after resume, never an active one', () => {
-    const result = completeCommandLine('schedule system resume ', 23, noFiles, [], [], undefined, options);
+    const result = completeCommandLine('schedule system resume ', 23, noFiles, { systemSchedule: options });
 
     expect(result.matches).toEqual(['nightly', 'weekly']);
     expect(result.matches).not.toContain('alpha');
@@ -181,26 +181,26 @@ describe('completeCommandLine — connection strings', () => {
   const conns = ['shell:bash', 'acp:opencode', 'sqlite:movies', 'sqlite:shop'];
 
   it('completes a unique connection string and adds a space', () => {
-    expect(completeCommandLine('connections close acp', 21, noFiles, [], conns).newInput).toBe(
+    expect(completeCommandLine('connections close acp', 21, noFiles, { connections: conns }).newInput).toBe(
       'connections close acp:opencode ',
     );
   });
 
   it('fills the common prefix when several connections match', () => {
-    const r = completeCommandLine('connections close sq', 20, noFiles, [], conns);
+    const r = completeCommandLine('connections close sq', 20, noFiles, { connections: conns });
     expect(r.newInput).toBe('connections close sqlite:');
     expect(r.matches.toSorted((a, b) => a.localeCompare(b))).toEqual(['sqlite:movies', 'sqlite:shop']);
   });
 
   it('offers every open connection for an empty target', () => {
-    const r = completeCommandLine('connections close ', 18, noFiles, [], conns);
+    const r = completeCommandLine('connections close ', 18, noFiles, { connections: conns });
     expect(r.matches.toSorted((a, b) => a.localeCompare(b))).toEqual(['acp:opencode', 'shell:bash', 'sqlite:movies', 'sqlite:shop']);
   });
 
   it('does not offer connections for `connections list` or the command word', () => {
-    expect(completeCommandLine('connections lis', 15, noFiles, [], conns).matches).toEqual([]);
-    expect(completeCommandLine('connections close ', 18, noFiles, [], []).matches).toEqual([]);
-    expect(completeCommandLine('connection close ', 17, noFiles, [], conns).matches).toEqual([]);
+    expect(completeCommandLine('connections lis', 15, noFiles, { connections: conns }).matches).toEqual([]);
+    expect(completeCommandLine('connections close ', 18, noFiles, { connections: [] }).matches).toEqual([]);
+    expect(completeCommandLine('connection close ', 17, noFiles, { connections: conns }).matches).toEqual([]);
   });
 });
 
@@ -209,32 +209,32 @@ describe('completeCommandLine — browser command', () => {
   const conns = ['shell:bash', 'browser:w1', 'browser:w2', 'sqlite:movies'];
 
   it('completes a unique subcommand and adds a space', () => {
-    expect(completeCommandLine('browser co', 10, noFiles, [], conns).newInput).toBe('browser content ');
+    expect(completeCommandLine('browser co', 10, noFiles, { connections: conns }).newInput).toBe('browser content ');
   });
 
   it('fills the common prefix when several subcommands match', () => {
-    const r = completeCommandLine('browser c', 9, noFiles, [], conns);
+    const r = completeCommandLine('browser c', 9, noFiles, { connections: conns });
     expect(r.newInput).toBe('browser c'); // close/content -> common prefix "c"
     expect(r.matches.toSorted((a, b) => a.localeCompare(b))).toEqual(['close', 'content']);
   });
 
   it('offers every subcommand for an empty argument', () => {
-    const r = completeCommandLine('browser ', 8, noFiles, [], conns);
+    const r = completeCommandLine('browser ', 8, noFiles, { connections: conns });
     expect(r.matches).toContain('goto');
     expect(r.matches).toContain('window');
   });
 
   it('completes window ids (without the browser: prefix) for `browser use`', () => {
-    const r = completeCommandLine('browser use ', 12, noFiles, [], conns);
+    const r = completeCommandLine('browser use ', 12, noFiles, { connections: conns });
     expect(r.matches.toSorted((a, b) => a.localeCompare(b))).toEqual(['w1', 'w2']);
-    expect(completeCommandLine('browser use w1', 14, noFiles, [], conns).newInput).toBe('browser use w1 ');
+    expect(completeCommandLine('browser use w1', 14, noFiles, { connections: conns }).newInput).toBe('browser use w1 ');
   });
 
   it('completes `close` after `browser window`, then a window id', () => {
-    expect(completeCommandLine('browser window ', 15, noFiles, [], conns).newInput).toBe(
+    expect(completeCommandLine('browser window ', 15, noFiles, { connections: conns }).newInput).toBe(
       'browser window close ',
     );
-    expect(completeCommandLine('browser window close ', 21, noFiles, [], conns).matches.toSorted((a, b) => a.localeCompare(b))).toEqual([
+    expect(completeCommandLine('browser window close ', 21, noFiles, { connections: conns }).matches.toSorted((a, b) => a.localeCompare(b))).toEqual([
       'w1',
       'w2',
     ]);
@@ -282,7 +282,7 @@ describe('completeCommandLine — harness model', () => {
     const claude = modelsFor('claude');
     const model = claude.find((id) => claude.filter((other) => other.startsWith(id.slice(0, -1))).length === 1)!;
     const line = `harness claude --model ${model.slice(0, -1)}`;
-    const r = completeCommandLine(line, line.length, noFiles, [], [], undefined, undefined, undefined, modelsFor);
+    const r = completeCommandLine(line, line.length, noFiles, { modelsFor });
     expect(r.newInput).toBe(`harness claude --model ${model} `);
   });
 
@@ -297,7 +297,7 @@ describe('completeCommandLine — harness model', () => {
     const line = 'harness claude --model disabled';
     const enabledModels = (harness: string) => harness === 'claude' ? ['enabled-model'] : [];
 
-    expect(completeCommandLine(line, line.length, noFiles, [], [], undefined, undefined, undefined, enabledModels).matches)
+    expect(completeCommandLine(line, line.length, noFiles, { modelsFor: enabledModels }).matches)
       .toEqual([]);
   });
 });
@@ -307,20 +307,20 @@ describe('completeCommandLine — runscript commands', () => {
   const noFiles = '/no/such/dir/xyz';
 
   it('completes execute names only in its single name slot', () => {
-    expect(completeCommandLine('execute dep', 11, noFiles, [], [], undefined, { names: [], scripts, activeRecurringNames: [], pausedNames: [] }).newInput)
+    expect(completeCommandLine('execute dep', 11, noFiles, { systemSchedule: { names: [], scripts, activeRecurringNames: [], pausedNames: [] } }).newInput)
       .toBe('execute deploy ');
-    expect(completeCommandLine('execute ', 8, noFiles, [], [], undefined, { names: [], scripts, activeRecurringNames: [], pausedNames: [] }).matches)
+    expect(completeCommandLine('execute ', 8, noFiles, { systemSchedule: { names: [], scripts, activeRecurringNames: [], pausedNames: [] } }).matches)
       .toEqual(scripts);
-    expect(completeCommandLine('execute deploy extra', 20, noFiles, [], [], undefined, { names: [], scripts, activeRecurringNames: [], pausedNames: [] }).matches)
+    expect(completeCommandLine('execute deploy extra', 20, noFiles, { systemSchedule: { names: [], scripts, activeRecurringNames: [], pausedNames: [] } }).matches)
       .toEqual([]);
   });
 
   it('combines bare edit script names with file matches but leaves paths to filesystem completion', () => {
-    expect(completeCommandLine('edit dep', 8, noFiles, [], [], undefined, { names: [], scripts, activeRecurringNames: [], pausedNames: [] }).newInput)
+    expect(completeCommandLine('edit dep', 8, noFiles, { systemSchedule: { names: [], scripts, activeRecurringNames: [], pausedNames: [] } }).newInput)
       .toBe('edit deploy ');
-    expect(completeCommandLine('edit src/dep', 12, noFiles, [], [], undefined, { names: [], scripts, activeRecurringNames: [], pausedNames: [] }).matches)
+    expect(completeCommandLine('edit src/dep', 12, noFiles, { systemSchedule: { names: [], scripts, activeRecurringNames: [], pausedNames: [] } }).matches)
       .toEqual([]);
-    expect(completeCommandLine('edit deploy.ts', 14, noFiles, [], [], undefined, { names: [], scripts, activeRecurringNames: [], pausedNames: [] }).matches)
+    expect(completeCommandLine('edit deploy.ts', 14, noFiles, { systemSchedule: { names: [], scripts, activeRecurringNames: [], pausedNames: [] } }).matches)
       .toEqual([]);
   });
 });
@@ -341,9 +341,9 @@ describe('completeCommandLine — application command names', () => {
   it('hides a disabled command while a same-prefix file remains', () => {
     const policy = policyWith(['rename']);
 
-    expect(completeCommandLine('re', 2, dir, [], [], undefined, undefined, undefined, undefined, policy).newInput)
+    expect(completeCommandLine('re', 2, dir, { policy }).newInput)
       .toBe('report.txt ');
-    expect(completeCommandLine('bro', 3, dir, [], [], undefined, undefined, undefined, undefined, policy).newInput)
+    expect(completeCommandLine('bro', 3, dir, { policy }).newInput)
       .toBe('browser ');
   });
 
@@ -363,7 +363,7 @@ describe('completeCommandLine — application command names', () => {
   it('keeps ! lines on the existing fallback completion', () => {
     const policy = policyWith(['shell']);
 
-    expect(completeCommandLine('!ls', 3, dir, [], [], undefined, undefined, undefined, undefined, policy).newInput)
+    expect(completeCommandLine('!ls', 3, dir, { policy }).newInput)
       .toBe('!ls');
     expect(completeCommandLine('!ls', 3, dir).matches).toEqual([]);
   });
@@ -371,7 +371,7 @@ describe('completeCommandLine — application command names', () => {
   it('keeps disabled command pages completable while help is enabled', () => {
     const policy = policyWith(['browser', 'browser content', 'browser goto', 'browser eval']);
 
-    expect(completeCommandLine('help bro', 8, dir, [], [], undefined, undefined, undefined, undefined, policy).newInput)
+    expect(completeCommandLine('help bro', 8, dir, { policy }).newInput)
       .toBe('help browser ');
   });
 });
@@ -383,7 +383,7 @@ describe('completeCommandLine — disabled command guard', () => {
     const policy = policyWith(['browser', 'browser content', 'browser goto', 'browser eval']);
     const line = 'browser co';
 
-    expect(completeCommandLine(line, line.length, dir, [], [], undefined, undefined, undefined, undefined, policy))
+    expect(completeCommandLine(line, line.length, dir, { policy }))
       .toEqual({ newInput: line, newCursor: line.length, matches: [] });
   });
 
@@ -401,7 +401,7 @@ describe('completeCommandLine — disabled command guard', () => {
 
     for (const [line, name] of cases) {
       const result = completeCommandLine(
-        line, line.length, noFiles, labels, [], undefined, scripts, undefined, undefined, policyWith([name]),
+        line, line.length, noFiles, { labels, systemSchedule: scripts, policy: policyWith([name]) },
       );
       expect(result.newInput, `input with ${name} disabled`).toBe(line);
       expect(result.matches, `matches with ${name} disabled`).toEqual([]);
@@ -412,11 +412,11 @@ describe('completeCommandLine — disabled command guard', () => {
     const policy = policyWith(['file glob']);
     expect(completeCommandLine('file ', 5, dir).matches)
       .toEqual(['exists', 'glob', 'grep', 'head', 'list', 'ls', 'read', 'stat', 'tail']);
-    expect(completeCommandLine('file ', 5, dir, [], [], undefined, undefined, undefined, undefined, policy).matches)
+    expect(completeCommandLine('file ', 5, dir, { policy }).matches)
       .toEqual(['exists', 'grep', 'head', 'list', 'ls', 'read', 'stat', 'tail']);
 
     const line = 'file glob * --path ';
-    expect(completeCommandLine(line, line.length, dir, [], [], undefined, undefined, undefined, undefined, policy))
+    expect(completeCommandLine(line, line.length, dir, { policy }))
       .toEqual({ newInput: line, newCursor: line.length, matches: [] });
   });
 
@@ -425,7 +425,7 @@ describe('completeCommandLine — disabled command guard', () => {
     writeFileSync(path.join(root, 'readme.md'), '');
     try {
       const line = 'file read rea';
-      const read = completeCommandLine(line, line.length, dir, [], [], undefined, undefined, undefined, undefined, undefined, root);
+      const read = completeCommandLine(line, line.length, dir, { fileReadRoot: root });
       expect(read.newInput).toBe('file read readme.md ');
       expect(completeCommandLine('file read rep', 13, dir).matches).toEqual([]);
     } finally {
@@ -452,7 +452,7 @@ describe('completeCommandLine — web command', () => {
   });
 
   it('offers nothing under a disabled web row', () => {
-    const result = completeCommandLine('web ', 4, dir, [], [], undefined, undefined, undefined, undefined, policyWith(['web']));
+    const result = completeCommandLine('web ', 4, dir, { policy: policyWith(['web']) });
 
     expect(result.matches).toEqual([]);
     expect(result.newInput).toBe('web ');
@@ -474,7 +474,7 @@ describe('completeCommandLine — tts command', () => {
     writeFileSync(path.join(root, 'readme.md'), '');
     try {
       const line = 'tts file rea';
-      const read = completeCommandLine(line, line.length, dir, [], [], undefined, undefined, undefined, undefined, undefined, root);
+      const read = completeCommandLine(line, line.length, dir, { fileReadRoot: root });
       expect(read.newInput).toBe('tts file readme.md ');
 
       const remote = completeCommandLine(line, line.length, dir);
@@ -486,7 +486,7 @@ describe('completeCommandLine — tts command', () => {
   });
 
   it('offers nothing under a disabled tts row', () => {
-    const result = completeCommandLine('tts ', 4, dir, [], [], undefined, undefined, undefined, undefined, policyWith(['tts']));
+    const result = completeCommandLine('tts ', 4, dir, { policy: policyWith(['tts']) });
 
     expect(result.matches).toEqual([]);
     expect(result.newInput).toBe('tts ');
@@ -495,7 +495,7 @@ describe('completeCommandLine — tts command', () => {
 
 describe('completeCommandLine — saved host names', () => {
   const withNames = (line: string, names: () => string[], policy?: CompletionPolicy) =>
-    completeCommandLine(line, line.length, dir, [], [], undefined, undefined, undefined, undefined, policy, undefined, names);
+    completeCommandLine(line, line.length, dir, { policy, hostNames: names });
 
   it('tries saved names before the filesystem fallback', () => {
     const names = vi.fn(() => ['lab']);

@@ -50,15 +50,16 @@ export function complete(
   const names = sortedNames(currentEntries);
   const activeRecurringNames = sortedNames(currentEntries.filter((entry) => entry.recurring && !entry.paused));
   const pausedNames = sortedNames(currentEntries.filter((entry) => entry.paused === true));
-  return completeCommandLine(
-    text, cursor, cwd, labels,managers.connection.completionConnections(tab.label),
-    { personas: listPersonas('monitor'), names: managers.monitor.namesFor(tab.label), targets },
-    { names, scripts, activeRecurringNames, pausedNames },
+  return completeCommandLine(text, cursor, cwd, {
+    labels,
+    connections: managers.connection.completionConnections(tab.label),
+    monitor: { personas: listPersonas('monitor'), names: managers.monitor.namesFor(tab.label), targets },
+    systemSchedule: { names, scripts, activeRecurringNames, pausedNames },
     files,
-    (harness) => managers.models.modelsFor(harness),
-    completionPolicy(managers.nativeCommandSettings?.current()),
-    localReadRoot(managers, tab.label),
-    () => readHostsFile(managers.tab.launchDir, homedir()).hosts.map((host) => host.name),
+    modelsFor: (harness) => managers.models.modelsFor(harness),
+    policy: completionPolicy(managers.nativeCommandSettings?.current()),
+    fileReadRoot: localReadRoot(managers, tab.label),
+    hostNames: () => readHostsFile(managers.tab.launchDir, homedir()).hosts.map((host) => host.name),
     readDirectory,
-  );
+  });
 }
