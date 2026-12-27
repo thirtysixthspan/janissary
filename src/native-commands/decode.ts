@@ -1,10 +1,6 @@
 import { normalizeCommandName } from '../shared/command-matching.js';
+import { isRecord } from '../value-guards.js';
 import type { CommandSetting } from './settings-types.js';
-
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function skipQuotedString(text: string, start: number): number {
   let index = start + 1;

@@ -1,3 +1,4 @@
+import { isRecord } from '../../value-guards.js';
 import type { ModelRecord } from '../catalog-file.js';
 import {
   commandFailure, PROVIDER_TIMEOUT_MS, runProviderCommand,
@@ -8,10 +9,10 @@ type CodexModel = { slug: string; display_name: string; visibility: string };
 
 export function parseCodexModels(output: string): ModelRecord[] {
   const parsed: unknown = JSON.parse(output);
-  if (!isObject(parsed) || !Array.isArray(parsed.models)) throw new Error('invalid codex models response');
+  if (!isRecord(parsed) || !Array.isArray(parsed.models)) throw new Error('invalid codex models response');
   const models: CodexModel[] = [];
   for (const value of parsed.models) {
-    if (!isObject(value) || typeof value.visibility !== 'string') {
+    if (!isRecord(value) || typeof value.visibility !== 'string') {
       throw new Error('invalid codex model entry');
     }
     if (value.visibility !== 'list') continue;
@@ -41,8 +42,4 @@ export async function fetchCodexModels(
     }
     return commandFailure(error, 'codex');
   }
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

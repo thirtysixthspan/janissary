@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isEmptyIntent, isIdIntent, isRecord, isRefreshIntent } from './value-guards.js';
+import { isEmptyIntent, isIdIntent, isRecord, isRefreshIntent, isStringArray } from './value-guards.js';
 
 describe('isRecord', () => {
   it.each([null, [], 'text', 42, true])('rejects %j as a record', (value) => {
@@ -8,6 +8,16 @@ describe('isRecord', () => {
 
   it('accepts a plain object', () => {
     expect(isRecord({ value: 'text' })).toBe(true);
+  });
+});
+
+describe('isStringArray', () => {
+  it.each([[['first', 'second']], [[]]])('accepts %j as a string array', (value) => {
+    expect(isStringArray(value)).toBe(true);
+  });
+
+  it.each(['text', 42, null, [['first', 42]], [[null]]])('rejects %j as a string array', (value) => {
+    expect(isStringArray(value)).toBe(false);
   });
 });
 

@@ -1,13 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import defaultNames from '../../agent-names.json' with { type: 'json' };
+import { isStringArray } from '../value-guards.js';
 import { workspaceLabelError } from '../workspace/label.js';
 
 export let agentNames: string[] = defaultNames;
-
-function isStringList(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
-}
 
 // Filename-safety guard, not a label dictionary: no `/`, no `\`. Dots are fine — real labels hold
 // them (an IP address, e.g. `10.27.1.94`).
@@ -21,7 +18,7 @@ export function isValidAgentName(name: string): boolean {
 // the bundled list: lowercase, unique, and safe as one folder and one file stem. Any entry that
 // cannot be made so rejects the whole file, the same way invalid JSON does.
 export function decodeAgentNames(value: unknown): string[] | undefined {
-  if (!isStringList(value) || value.length === 0) return undefined;
+  if (!isStringArray(value) || value.length === 0) return undefined;
   const names = [...new Set(value.map((entry) => entry.toLowerCase()))];
   const unsafe = names.some((name) => workspaceLabelError(name) !== undefined || !isValidAgentName(name));
   return unsafe ? undefined : names;

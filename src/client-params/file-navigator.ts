@@ -1,6 +1,7 @@
 import type { FileNavigatorRpcCall } from '../protocol/file-navigator.js';
+import { isStringArray } from '../value-guards.js';
 import {
-  isInteger, isOneOf, isRecord, isString, isStringArray, optionalBoolean, optionalOneOf,
+  isInteger, isOneOf, isRecord, isString, optionalBoolean, optionalOneOf,
   optionalString, type ParamsDecoder,
 } from './guards.js';
 

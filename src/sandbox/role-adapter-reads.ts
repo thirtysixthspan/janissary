@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { containedStrictly } from '../path-containment.js';
+import { isRecord } from '../value-guards.js';
 import { dualPath, resolvePath } from './resolve.js';
 
 const ROLE_ADAPTER_PACKAGES = [
@@ -11,10 +12,6 @@ const ROLE_ADAPTER_PACKAGES = [
 export type AdapterReadDir = { literal: string; real: string };
 
 type Dependency = { name: string; optional: boolean };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function namedDependencies(value: unknown, optional = false): Dependency[] {
   if (!isRecord(value)) return [];

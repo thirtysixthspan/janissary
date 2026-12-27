@@ -2,6 +2,7 @@ import {
   defineDockableList,
   defineIntents,
   isEmptyIntent,
+  isRecord,
   noFileOpener,
   type TabPluginActivation,
 } from '../api.js';
@@ -34,10 +35,6 @@ function toPayload(data: ModelsTopicNotification['data']): ModelsPayload {
 
 function harnessFor(group: SourceModelGroup): string {
   return group.key.startsWith('opencode:') ? 'opencode' : group.key;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isUnknownArray(value: unknown): value is unknown[] {

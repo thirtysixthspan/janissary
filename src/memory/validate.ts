@@ -1,3 +1,4 @@
+import { isStringArray } from '../value-guards.js';
 import { isMemoryStoreId } from './directory.js';
 
 // The checked form of a `memory` call. Each variant carries only the fields its action uses, and an
@@ -36,10 +37,6 @@ function asAction(value: unknown): Action | undefined {
 
 function givenString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
-}
-
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
 function givenRefs(value: unknown): string[] | undefined {

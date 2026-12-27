@@ -1,8 +1,9 @@
 import path from 'node:path';
 import {
   history, historyPaths, optionalPolicy, optionalRoot, requireBoolean, requireDirection, requireHistory,
-  requirePasteMode, requireString, requireStringArray, stringArray, stringValue, policy,
+  requirePasteMode, requireString, requireStringArray, stringValue, policy,
 } from './argument-checks.js';
+import { isStringArray } from '../../value-guards.js';
 import { nonEmptyString } from '../frame/decode/shared.js';
 import {
   refusedDeleteMany, refusedItem, refusedPaste, refusedReplay,
@@ -42,7 +43,7 @@ const READ_OPERATIONS = {
     run: (context, args) => context.filesystem.readDirectory(context.root, args.path),
   }),
   stat: descriptorFor<'stat'>()({
-    valid: (args) => stringArray(args.paths),
+    valid: (args) => isStringArray(args.paths),
     decode: (args) => ({ paths: requireStringArray(args.paths) }),
     paths: (args) => args.paths,
     decodeResult: resultDecoders.stat,
@@ -96,7 +97,7 @@ const MUTATION_OPERATIONS = {
     run: (context, args) => context.filesystem.delete(context.root, args.path),
   }),
   'delete-many': descriptorFor<'delete-many'>()({
-    valid: (args) => stringArray(args.paths),
+    valid: (args) => isStringArray(args.paths),
     decode: (args) => ({ paths: requireStringArray(args.paths) }),
     paths: (args) => args.paths,
     refusal: refusedDeleteMany,
@@ -115,7 +116,7 @@ const MUTATION_OPERATIONS = {
     run: (context, args) => context.filesystem.rename(context.root, args.path, args.name, args.overwrite),
   }),
   paste: descriptorFor<'paste'>()({
-    valid: (args) => stringArray(args.sources) && stringValue(args.destination)
+    valid: (args) => isStringArray(args.sources) && stringValue(args.destination)
       && (args.mode === 'copy' || args.mode === 'cut') && policy(args.policy),
     decode: (args) => ({
       sources: requireStringArray(args.sources), destination: requireString(args.destination),
@@ -137,7 +138,7 @@ const MUTATION_OPERATIONS = {
   // rooted at the workspace itself derives an *empty* prefix, and that must read as the root itself
   // rather than as an escaping path.
   'git-commit': descriptorFor<'git-commit'>()({
-    valid: (args) => nonEmptyString(args.message) && stringArray(args.paths)
+    valid: (args) => nonEmptyString(args.message) && isStringArray(args.paths)
       && (args.root === undefined || stringValue(args.root)),
     decode: (args) => ({
       message: requireString(args.message), paths: requireStringArray(args.paths), ...optionalRoot(args.root),

@@ -1,7 +1,7 @@
 import type { RemoteFilesystemArgumentsByOperation } from '../protocol-frames.js';
 import type { HistoryStep, MoveEntry } from '../../file-navigator/moves.js';
 import type { PastePair } from '../../file-navigator/paste.js';
-import { isRecord } from '../../value-guards.js';
+import { isRecord, isStringArray } from '../../value-guards.js';
 
 // The value-shape predicates every filesystem operation's argument validator is built from, and the
 // one decode helper two of them share, plus the base64 UTF-8 decoder text operations share. Kept apart from both the operation table and the frame
@@ -13,17 +13,13 @@ export function stringValue(value: unknown): value is string {
   return typeof value === 'string';
 }
 
-export function stringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
-}
-
 export function requireString(value: unknown): string {
   if (typeof value !== 'string') throw new Error(INVALID_ARGUMENTS);
   return value;
 }
 
 export function requireStringArray(value: unknown): string[] {
-  if (!stringArray(value)) throw new Error(INVALID_ARGUMENTS);
+  if (!isStringArray(value)) throw new Error(INVALID_ARGUMENTS);
   return value;
 }
 

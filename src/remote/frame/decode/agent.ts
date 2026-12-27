@@ -1,16 +1,13 @@
 import type { AgentSnapshot } from '../../../agent/types.js';
+import { isStringArray } from '../../../value-guards.js';
 import { malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './shared.js';
-
-function stringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
-}
 
 function decodeSnapshot(value: unknown): AgentSnapshot | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
   const snapshot = value as Record<string, unknown>;
   const { workspaceTaskPath } = snapshot;
   if (!nonEmptyString(snapshot.taskPath) || !optionalNonEmptyString(workspaceTaskPath) || typeof snapshot.taskText !== 'string'
-    || !stringArray(snapshot.grants) || !Array.isArray(snapshot.skills)) return undefined;
+    || !isStringArray(snapshot.grants) || !Array.isArray(snapshot.skills)) return undefined;
   const skills = snapshot.skills.filter((skill): skill is Record<string, unknown> =>
     typeof skill === 'object' && skill !== null && !Array.isArray(skill));
   if (skills.length !== snapshot.skills.length || skills.some((skill) =>
@@ -32,7 +29,7 @@ function decodeSnapshot(value: unknown): AgentSnapshot | undefined {
 
 export function decodeAgentResolve(record: Record<string, unknown>): DecodeResult {
   const { workspace } = record;
-  if (!nonEmptyString(record.id) || !nonEmptyString(record.task) || !stringArray(record.skills)
+  if (!nonEmptyString(record.id) || !nonEmptyString(record.task) || !isStringArray(record.skills)
     || !optionalNonEmptyString(workspace)) return malformed('agent-resolve');
   return {
     type: 'agent-resolve', id: record.id, task: record.task, skills: record.skills,

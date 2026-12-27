@@ -1,5 +1,6 @@
 import { isDiffSource, type DiffSource } from '../../plugins/diff/shared.js';
-import { requireStringArray, stringArray } from './argument-checks.js';
+import { isStringArray } from '../../value-guards.js';
+import { requireStringArray } from './argument-checks.js';
 import { descriptorFor } from './operation-types.js';
 import { resultDecoders } from './result-decoders.js';
 
@@ -12,7 +13,7 @@ function requireDiffSource(value: unknown): DiffSource {
 }
 
 export const changeSetOperation = descriptorFor<'change-set'>()({
-  valid: (args) => stringArray(args.fullFiles) && isDiffSource(args.source),
+  valid: (args) => isStringArray(args.fullFiles) && isDiffSource(args.source),
   decode: (args) => ({ fullFiles: requireStringArray(args.fullFiles), source: requireDiffSource(args.source) }),
   paths: () => [],
   decodeResult: resultDecoders['change-set'],
