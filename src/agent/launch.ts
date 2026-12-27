@@ -13,7 +13,7 @@ import { resolveAgentGroup } from './group-selector.js';
 import { resolveAgentLaunchTarget } from './launch-target.js';
 import { settleAgentRun } from './settle-run.js';
 import { openAgentMonitorTab } from './monitor-tab.js';
-import { invocationFor } from './command-invocation.js';
+import { invocationFor } from './command/invocation.js';
 import type { RemoteAgentTarget } from './remote-target.js';
 
 function terminatedResult(cleanupWarnings: string[] = []): AgentResult {

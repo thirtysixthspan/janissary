@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { commands } from '../commands/index.js';
-import type { Managers } from '../managers.js';
-import type { CommandInvocationContext } from '../commands/types.js';
-import type { AgentSnapshot } from './types.js';
-import { agentPrimer, runGrantedAgentCommand } from './command-tools.js';
+import { commands } from '../../commands/index.js';
+import type { Managers } from '../../managers.js';
+import type { CommandInvocationContext } from '../../commands/types.js';
+import type { AgentSnapshot } from '../types.js';
+import { agentPrimer, runGrantedAgentCommand } from './tools.js';
 
 const snapshot: AgentSnapshot = Object.freeze({
   taskPath: '/task.md', taskText: 'task', skills: [{ name: 'ask-user', path: '/skill.md', instructions: 'ask' }], grants: Object.freeze(['question']),

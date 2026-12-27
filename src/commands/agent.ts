@@ -1,9 +1,9 @@
 import type { Command, CommandManagers } from './types.js';
 import { commands } from './index.js';
-import { parseAgentCommand } from '../agent/command-parser.js';
+import { parseAgentCommand } from '../agent/command/parser.js';
 import { launchAgent } from '../agent/launch.js';
 import { appendCommandOutput } from '../command/append.js';
-import { invocationFor } from '../agent/command-invocation.js';
+import { invocationFor } from '../agent/command/invocation.js';
 import type { AgentResult } from '../agent/execute.js';
 import { formatAgentResult } from '../agent/format-result.js';
 

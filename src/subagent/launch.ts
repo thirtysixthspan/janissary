@@ -9,7 +9,7 @@ import type { AgentAcpCaller, AgentCaller, AgentRun } from '../agent/run.js';
 import type { AgentSnapshot } from '../agent/types.js';
 import type { AgentWorkspace } from '../agent/workspace-types.js';
 import type { RemoteChannel } from '../remote/channel/index.js';
-import { invocationFor } from '../agent/command-invocation.js';
+import { invocationFor } from '../agent/command/invocation.js';
 import { tabRuntime } from '../tab/runtime.js';
 import { startLocalAgentRun } from '../agent/workspace-execution.js';
 import { resolveAgentSnapshot } from '../agent/task-resolution.js';

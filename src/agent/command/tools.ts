@@ -1,13 +1,13 @@
-import { commands } from '../commands/index.js';
-import type { CommandInvocationContext } from '../commands/types.js';
-import type { Managers } from '../managers.js';
-import type { AgentSnapshot } from './types.js';
-import { isFileMutationCommandLine } from '../file-write/command.js';
-import { isFileGlobCommandLine } from '../file-glob/command.js';
-import { isFileGrepCommandLine } from '../file-grep/command.js';
-import { isWebCommandLine } from '../web/command-line.js';
-import { isTtsCommandLine } from '../tts/command.js';
-import { isSubagentCommandLine, taskSection } from '../subagent/primer.js';
+import { commands } from '../../commands/index.js';
+import type { CommandInvocationContext } from '../../commands/types.js';
+import type { Managers } from '../../managers.js';
+import type { AgentSnapshot } from '../types.js';
+import { isFileMutationCommandLine } from '../../file-write/command.js';
+import { isFileGlobCommandLine } from '../../file-glob/command.js';
+import { isFileGrepCommandLine } from '../../file-grep/command.js';
+import { isWebCommandLine } from '../../web/command-line.js';
+import { isTtsCommandLine } from '../../tts/command.js';
+import { isSubagentCommandLine, taskSection } from '../../subagent/primer.js';
 
 export function agentPrimer(snapshot: AgentSnapshot): string {
   const skills = snapshot.skills.map(({ name, instructions }) => `## ${name}\n${instructions}`).join('\n\n');

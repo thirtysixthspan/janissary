@@ -15,7 +15,7 @@ import { NotificationQueue } from '../notifications/queue.js';
 import { AcpSessionRecords } from '../acp-records/manager.js';
 import { AgentRecordFeed } from './record-feed.js';
 import type { AcpLoopDeps, AcpLoopHandlers } from '../acp/types.js';
-import * as commandTools from './command-tools.js';
+import * as commandTools from './command/tools.js';
 import * as fileRead from '../file-read/read.js';
 
 const { connectAcp, runAcpToolLoop, sandboxWillConfine } = vi.hoisted(() => ({
