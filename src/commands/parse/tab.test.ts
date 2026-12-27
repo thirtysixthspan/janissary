@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTabCommand } from './parse-tab.js';
+import { parseTabCommand } from './tab.js';
 
 describe('parseTabCommand', () => {
   it('parses each command into its structured form and matches keywords and sides without case', () => {

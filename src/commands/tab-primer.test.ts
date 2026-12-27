@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TAB_PRIMER, isTabCommandLine } from './tab-primer.js';
-import { TAB_SUBCOMMANDS } from './parse-tab.js';
+import { TAB_SUBCOMMANDS } from './parse/tab.js';
 
 describe('tab primer', () => {
   it('tells the agent the one-line form and every subcommand', () => {

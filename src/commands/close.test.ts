@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { command } from './close.js';
-import { parseClose } from './parse-close.js';
+import { parseClose } from './parse/close.js';
 import type { Managers } from '../managers.js';
 import type { Tab } from '../tab/types.js';
 

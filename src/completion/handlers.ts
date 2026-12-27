@@ -1,6 +1,6 @@
 import type { CompletionCursor, CompletionResult } from './types.js';
 import { completeWord } from './helpers.js';
-import { LAYOUT_SUBCOMMANDS } from '../commands/parse-layout.js';
+import { LAYOUT_SUBCOMMANDS } from '../commands/parse/layout.js';
 
 export type MonitorCompletions = { personas: string[]; names: string[]; targets: string[] };
 

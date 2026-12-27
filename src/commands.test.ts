@@ -5,7 +5,7 @@ import path from 'node:path';
 import { availableCommands, getOutput } from './commands.js';
 import { commands, findCommand } from './commands/index.js';
 import { COMMAND_FORMS } from './commands/forms.js';
-import { parseTabCommand } from './commands/parse-tab.js';
+import { parseTabCommand } from './commands/parse/tab.js';
 import { findPriorityConflicts } from './commands/priority.js';
 import { listHelpPages } from './help-pages.js';
 import { resolveCommand } from './resolve.js';

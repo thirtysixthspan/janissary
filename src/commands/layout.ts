@@ -5,7 +5,7 @@ import { messageBus } from '../bus.js';
 import { getWindowBoundsReader, getWindowResizer } from '../window-resizer.js';
 import { errorFirstLine } from '../error-text.js';
 import { notify } from '../notifications/index.js';
-import { LAYOUT_USAGE, parseLayoutCommand } from './parse-layout.js';
+import { LAYOUT_USAGE, parseLayoutCommand } from './parse/layout.js';
 
 type Reply = (output: string) => void;
 

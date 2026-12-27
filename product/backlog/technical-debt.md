@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group application command parsing by moving `src/commands/parse-*` into `src/commands/parse/`.
-Complexity: 4/10, Risk: 2/10
-Move 3 prefixed sources from `src/commands/` into `src/commands/parse/` and drop `parse-` from their names. The files are `parse-close.ts`, `parse-layout.ts`, `parse-tab.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `parse-layout.test.ts`, `parse-tab.test.ts`. The target directory does not exist yet. Update imports in about 14 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/commands/parse-*` prefix.
-The close, layout and tab parsers interpret command text before dispatch. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-The web save guard also imports the close parser through @shared.
-
-
 * Group file navigator controller actions by moving `src/controller/file/navigator-*` into `src/controller/file/navigator/`.
 Complexity: 4/10, Risk: 2/10
 Move 3 prefixed sources from `src/controller/file/` into `src/controller/file/navigator/` and drop `navigator-` from their names. The files are `navigator-adapter.ts`, `navigator-commit.ts`, `navigator-selection.ts`. Rename the bare entry `navigator.ts` to `index.ts`. Move 3 colocated tests with them, renaming `navigator.test.ts` to `index.test.ts`. The tests are `navigator-adapter.test.ts`, `navigator-selection.test.ts`, `navigator.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/controller/file/navigator-*` prefix.

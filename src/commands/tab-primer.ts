@@ -1,5 +1,5 @@
 import { commandExample } from '../acp/command-example.js';
-import { TAB_SUBCOMMANDS } from './parse-tab.js';
+import { TAB_SUBCOMMANDS } from './parse/tab.js';
 
 export const TAB_PRIMER = [
   'You can arrange the application\'s tabs with the tab command.',

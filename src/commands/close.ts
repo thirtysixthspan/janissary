@@ -1,6 +1,6 @@
 import { resolveTarget } from './resolve-target.js';
 import type { Command } from './types.js';
-import { isCloseCommand, parseClose } from './parse-close.js';
+import { isCloseCommand, parseClose } from './parse/close.js';
 import { appendCommandOutput } from '../command/append.js';
 
 export const command: Command = {

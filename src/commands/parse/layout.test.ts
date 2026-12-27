@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAYOUT_SUBCOMMANDS, LAYOUT_USAGE, parseLayoutCommand } from './parse-layout.js';
+import { LAYOUT_SUBCOMMANDS, LAYOUT_USAGE, parseLayoutCommand } from './layout.js';
 
 describe('parseLayoutCommand', () => {
   it.each([
