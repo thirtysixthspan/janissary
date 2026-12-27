@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { atomicWriteFile } from '../atomic-write.js';
 import { humanSize } from '../openers/size.js';
@@ -123,4 +123,50 @@ export function readJsonConfigFile<T>(
   }
   const value = decode(parsed, text);
   return value === undefined ? { problem: `${fileName} ${unusable} at ${filePath}` } : { value };
+}
+
+export type ProjectOrHomeSource = 'project' | 'home';
+
+export type ProjectOrHomeAttempt<T> =
+  | { ok: true; value: T }
+  | { ok: false; problem: string };
+
+export type ProjectOrHomeResult<T> =
+  | { kind: 'chosen'; value: T; path: string; source: ProjectOrHomeSource; skippedProblem?: string }
+  | { kind: 'none'; projectPath: string; homePath: string }
+  | { kind: 'broken'; problem: string; path: string };
+
+// The project-then-home lookup both whole-file JSON readers share: the project file replaces the
+// home file when it exists, a file that does not decode falls back to the next candidate, only the
+// first problem is remembered, and the last broken path is the one reported when every file is
+// broken. Whether no file existing and every file broken are different outcomes is the caller's to
+// decide — roles must not write its defaults over a damaged file — so both answers stay distinct
+// here and the fallback wording stays with each caller.
+export function readProjectOrHomeFile<T>(
+  root: string,
+  home: string,
+  fileName: string,
+  readOne: (filePath: string, source: ProjectOrHomeSource) => ProjectOrHomeAttempt<T>,
+): ProjectOrHomeResult<T> {
+  const projectPath = path.join(root, '.janissary', fileName);
+  const homePath = path.join(home, '.janissary', fileName);
+  const candidates: Array<{ path: string; source: ProjectOrHomeSource }> = [];
+  if (existsSync(projectPath)) candidates.push({ path: projectPath, source: 'project' });
+  if (existsSync(homePath)) candidates.push({ path: homePath, source: 'home' });
+  let skippedProblem: string | undefined;
+  let brokenPath = projectPath;
+  for (const candidate of candidates) {
+    const attempt = readOne(candidate.path, candidate.source);
+    if (!attempt.ok) {
+      skippedProblem ??= attempt.problem;
+      brokenPath = candidate.path;
+      continue;
+    }
+    if (skippedProblem === undefined) {
+      return { kind: 'chosen', value: attempt.value, path: candidate.path, source: candidate.source };
+    }
+    return { kind: 'chosen', value: attempt.value, path: candidate.path, source: candidate.source, skippedProblem };
+  }
+  if (skippedProblem === undefined) return { kind: 'none', projectPath, homePath };
+  return { kind: 'broken', problem: skippedProblem, path: brokenPath };
 }

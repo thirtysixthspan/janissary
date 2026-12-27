@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type * as Fs from 'node:fs';
@@ -7,8 +7,9 @@ import type { TabPluginServerCapabilities } from './api.js';
 import { audioManifest } from './audio/manifest.js';
 import { markdownManifest } from './markdown/manifest.js';
 import {
-  fileSize, fileTabPayload, isInsideRoot, openFileExternally, openFileInConfiguredViewer, readJsonConfigFile, replaceFileAtomically, servesContentType,
+  fileSize, fileTabPayload, isInsideRoot, openFileExternally, openFileInConfiguredViewer, readJsonConfigFile, readProjectOrHomeFile, replaceFileAtomically, servesContentType,
 } from './files.js';
+import type { ProjectOrHomeAttempt, ProjectOrHomeSource } from './files.js';
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof Fs>();
@@ -234,5 +235,131 @@ describe('readJsonConfigFile', () => {
     const file = scratchFile('["a","b",3]');
 
     expect(readJsonConfigFile(file, 'conf.json', decodeList, 'is not a list')).toEqual({ value: ['a', 'b'] });
+  });
+});
+
+describe('readProjectOrHomeFile', () => {
+  const roots: string[] = [];
+
+  afterEach(() => {
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+    roots.length = 0;
+  });
+
+  function directories(): { root: string; home: string; projectPath: string; homePath: string } {
+    const base = mkdtempSync(path.join(tmpdir(), 'janus-project-home-'));
+    roots.push(base);
+    const root = path.join(base, 'project');
+    const home = path.join(base, 'home');
+    return {
+      root,
+      home,
+      projectPath: path.join(root, '.janissary', 'conf.json'),
+      homePath: path.join(home, '.janissary', 'conf.json'),
+    };
+  }
+
+  function put(filePath: string): void {
+    mkdirSync(path.dirname(filePath), { recursive: true });
+    writeFileSync(filePath, '{}');
+  }
+
+  function reader(outcomes: Map<string, ProjectOrHomeAttempt<string>>) {
+    const calls: Array<{ path: string; source: ProjectOrHomeSource }> = [];
+    const readOne = (filePath: string, source: ProjectOrHomeSource): ProjectOrHomeAttempt<string> => {
+      calls.push({ path: filePath, source });
+      const outcome = outcomes.get(filePath);
+      if (outcome === undefined) throw new Error(`unexpected read at ${filePath}`);
+      return outcome;
+    };
+    return { calls, readOne };
+  }
+
+  it('chooses the project file and does not consult the home file when both read', () => {
+    const { root, home, projectPath, homePath } = directories();
+    put(projectPath);
+    put(homePath);
+    const { calls, readOne } = reader(new Map([
+      [projectPath, { ok: true, value: 'project value' }],
+      [homePath, { ok: true, value: 'home value' }],
+    ]));
+
+    expect(readProjectOrHomeFile(root, home, 'conf.json', readOne)).toEqual({
+      kind: 'chosen', value: 'project value', path: projectPath, source: 'project',
+    });
+    expect(calls).toEqual([{ path: projectPath, source: 'project' }]);
+  });
+
+  it('chooses the home file when the project file does not exist', () => {
+    const { root, home, homePath } = directories();
+    put(homePath);
+    const { calls, readOne } = reader(new Map([
+      [homePath, { ok: true, value: 'home value' }],
+    ]));
+
+    expect(readProjectOrHomeFile(root, home, 'conf.json', readOne)).toEqual({
+      kind: 'chosen', value: 'home value', path: homePath, source: 'home',
+    });
+    expect(calls).toEqual([{ path: homePath, source: 'home' }]);
+  });
+
+  it('falls back to the home file carrying the project problem as the skipped problem', () => {
+    const { root, home, projectPath, homePath } = directories();
+    put(projectPath);
+    put(homePath);
+    const { calls, readOne } = reader(new Map([
+      [projectPath, { ok: false, problem: `bad project at ${projectPath}` }],
+      [homePath, { ok: true, value: 'home value' }],
+    ]));
+
+    expect(readProjectOrHomeFile(root, home, 'conf.json', readOne)).toEqual({
+      kind: 'chosen', value: 'home value', path: homePath, source: 'home',
+      skippedProblem: `bad project at ${projectPath}`,
+    });
+    expect(calls).toEqual([
+      { path: projectPath, source: 'project' },
+      { path: homePath, source: 'home' },
+    ]);
+  });
+
+  it('reports the first problem at the last broken path when both files fail', () => {
+    const { root, home, projectPath, homePath } = directories();
+    put(projectPath);
+    put(homePath);
+    const { calls, readOne } = reader(new Map([
+      [projectPath, { ok: false, problem: `bad project at ${projectPath}` }],
+      [homePath, { ok: false, problem: `bad home at ${homePath}` }],
+    ]));
+
+    expect(readProjectOrHomeFile(root, home, 'conf.json', readOne)).toEqual({
+      kind: 'broken', problem: `bad project at ${projectPath}`, path: homePath,
+    });
+    expect(calls).toEqual([
+      { path: projectPath, source: 'project' },
+      { path: homePath, source: 'home' },
+    ]);
+  });
+
+  it('reports the home problem at the home path when only the home file exists and fails', () => {
+    const { root, home, homePath } = directories();
+    put(homePath);
+    const { calls, readOne } = reader(new Map([
+      [homePath, { ok: false, problem: `bad home at ${homePath}` }],
+    ]));
+
+    expect(readProjectOrHomeFile(root, home, 'conf.json', readOne)).toEqual({
+      kind: 'broken', problem: `bad home at ${homePath}`, path: homePath,
+    });
+    expect(calls).toEqual([{ path: homePath, source: 'home' }]);
+  });
+
+  it('reports no file with both paths and never calls the reader when neither file exists', () => {
+    const { root, home, projectPath, homePath } = directories();
+    const { calls, readOne } = reader(new Map());
+
+    expect(readProjectOrHomeFile(root, home, 'conf.json', readOne)).toEqual({
+      kind: 'none', projectPath, homePath,
+    });
+    expect(calls).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { readJsonConfigFile, writeJsonConfigFile } from '../files.js';
+import { readJsonConfigFile, readProjectOrHomeFile, writeJsonConfigFile } from '../files.js';
+import type { ProjectOrHomeAttempt, ProjectOrHomeSource } from '../files.js';
 import { isRecord } from '../api.js';
 import type { Role, RoleEntry, RolesSource } from './shared.js';
 import { orderedJsonKeys, serializeRoles } from './ordered-json.js';
@@ -25,8 +26,6 @@ export type RolesRead = {
 };
 
 import { DEFAULT_ROLES } from './default-roles.js';
-
-type ReadAttempt = { ok: true; read: RolesRead } | { ok: false; problem: string };
 
 function decodeEntry(value: unknown): RoleEntry | undefined {
   if (!isRecord(value)) return undefined;
@@ -83,7 +82,7 @@ function decodeRoles(parsed: unknown, text: string): { roles: Role[]; dropped: n
   return { roles, dropped };
 }
 
-function readAt(filePath: string, source: 'home' | 'project'): ReadAttempt {
+function readAt(filePath: string, source: ProjectOrHomeSource): ProjectOrHomeAttempt<RolesRead> {
   const read = readJsonConfigFile(
     filePath,
     FILE_NAME,
@@ -95,13 +94,13 @@ function readAt(filePath: string, source: 'home' | 'project'): ReadAttempt {
   if (dropped > 0) {
     return {
       ok: true,
-      read: {
+      value: {
         roles, source, path: filePath, unusablePath: filePath,
         problem: `roles.json dropped ${dropped} malformed ${dropped === 1 ? 'role or entry' : 'roles or entries'} at ${filePath} — showing the rest of this file.`,
       },
     };
   }
-  return { ok: true, read: { roles, source, path: filePath } };
+  return { ok: true, value: { roles, source, path: filePath } };
 }
 
 function createDefaultFile(homePath: string): boolean {
@@ -117,38 +116,32 @@ function createDefaultFile(homePath: string): boolean {
 // to the defaults in memory with the problem named. A reader that is not the tab passes
 // `create: false`: with neither file present it gets the defaults in memory and nothing is written.
 export function readRolesFile(home: string, root: string, options: { create?: boolean } = {}): RolesRead {
-  const homePath = path.join(home, '.janissary', FILE_NAME);
-  const projectPath = path.join(root, '.janissary', FILE_NAME);
-  const candidates: Array<{ path: string; source: 'home' | 'project' }> = [];
-  if (existsSync(projectPath)) candidates.push({ path: projectPath, source: 'project' });
-  if (existsSync(homePath)) candidates.push({ path: homePath, source: 'home' });
-  let broken: string | undefined;
-  let brokenPath = projectPath;
-  for (const candidate of candidates) {
-    const attempt = readAt(candidate.path, candidate.source);
-    if (!attempt.ok) {
-      broken ??= attempt.problem;
-      brokenPath = candidate.path;
-      continue;
-    }
-    if (broken) {
-      return { ...attempt.read, problem: `${broken} — showing the ${candidate.source} roles file.` };
-    }
-    return attempt.read;
+  const result = readProjectOrHomeFile(root, home, FILE_NAME, readAt);
+  if (result.kind === 'chosen') {
+    if (result.skippedProblem === undefined) return result.value;
+    return { ...result.value, problem: `${result.skippedProblem} — showing the ${result.source} roles file.` };
   }
-  if (candidates.length === 0 && options.create === false) {
-    return { roles: [...DEFAULT_ROLES], source: 'default', path: homePath };
+  if (result.kind === 'broken') {
+    return {
+      roles: [...DEFAULT_ROLES],
+      source: 'default',
+      path: result.path,
+      unusablePath: result.path,
+      problem: `${result.problem} — showing default roles.`,
+    };
   }
-  if (candidates.length === 0 && createDefaultFile(homePath)) {
-    return { roles: [...DEFAULT_ROLES], source: 'home', path: homePath };
+  if (options.create === false) {
+    return { roles: [...DEFAULT_ROLES], source: 'default', path: result.homePath };
   }
-  const reason = broken ?? `roles.json could not be created at ${homePath}`;
+  if (createDefaultFile(result.homePath)) {
+    return { roles: [...DEFAULT_ROLES], source: 'home', path: result.homePath };
+  }
   return {
     roles: [...DEFAULT_ROLES],
     source: 'default',
-    path: brokenPath,
-    unusablePath: brokenPath,
-    problem: `${reason} — showing default roles.`,
+    path: result.projectPath,
+    unusablePath: result.projectPath,
+    problem: `roles.json could not be created at ${result.homePath} — showing default roles.`,
   };
 }
 
