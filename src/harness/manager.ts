@@ -20,7 +20,7 @@ import { validateParentCandidate } from '../tab/hierarchy.js';
 import { centerPane, isCenterActionTab } from '../tab/placement.js';
 import { oneShotRunEntry } from './one-shot-run.js';
 import { cancelHarnessIdleEscalation, disposeHarnessIdleEscalations } from './idle-notification.js';
-import { disposeHarnessDelegation } from './busy-delegation.js';
+import { disposeHarnessDelegation } from './busy/delegation.js';
 import { delegatedHarnessLabel } from './delegation/child-label.js';
 import { resolveTabGroup } from '../tab/groups.js';
 import type { CommandInvocationContext } from '../commands/types.js';

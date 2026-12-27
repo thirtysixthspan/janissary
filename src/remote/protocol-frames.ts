@@ -18,7 +18,7 @@ import type { RemoteChildFrame } from './frame/decode-child.js';
 import type { RemoteRunCloneAction, RemoteRunCloneResult } from './run-clone-frames.js';
 import type { RemoteSpawnFrame } from './protocol-spawn-frame.js';
 import type { ModelCatalog } from '../models/catalog-file.js';
-import type { BusyTransition } from '../harness/busy-status.js';
+import type { BusyTransition } from '../harness/busy/status.js';
 import type { KeepAliveSetting, KeepAliveState } from '../harness/keep-alive-setting.js';
 
 // The frame shapes of the remote protocol, split out of `protocol.ts` so the wire *codec* and the
