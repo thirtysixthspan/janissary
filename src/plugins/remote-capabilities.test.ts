@@ -12,7 +12,7 @@ const port = vi.hoisted(() => ({
   dispose: vi.fn(),
 }));
 
-vi.mock('../file-navigator/remote/port.js', () => ({
+vi.mock('../file-navigator/remote/port/index.js', () => ({
   RemoteFileSystemPort: vi.fn(function portFactory() { return port; }),
 }));
 

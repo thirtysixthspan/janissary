@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { RemoteChannel } from '../../remote/channel/index.js';
-import type { NavigatorListener } from '../../remote/channel/types.js';
-import type { ClientFrame } from '../../remote/protocol-frames.js';
-import type { SearchMatch } from '../../protocol.js';
-import type { FileGlobArgs } from '../../file-glob/command.js';
-import type { FileGrepArgs } from '../../file-grep/command.js';
-import { OUTSIDE_ROOT_REASON } from '../file-operation-result.js';
-import { RemoteFileSystemPort } from './port.js';
-import { CLOSED_REASON, ENDED_REASON, LONG_REQUEST_DEADLINE_MS, REQUEST_DEADLINE_MS, TIMED_OUT_REASON } from './port-requests.js';
+import type { RemoteChannel } from '../../../remote/channel/index.js';
+import type { NavigatorListener } from '../../../remote/channel/types.js';
+import type { ClientFrame } from '../../../remote/protocol-frames.js';
+import type { SearchMatch } from '../../../protocol.js';
+import type { FileGlobArgs } from '../../../file-glob/command.js';
+import type { FileGrepArgs } from '../../../file-grep/command.js';
+import { OUTSIDE_ROOT_REASON } from '../../file-operation-result.js';
+import { RemoteFileSystemPort } from './index.js';
+import { CLOSED_REASON, ENDED_REASON, LONG_REQUEST_DEADLINE_MS, REQUEST_DEADLINE_MS, TIMED_OUT_REASON } from './requests.js';
 
 function harness(ready: Promise<unknown> = Promise.resolve('/remote/ws'), sessionRoot?: string) {
   const sent: ClientFrame[] = [];

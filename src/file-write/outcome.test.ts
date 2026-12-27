@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SAVE_CONFLICT_ERROR } from '../editor/save-conflict.js';
 import { fileOperationReason, OUTSIDE_ROOT_REASON } from '../file-navigator/file-operation-result.js';
-import { CLOSED_REASON, ENDED_REASON, TIMED_OUT_REASON } from '../file-navigator/remote/port-requests.js';
+import { CLOSED_REASON, ENDED_REASON, TIMED_OUT_REASON } from '../file-navigator/remote/port/requests.js';
 import { REMOTE_UNAVAILABLE } from '../file-read/remote-tab-port.js';
 import { isPassThroughMessage, mutationFailureLine, mutationRejectionLine } from './outcome.js';
 import { MULTIPLE_MATCHES_REASON, NO_MATCHING_TEXT_REASON } from './types.js';

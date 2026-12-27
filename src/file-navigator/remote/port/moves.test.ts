@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RemotePortPaths } from './port-paths.js';
-import { remoteMoveMany } from './port-moves.js';
-import type { MoveManyResult } from '../batch.js';
+import { RemotePortPaths } from './paths.js';
+import { remoteMoveMany } from './moves.js';
+import type { MoveManyResult } from '../../batch.js';
 
 // The far side answers with workspace-relative paths, including in a conflict report, so every path
 // it names has to be mapped back onto the tree's root before the answer leaves this module.

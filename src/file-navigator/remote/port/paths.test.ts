@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RemotePortPaths } from './port-paths.js';
+import { RemotePortPaths } from './paths.js';
 
 // The workspace is a promise because it resolves only once the remote handshake lands; every method
 // here is relative to it, so each test builds the paths over a workspace it already knows.

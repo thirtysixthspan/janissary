@@ -1,14 +1,14 @@
-import type { DeleteManyResult } from '../batch.js';
-import type { FileOperationResult } from '../file-operation-result.js';
-import type { ReplayResult } from '../filesystem-port.js';
-import type { HistoryStep } from '../moves.js';
-import type { RenameItemResult } from '../filesystem.js';
-import type { RemoteRequest } from './port-git.js';
-import { mapRemoteHistory } from './port-history.js';
-import type { RemotePortPaths } from './port-paths.js';
-import type { RowStat } from '../stats.js';
-import type { BulkConflictPolicy } from '../../protocol.js';
-import type { PasteManyResult } from '../paste.js';
+import type { DeleteManyResult } from '../../batch.js';
+import type { FileOperationResult } from '../../file-operation-result.js';
+import type { ReplayResult } from '../../filesystem-port.js';
+import type { HistoryStep } from '../../moves.js';
+import type { RenameItemResult } from '../../filesystem.js';
+import type { RemoteRequest } from './git.js';
+import { mapRemoteHistory } from './history.js';
+import type { RemotePortPaths } from './paths.js';
+import type { RowStat } from '../../stats.js';
+import type { BulkConflictPolicy } from '../../../protocol.js';
+import type { PasteManyResult } from '../../paste.js';
 
 // `RemoteFileSystemPort`'s path-mapping operations, extracted on the same split as
 // `port-git.ts` and `port-moves.ts`: each takes the port's bound request sender and its

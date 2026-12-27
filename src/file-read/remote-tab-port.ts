@@ -1,5 +1,5 @@
 import type { Managers } from '../managers.js';
-import { RemoteFileSystemPort } from '../file-navigator/remote/port.js';
+import { RemoteFileSystemPort } from '../file-navigator/remote/port/index.js';
 
 export const REMOTE_UNAVAILABLE = 'Remote connection unavailable.';
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createNavigatorDirectory, createNavigatorFile, openNavigatorFile } from './files.js';
 import { initRemoteFileCache, remoteCacheFilePath, remoteFileFor } from '../remote/file-cache.js';
-import { ENDED_REASON } from '../remote/port-requests.js';
+import { ENDED_REASON } from '../remote/port/requests.js';
 import { NOTIFICATIONS_LABEL } from '../../notifications/tab.js';
 import { NotificationQueue } from '../../notifications/queue.js';
 import type { FilesTabState } from '../state.js';
