@@ -4,7 +4,7 @@ import { command } from './web.js';
 
 const mocks = vi.hoisted(() => ({ runWebInTab: vi.fn() }));
 
-vi.mock('../web/tab-web.js', () => ({ runWebInTab: mocks.runWebInTab }));
+vi.mock('../web/tab/web.js', () => ({ runWebInTab: mocks.runWebInTab }));
 
 type Appended = { label: string; entry: { input: string; output: string }; invocationId?: string };
 

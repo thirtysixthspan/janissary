@@ -104,7 +104,7 @@ vi.mock('../file-head-tail/tab-head-tail.js', async (importOriginal) => {
   mocks.headTailInTab.mockImplementation(actual.headTailInTab);
   return { ...actual, headTailInTab: mocks.headTailInTab };
 });
-vi.mock('../web/tab-web.js', () => ({ runWebInTab: mocks.runWebInTab }));
+vi.mock('../web/tab/web.js', () => ({ runWebInTab: mocks.runWebInTab }));
 vi.mock('../tts/tab-tts.js', () => ({ runTtsInTab: mocks.runTtsInTab }));
 vi.mock('./drive-loop.js', async (importOriginal) => {
   const actual = await importOriginal<typeof DriveLoop>();

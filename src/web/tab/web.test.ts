@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { WEB_USAGE } from './command-line.js';
-import { runWebInTab } from './tab-web.js';
+import { WEB_USAGE } from '../command-line.js';
+import { runWebInTab } from './web.js';
 
 const mocks = vi.hoisted(() => ({ searchWebInTab: vi.fn(), fetchWebInTab: vi.fn() }));
 
-vi.mock('./search/tab-search.js', () => ({ searchWebInTab: mocks.searchWebInTab }));
-vi.mock('./fetch/tab-fetch.js', () => ({ fetchWebInTab: mocks.fetchWebInTab }));
+vi.mock('../search/tab-search.js', () => ({ searchWebInTab: mocks.searchWebInTab }));
+vi.mock('../fetch/tab-fetch.js', () => ({ fetchWebInTab: mocks.fetchWebInTab }));
 
 const managers = {} as never;
 
