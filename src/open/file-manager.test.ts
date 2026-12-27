@@ -455,11 +455,10 @@ describe('OpenFileManager.run (video)', () => {
         launchDir: dir,
         append: (_label: string, entry: Note) => { notes.push(entry); },
         registerFile: (file: string) => `/open/test-${file.length}`,
-        openPluginTab: (
-          _id: string, _prefix: string, _key: string, _schema: number, _source: string,
+        openPluginTab: (request: {
           factory: (resources: { registerFile(file: string): string }) => { payload: unknown },
-        ) => {
-          const created = factory({ registerFile: (file) => `/open/test-${file.length}` });
+        }) => {
+          const created = request.factory({ registerFile: (file) => `/open/test-${file.length}` });
           opened.push(created.payload as { path: string; player: string });
         },
       },

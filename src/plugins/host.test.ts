@@ -200,9 +200,7 @@ describe('TabPluginHost commands', () => {
 
   it('tracks only plugin tabs newly allocated by a run-owned opener', async () => {
     const { managers, openPluginTab, trackCreatedTab } = makeManagers();
-    openPluginTab.mockImplementation((
-      _id: string, _prefix: string, _key: string, _schema: number, _source: string,
-    ) => {
+    openPluginTab.mockImplementation(() => {
       managers.tab.tabs.push({ label: 'fixture-1', plugin: { id: 'fixture', instanceKey: 'one' } } as Tab);
     });
     const opener = vi.fn((_file: string, capabilities: TabPluginServerCapabilities) => {
@@ -219,9 +217,7 @@ describe('TabPluginHost commands', () => {
 
   it('tracks a new plugin tab even when its run-owned handler fails', async () => {
     const { managers, openPluginTab, trackCreatedTab } = makeManagers();
-    openPluginTab.mockImplementation((
-      _id: string, _prefix: string, _key: string, _schema: number, _source: string,
-    ) => { managers.tab.tabs.push({ label: 'fixture-1', plugin: { id: 'fixture', instanceKey: 'one' } } as Tab); });
+    openPluginTab.mockImplementation(() => { managers.tab.tabs.push({ label: 'fixture-1', plugin: { id: 'fixture', instanceKey: 'one' } } as Tab); });
     const inline = vi.fn((_file: string, capabilities: TabPluginServerCapabilities) => {
       capabilities.openOrFocusTab('one', () => ({ title: 'Fixture', payload: {} }));
       capabilities.reportFailure('handler failed');

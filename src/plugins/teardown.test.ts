@@ -44,10 +44,13 @@ function makeManagers(): Managers {
 
 function openFixture(managers: Managers, key: string, file: string, pluginId = 'fixture'): void {
   const prefix = pluginId === 'shell' ? 'janus' : pluginId;
-  managers.tab.openPluginTab(pluginId, prefix, key, 1, 'janus', (resources) => ({
-    title: key,
-    payload: { resource: resources.registerFile(file) },
-  }));
+  managers.tab.openPluginTab({
+    pluginId, labelPrefix: prefix, instanceKey: key, schemaVersion: 1, sourceLabel: 'janus',
+    factory: (resources) => ({
+      title: key,
+      payload: { resource: resources.registerFile(file) },
+    }),
+  });
 }
 
 describe('plugin teardown', () => {

@@ -119,9 +119,16 @@ describe('host state delivery', () => {
     };
 
     subscribe(port);
-    openPluginTab(target, 'shell', 'shell', 'shell-1', 2, 'agent1', (resources) => {
-      const terminal = resources.spawnTerminal({ cwd: '/repo', shell: '/bin/zsh', args: [] });
-      return { title: 'shell', payload: { ptyId: terminal.ptyId } };
+    openPluginTab(target, {
+      pluginId: 'shell',
+      labelPrefix: 'shell',
+      instanceKey: 'shell-1',
+      schemaVersion: 2,
+      sourceLabel: 'agent1',
+      factory: (resources) => {
+        const terminal = resources.spawnTerminal({ cwd: '/repo', shell: '/bin/zsh', args: [] });
+        return { title: 'shell', payload: { ptyId: terminal.ptyId } };
+      },
     });
 
     expect(target.adoptTerminal).toHaveBeenCalledWith('pty7', 'shell');

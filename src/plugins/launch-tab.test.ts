@@ -263,9 +263,10 @@ describe('launchTab with a workspace', () => {
     const run = managers.agent.create({
       caller, snapshot: { taskPath: 'task.md', taskText: '', skills: [], grants: [] },
     });
-    managers.tab.openPluginTab('lt', 'shell', 'existing', 1, 'janus', () => ({
-      title: 'existing', payload: {},
-    }));
+    managers.tab.openPluginTab({
+      pluginId: 'lt', labelPrefix: 'shell', instanceKey: 'existing', schemaVersion: 1, sourceLabel: 'janus',
+      factory: () => ({ title: 'existing', payload: {} }),
+    });
     const existing = managers.tab.pluginTabByInstanceKey('lt', 'existing')!;
     const file = path.join(root, 'late.ts');
     writeFileSync(file, 'export {}');

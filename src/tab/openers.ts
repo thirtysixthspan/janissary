@@ -24,6 +24,17 @@ export type PluginTabPreset = {
   group?: string;
 };
 
+export type PluginTabRequest = {
+  pluginId: string;
+  labelPrefix: string;
+  instanceKey: string;
+  schemaVersion: number;
+  sourceLabel: string;
+  factory: (resources: TabPluginResources) => TabPluginPayload;
+  agentNamed?: boolean;
+  preset?: PluginTabPreset;
+};
+
 // Minimal surface these openers need from the TabManager. Kept structural (rather than importing
 // the TabManager type) so this module has no import cycle back to tab-manager.ts.
 interface OpenTarget {
@@ -60,15 +71,13 @@ function activate(
 // ever release it.
 function adoptMintedTab(
   target: OpenTarget,
-  pluginId: string,
-  instanceKey: string,
-  preset: PluginTabPreset | undefined,
+  request: PluginTabRequest,
   own: { workspaceDir: string; offline: boolean } | undefined,
   source: Tab | undefined,
-  terminalCwd: string | undefined,
-  confinedToSource: boolean,
-  terminalIds: string[],
+  outcome: { terminalIds: string[]; terminalCwd?: string; confinedToSource: boolean },
 ): void {
+  const { pluginId, instanceKey, preset } = request;
+  const { terminalIds, terminalCwd, confinedToSource } = outcome;
   const minted = target.tabs.find(
     (tab) => tab.plugin?.id === pluginId && tab.plugin.instanceKey === instanceKey,
   );
@@ -159,16 +168,13 @@ function withResources<Result>(
 
 export function openPluginTab(
   target: OpenTarget,
-  pluginId: string,
-  labelPrefix: string,
-  instanceKey: string,
-  schemaVersion: number,
-  sourceLabel: string,
-  factory: (resources: TabPluginResources) => TabPluginPayload,
-  agentNamed = false,
+  request: PluginTabRequest,
   rows: readonly LaunchNameRow[] = [],
-  preset?: PluginTabPreset,
 ): void {
+  const {
+    pluginId, labelPrefix, instanceKey, schemaVersion, sourceLabel, factory,
+    agentNamed = false, preset,
+  } = request;
   const existing = target.tabs.find(
     (tab) => tab.plugin?.id === pluginId && tab.plugin.instanceKey === instanceKey,
   );
@@ -188,9 +194,8 @@ export function openPluginTab(
   const own = preset?.workspace && preset.remote === undefined
     ? { workspaceDir: preset.workspace.dir, offline: preset.workspace.offline }
     : undefined;
-  const {
-    result: created, fileRefs, terminalIds, terminalCwd, confinedToSource,
-  } = withResources(target, factory, { source, own }, preset?.label, preset?.recordedPtyId, sourceLabel);
+  const outcome = withResources(target, factory, { source, own }, preset?.label, preset?.recordedPtyId, sourceLabel);
+  const { result: created, fileRefs } = outcome;
   activate(target, addPluginTab(target.tabs, creatorIndex, labelPrefix, created.title, {
     id: pluginId,
     instanceKey,
@@ -199,10 +204,7 @@ export function openPluginTab(
     fileRefs,
     sourceLabel,
   }, agentNamed, rows, preset?.label, group), () => {
-    adoptMintedTab(
-      target, pluginId, instanceKey, preset, own, source,
-      terminalCwd, confinedToSource, terminalIds,
-    );
+    adoptMintedTab(target, request, own, source, outcome);
   });
 }
 

@@ -19,19 +19,23 @@ export function adoptRemotePluginTab(
   if (!label) throw new TabPluginRejection('An adopted remote process needs its recorded tab label.');
   if (!managers.remote.attach(label, origin.label)) return undefined;
   try {
-    managers.tab.openPluginTab(
-      declaration.id, declaration.tabLabelPrefix, instanceKey, declaration.payloadSchemaVersion, origin.label,
-      (resources) => {
+    managers.tab.openPluginTab({
+      pluginId: declaration.id,
+      labelPrefix: declaration.tabLabelPrefix,
+      instanceKey,
+      schemaVersion: declaration.payloadSchemaVersion,
+      sourceLabel: origin.label,
+      factory: (resources) => {
         const payload = factory(resources, {
           label, cwd: adopt.cwd, workspaceDir: adopt.workspaceDir, host: adopt.host,
         });
         input.validate(payload);
         return payload;
       },
-      { label, cwd: adopt.cwd, remote: source.remote,
+      preset: { label, cwd: adopt.cwd, remote: source.remote,
         workspace: { dir: adopt.workspaceDir, offline: adopt.offline }, recordedPtyId: adopt.ptyId,
         ...(request.group !== undefined && { group: request.group }) },
-    );
+    });
   } catch (error) {
     managers.remote.release(label);
     throw error;
@@ -74,15 +78,19 @@ export function launchJoinedRemotePluginTab(
   const sourceCwd = managers.tab.cwdOf(sourceLabel) ?? startWorkspaceDir;
   const cwd = isInsideRoot(startWorkspaceDir, sourceCwd) ? sourceCwd : startWorkspaceDir;
   try {
-    managers.tab.openPluginTab(
-      declaration.id, declaration.tabLabelPrefix, instanceKey, declaration.payloadSchemaVersion, sourceLabel,
-      (resources) => {
+    managers.tab.openPluginTab({
+      pluginId: declaration.id,
+      labelPrefix: declaration.tabLabelPrefix,
+      instanceKey,
+      schemaVersion: declaration.payloadSchemaVersion,
+      sourceLabel,
+      factory: (resources) => {
         const payload = factory(resources, { label, cwd, workspaceDir: startWorkspaceDir, host: source.remote?.host });
         input.validate(payload);
         return payload;
       },
-      { label, cwd, remote: source.remote, ...(request.group !== undefined && { group: request.group }) },
-    );
+      preset: { label, cwd, remote: source.remote, ...(request.group !== undefined && { group: request.group }) },
+    });
   } catch (error) {
     managers.remote.release(label);
     throw error;

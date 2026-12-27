@@ -1,7 +1,6 @@
 import type { Tab, EditorView, FileNavigatorView } from './types.js';
 import type {
-  TabPluginPayload, TabPluginResources, TabPluginTabUpdate,
-  TabPluginTerminal, TabPluginTerminalOptions,
+  TabPluginResources, TabPluginTabUpdate, TabPluginTerminal, TabPluginTerminalOptions,
 } from '../plugins/api.js';
 import type { Managers } from '../managers.js';
 import { TabQueueState } from './queue-state.js';
@@ -36,18 +35,9 @@ abstract recordTerminal(ptyId: string, label: string, pluginId: string): void;
       .find((declaration) => declaration.id === pluginId)?.recordsTerminal === true;
   }
 
-  openPluginTab(
-    pluginId: string, labelPrefix: string, instanceKey: string, schemaVersion: number,
-    sourceLabel: string, factory: (resources: TabPluginResources) => TabPluginPayload,
-    // `true` names the tab from the agent pool, `false` from the plugin's label prefix, and a preset
-    // names it outright (the launch shell, or a host-owned launch that resolved its name already).
-    naming: boolean | tabOpeners.PluginTabPreset = false,
-  ): void {
-    const agentNamed = naming === true;
-    const preset = typeof naming === 'object' ? naming : undefined;
+  openPluginTab(request: tabOpeners.PluginTabRequest): void {
     tabOpeners.openPluginTab(
-      this, pluginId, labelPrefix, instanceKey, schemaVersion, sourceLabel, factory, agentNamed,
-      agentNamed ? this.managers.sessions.view() : [], preset,
+      this, request, request.agentNamed ? this.managers.sessions.view() : [],
     );
   }
 

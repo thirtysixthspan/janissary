@@ -49,14 +49,16 @@ function harness(options: {
       launchDir: '/repo', tabs, allLabels: () => tabs.map((tab) => tab.label),
       cwdOf: () => options.cwd ?? '/repo/src', workingDirOf: () => options.cwd ?? '/repo/src', byLabel: (label: string) => tabs.find((tab) => tab.label === label),
       pluginTabByInstanceKey: (id: string, key: string) => tabs.find((tab) => tab.plugin?.id === id && tab.plugin.instanceKey === key),
-      openPluginTab: (
-        id: string, _prefix: string, instanceKey: string, _version: number, _source: string,
-        factory: (resources: object) => unknown, naming: { label: string; cwd: string; remote: unknown },
-      ) => {
+      openPluginTab: (request: {
+        pluginId: string; instanceKey: string;
+        factory: (resources: object) => unknown;
+        preset: { label: string; cwd: string; remote: unknown };
+      }) => {
+        const naming = request.preset;
         const start = { label: naming.label, cwd: naming.cwd, connectPtyId: `connect-${channels.length - 1}`, host: 'devbox' };
-        const payload = factory({});
+        const payload = request.factory({});
         opened.push({ label: naming.label, start, payload, remote: naming.remote });
-        tabs.push({ label: naming.label, plugin: { id, instanceKey, payload } });
+        tabs.push({ label: naming.label, plugin: { id: request.pluginId, instanceKey: request.instanceKey, payload } });
       },
       setCwd: vi.fn(),
       setPluginBusy: vi.fn((tab: { plugin?: { busy?: boolean } }, busy: boolean) => {
@@ -433,8 +435,8 @@ describe('launchRemotePluginTab', () => {
     let cleanup: Promise<void> | undefined;
     const openPluginTab = h.managers.tab.openPluginTab;
     let registeredDuringCleanup = false;
-    h.managers.tab.openPluginTab = (...args) => {
-      const result = openPluginTab(...args);
+    h.managers.tab.openPluginTab = (request) => {
+      const result = openPluginTab(request);
       if (h.channels.length === 2) {
         const replacement = h.channels[1]?.label;
         registeredDuringCleanup = replacement !== undefined && run.createdTabs.has(replacement);

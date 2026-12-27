@@ -74,17 +74,20 @@ function launchAddressedRemotePluginTab(
   };
   const remote = startRemoteLaunch(input.managers, label, resolved, launchCwd(input), undefined, SHELL_CLONE_DEPTH);
   try {
-    input.managers.tab.openPluginTab(
-      input.declaration.id, input.declaration.tabLabelPrefix, instanceKey, input.declaration.payloadSchemaVersion,
-      input.origin.label,
-      (resources) => {
+    input.managers.tab.openPluginTab({
+      pluginId: input.declaration.id,
+      labelPrefix: input.declaration.tabLabelPrefix,
+      instanceKey,
+      schemaVersion: input.declaration.payloadSchemaVersion,
+      sourceLabel: input.origin.label,
+      factory: (resources) => {
         const payload = factory(resources, { label, cwd: launchCwd(input), connectPtyId: remote.ptyId, host: resolved.host });
         input.validate(payload);
         return payload;
       },
-      { label, cwd: launchCwd(input), remote: { address: resolved.address, host: resolved.host, ...(resolved.hostName !== undefined && { hostName: resolved.hostName }) },
+      preset: { label, cwd: launchCwd(input), remote: { address: resolved.address, host: resolved.host, ...(resolved.hostName !== undefined && { hostName: resolved.hostName }) },
         ...(request.group !== undefined && { group: request.group }) },
-    );
+    });
   } catch (error) {
     void remote.ready.catch(() => false);
     input.managers.remote.closeTab(label);

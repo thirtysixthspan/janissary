@@ -1,8 +1,27 @@
 import { describe, it, expect, vi } from 'vitest';
 import { TabManager } from './manager.js';
+import type { PluginTabRequest } from './openers.js';
 import type { Managers } from '../managers.js';
 import { agentNames } from '../agent/names.js';
 import { seedRootTab } from './root-tab-test-fixture.js';
+
+function pluginTabRequest(overrides: Partial<PluginTabRequest> = {}): PluginTabRequest {
+  return {
+    pluginId: 'fixture',
+    labelPrefix: 'fixture',
+    instanceKey: 'one',
+    schemaVersion: 1,
+    sourceLabel: 'janus',
+    factory: () => ({ title: 'fixture', payload: {} }),
+    ...overrides,
+  };
+}
+
+function openPlugin(
+  tm: TabManager, factory: PluginTabRequest['factory'], overrides: Partial<PluginTabRequest> = {},
+): void {
+  tm.openPluginTab(pluginTabRequest({ ...overrides, factory }));
+}
 
 function makeTabManager(extra: Record<string, unknown> = {}): TabManager {
   const managers = {} as Managers;
@@ -28,8 +47,9 @@ describe('TabOpeningState.openPluginTab', () => {
     title: 'clip.mp4',
     payload: { path: '/tmp/clip.mp4', url: registerFile('/tmp/clip.mp4') },
   }))) => {
-    tm.openPluginTab('video', 'video', '/tmp/clip.mp4', 1, 'janus', (resources) =>
-      factory(resources.registerFile));
+    openPlugin(tm, (resources) => factory(resources.registerFile), {
+      pluginId: 'video', labelPrefix: 'video', instanceKey: '/tmp/clip.mp4',
+    });
     return factory;
   };
 
@@ -51,9 +71,12 @@ describe('TabOpeningState.openPluginTab', () => {
   it('places a launched plugin tab into a named group and reuses its identity', () => {
     const tm = makeTabManager();
     seedRootTab(tm);
-    const openShell = (instanceKey: string, group: string) => tm.openPluginTab(
-      'shell', 'shell', instanceKey, 1, 'janus', () => ({ title: 'shell', payload: {} }),
-      { label: instanceKey, group },
+    const openShell = (instanceKey: string, group: string) => openPlugin(
+      tm, () => ({ title: 'shell', payload: {} }),
+      {
+        pluginId: 'shell', labelPrefix: 'shell', instanceKey,
+        preset: { label: instanceKey, group },
+      },
     );
 
     openShell('shell-review', 'Review');
@@ -74,16 +97,19 @@ describe('TabOpeningState.openPluginTab', () => {
       },
       plugins: { declarations: [] },
     });
-    tm.openPluginTab('fixture', 'fixture', 'remote-shell', 1, 'janus', (resources) => {
+    openPlugin(tm, (resources) => {
       resources.spawnTerminal({
         cwd: '/remote/workspace/src', workspace: { dir: '/remote/workspace', offline: false },
         zshHooks: { nonce: 'a'.repeat(32) },
       });
       return { title: 'shell', payload: {} };
     }, {
-      label: 'remote-shell', remote: { address: 'dev@example.test', host: 'example.test' },
-      workspace: { dir: '/remote/workspace', offline: true },
-      recordedPtyId: 'rpty-adopted',
+      instanceKey: 'remote-shell',
+      preset: {
+        label: 'remote-shell', remote: { address: 'dev@example.test', host: 'example.test' },
+        workspace: { dir: '/remote/workspace', offline: true },
+        recordedPtyId: 'rpty-adopted',
+      },
     });
 
     expect(tm.tabs[tm.activeTab].remote).toEqual({ address: 'dev@example.test', host: 'example.test' });
@@ -113,14 +139,18 @@ describe('TabOpeningState.openPluginTab', () => {
     });
     tm.tabs.push({ label: 'child-1', remote: { address: 'dev@example.test', host: 'example.test' } } as never);
 
-    tm.openPluginTab('fixture', 'fixture', 'remote-shell', 1, 'child-1', (resources) => {
+    openPlugin(tm, (resources) => {
       resources.spawnTerminal({
         cwd: '/remote/run-1', workspace: { dir: '/remote/run-1', offline: false },
         zshHooks: { nonce: 'a'.repeat(32) },
       });
       return { title: 'shell', payload: {} };
     }, {
-      label: 'remote-shell', remote: { address: 'dev@example.test', host: 'example.test' },
+      instanceKey: 'remote-shell',
+      sourceLabel: 'child-1',
+      preset: {
+        label: 'remote-shell', remote: { address: 'dev@example.test', host: 'example.test' },
+      },
     });
 
     expect(registerRemotePty).toHaveBeenCalledWith('remote-shell', channel, expect.objectContaining({
@@ -133,10 +163,10 @@ describe('TabOpeningState.openPluginTab', () => {
     const tm = makeTabManager({ remote: { workspaceOf: vi.fn(() => '/remote/workspace') } });
     tm.tabs.push({ label: 'remote-shell', remote: { address: 'dev@example.test', host: 'example.test' } } as never);
 
-    expect(() => tm.openPluginTab('fixture', 'fixture', 'one', 1, 'remote-shell', (resources) => {
+    expect(() => openPlugin(tm, (resources) => {
       resources.spawnTerminal({ cwd: '/remote/workspace', workspace: { dir: '/remote/workspace' } });
       return { title: 'shell', payload: {} };
-    })).toThrow('Cannot confine a terminal to /remote/workspace');
+    }, { sourceLabel: 'remote-shell' })).toThrow('Cannot confine a terminal to /remote/workspace');
   });
 
   it('deduplicates before running the payload factory or registering another file', () => {
@@ -157,7 +187,7 @@ describe('TabOpeningState.openPluginTab', () => {
   it('revokes a retained resource registrar after the synchronous factory returns', () => {
     const tm = makeTabManager();
     let registerFile: ((path: string) => string) | undefined;
-    tm.openPluginTab('fixture', 'fixture', 'one', 1, 'janus', (resources) => {
+    openPlugin(tm, (resources) => {
       registerFile = resources.registerFile;
       return { title: 'one', payload: {} };
     });
@@ -172,7 +202,9 @@ describe('TabOpeningState.openPluginTab', () => {
     const view = vi.fn(() => held.map((label) => ({ label, kind: 'shell', state: 'detached', host: 'box' })));
     const tm = makeTabManager({ sessions: { view } });
 
-    tm.openPluginTab('shell', 'shell', 'shell-1', 1, 'janus', () => ({ title: 'shell', payload: {} }), true);
+    openPlugin(tm, () => ({ title: 'shell', payload: {} }), {
+      pluginId: 'shell', labelPrefix: 'shell', instanceKey: 'shell-1', agentNamed: true,
+    });
 
     expect(view).toHaveBeenCalledOnce();
     expect(tm.tabs[tm.activeTab].label).toBe(free);

@@ -27,18 +27,19 @@ function makeManagers() {
     cur: () => tabs[0],
     ...fakeNotificationsHost(tabs),
     registerFile,
-    openPluginTab: (
-      id: string, prefix: string, key: string, schema: number, source: string,
-      factory: (resources: { registerFile(file: string): string }) => { title: string; payload: unknown },
-    ) => {
-      const created = factory({ registerFile });
+    openPluginTab: (request: {
+      pluginId: string; labelPrefix: string; instanceKey: string; schemaVersion: number; sourceLabel: string;
+      factory: (resources: { registerFile(file: string): string }) => { title: string; payload: unknown };
+    }) => {
+      const created = request.factory({ registerFile });
       tabs.push({
-        label: prefix, dotColor: '#123', number: 2, group: 1, groupColor: '#fff',
+        label: request.labelPrefix, dotColor: '#123', number: 2, group: 1, groupColor: '#fff',
         log: [], cmdHistory: [], cmdHistoryIdx: -1, scrollOffset: 0,
         runtime: { busy: false, context: [], queue: [] }, view: 'plugin', title: created.title,
         plugin: {
-          id, instanceKey: key, schemaVersion: schema, payload: created.payload,
-          fileRefs: [...openFiles.keys()], sourceLabel: source,
+          id: request.pluginId, instanceKey: request.instanceKey, schemaVersion: request.schemaVersion,
+          payload: created.payload,
+          fileRefs: [...openFiles.keys()], sourceLabel: request.sourceLabel,
         },
       });
     },

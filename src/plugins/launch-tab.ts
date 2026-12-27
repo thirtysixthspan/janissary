@@ -121,17 +121,21 @@ function openLaunched(
     dir: clone.dir, offline: request.workspace?.offline ?? false, cancel: clone.cancel,
   };
   try {
-    managers.tab.openPluginTab(
-      declaration.id, declaration.tabLabelPrefix, instanceKey, declaration.payloadSchemaVersion, origin.label,
-      (resources) => {
+    managers.tab.openPluginTab({
+      pluginId: declaration.id,
+      labelPrefix: declaration.tabLabelPrefix,
+      instanceKey,
+      schemaVersion: declaration.payloadSchemaVersion,
+      sourceLabel: origin.label,
+      factory: (resources) => {
         const created = factory(declaredResources(declaration, resources), {
           label, cwd, ...(clone && { workspaceDir: clone.dir }),
         });
         input.validate(created);
         return created;
       },
-      { label, cwd, ...(workspace && { workspace }), ...(request.group !== undefined && { group: request.group }) },
-    );
+      preset: { label, cwd, ...(workspace && { workspace }), ...(request.group !== undefined && { group: request.group }) },
+    });
   } catch (error) {
     if (clone) releaseClone(managers, label, clone);
     throw error;
