@@ -1,6 +1,6 @@
-import { messageBus, type Subscription } from '../bus.js';
-import type { Managers } from '../managers.js';
-import { disposeLocalDelegation } from './delegation/local-service.js';
+import { messageBus, type Subscription } from '../../bus.js';
+import type { Managers } from '../../managers.js';
+import { disposeLocalDelegation } from '../delegation/local-service.js';
 
 const subscriptions = new WeakMap<Managers, Subscription>();
 

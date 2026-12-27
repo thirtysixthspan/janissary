@@ -1,6 +1,6 @@
 import { buildAutoApprover } from '../auto/approve-wire.js';
 import { buildAutoResumer } from '../auto/resume-wire.js';
-import { busyStatusHandler } from '../busy-status.js';
+import { busyStatusHandler } from '../busy/status.js';
 import { createKeepAlive, type KeepAliveHandle } from '../keep-alive.js';
 import { reportKeepAliveState } from '../keep-alive-state.js';
 import type { KeepAliveSetting } from '../keep-alive-setting.js';

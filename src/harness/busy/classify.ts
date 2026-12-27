@@ -1,5 +1,5 @@
-import type { ScreenCapture } from './screen.js';
-import { isClaudeInputCaretLine } from './claude-permission-gate.js';
+import type { ScreenCapture } from '../screen.js';
+import { isClaudeInputCaretLine } from '../claude-permission-gate.js';
 
 export type BusyState = 'busy' | 'ready';
 

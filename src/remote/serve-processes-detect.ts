@@ -1,8 +1,8 @@
 import { HarnessScreenReader, type ScreenCapture } from '../harness/screen.js';
 import { HarnessAutoApprover } from '../harness/auto/approve.js';
 import { HarnessAutoResumer, RESUME_ENTRY_ID } from '../harness/auto/resume.js';
-import { BusyTracker, type BusyTransition } from '../harness/busy-status.js';
-import { BUSY_TABLE, classifyBusy } from '../harness/busy-classify.js';
+import { BusyTracker, type BusyTransition } from '../harness/busy/status.js';
+import { BUSY_TABLE, classifyBusy } from '../harness/busy/classify.js';
 import { detectCapture } from '../harness/capture/detect.js';
 import type { HarnessPty } from '../harness/input.js';
 import { createKeepAlive, type KeepAliveHandle } from '../harness/keep-alive.js';

@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group harness busy state by moving `src/harness/busy-*` into `src/harness/busy/`.
-Complexity: 3/10, Risk: 2/10
-Move 3 prefixed sources from `src/harness/` into `src/harness/busy/` and drop `busy-` from their names. The files are `busy-classify.ts`, `busy-delegation.ts`, `busy-status.ts`. There is no bare entry. Move the single colocated test, `busy-status.test.ts`. The target directory does not exist yet. Update imports in about 6 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/busy-*` prefix.
-The classifier interprets captures, the tracker applies transitions and delegation events trigger fresh checks. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A missed subscription import could leave a tab marked busy.
-
-
 * Group local harness delegation by moving `src/harness/delegation/local-*` into `src/harness/delegation/local/`.
 Complexity: 4/10, Risk: 2/10
 Move 3 prefixed sources from `src/harness/delegation/` into `src/harness/delegation/local/` and drop `local-` from their names. The files are `local-delivery.ts`, `local-launch.ts`, `local-service.ts`. There is no bare entry. Move the single colocated test, `local-service.test.ts`. The target directory does not exist yet. Update imports in about 11 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/delegation/local-*` prefix.

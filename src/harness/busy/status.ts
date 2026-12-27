@@ -1,17 +1,17 @@
-import type { ScreenCapture } from './screen.js';
-import { detectPermissionGate } from './auto/approve.js';
-import { permissionPromptIdentity } from './permission-prompt-identity.js';
-import type { CaptureObservation } from './capture/detect.js';
-import { BUSY_TABLE, classifyBusy, endsWithRecap } from './busy-classify.js';
-import { armHarnessIdleEscalation } from './idle-notification.js';
-import { messageBus } from '../bus.js';
-import type { Managers } from '../managers.js';
-import { recordGateNeedsUser } from '../plugins/activity.js';
-import { tabIncarnation, tabRuntime } from '../tab/runtime.js';
-import { isHarnessTab } from '../tab/view-guards.js';
-import { subscribeBusyDelegation } from './busy-delegation.js';
-import { delegationServiceFor } from './delegation/local-service.js';
-import type { KeepAliveHandle } from './keep-alive.js';
+import type { ScreenCapture } from '../screen.js';
+import { detectPermissionGate } from '../auto/approve.js';
+import { permissionPromptIdentity } from '../permission-prompt-identity.js';
+import type { CaptureObservation } from '../capture/detect.js';
+import { BUSY_TABLE, classifyBusy, endsWithRecap } from './classify.js';
+import { armHarnessIdleEscalation } from '../idle-notification.js';
+import { messageBus } from '../../bus.js';
+import type { Managers } from '../../managers.js';
+import { recordGateNeedsUser } from '../../plugins/activity.js';
+import { tabIncarnation, tabRuntime } from '../../tab/runtime.js';
+import { isHarnessTab } from '../../tab/view-guards.js';
+import { subscribeBusyDelegation } from './delegation.js';
+import { delegationServiceFor } from '../delegation/local-service.js';
+import type { KeepAliveHandle } from '../keep-alive.js';
 
 export type BusyTransition = { busy: boolean; unread: boolean; unreadIfClear?: true; keepUnread?: true };
 type BusyObservation = {
