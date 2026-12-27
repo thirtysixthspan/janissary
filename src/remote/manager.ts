@@ -13,7 +13,7 @@ import type { RemoteResume } from './resume.js';
 import { remoteChannelClosed } from './manager-closed.js';
 import { createRemoteEntry } from './entry-factory.js';
 import { RemoteMemoryTabs } from './memory-tabs.js';
-import { RemoteChildTabs, type ProjectedChild } from './child-tabs.js';
+import { RemoteChildTabs, type ProjectedChild } from './child/tabs.js';
 
 // What the tab that owns a channel needs to hear back: its workspace clone is ready (or failed),
 // and its channel has gone away.
