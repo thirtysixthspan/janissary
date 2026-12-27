@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { BatchQuestion } from './question-batch.js';
+import type { BatchQuestion } from './batch.js';
 import {
   toPendingBatchView,
   validateBatchAnswer,
   validateBatchDraft,
   validateBatchShape,
-} from './question-batch.js';
+} from './batch.js';
 
 function item(id: string, overrides: Partial<BatchQuestion> = {}): BatchQuestion {
   return { id, kind: 'ask', question: `${id}?`, ...overrides };

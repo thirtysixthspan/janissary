@@ -1,5 +1,5 @@
 import type { PendingBatchDraft, PendingBatchQuestionView, PendingBatchView, QuestionKind } from '@shared/protocol';
-import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
+import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question/choice';
 import { describe, expect, it } from 'vitest';
 import type { PickSelectionState } from './pick-selection';
 import {

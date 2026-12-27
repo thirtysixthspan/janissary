@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PendingBatchDraft, PendingBatchQuestionView, PendingBatchView } from '@shared/protocol';
-import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
+import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question/choice';
 import { BatchQuestionForm } from './BatchQuestionForm';
 
 function makeStep(

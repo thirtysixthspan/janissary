@@ -1,8 +1,8 @@
 import type { PendingQuestionView, QuestionKind } from './protocol.js';
 import type { PendingBatchDraft, PendingBatchView, QuestionChoice } from './protocol/tab.js';
-import type { BatchQuestion } from './shared/question-batch.js';
-import { toPendingBatchView, validateBatchAnswer, validateBatchDraft } from './shared/question-batch.js';
-import { refusesQuestionAnswer } from './shared/question-choice.js';
+import type { BatchQuestion } from './shared/question/batch.js';
+import { toPendingBatchView, validateBatchAnswer, validateBatchDraft } from './shared/question/batch.js';
+import { refusesQuestionAnswer } from './shared/question/choice.js';
 
 export const QUESTION_CANCELLED = 'Question cancelled.';
 

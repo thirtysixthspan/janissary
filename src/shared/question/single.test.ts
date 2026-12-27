@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseQuestionCommand } from '../question-command.js';
-import { dispatchQuestionTokens, QUESTION_USAGE, QUESTION_VALUE_FLAGS, valueFlagsForKind } from './question-single.js';
+import { parseQuestionCommand } from '../../question-command.js';
+import { dispatchQuestionTokens, QUESTION_USAGE, QUESTION_VALUE_FLAGS, valueFlagsForKind } from './single.js';
 
 describe('dispatchQuestionTokens', () => {
   const cases: Array<[string, string[], string]> = [

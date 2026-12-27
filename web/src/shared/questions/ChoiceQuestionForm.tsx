@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PendingQuestionView } from '@shared/protocol';
-import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
+import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question/choice';
 import { ChoiceFieldset } from './ChoiceFieldset';
 
 type Properties = {

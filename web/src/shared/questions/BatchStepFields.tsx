@@ -1,6 +1,6 @@
 import React from 'react';
 import type { PendingBatchQuestionView } from '@shared/protocol';
-import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
+import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question/choice';
 import { ChoiceFieldset } from './ChoiceFieldset';
 import { PickFieldset } from './PickFieldset';
 import { asPickQuestion, type StepInput } from './batch-steps';

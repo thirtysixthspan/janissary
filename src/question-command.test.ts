@@ -7,7 +7,7 @@ import {
   runQuestionCommand,
 } from './question-command.js';
 import type { Questions } from './questions.js';
-import { QUESTION_USAGE } from './shared/question-single.js';
+import { QUESTION_USAGE } from './shared/question/single.js';
 
 describe('parseQuestionCommand', () => {
   it('parses a quoted free-text question', () => {

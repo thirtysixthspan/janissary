@@ -14,7 +14,7 @@ import type { QuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor, ToolIdentity, ToolResult, TypedToolExecutor } from '../mcp/tools.js';
 import { knownModel, type ModelCatalog } from '../models/catalog-file.js';
 import { copyModelCatalog } from '../models/manager-catalog.js';
-import { formatQuestionAnswer } from '../shared/question-choice.js';
+import { formatQuestionAnswer } from '../shared/question/choice.js';
 import { RemoteRunLaunch, type RunCloneLeaseOwner } from './serve-delegation-launch.js';
 import { resolveRemoteRole } from './serve-delegation-roles.js';
 import { callerTerminalDeps, remoteTerminal } from './serve-delegation-terminal.js';

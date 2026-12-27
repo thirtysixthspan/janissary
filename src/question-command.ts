@@ -4,9 +4,9 @@ import { quotedWords } from './command/quoted-words.js';
 import type { ParsedBatchQuestion } from './question-batch-command.js';
 import { parseQuestionBatchCommand } from './question-batch-command.js';
 import type { Questions } from './questions.js';
-import { formatQuestionAnswer } from './shared/question-choice.js';
-import type { ParsedSingleQuestion } from './shared/question-single.js';
-import { dispatchQuestionTokens, QUESTION_USAGE } from './shared/question-single.js';
+import { formatQuestionAnswer } from './shared/question/choice.js';
+import type { ParsedSingleQuestion } from './shared/question/single.js';
+import { dispatchQuestionTokens, QUESTION_USAGE } from './shared/question/single.js';
 
 type ParsedQuestionCommand = ParsedSingleQuestion | ParsedBatchQuestion;
 

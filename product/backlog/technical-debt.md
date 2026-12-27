@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group shared question handling by moving `src/shared/question-*` into `src/shared/question/`.
-Complexity: 5/10, Risk: 3/10
-Move 3 prefixed sources from `src/shared/` into `src/shared/question/` and drop `question-` from their names. The files are `question-batch.ts`, `question-choice.ts`, `question-single.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `question-batch.test.ts`, `question-choice.test.ts`, `question-single.test.ts`. The target directory does not exist yet. Update imports in about 23 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/shared/question-*` prefix.
-The single, choice and batch modules validate prompts and answers for the same question flow. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A missed answer validator import could prevent a response from being submitted.
-
-
 * Group remote tab support by moving `src/tab/remote-*` into `src/tab/remote/`.
 Complexity: 4/10, Risk: 2/10
 Move 4 prefixed sources from `src/tab/` into `src/tab/remote/` and drop `remote-` from their names. The files are `remote-file-navigator-root.ts`, `remote-file-navigator-view.ts`, `remote-plugin-terminal.ts`, `remote-workspace.ts`. There is no bare entry. Move the single colocated test, `remote-plugin-terminal.test.ts`. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/tab/remote-*` prefix.
