@@ -1,5 +1,5 @@
 import { BoundedAppendFile, MAX_PENDING_APPEND_BYTES } from '../../bounded-append-file.js';
-import { ensureHarnessTranscriptDirectory, harnessTranscriptPath } from '../transcript-file.js';
+import { ensureHarnessTranscriptDirectory, harnessTranscriptPath } from './file.js';
 import type { TranscriptPollResult, TranscriptSource } from './source.js';
 
 // How often a tab's session record is re-read, and how long resolution is given before the tab is
