@@ -1,19 +1,19 @@
-import { appendCommandOutput } from '../command/append.js';
-import type { CommandInvocationContext } from '../commands/types.js';
-import { resolveRoleForLaunch } from '../commands/roles.js';
-import type { Managers } from '../managers.js';
-import { notify } from '../notifications/index.js';
-import type { RemoteAddress } from '../remote/address.js';
-import { tabIncarnation } from '../tab/runtime.js';
-import { RESUME_ENTRY_ID } from './auto/resume.js';
-import type { HarnessLaunch, HarnessRoleLaunch } from './command-parse.js';
-import type { RoleSignal } from './delegation/role-walk-classify.js';
-import { CHILD_EXITED_REASON } from './delegation/run/launch-outcome.js';
-import { createRoleWalk, formatRoleExhaustion, type RoleWalk, type RoleWalkEntry } from './delegation/role-walk.js';
-import { oneShotRunEntry } from './one-shot-run.js';
-import { buildRoleAttemptLaunch, rolePreferenceRefusal, roleReplacementTab, roleSignalForCapture } from './role-tab-attempt.js';
-import { disposeRoleReader, roleAttemptCapture, type RoleRemoteReader } from './role-tab-capture.js';
-import type { ScreenCapture } from './screen.js';
+import { appendCommandOutput } from '../../command/append.js';
+import type { CommandInvocationContext } from '../../commands/types.js';
+import { resolveRoleForLaunch } from '../../commands/roles.js';
+import type { Managers } from '../../managers.js';
+import { notify } from '../../notifications/index.js';
+import type { RemoteAddress } from '../../remote/address.js';
+import { tabIncarnation } from '../../tab/runtime.js';
+import { RESUME_ENTRY_ID } from '../auto/resume.js';
+import type { HarnessLaunch, HarnessRoleLaunch } from '../command-parse.js';
+import type { RoleSignal } from '../delegation/role-walk-classify.js';
+import { CHILD_EXITED_REASON } from '../delegation/run/launch-outcome.js';
+import { createRoleWalk, formatRoleExhaustion, type RoleWalk, type RoleWalkEntry } from '../delegation/role-walk.js';
+import { oneShotRunEntry } from '../one-shot-run.js';
+import { buildRoleAttemptLaunch, rolePreferenceRefusal, roleReplacementTab, roleSignalForCapture } from './tab-attempt.js';
+import { disposeRoleReader, roleAttemptCapture, type RoleRemoteReader } from './tab-capture.js';
+import type { ScreenCapture } from '../screen.js';
 
 // The interactive tab driver for a `harness --role <name>` walk: it holds exactly one standalone
 // `createRoleWalk` instance per walk (no delegated run record, nothing projected) beside the tab

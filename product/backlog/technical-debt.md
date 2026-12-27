@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group role-based harness tabs by moving `src/harness/role-*` into `src/harness/role/`.
-Complexity: 3/10, Risk: 2/10
-Move 3 prefixed sources from `src/harness/` into `src/harness/role/` and drop `role-` from their names. The files are `role-tab-attempt.ts`, `role-tab-capture.ts`, `role-tab-walk.ts`. There is no bare entry. Move the single colocated test, `role-tab-attempt.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/role-*` prefix.
-The walk driver launches attempts and reads their captures to choose the next role entry. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A stale capture import could interrupt role fallback.
-
-
 * Group harness transcript storage by moving `src/harness/transcript-*` into `src/harness/transcript/`.
 Complexity: 3/10, Risk: 2/10
 Move the single prefixed source from `src/harness/` into `src/harness/transcript/` and drop `transcript-` from its name. The source is `transcript-file.ts`. There is no bare entry. Move the single colocated test, `transcript-file.test.ts`. The target directory already exists. It contains source readers and the tailer that uses the transcript paths. Update imports in about 6 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/transcript-*` prefix.
