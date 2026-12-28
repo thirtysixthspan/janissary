@@ -11,7 +11,7 @@ import { HarnessManager } from './manager.js';
 import { TerminalRuntimeManager } from '../terminal-runtime/manager.js';
 import { parseRemoteAddress } from '../remote/address.js';
 import { PseudoterminalManager } from '../pseudoterminal-manager.js';
-import { RemoteProcesses } from '../remote/serve-processes.js';
+import { RemoteProcesses } from '../remote/serve/processes.js';
 import type { HarnessLaunchOutcome, SpawnTabOptions } from './spawn-options.js';
 import { isMemoryStoreId } from '../memory/directory.js';
 import { memoryOn } from './tab-spawn.js';
@@ -39,7 +39,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('node-pty', () => ({ spawn: vi.fn() }));
 vi.mock('../pty-reap.js', () => ({ reapProcessGroup: vi.fn() }));
-vi.mock('../remote/serve-mcp.js', () => ({
+vi.mock('../remote/serve/mcp.js', () => ({
   FarSideMcp: class {
     async launch() { return REMOTE_MCP; }
     revoke() {}

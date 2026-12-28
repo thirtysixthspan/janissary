@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { refuseOldNode } from './node-version.js';
 
@@ -13,4 +14,11 @@ describe('refuseOldNode', () => {
   it.each(['24.10.1', '25.0.0'])('accepts %s, a release above the floor', (installed) => {
     expect(refuseOldNode(installed)).toBeUndefined();
   });
+});
+
+it('keeps the nvm selector on 24 and documents the remote floor', () => {
+  const nvmrc = readFileSync(new URL('../../.nvmrc', import.meta.url), 'utf8');
+  expect(nvmrc.trim().split('\n', 1)[0]).toBe('24');
+  expect(nvmrc).toContain('#');
+  expect(nvmrc).toContain('24.10.0');
 });

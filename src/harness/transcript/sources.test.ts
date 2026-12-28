@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createTranscriptSource } from './sources.js';
-import { RemoteTranscriptFollow } from '../../remote/serve-transcript.js';
+import { RemoteTranscriptFollow } from '../../remote/serve/transcript.js';
 import type { ServerFrame } from '../../remote/protocol-frames.js';
 
 let root: string;

@@ -68,7 +68,7 @@
 //
 // That check is narrower here than elsewhere, and deliberately so. An attach's handshake is written
 // by the freshly started `janus remote-serve` that then relays into the parked peer (`relayPeer` in
-// `./serve-detach.ts`), not by the parked peer itself — so it binds the relaying process's version,
+// `./serve/detach.ts`), not by the parked peer itself — so it binds the relaying process's version,
 // which is whatever is installed on the host now. Nothing in the handshake can see a peer parked
 // across a remote upgrade, so each parked peer records the protocol version it speaks, and
 // `relayPeer` refuses to relay into a live peer whose record carries another version or none: the
@@ -213,11 +213,11 @@
 // it would start the role session with its built-in tools on while both ends looked healthy; refusing
 // the mismatch at the handshake prevents that silent exposure. An attach's handshake is answered by
 // the relaying process rather than the parked peer, so a peer parked under another version is refused
-// at relay time instead, by the version its peer record carries (`relayPeer` in `./serve-detach.ts`).
+// at relay time instead, by the version its peer record carries (`relayPeer` in `./serve/detach.ts`).
 // The same version adds an optional `terminate` to `attach`, so that refusal does not also strand a
 // parked session nobody can end: a sessions-tab terminate marks its attach, and the relay answers it
 // for a peer under any version by writing only an `attach` carrying nothing but `session`, then a
-// `shutdown`, and relaying nothing the local side sends (`./serve-detach-terminate.ts`). Both hosts also need the bundled ACP adapters, which the exact-version handshake already guarantees.
+// `shutdown`, and relaying nothing the local side sends (`./serve/detach-terminate.ts`). Both hosts also need the bundled ACP adapters, which the exact-version handshake already guarantees.
 // Version 40 moves janissary's ACP tool loop onto the far side. `acp-run` carries the prompt and its
 // per-prompt snapshot in place of `acp-prompt`, `acp-run-end` replaces `acp-end` as a run's terminal,
 // and `acp-turn`, `acp-tool-request`, `acp-tool-result`, and `acp-tool-step` add turn boundaries,
