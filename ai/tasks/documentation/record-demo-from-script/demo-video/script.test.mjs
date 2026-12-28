@@ -452,6 +452,34 @@ describe('parseScript holds', () => {
   });
 });
 
+describe('parseScript Cleanup section', () => {
+  it('accepts direction, commands and links in Cleanup', () => {
+    const result = parse('## Demo', '> spoken', '', '## Cleanup', 'Close it with [this](data/close.md).', '```', '> not spoken', '```');
+    expect(result.problems).toEqual([]);
+    expect(result.passages).toHaveLength(1);
+    expect(result.links).toEqual([{ destination: 'data/close.md', line: 5 }]);
+  });
+
+  it('flags a spoken passage and a hold in Cleanup, including under a deeper heading', () => {
+    const result = parse('> spoken', '', '## CLEANUP', '[hold 1s]', '### Branches', '> also spoken');
+    expect(result.problems).toEqual([
+      { line: 4, message: 'hold in Cleanup' },
+      { line: 6, message: 'spoken passage in Cleanup' },
+    ]);
+  });
+
+  it('closes Cleanup at a heading of the same or higher level', () => {
+    expect(parse('## Cleanup', 'Close it.', '## Demo', '> spoken', '', '[hold 1s]').problems).toEqual([]);
+    expect(parse('## Cleanup', 'Close it.', '# Demo', '> spoken').problems).toEqual([]);
+  });
+
+  it('flags a Voice line in Cleanup as outside Setup', () => {
+    const result = parse('## Setup', 'Seed it.', '## Cleanup', 'Voice: George');
+    expect(result.voice).toBeUndefined();
+    expect(result.problems).toEqual([{ line: 4, message: 'Voice: line outside Setup' }]);
+  });
+});
+
 describe('parseScript links', () => {
   it('collects links from Setup direction and passages with lines', () => {
     const result = parse(

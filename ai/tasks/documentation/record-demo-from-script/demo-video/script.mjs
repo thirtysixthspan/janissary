@@ -263,6 +263,20 @@ function headingLevelAndText(raw) {
   return { level: match[1].length, text };
 }
 
+function cleanupLines(classified) {
+  const lines = new Set();
+  let cleanupLevel = null;
+  for (const entry of classified) {
+    const heading = entry.kind === 'direction' ? headingLevelAndText(entry.raw) : null;
+    if (heading !== null) {
+      if (cleanupLevel !== null && heading.level <= cleanupLevel) cleanupLevel = null;
+      if (cleanupLevel === null && heading.text.toLowerCase() === 'cleanup') cleanupLevel = heading.level;
+    }
+    if (cleanupLevel !== null) lines.add(entry.line);
+  }
+  return lines;
+}
+
 export function parseScript(text) {
   const source = (typeof text === 'string' ? text : '').replace(/^\u{FEFF}/u, '');
   const lines = source.split('\n').map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line));
@@ -409,6 +423,15 @@ export function parseScript(text) {
     ...directionHolds.map((hold) => ({ seconds: hold.seconds, line: hold.line, beforePassage: beforePassageFor(hold.line) })),
     ...orphanHolds.map((hold) => ({ seconds: hold.seconds, line: hold.line, beforePassage: beforePassageFor(hold.line) })),
   ].toSorted((a, b) => a.line - b.line);
+
+  // Cleanup runs after the recording, so nothing in it can be spoken or held in the video.
+  const cleanup = cleanupLines(classified);
+  for (const passage of passages) {
+    if (cleanup.has(passage.line)) problems.push({ line: passage.line, message: 'spoken passage in Cleanup' });
+  }
+  for (const hold of standaloneHolds) {
+    if (cleanup.has(hold.line)) problems.push({ line: hold.line, message: 'hold in Cleanup' });
+  }
 
   if (fenceCharacter !== null) {
     problems.push({ line: fenceLine, message: 'unclosed code fence' });

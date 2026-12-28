@@ -1,6 +1,6 @@
 # Record a Demo from Its Script
 
-Your job: build one demo — `<name>/script.md` in the project's demo repository — into a narrated, captioned video and release it, without asking a question on any path. You run the `demo-video` pipeline in order, write one throwaway driver from the script, start the app seeded, record exactly one take, stop the app, assemble and release the video, and close with the fixed report. A failed step stops the build before the release, and the output stays in `temp/demos/<name>/`.
+Your job: build one demo — `<name>/script.md` in the project's demo repository — into a narrated, captioned video and release it, without asking a question on any path. You run the `demo-video` pipeline in order, write one throwaway driver from the script, start the app seeded, record exactly one take, stop the app, assemble and release the video, run the script's cleanup, and close with the fixed report. A failed step stops the build before the release, and the output stays in `temp/demos/<name>/`.
 
 **Invocation.** `ai/tasks/documentation/record-demo-from-script/task.md <name>`, with `<name>` optional only so the missing-name stop below is reachable. Resolve every `ai/...` path below in the project first, and use the shipped copy at `$janissary/ai/...` when the project has no copy at that path. If you can't open a file this task sends you to at either path, stop and report it, under the failure handling below.
 
@@ -14,7 +14,7 @@ Read `ai/shared/agents.md` in full and follow the “Run autonomously” and “
 
 ### Allowed — do it automatically, never ask
 
-Read any file in the project and in `demos/`. Execute `ai/tasks/workspace/prepare-workspace.md`, `ai/tasks/workspace/start-application.md`, and `ai/tasks/workspace/stop-application.md` as the steps below direct. Run the `demo-video` subcommands, make one `tts` call per missing narration clip to the waiting path that subcommand prints, write the throwaway driver under `temp/demos/<name>/`, and clear `temp/demos/<name>/` except its `narration/` as Step 2 directs.
+Read any file in the project and in `demos/`. Execute `ai/tasks/workspace/prepare-workspace.md`, `ai/tasks/workspace/start-application.md`, and `ai/tasks/workspace/stop-application.md` as the steps below direct. Run the `demo-video` subcommands, make one `tts` call per missing narration clip to the waiting path that subcommand prints, write the throwaway driver under `temp/demos/<name>/`, clear `temp/demos/<name>/` except its `narration/` as Step 2 directs, and carry out the script's Cleanup section within the limits of Step 9.
 
 ### Forbidden — no exceptions
 
@@ -22,7 +22,7 @@ Read any file in the project and in `demos/`. Execute `ai/tasks/workspace/prepar
 2. **Editing a tracked file in the project.** The only writes are the driver and the build output under `temp/demos/<name>/`, the waiting narration clips the `tts` calls write there, and whatever the prepare, start, and stop tasks themselves are allowed to write. Files in `demos/` change only through the `push` subcommand.
 3. **Retrying `record`.** One take, exactly once. A failed take is stopped, reported, and left in `temp/demos/<name>/` — never recorded again in this run.
 4. **Inventing a selector.** The driver uses only controls found by reading the whole script first and then the project's own code or pages for the controls the script names.
-5. **Continuing past a failed step.** No later pipeline step runs, and no release is attempted, after a failure.
+5. **Continuing past a failed step.** No later pipeline step runs, and no release is attempted, after a failure. The stop task and the Step 9 cleanup still run as the failure handling below directs.
 6. **Printing a token.** No report line, driver, or command you copy into the report shows an app token or the GitHub token.
 
 ## Failure handling
@@ -31,6 +31,7 @@ Apply these rules at every step; the steps below name the step each stop belongs
 
 - **Once the start task has been invoked**, every failure — the start itself failing, the driver, the recording, or any step after the stop — goes through `ai/tasks/workspace/stop-application.md` for `./temp/demo-app/` before the report, with no later pipeline step and no release. The stop task treats an app that already quit on its own as a successful stop, so a take that ended the app is neither retried nor reported as a teardown failure on that ground alone.
 - **Before the start task is invoked** — the absent-`tts`, missing-name, seed-capability, `check`, and narration stops — go straight to the report. No app of this run exists to stop, and the Teardown line reads `complete — not started`.
+- **Once `record` has been invoked**, every failure also goes through Step 9 before the report, after the stop task when that is still due. A failure before `record` skips Step 9, because the demo hasn't done anything yet. A pull request or branch that made the build stop early belongs to someone else.
 - **On the success path**, if the stop task reports an incomplete teardown, that is a failed step: stop before assembling, and report it as the stop step's failure.
 
 ---
@@ -84,7 +85,15 @@ Execute `ai/tasks/workspace/stop-application.md` for `./temp/demo-app/`, on the 
 
 Run `demo-video assemble <name>`, retaining the duration it prints. Run `demo-video push <name>` again, this time for the captions `assemble` wrote to `temp/demos/<name>/captions.vtt`. Then run `demo-video release <name>`, retaining the stable release URL it prints. A failure at any of these stops the build at that step; the app is already stopped, so the report carries the Teardown line Step 7 retained.
 
-## Step 9 — Report
+## Step 9 — Clean up
+
+A script may have a `Cleanup` section, saying how to undo what the demo did outside the scratch project, such as closing a pull request it opened and deleting the branches it pushed. Carry it out once, after the release on the success path, or before the report when a build failed after `record` was invoked. Run it with your own tools, not in the driver, because the app has stopped and nothing here belongs in the video. When the script has no such section, do nothing.
+
+Do only what the section says, and only to things this take created. Look at each one first, and confirm from its name, target, and creation time that it is this take's. Leave anything you can't confirm, or that someone else has since added to, and report it. After a failed take, some of it may not exist, which is not a problem. Check afterwards that each item is gone or closed.
+
+A cleanup that can't finish does not undo or hold back the release. Report it on the Cleanup line, naming what is left.
+
+## Step 10 — Report
 
 Close with exactly these lines, in this shape:
 
@@ -95,6 +104,7 @@ Narration:    <n> clips made, <m> reused
 Video:        <duration> — <stable release URL printed by release>, or none on a stopped build
 Files:        temp/demos/<name>/, or none until the clearing step of order step 2 has run
 Teardown:     complete | incomplete — <reason> (from the stop task), or complete — not started when the build stopped before the start task was invoked
+Cleanup:      complete | incomplete — <what is left and why> | none in the script | not needed — nothing was recorded
 Status:       released | stopped at <step>: <reason>
 ```
 
