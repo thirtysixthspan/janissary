@@ -1,4 +1,4 @@
-import type { E2EBrowserHandle } from '../../browser/e2e-server.js';
+import type { E2EBrowserHandle } from '../../browser/e2e/server.js';
 import type { HarnessDetection } from './processes-detect.js';
 import type { BrowserHandle } from './processes-types.js';
 import { releaseSqlStore } from './sql.js';

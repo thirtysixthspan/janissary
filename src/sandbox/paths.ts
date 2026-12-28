@@ -215,7 +215,7 @@ export const ENV_SCRUB_PATTERNS: RegExp[] = [
 // non-POSIX host is not broken by omission rather than by intent.
 //
 // `NODE_OPTIONS` is deliberately absent: it would let ambient configuration inject a module into the
-// child, and the loader arguments this child needs are passed explicitly (see `e2e-child-command.ts`).
+// child, and the loader arguments this child needs are passed explicitly (see `e2e/child-command.ts`).
 export const BROWSER_ENV_ALLOW: string[] = [
   'PATH', 'HOME', 'TMPDIR',
   'PLAYWRIGHT_BROWSERS_PATH',

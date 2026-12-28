@@ -4,12 +4,6 @@
 
 ## ready
 
-* Group browser sessions for end-to-end testing by moving `src/browser/e2e-*` into `src/browser/e2e/`.
-Complexity: 6/10, Risk: 6/10
-Move 14 prefixed sources from `src/browser/` into `src/browser/e2e/` and drop `e2e-` from their names. The files are `e2e-child-command.ts`, `e2e-child.ts`, `e2e-exit.ts`, `e2e-frame-filter.ts`, `e2e-guard.ts`, `e2e-loopback.ts`, `e2e-ports.ts`, `e2e-ready.ts`, `e2e-refusal.ts`, `e2e-scratch.ts`, `e2e-server-test-fixture.ts`, `e2e-server.ts`, `e2e-session.ts`, `e2e-spawn.ts`. There is no bare entry. Move 11 colocated tests with them. The tests are `e2e-child-command.test.ts`, `e2e-child.test.ts`, `e2e-exit.test.ts`, `e2e-frame-filter.test.ts`, `e2e-guard.test.ts`, `e2e-ports.test.ts`, `e2e-ready.test.ts`, `e2e-scratch.test.ts`, `e2e-server-launch.test.ts`, `e2e-server-lazy.test.ts`, `e2e-server-lifecycle.test.ts`. The target directory does not exist yet. Update imports in about 11 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/browser/e2e-*` prefix.
-Child launch, port allocation, frame filtering and session cleanup all serve the same browser endpoint. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-The child could start from the wrong installation or fail to find the entry point. First make `src/browser/e2e-child-command.ts` locate `main.ts` or `main.js` independently of the caller's depth. `src/browser/e2e-spawn.ts` also walks up twice to find the installation. Adapt that lookup and the path fixtures in `src/browser/e2e-child-command.test.ts` before moving.
-
 * Group grep worker filtering by moving `src/file-grep/filter-*` into `src/file-grep/filter/`.
 Complexity: 4/10, Risk: 4/10
 Move 3 prefixed sources from `src/file-grep/` into `src/file-grep/filter/` and drop `filter-` from their names. The files are `filter-worker-entry.ts`, `filter-worker-protocol.ts`, `filter-worker.ts`. There is no bare entry. Move the single colocated test, `filter-worker.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-grep/filter-*` prefix.

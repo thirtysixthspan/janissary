@@ -1,10 +1,10 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { hasErrorCode } from '../error-text.js';
-import { makeToken } from '../security.js';
-import { ensureWorkspaceDir, workspacePath } from '../workspace/index.js';
+import { hasErrorCode } from '../../error-text.js';
+import { makeToken } from '../../security.js';
+import { ensureWorkspaceDir, workspacePath } from '../../workspace/index.js';
 
-// Scratch-directory allocation for one e2e browser. Split out of `e2e-server.ts` because ownership
+// Scratch-directory allocation for one e2e browser. Split out of `server.ts` because ownership
 // of a directory is its own concern: the browser writes its Chromium profile and its downloads
 // there, and closing it deletes the directory recursively, so nothing else may ever be handed the
 // same path. The label used to be that path (`workspacePath('<label>.browser')`), which meant a tab

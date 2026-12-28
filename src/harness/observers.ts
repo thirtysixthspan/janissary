@@ -8,7 +8,7 @@ import { createTranscriptSource } from './transcript/sources.js';
 import { notify } from '../notifications/index.js';
 import { getConfig } from '../config.js';
 import type { RemoteChannel } from '../remote/channel/index.js';
-import type { E2EBrowserHandle } from '../browser/e2e-server.js';
+import type { E2EBrowserHandle } from '../browser/e2e/server.js';
 import type { KeepAliveSetting } from './keep/alive-setting.js';
 import type { Managers } from '../managers.js';
 

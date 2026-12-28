@@ -1,8 +1,8 @@
 import { vi } from 'vitest';
 import { PassThrough } from 'node:stream';
-import type * as E2EPorts from './e2e-ports.js';
-import type { E2ESession } from './e2e-session.js';
-import { startE2EBrowserServer, startLazyE2EBrowserServer } from './e2e-server.js';
+import type * as E2EPorts from './ports.js';
+import type { E2ESession } from './session.js';
+import { startE2EBrowserServer, startLazyE2EBrowserServer } from './server.js';
 
 const mocks = vi.hoisted(() => ({
   spawn: vi.fn(),
@@ -31,18 +31,18 @@ export function e2eServerMocks() {
 }
 
 vi.mock('node:child_process', () => ({ spawn: mocks.spawn, execFile: vi.fn() }));
-vi.mock('./e2e-guard.js', () => ({ startE2EGuard: mocks.startE2EGuard }));
-vi.mock('../sandbox/index.js', () => ({ sandboxSpawn: mocks.sandboxSpawn }));
-vi.mock('./playwright-paths.js', () => ({
+vi.mock('./guard.js', () => ({ startE2EGuard: mocks.startE2EGuard }));
+vi.mock('../../sandbox/index.js', () => ({ sandboxSpawn: mocks.sandboxSpawn }));
+vi.mock('../playwright-paths.js', () => ({
   chromiumBundleDir: mocks.chromiumBundleDir,
   playwrightPackagePaths: mocks.playwrightPackagePaths,
 }));
-vi.mock('./e2e-scratch.js', () => ({ allocateBrowserScratch: mocks.allocateBrowserScratch }));
+vi.mock('./scratch.js', () => ({ allocateBrowserScratch: mocks.allocateBrowserScratch }));
 // The stand-in for the real wait, which probes a real port and would leave every case here waiting
 // on a socket nobody opens. It answers on the same two facts the real one does — the child is
 // listening, or the session ended — so a case can hold a connect open by holding the port. The
-// module itself is pinned on real sockets by `e2e-ready.test.ts`.
-vi.mock('./e2e-ready.js', () => ({
+// module itself is pinned on real sockets by `ready.test.ts`.
+vi.mock('./ready.js', () => ({
   waitForListening: (session: E2ESession) => new Promise<void>((resolve, reject) => {
     if (mocks.probeTimesOut) {
       setTimeout(() => reject(new Error('e2e browser did not start listening in time')), 30_000);
@@ -56,7 +56,7 @@ vi.mock('./e2e-ready.js', () => ({
     probe();
   }),
 }));
-vi.mock('./e2e-ports.js', async (importOriginal) => {
+vi.mock('./ports.js', async (importOriginal) => {
   const actual = await importOriginal<typeof E2EPorts>();
   return {
     allocateBrowserPorts: () => {

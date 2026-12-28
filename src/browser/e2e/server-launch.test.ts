@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { E2E_LOOPBACK_HOST } from './e2e-loopback.js';
+import { E2E_LOOPBACK_HOST } from './loopback.js';
 import {
   e2eServerMocks, guardCall, internalPath, internalPort, resetE2EServerFixture, start,
-} from './e2e-server-test-fixture.js';
+} from './server-test-fixture.js';
 
 const mocks = e2eServerMocks();
 beforeEach(resetE2EServerFixture);
@@ -127,7 +127,7 @@ describe('startE2EBrowserServer workspace', () => {
     await start();
     const spawnOptions = (mocks.spawn.mock.calls[0] as [string, string[], { env: NodeJS.ProcessEnv }])[2];
     // TMPDIR for Playwright's own temp dirs, MAC_CHROMIUM_TMPDIR because Chromium's macOS temp
-    // resolution ignores TMPDIR entirely — see the env construction in e2e-spawn.ts.
+    // resolution ignores TMPDIR entirely — see the env construction in spawn.ts.
     expect(spawnOptions.env.TMPDIR).toBe('/ws/browsers/bot-token.tmp');
     expect(spawnOptions.env.MAC_CHROMIUM_TMPDIR).toBe('/ws/browsers/bot-token.tmp');
   });

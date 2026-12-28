@@ -2,14 +2,14 @@ import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { initWorkspaceDir, workspacePath } from '../workspace/index.js';
-import { allocateBrowserScratch } from './e2e-scratch.js';
-import type * as security from '../security.js';
+import { initWorkspaceDir, workspacePath } from '../../workspace/index.js';
+import { allocateBrowserScratch } from './scratch.js';
+import type * as security from '../../security.js';
 
 // The token is the only randomness in the allocation, and the collision paths are exactly the ones
 // that need it pinned: what a second launch hitting an already-claimed directory does, and what a
 // launch whose temp sibling is already gone after a half-claim does.
-vi.mock('../security.js', async (importOriginal) => ({
+vi.mock('../../security.js', async (importOriginal) => ({
   ...await importOriginal<typeof security>(),
   makeToken: () => 'pinned-token',
 }));

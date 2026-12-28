@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   child, e2eServerMocks, guardCall, guardClose, internalPort, resetE2EServerFixture, start,
-} from './e2e-server-test-fixture.js';
+} from './server-test-fixture.js';
 
 const mocks = e2eServerMocks();
 beforeEach(resetE2EServerFixture);

@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type * as NodeFs from 'node:fs';
-import { E2E_LOOPBACK_HOST } from './e2e-loopback.js';
-import { parseE2EBrowserArgs, runE2EBrowser, WS_PATH_ENV } from './e2e-child.js';
+import { E2E_LOOPBACK_HOST } from './loopback.js';
+import { parseE2EBrowserArgs, runE2EBrowser, WS_PATH_ENV } from './child.js';
 
 // `playwright` is stubbed: no Chromium starts in this suite, for the same reason none starts in
-// the `e2e-server-launch.test.ts` and `e2e-server-lazy.test.ts` suites. What a real browser proves
+// the `server-launch.test.ts` and `server-lazy.test.ts` suites. What a real browser proves
 // is in the plan's manual checks.
 
 const mocks = vi.hoisted(() => ({

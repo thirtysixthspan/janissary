@@ -24,7 +24,7 @@ export type SandboxOptions = {
   // actually confine the process, because a host that cannot confine anything still needs its
   // harness authenticated and its pushes credentialed.
   tokens?: ProjectTokens;
-  // Set only for the e2e browser child (`src/browser/e2e-server.ts`): confine it with the minimal
+  // Set only for the e2e browser child (`src/browser/e2e/server.ts`): confine it with the minimal
   // browser profile instead of the harness one. The harness profile's read carve-ins — Keychains,
   // `.claude`, `.codex`, opencode's state directory — are close to an inventory of what an escape
   // would want, and a browser needs none of them.

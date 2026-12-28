@@ -1,12 +1,12 @@
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
-import { inspectClientFrame, inspectServerFrame, type FrameVerdict } from './e2e-frame-filter.js';
-import { E2E_LOOPBACK_HOST } from './e2e-loopback.js';
-import { E2EClientRefusal } from './e2e-refusal.js';
+import { inspectClientFrame, inspectServerFrame, type FrameVerdict } from './frame-filter.js';
+import { E2E_LOOPBACK_HOST } from './loopback.js';
+import { E2EClientRefusal } from './refusal.js';
 
 // The protocol filter that sits between a sandboxed agent and the browser server it drives. It is
 // the only endpoint the agent is ever given (`startE2EBrowserServer` publishes this one and keeps
 // the browser's own port and path inside the janissary process), and it relays Playwright protocol
-// frames in both directions, judging each one with the rules in `e2e-frame-filter.ts`.
+// frames in both directions, judging each one with the rules in `frame-filter.ts`.
 //
 // This is the shape browserless arrived at for the same problem: proxy the websocket, parse each
 // frame as JSON rather than substring-matching it, and tear the session down on a match. On a match
@@ -23,7 +23,7 @@ export type E2EGuardOptions = {
   port: number;
   wsPath: string;
   // The browser server behind it, on loopback under its own unguessable path (see
-  // `e2e-loopback.ts`), asked for on each incoming client. Resolving names the live one to dial and
+  // `loopback.ts`), asked for on each incoming client. Resolving names the live one to dial and
   // hands the client the session it was waiting for; rejecting ends that client, and the guard stays
   // listening so a later client asks again. The client is told the rejection's own message only when
   // it is an `E2EClientRefusal`, and the fixed start-failure phrase otherwise.
@@ -64,7 +64,7 @@ function frameText(data: RawData): string {
 // browser's scratch path and the host account's home directory — and the client reading it is a
 // confined agent denied all three. The whole account is not lost by this: it is in the report
 // `stopSession` composes and in the browser's log file, which the human reads and the agent does not.
-// The one exception is a refusal the supplier authored for the client (see `e2e-refusal.ts`), whose
+// The one exception is a refusal the supplier authored for the client (see `refusal.ts`), whose
 // message is a fixed phrase by construction and is what the agent needs to stop retrying.
 const POLICY_VIOLATION = 1008;
 const BROWSER_DID_NOT_START = 'e2e browser failed to start';

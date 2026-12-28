@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { startLazyE2EBrowserServer, type E2EBrowserHandle } from '../browser/e2e-server.js';
+import { startLazyE2EBrowserServer, type E2EBrowserHandle } from '../browser/e2e/server.js';
 import { MCP_ENV } from '../mcp/environment.js';
 import { HARNESS_ENV } from './identity-env.js';
 

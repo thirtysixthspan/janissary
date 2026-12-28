@@ -1,6 +1,6 @@
 import type { Server } from 'node:http';
 import type { McpHttpHandler } from '@modelcontextprotocol/server';
-import { reservePort, reserveReachablePort } from '../browser/e2e-ports.js';
+import { reservePort, reserveReachablePort } from '../browser/e2e/ports.js';
 import { readRolesListing } from '../commands/roles.js';
 import type { Managers } from '../managers.js';
 import type { ModelCatalog } from '../models/catalog-file.js';

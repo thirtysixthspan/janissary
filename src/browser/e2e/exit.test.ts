@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endedCleanly, processEndDetail, withEndDetail, withoutChromiumEndLine } from './e2e-exit.js';
+import { endedCleanly, processEndDetail, withEndDetail, withoutChromiumEndLine } from './exit.js';
 
 describe('processEndDetail', () => {
   // A process killed by a signal is reported with a code as well, and the code is the uninteresting

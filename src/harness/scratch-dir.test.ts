@@ -2,14 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { harnessSpawnEnv } from './scratch-dir.js';
 
 // The environment merge in isolation. The browser server itself is stubbed — starting a real one
-// would launch Chromium, which no test in this suite does (see `e2e-server-lazy.test.ts` for the
+// would launch Chromium, which no test in this suite does (see `e2e/server-lazy.test.ts` for the
 // lifecycle, and `temp/`-run manual checks for a real browser).
 
 const { startE2EBrowserServer, startLazyE2EBrowserServer } = vi.hoisted(() => ({
   startE2EBrowserServer: vi.fn(),
   startLazyE2EBrowserServer: vi.fn(),
 }));
-vi.mock('../browser/e2e-server.js', () => ({ startE2EBrowserServer, startLazyE2EBrowserServer }));
+vi.mock('../browser/e2e/server.js', () => ({ startE2EBrowserServer, startLazyE2EBrowserServer }));
 
 vi.mock('node:fs', () => ({ mkdirSync: vi.fn() }));
 

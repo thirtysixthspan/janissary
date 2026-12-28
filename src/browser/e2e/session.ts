@@ -1,9 +1,9 @@
 import type { ChildProcess } from 'node:child_process';
-import { childOutputTail, withChildOutput, type ChildOutputTail } from '../child-output.js';
-import { withoutChromiumEndLine } from './e2e-exit.js';
-import type { E2EGuardHandle } from './e2e-guard.js';
-import type { BrowserPorts } from './e2e-ports.js';
-import type { BrowserScratch } from './e2e-scratch.js';
+import { childOutputTail, withChildOutput, type ChildOutputTail } from '../../child-output.js';
+import { withoutChromiumEndLine } from './exit.js';
+import type { E2EGuardHandle } from './guard.js';
+import type { BrowserPorts } from './ports.js';
+import type { BrowserScratch } from './scratch.js';
 
 // What one e2e browser launch acquired, and the single way any of it is released.
 //
@@ -48,7 +48,7 @@ export function newSession(onGone: (message: string, log?: string) => void): E2E
  * finite band to preserve one would cost a later launch its browser.
  *
  * The kept pair lives until janissary next starts, which sweeps every direct child of the workspace
- * root and so reaches the container these sit in (see `e2e-scratch.ts`). No teardown removes it
+ * root and so reaches the container these sit in (see `scratch.ts`). No teardown removes it
  * after the fact — closing the dead browser's tab is the first thing a user does after being told
  * about it, so removing it there would sweep the post-mortem away with the reflex that follows
  * reading about it.

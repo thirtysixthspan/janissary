@@ -5,7 +5,7 @@ import { WebSocket } from 'ws';
 // a listener anywhere.
 //
 // This is not a stub of the thing under test. The frame filter, the ordering, the buffering and the
-// close reasons are the real `e2e-guard.ts` code running against a socket that behaves like one; what
+// close reasons are the real `e2e/guard.ts` code running against a socket that behaves like one; what
 // is replaced is the operating system's byte pipe underneath it. The one thing a fake cannot prove is
 // the handshake itself, which is why the upgrade case is left to a real listener.
 

@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { randomInt } from 'node:crypto';
 import {
   BROWSER_PORT_BAND_COUNT, BROWSER_PORT_BAND_FIRST, BROWSER_PORT_BAND_LAST, isBrowserBandPort,
-} from '../sandbox/browser/ports.js';
-import { allocateBrowserPorts, reservePort, type BrowserPorts, type ReservedPort } from './e2e-ports.js';
+} from '../../sandbox/browser/ports.js';
+import { allocateBrowserPorts, reservePort, type BrowserPorts, type ReservedPort } from './ports.js';
 
 // Every case here stubs the draw to a constant. That is deliberate: what this module promises is
 // that the pair is usable *whatever* the draw returns, and a suite that leans on two random numbers

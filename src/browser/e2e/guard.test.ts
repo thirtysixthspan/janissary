@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createServer } from 'node:net';
 import { WebSocket } from 'ws';
-import { bridgeSession, startE2EGuard, type E2EGuardOptions } from './e2e-guard.js';
-import { E2EClientRefusal, WILL_NOT_RESTART } from './e2e-refusal.js';
-import { E2E_LOOPBACK_HOST } from './e2e-loopback.js';
-import { loopbackReachable } from '../http-test-fixture.js';
-import { fakeSocket, closedWith, type FakeSocket } from '../websocket-test-fixture.js';
+import { bridgeSession, startE2EGuard, type E2EGuardOptions } from './guard.js';
+import { E2EClientRefusal, WILL_NOT_RESTART } from './refusal.js';
+import { E2E_LOOPBACK_HOST } from './loopback.js';
+import { loopbackReachable } from '../../http-test-fixture.js';
+import { fakeSocket, closedWith, type FakeSocket } from '../../websocket-test-fixture.js';
 
 // The guard against a stub upstream `ws` server. This is the layer that most needs pinning: it is
 // the only thing standing between a sandboxed agent's Playwright client and a browser that would

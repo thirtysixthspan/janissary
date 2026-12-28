@@ -21,7 +21,7 @@ export interface CliArgs {
   // `JANISSARY_E2E_WS_PATH`: run as the confined browser server behind a `-b` harness tab's protocol
   // guard (see product/specs/harness.md). The path travels in the environment and not as a flag on
   // purpose — a macOS argument vector is readable through `ps` by any user on the machine, and that
-  // path with the port is a complete bypass of the guard (see `src/browser/e2e-child.ts`). Its own
+  // path with the port is a complete bypass of the guard (see `src/browser/e2e/child.ts`). Its own
   // flags are parsed by `parseE2EBrowserArgs` from the raw argv rather than here, since they are
   // never typed by a user — `startE2EBrowserServer` is the only caller.
   e2eBrowser: boolean;

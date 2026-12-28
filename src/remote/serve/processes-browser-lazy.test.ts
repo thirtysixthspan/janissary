@@ -2,7 +2,7 @@ import type * as Fs from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   child, e2eServerMocks, guardCall, guardClose, resetE2EServerFixture,
-} from '../../browser/e2e-server-test-fixture.js';
+} from '../../browser/e2e/server-test-fixture.js';
 import { spawnPty } from '../../pty.js';
 import { spawnShell } from '../../shell/index.js';
 import { RemoteProcesses } from './processes.js';
