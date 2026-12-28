@@ -4,13 +4,6 @@
 
 ## ready
 
-* Skip WebSocket state notifications when an agent run update changes no tab.
-Complexity: 2/10, Risk: 2/10
-In `web/src/shared/ws/agent-run-merge.ts`, have `mergeAgentRunRevision` return `undefined` when no tab passes the existing label, plugin, payload, run ID and revision checks. Find the eligible tab before copying the array and replace only that entry. This uses the existing no-change result of `mergePartialState` in `web/src/shared/ws/tab-view-merge.ts` and the guard in `JanusClient.publishMerged` in `web/src/shared/ws/ws.ts`. Extend the newer-run and invalid-payload cases in `web/src/shared/ws/ws.test.ts` to count calls to the state listener after stale, duplicate, mismatched and invalid updates. Those cases currently check only the last value. Keep the missing-tab and identity checks in `web/src/shared/ws/tab-view-merge.test.ts`.
-The two partial update paths disagree on how to report an ignored event. Even when every tab fails the checks, the run merge creates a fresh array and snapshot, so every subscriber receives an update. That invalidates work keyed on the tab array, including the sidebar entry calculation in `web/src/useSidebarSelection.ts`.
-An overly broad early return could leave a monitor showing an older revision. Accepted updates still copy the tab array and notify all state subscribers.
-
-
 * Serialize WebSocket requests before reserving a reply callback or deadline.
 Complexity: 2/10, Risk: 2/10
 In `web/src/shared/ws/rpc-exchange.ts`, build the JSON payload in `RpcExchange.request` after the open-socket check and before inserting the pending entry or starting its timer. Pass the serialized string to `dispatch` after registration so a synchronous reply can still settle the request. Keep the existing promise rejection for serialization errors. Add a circular plugin payload case to `web/src/shared/ws/ws.test.ts` through `JanusClient.request` in `web/src/shared/ws/ws.ts`. Check that the promise rejects, nothing is sent and no timer remains. The existing send-throw, deadline, late-reply and disconnect cases cover failures after registration. `web/src/plugins/api.test.ts` covers successful and refused calls through `createPluginClientCapabilities` in `web/src/plugins/plugin-client-capabilities.ts`.

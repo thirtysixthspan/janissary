@@ -470,26 +470,53 @@ describe('JanusClient', () => {
 
   it('applies only newer run updates bound to the matching monitor tab', () => {
     const client = new JanusClient();
-    const listener = vi.fn();
+    const listener = vi.fn<(snapshot: StateEvent) => void>();
+    const second = vi.fn();
     client.onState(listener);
+    client.onState(second);
     const tab = {
       label: 'monitor', plugin: { id: 'agent-monitor', schemaVersion: 1, payload: { runId: 'run-a' } },
     };
+    const other = { label: 'other', plugin: { ...tab.plugin, id: 'other' } };
     messageHandler!({ data: JSON.stringify({
-      t: 'state', tabs: [tab], activeTab: 0, tabNameMaxLength: 20, globalHistory: [],
+      t: 'state', tabs: [other, tab], activeTab: 1, tabNameMaxLength: 20, globalHistory: [],
       syntaxTheme: 'monokai', theme: 'dark', tasks: [], profiles: [], projectDir: '/tmp', version: '1.2.3',
       disabledApplicationCommands: [],
     }) });
     const projection = { id: 'run-a', revision: 3, task: 'task.md', status: 'Running', activity: [] };
-    messageHandler!({ data: JSON.stringify({ t: 'agent-run-updated', tab: 'monitor', view: projection }) });
-    messageHandler!({ data: JSON.stringify({
-      t: 'agent-run-updated', tab: 'monitor', view: { ...projection, revision: 2, task: 'stale.md' },
-    }) });
-    messageHandler!({ data: JSON.stringify({
-      t: 'agent-run-updated', tab: 'monitor', view: { ...projection, id: 'run-b', revision: 9 },
-    }) });
+    const update = (view: typeof projection, label = 'monitor') =>
+      messageHandler!({ data: JSON.stringify({ t: 'agent-run-updated', tab: label, view }) });
 
-    expect(listener.mock.calls.at(-1)?.[0].tabs[0]?.agentRun).toMatchObject({ id: 'run-a', revision: 3, task: 'task.md' });
+    update(projection);
+    expect(listener).toHaveBeenCalledTimes(2);
+    const initial = listener.mock.calls[0][0];
+    const accepted = listener.mock.calls[1][0];
+    expect(accepted.tabs).not.toBe(initial.tabs);
+    expect(accepted.tabs[0]).toBe(initial.tabs[0]);
+    expect(accepted.tabs[1]).not.toBe(initial.tabs[1]);
+    expect(accepted.tabs[1].agentRun).toEqual(projection);
+
+    update({ ...projection, revision: 2, task: 'stale.md' });
+    expect(listener).toHaveBeenCalledTimes(2);
+    update(projection);
+    expect(listener).toHaveBeenCalledTimes(2);
+    update({ ...projection, id: 'run-b', revision: 9 });
+    expect(listener).toHaveBeenCalledTimes(2);
+    update({ ...projection, revision: 4 }, 'missing');
+    expect(listener).toHaveBeenCalledTimes(2);
+    update({ ...projection, revision: 4 }, 'other');
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    const late = vi.fn();
+    client.onState(late);
+    expect(late).toHaveBeenCalledOnce();
+    expect(late.mock.calls[0][0]).toBe(accepted);
+    expect(late.mock.calls[0][0].tabs[1].agentRun).toEqual(projection);
+
+    update({ ...projection, revision: 4 });
+    expect(listener).toHaveBeenCalledTimes(3);
+    expect(second).toHaveBeenCalledTimes(3);
+    expect(listener.mock.calls[2][0].tabs[1].agentRun?.revision).toBe(4);
     client.dispose();
   });
 
@@ -506,11 +533,11 @@ describe('JanusClient', () => {
       tasks: [], profiles: [], projectDir: '/tmp', version: '1.2.3', disabledApplicationCommands: [],
     }) });
 
-    messageHandler!({ data: JSON.stringify({
-      t: 'agent-run-updated', tab: 'monitor',
-      view: { id: 'run-a', revision: 3, task: 'task.md', status: 'Running', activity: [] },
-    }) });
-
+    const view = { id: 'run-a', revision: 3, task: 'task.md', status: 'Running', activity: [] };
+    messageHandler!({ data: JSON.stringify({ t: 'agent-run-updated', tab: 'monitor', view }) });
+    expect(listener).toHaveBeenCalledOnce();
+    messageHandler!({ data: JSON.stringify({ t: 'agent-run-updated', tab: 'monitor', view: { ...view, id: '' } }) });
+    expect(listener).toHaveBeenCalledOnce();
     expect(listener.mock.calls.at(-1)?.[0].tabs[0]?.agentRun).toBeUndefined();
     client.dispose();
   });

@@ -11,6 +11,11 @@ launch dialogs are treated as closed.
 When transcript activity sends an update for a single tab, that tab carries the same display data
 it would have in a full snapshot taken at the same time.
 
+An agent run update reaches each state subscriber once when it supplies the first or a newer
+revision for the run bound to the named monitor. If the tab is missing, belongs to another plugin,
+has an invalid monitor payload or watches a different run, the client keeps the current snapshot
+and sends no state notification. The same applies to duplicate and older revisions.
+
 The disabled-command list holds only the normalized name, aliases, and fixed forms of each command
 whose effective setting is off, with parent effects already folded in; agent-only restrictions are
 not part of this list. It is replaced with every snapshot, so a settings edit or a Commands-tab
