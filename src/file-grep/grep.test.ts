@@ -164,7 +164,7 @@ function watchTermination(worker: Worker): WorkerTermination {
 }
 
 function isFilterEntry(entry: WorkerEntry): boolean {
-  return entry.url.pathname.endsWith('/file-grep/filter-worker-entry.ts');
+  return entry.url.pathname.endsWith('/file-grep/filter/worker-entry.ts');
 }
 
 function filterEntries(): WorkerEntry[] {

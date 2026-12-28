@@ -87,7 +87,7 @@ const ASSERTIONS = ['expect', 'expect*', 'assert', 'assert.*'];
 // allowed everywhere, because the same name can mean something else in another file: `refused` in
 // `src/editor-suggest/handler.test.ts` only builds a value.
 const assertionHelpers = {
-  'src/file-grep/filter-worker.test.ts': ['runHostile'],
+  'src/file-grep/filter/worker.test.ts': ['runHostile'],
   'src/harness/transcript/opencode.test.ts': ['verifyLateDatabaseAndChild'],
   'src/memory/validate.test.ts': ['refused'],
 };

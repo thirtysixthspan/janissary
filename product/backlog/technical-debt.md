@@ -4,12 +4,6 @@
 
 ## ready
 
-* Group grep worker filtering by moving `src/file-grep/filter-*` into `src/file-grep/filter/`.
-Complexity: 4/10, Risk: 4/10
-Move 3 prefixed sources from `src/file-grep/` into `src/file-grep/filter/` and drop `filter-` from their names. The files are `filter-worker-entry.ts`, `filter-worker-protocol.ts`, `filter-worker.ts`. There is no bare entry. Move the single colocated test, `filter-worker.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/file-grep/filter-*` prefix.
-The worker client, entry point and message types implement one path filter. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-The worker could fail to load in either the source or compiled tree. First make `src/file-grep/filter-worker.ts` resolve the renamed `worker-entry.ts` and `worker-entry.js` URLs. Update the old paths in `src/file-grep/filter-worker.test.ts` and `src/file-grep/grep.test.ts` before moving.
-
 * Group SSH config exchange by moving `src/plugins/hosts/ssh-*` into `src/plugins/hosts/ssh/`.
 Complexity: 4/10, Risk: 3/10
 Move 3 prefixed sources from `src/plugins/hosts/` into `src/plugins/hosts/ssh/` and drop `ssh-` from their names. The files are `ssh-config-file.ts`, `ssh-config-target.ts`, `ssh-intents.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `ssh-config-file.test.ts`, `ssh-config-target.test.ts`. The target directory does not exist yet. Update imports in about 4 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/hosts/ssh-*` prefix.
