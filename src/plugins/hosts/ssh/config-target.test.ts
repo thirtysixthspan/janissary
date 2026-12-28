@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { resolveSshConfigTarget } from './ssh-config-target.js';
+import { resolveSshConfigTarget } from './config-target.js';
 
 type Scratch = { base: string; home: string; root: string; workspace: string; cwd: string };
 

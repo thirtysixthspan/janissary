@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group SSH config exchange by moving `src/plugins/hosts/ssh-*` into `src/plugins/hosts/ssh/`.
-Complexity: 4/10, Risk: 3/10
-Move 3 prefixed sources from `src/plugins/hosts/` into `src/plugins/hosts/ssh/` and drop `ssh-` from their names. The files are `ssh-config-file.ts`, `ssh-config-target.ts`, `ssh-intents.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `ssh-config-file.test.ts`, `ssh-config-target.test.ts`. The target directory does not exist yet. Update imports in about 4 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/hosts/ssh-*` prefix.
-The intents resolve a config target and read or write it during host import and export. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A stale target import could prevent SSH config exchange. First extend `eslint.plugin-boundaries.mjs` for `src/plugins/hosts/ssh/` to reach its plugin's catalog helpers and the host's `src/plugins/files.ts` and `src/plugins/api.ts`.
-
-
 * Group plugin tab launches by moving `src/plugins/launch-*` into `src/plugins/launch/`.
 Complexity: 4/10, Risk: 3/10
 Move 4 prefixed sources from `src/plugins/` into `src/plugins/launch/` and drop `launch-` from their names. The files are `launch-tab-label.ts`, `launch-tab-remote-reuse.ts`, `launch-tab-remote.ts`, `launch-tab.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `launch-origin.test.ts`, `launch-tab-remote.test.ts`, `launch-tab.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/launch-*` prefix.

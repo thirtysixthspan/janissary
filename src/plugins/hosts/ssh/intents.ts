@@ -1,12 +1,12 @@
 import { readlinkSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import type { TabPluginServerCapabilities } from '../api/index.js';
-import type { CatalogParse } from './catalog-commands.js';
-import { exportSshHosts } from './export-ssh.js';
-import { catalogPaths, readHostsFile, type HostsRead } from './hosts-file.js';
-import { importSshHosts } from './import-ssh.js';
-import { resolveSshConfigTarget } from './ssh-config-target.js';
+import type { TabPluginServerCapabilities } from '../../api/index.js';
+import type { CatalogParse } from '../catalog-commands.js';
+import { exportSshHosts } from '../export-ssh.js';
+import { catalogPaths, readHostsFile, type HostsRead } from '../hosts-file.js';
+import { importSshHosts } from '../import-ssh.js';
+import { resolveSshConfigTarget } from './config-target.js';
 
 export type SshIntentVariant = Extract<CatalogParse, { kind: 'import' | 'export' }>;
 export type SshIntentMode = 'command' | 'intent';

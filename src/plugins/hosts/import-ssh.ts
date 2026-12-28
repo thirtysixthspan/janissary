@@ -1,7 +1,7 @@
 import { mutateHostsFile } from './hosts-file.js';
 import type { SavedHost } from './hosts-values.js';
 import { formatDestination, sameHostName, validateHostFields } from './hosts-values.js';
-import { readSshConfigFile } from './ssh-config-file.js';
+import { readSshConfigFile } from './ssh/config-file.js';
 import type { EffectiveAlias } from './ssh-config/parse.js';
 import { readEffectiveAliases } from './ssh-config/parse.js';
 
