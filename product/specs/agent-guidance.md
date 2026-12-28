@@ -4,6 +4,8 @@
 
 `AGENTS.md` is the repository’s canonical instruction file for coding agents. It states the project structure, implementation constraints, verification workflow, and commit conventions, and directs agents to the relevant binding guidelines in `ai/guidelines/`, which carry the package-safety gate, the script runner, and plan storage among other conventions. Agent-facing task prompts and guidance link to this file and to the relevant guideline when they need repository-wide instructions.
 
+The tab plugin guide links to the published client API so plugin authors can look up the capabilities and shared helpers available to a client entry component.
+
 ### Shared instruction templates
 
 Repeated task guidance is extracted into a file under `ai/shared/`, and every task cites that file instead of copying the block. This keeps one owner for a template several tasks reproduce, such as the empty pull request backlog skeleton. Guidance that only the tasks in one folder follow can sit beside them instead, as `shared.md` or in a `shared/` folder, which the [[task-picker]] doesn't list. The rules the pull request analysis tasks share are kept that way, in the review’s own task module.

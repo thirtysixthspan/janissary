@@ -37,7 +37,7 @@ Use `rejectRequest(reason)` for bad caller input such as a malformed payload, un
 
 ## Client contract
 
-The entry component accepts `{ payload, capabilities }`. Make `isPayload` a type predicate so the registry infers the type and passes a narrowed value without a cast. In the registry, create one `React.lazy` type per entry at module scope, outside renders. The host validates the schema and uses the entry guard before rendering. Use the [published client API](../../web/src/plugins/api/index.ts) and [client capability reference](../../documentation/developer-documentation/tab-plugins.md#client-entry-and-capabilities) for actions and shared helpers.
+The entry component accepts `{ payload, capabilities }`. Make `isPayload` a type predicate so the registry infers the type and passes a narrowed value without a cast. In the registry, create one `React.lazy` type per entry at module scope, outside renders. The host validates the schema and uses the entry guard before rendering. Use the [published client API](../../web/src/plugins/api.ts) and [client capability reference](../../documentation/developer-documentation/tab-plugins.md#client-entry-and-capabilities) for actions and shared helpers.
 
 Hidden tabs stay mounted. Gate global listeners on `active`, which identifies a visible pane tab or selected sidebar entry. Never infer activity from host DOM. Keep `JanusClient` out of the object passed to plugins and forbid concrete client plugins from importing raw sockets or host UI internals. The client may keep playback, scroll, and overlay state locally. Follow [server ownership](architecture-principles.md) §1 for tab state.
 
