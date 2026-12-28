@@ -134,7 +134,7 @@ Every ACP session started from a shell has a retained connection record. The she
 
 The connection tab is the full live view: metadata, prompt blocks, and activity. It is not a plain-text snapshot. A shell row has no snapshot button; the separate **Open transcript** button in the shell metadata row opens the terminal's own transcript file. Only an editor tab's connections panel draws the monitor and persona snapshot buttons; shell and harness windows do not.
 
-A run started from this tab with `agent in a tab` also appears in the window as an `Agent: <task filename>` row while it runs. That row opens the run's connection tab and disappears when the run ends. See [Connections](/user-documentation/command-bar/connections) for the list, lookup, close, delete, and retention rules.
+A run started from this tab with `agent in a tab` also appears in the window as an `Agent: <task name>` row while it runs. The task name is the file name for an ordinary task. For a task module, a directory under `ai/tasks/` that holds a `task.md`, the row uses the directory name, as in `Agent: review-pull-request`. That row opens the run's connection tab and disappears when the run ends. See [Connections](/user-documentation/command-bar/connections) for the list, lookup, close, delete, and retention rules.
 
 ## Plugins and ACP
 
