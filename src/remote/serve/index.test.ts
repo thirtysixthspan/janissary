@@ -1530,7 +1530,8 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
     const ended = vi.fn();
     const socket = relayPeer(repoDir, peer.session, (data) => { output.push(data); }, ended)!;
     try {
-      await vi.waitFor(() => expect(output.join('')).toContain('acp-run-end'));
+      const lastMissed = `${encodeFrame({ type: 'output', id: 'shell', data: 'command completion sentinel' })}\n`;
+      await vi.waitFor(() => expect(output.join('').endsWith(lastMissed)).toBe(true));
       const frames = output.join('').trim().split('\n').map((line) => JSON.parse(line));
       expect(frames.map((frame) => frame.type)).toEqual(['attach-result', 'output', 'output', 'transcript', 'transcript', 'acp-chunk', 'acp-run-end', 'output']);
       expect(frames.at(-1).id).toBe('shell');
@@ -1540,7 +1541,8 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
       output.length = 0;
       const again = relayPeer(repoDir, peer.session, (data) => { output.push(data); }, vi.fn())!;
       try {
-        await vi.waitFor(() => expect(output.join('')).toContain('attach-result'));
+        const lastRedrawn = `${encodeFrame({ type: 'output', id: 'shell', data: '\u{1B}ccommand completion sentinel' })}\n`;
+        await vi.waitFor(() => expect(output.join('').endsWith(lastRedrawn)).toBe(true));
         expect(output.join('').trim().split('\n').map((line) => decodeFrame(line))).toEqual([
           { type: 'attach-result', accepted: true },
           { type: 'output', id: 'r1', data: '\u{1B}cmissed terminal bytes' },
