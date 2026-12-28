@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group remote plugin resources by moving `src/plugins/remote-*` into `src/plugins/remote/`.
-Complexity: 4/10, Risk: 3/10
-Move 3 prefixed sources from `src/plugins/` into `src/plugins/remote/` and drop `remote-` from their names. The files are `remote-capabilities.ts`, `remote-join-capabilities.ts`, `remote-resources.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `remote-capabilities.test.ts`, `remote-join-capabilities.test.ts`. The target directory does not exist yet. Update imports in about 5 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/remote-*` prefix.
-The capability and join handlers share the resource owner for remote workspaces. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A stale resource import could prevent remote file access. First adapt `eslint.plugin-boundaries.mjs` for `src/plugins/remote/` so `src/plugins/host.ts` can import the resource owner and it can reach `src/remote/channel/index.ts`.
-
-
 * Group search scope by moving `src/plugins/search/scope-*` into `src/plugins/search/scope/`.
 Complexity: 4/10, Risk: 3/10
 Move 3 prefixed sources from `src/plugins/search/` into `src/plugins/search/scope/` and drop `scope-` from their names. The files are `scope-files.ts`, `scope-gone.ts`, `scope-ride.ts`. Rename the bare entry `scope.ts` to `index.ts`. Move 3 colocated tests with them, renaming `scope.test.ts` to `index.test.ts`. The tests are `scope-gone.test.ts`, `scope-ride.test.ts`, `scope.test.ts`. The target directory does not exist yet. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/search/scope-*` prefix.

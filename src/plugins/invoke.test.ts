@@ -8,7 +8,7 @@ const { createPluginContext } = vi.hoisted(() => ({ createPluginContext: vi.fn()
 vi.mock('./context.js', () => ({ createPluginContext }));
 
 import { invokePlugin } from './invoke.js';
-import { PluginRemoteResources } from './remote-resources.js';
+import { PluginRemoteResources } from './remote/resources.js';
 
 const managers = {} as Managers;
 const declaration = { id: 'fixture' } as TabPluginDeclaration;

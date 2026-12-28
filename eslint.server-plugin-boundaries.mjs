@@ -10,7 +10,7 @@ const serverPluginImports = {
 // The directories under `src/plugins/` that group host modules and hold no concrete plugin. Their
 // modules keep the access of a host module directly under `src/plugins/`, and no concrete plugin can
 // reach them. `api/` is a host directory too, but it is the published contract and has its own rules.
-export const hostDirectories = ['launch', 'origin'];
+export const hostDirectories = ['launch', 'origin', 'remote'];
 const hostDirectoryFiles = hostDirectories.map((name) => `src/plugins/${name}/*.ts`);
 
 // The host modules behind the connections topic. `runtime` matches what each one may import as a value,
