@@ -11,7 +11,7 @@ import { NotificationQueue } from '../notifications/queue.js';
 import { Questions } from '../questions.js';
 import { NativeCommandSettingsManager } from './manager.js';
 import { projectDisabledApplicationCommands } from './state.js';
-import { readCommandsTopic, runCommandsTopicAction } from '../plugins/commands-topic.js';
+import { readCommandsTopic, runCommandsTopicAction } from '../plugins/commands/topic.js';
 import { commandRestrictionsFrom } from '../plugins/roles/command-policy.js';
 import { commandNameCandidates, completionPolicy } from '../completion/command-policy.js';
 import { NATIVE_ACP_COMMANDS } from '../plugins/roles/shared.js';

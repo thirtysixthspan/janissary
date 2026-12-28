@@ -15,6 +15,16 @@
 // literal `import('./video/activate.js')` in `loaders.ts` and `import('./video/index')` in
 // `registry.tsx` are deliberately untouched by the rules below. That is the whole point — those two
 // maps are the only sanctioned way in, and everything else is closed.
+const serverPluginImports = {
+  regex: String.raw`^\.\./(?!(?:api/index\.js|files\.js|\.\./openers/(?:web-target|numbered-sibling)\.js|\.\./error-text\.js|\.\./shared/application-commands\.js|\.\./search/(?:compile-matcher|filter-paths|matching-worker|matcher-worker-protocol|search-files|types)\.js)$)`,
+  message: 'Server tab plugins must use src/plugins/api/index.ts capabilities instead of host internals.',
+};
+
+const hostPluginImports = {
+  regex: String.raw`^\./(?!api/)[^/]+/(?!manifest\.js$)|^\.\./(?:[^/]+/activate|commands/topic)\.js$`,
+  message: 'Host plugin infrastructure may statically import only a plugin manifest; behavior loads through src/plugins/loaders.ts.',
+};
+
 export const pluginBoundaries = [
   // Concrete plugin implementations receive only their public host API, their own files, and
   // external/Node modules. The documented host utilities are pure functions with a caller on each
@@ -31,11 +41,35 @@ export const pluginBoundaries = [
     files: ['src/plugins/*/**/*.ts', 'src/plugins/*/*.ts'],
     ignores: ['src/plugins/api/**', '**/*.test.ts', '**/*.test.tsx'],
     rules: {
+      'no-restricted-imports': ['error', { patterns: [serverPluginImports] }],
+    },
+  },
+  // The commands topic belongs to the host. Its neighbours still use the published capabilities,
+  // even though a sibling import would otherwise let them reach the adapter directly.
+  {
+    files: ['src/plugins/commands/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [serverPluginImports],
+        paths: [{ name: './topic.js', message: serverPluginImports.message }],
+      }],
+    },
+  },
+  {
+    files: ['src/plugins/commands/topic.ts'],
+    rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
-          regex: String.raw`^\.\./(?!(?:api/index\.js|files\.js|\.\./openers/(?:web-target|numbered-sibling)\.js|\.\./error-text\.js|\.\./shared/application-commands\.js|\.\./search/(?:compile-matcher|filter-paths|matching-worker|matcher-worker-protocol|search-files|types)\.js)$)`,
-          message: 'Server tab plugins must use src/plugins/api/index.ts capabilities instead of host internals.',
+          regex: String.raw`^(?!(?:\.\./\.\./(?:managers|bus|application-commands)\.js|\.\./api/topics-commands\.js)$)`,
+          caseSensitive: true,
+          message: 'The commands topic adapter may import only its host dependencies and topic types.',
         }],
+        paths: ['../../managers.js', '../../bus.js', '../api/topics-commands.js'].map((name) => ({
+          name,
+          allowTypeImports: true,
+          message: 'The commands topic adapter must use a type-only import here.',
+        })),
       }],
     },
   },
@@ -64,10 +98,16 @@ export const pluginBoundaries = [
     files: ['src/plugins/*.ts', 'src/plugins/api/*.ts'],
     ignores: ['**/*.test.ts'],
     rules: {
+      'no-restricted-imports': ['error', { patterns: [hostPluginImports] }],
+    },
+  },
+  {
+    files: ['src/plugins/topics.ts'],
+    rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
-          regex: String.raw`^\./(?!api/)[^/]+/(?!manifest\.js$)|^\.\./[^/]+/activate\.js$`,
-          message: 'Host plugin infrastructure may statically import only a plugin manifest; behavior loads through src/plugins/loaders.ts.',
+          ...hostPluginImports,
+          regex: String.raw`^(?!\./commands/topic\.js$)(?:${hostPluginImports.regex})`,
         }],
       }],
     },

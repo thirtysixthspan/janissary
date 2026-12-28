@@ -12,7 +12,7 @@ import { scheduleTopicAction } from './schedule-topic-actions.js';
 import { runscriptTopicAction } from './runscript-topic-actions.js';
 import { readRunscriptRows } from '../schedule/system/runscript/rows.js';
 import { readConnectionsTopic, runConnectionsTopicAction, subscribeConnectionsTopic } from './connections-topic.js';
-import { readCommandsTopic, runCommandsTopicAction, subscribeCommandsTopic } from './commands-topic.js';
+import { readCommandsTopic, runCommandsTopicAction, subscribeCommandsTopic } from './commands/topic.js';
 import { readModelsTopic, runModelsTopicAction, subscribeModelsTopic } from './models-topic.js';
 import type { AwaitedTabPluginTopicAction } from './api/topic-action-capability.js';
 import { isRemoteDatabaseAction, runRemoteDatabaseAction } from './topic-actions.js';

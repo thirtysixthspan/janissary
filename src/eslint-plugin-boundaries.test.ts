@@ -2,12 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ESLint } from 'eslint';
 import path from 'node:path';
 
-// The eight restricted-import blocks in `eslint.plugin-boundaries.mjs` encode the whole plugin
-// architecture — plugins may not reach past their API, host infrastructure may import only a
-// manifest, core reaches behavior only through the lazy loader maps, and the client plugin host must
-// not pull a shared contract into the entry bundle. They are intricate regexes with negative
-// lookaheads and a type-only exemption, and a regex that stops matching disables its rule silently:
-// the first symptom would be a plugin's chunk folded into the entry bundle, which nothing reports.
+// The restricted-import blocks in `eslint.plugin-boundaries.mjs` keep plugins behind their API.
+// The host can import manifests and its own topic adapters. Core reaches plugin behavior through
+// lazy loader maps, and the client plugin host must not pull a shared contract into the entry
+// bundle. A broken regex can silently let plugin behavior into the entry bundle.
 //
 // Technique copied from `src/eslint-feature-boundaries.test.ts`. Sources are synthetic and linted
 // against paths that need not exist, so the cases stay valid as plugins come and go.
@@ -67,6 +65,66 @@ describe('plugin architecture import boundaries', () => {
       'only a plugin manifest',
     ],
     [
+      'another host module importing the commands topic',
+      importOf('./commands/topic.js'), 'src/plugins/host.ts',
+      'only a plugin manifest',
+    ],
+    [
+      'the topic registry importing commands activation',
+      importOf('./commands/activate.js'), 'src/plugins/topics.ts',
+      'only a plugin manifest',
+    ],
+    [
+      'the topic registry importing the commands payload',
+      importOf('./commands/payload.js'), 'src/plugins/topics.ts',
+      'only a plugin manifest',
+    ],
+    [
+      'the public API importing the commands adapter',
+      importOf('../commands/topic.js'), 'src/plugins/api/index.ts',
+      'only a plugin manifest',
+    ],
+    [
+      'the commands topic importing plugin activation',
+      importOf('./activate.js'), 'src/plugins/commands/topic.ts',
+      'commands topic adapter',
+    ],
+    [
+      'the commands topic importing an unrelated host module',
+      importOf('../../controller.js'), 'src/plugins/commands/topic.ts',
+      'commands topic adapter',
+    ],
+    [
+      'the commands topic importing managers at runtime',
+      importOf('../../managers.js'), 'src/plugins/commands/topic.ts',
+      'type-only',
+    ],
+    [
+      'commands activation importing the host topic directly',
+      importOf('./topic.js'), 'src/plugins/commands/activate.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'commands activation importing the managers type',
+      typeImportOf('../../managers.js'), 'src/plugins/commands/activate.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'the commands payload importing the host topic directly',
+      importOf('./topic.js'), 'src/plugins/commands/payload.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'the commands manifest importing private topic types',
+      typeImportOf('../api/topics-commands.js'), 'src/plugins/commands/manifest.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'another plugin importing the commands topic',
+      importOf('../commands/topic.js'), 'src/plugins/roles/activate.ts',
+      'capabilities instead of host internals',
+    ],
+    [
       'a core server module importing plugin behavior',
       importOf('../plugins/video/activate.js'), 'src/tab/openers.ts',
       'through src/plugins/loaders.ts',
@@ -113,6 +171,11 @@ describe('plugin architecture import boundaries', () => {
     ['a server plugin using its host API', importOf('../api/index.js'), 'src/plugins/video/activate.ts'],
     ['host infrastructure importing an API module', importOf('./api/capabilities.js'), 'src/plugins/host.ts'],
     ['the server API using a host utility', importOf('../define-intents.js'), 'src/plugins/api/index.ts'],
+    ['the topic registry using the commands adapter', importOf('./commands/topic.js'), 'src/plugins/topics.ts'],
+    ['the commands topic using manager types', typeImportOf('../../managers.js'), 'src/plugins/commands/topic.ts'],
+    ['the commands topic using bus types', typeImportOf('../../bus.js'), 'src/plugins/commands/topic.ts'],
+    ['the commands topic using the command resolver', importOf('../../application-commands.js'), 'src/plugins/commands/topic.ts'],
+    ['the commands topic using its contract', typeImportOf('../api/topics-commands.js'), 'src/plugins/commands/topic.ts'],
     ['a server plugin using the shared file operations', importOf('../files.js'), 'src/plugins/video/activate.ts'],
     ['a server plugin using the web-target normalizer', importOf('../../openers/web-target.js'), 'src/plugins/page/activate.ts'],
     ['a server plugin using the numbered-sibling writer', importOf('../../openers/numbered-sibling.js'), 'src/plugins/video/activate.ts'],
