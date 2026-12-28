@@ -1,6 +1,6 @@
 # Record a Demo from Its Script
 
-Your job: build one demo — `<name>/script.md` in the project's demo repository — into a narrated, captioned video and release it, without asking a question on any path. You run the `demo-video` pipeline in order, write one throwaway driver from the script, start the app seeded, record exactly one take, stop the app, assemble and release the video, run the script's cleanup, and close with the fixed report. A failed step stops the build before the release, and the output stays in `temp/demos/<name>/`.
+Your job: build one demo — `<name>/script.md` in the project's demo repository — into a narrated, captioned video and release it, without asking a question on any path. You run the `demo-video` pipeline in order, write or update the driver from the script, start the app seeded, record exactly one take, stop the app, assemble and release the video, run the script's cleanup, and close with the fixed report. A failed step stops the build before the release, and the output stays in `temp/demos/<name>/`.
 
 **Invocation.** `ai/tasks/documentation/record-demo-from-script/task.md <name>`, with `<name>` optional only so the missing-name stop below is reachable. Resolve every `ai/...` path below in the project first, and use the shipped copy at `$janissary/ai/...` when the project has no copy at that path. If you can't open a file this task sends you to at either path, stop and report it, under the failure handling below.
 
@@ -14,7 +14,7 @@ Read `ai/shared/agents.md` in full and follow the “Run autonomously” and “
 
 ### Allowed — do it automatically, never ask
 
-Read any file in the project and in `demos/`. Execute `ai/tasks/workspace/prepare-workspace.md`, `ai/tasks/workspace/start-application.md`, and `ai/tasks/workspace/stop-application.md` as the steps below direct. Run the `demo-video` subcommands, make one `tts` call per missing narration clip to the waiting path that subcommand prints, write the throwaway driver under `temp/demos/<name>/`, clear `temp/demos/<name>/` except its `narration/` as Step 2 directs, and carry out the script's Cleanup section within the limits of Step 9.
+Read any file in the project and in `demos/`. Execute `ai/tasks/workspace/prepare-workspace.md`, `ai/tasks/workspace/start-application.md`, and `ai/tasks/workspace/stop-application.md` as the steps below direct. Run the `demo-video` subcommands, make one `tts` call per missing narration clip to the waiting path that subcommand prints, write the driver under `temp/demos/<name>/`, clear `temp/demos/<name>/` except its `narration/` as Step 2 directs, and carry out the script's Cleanup section within the limits of Step 9.
 
 ### Forbidden — no exceptions
 
@@ -56,11 +56,17 @@ For each missing clip the run prints — its reason, the waiting path under `tem
 
 Run `demo-video narration <name>` again to confirm every clip is now present and measurable, then run `demo-video push <name>` so the new clips are committed and pushed to the demo repository before recording. A clip still missing, or a failed push, stops the build here.
 
-## Step 4 — Write the throwaway driver
+## Step 4 — Prepare the driver
 
-Read the whole script at `demos/<name>/script.md` first, then read the project's own code or pages for the controls it names. Write `temp/demos/<name>/driver.mjs`: a module whose default export is one function receiving a single object with `page`, `say`, `hold`, and `timelapse` — and, for a Janissary app recorded with the `--log` form in Step 6, the helpers from the project's own `scripts/e2e/inspect.mjs`, which that form spreads into the same object.
+Read the whole script at `demos/<name>/script.md` first, then read the project's own code or pages for the controls it names.
+
+Then run `demo-video driver <name>`. When the demo repository holds the driver of the last released take, this copies it to `temp/demos/<name>/driver.mjs` and says whether the script has changed since. Read all of it before using it. The script decides what happens, so compare every passage and direction with the driver, even when the script is unchanged, and check each control against the current code or pages. Fix what no longer matches, and keep the timings and waits that still fit, because a take showed that they work. When it prints `no saved driver`, write the driver from the script. A failure here stops the build.
+
+The driver is `temp/demos/<name>/driver.mjs`: a module whose default export is one function receiving a single object with `page`, `say`, `hold`, and `timelapse` — and, for a Janissary app recorded with the `--log` form in Step 6, the helpers from the project's own `scripts/e2e/inspect.mjs`, which that form spreads into the same object.
 
 `say(<passage>)` takes the passage number counted from 1, waits for the previous passage's narration to end, and the actions that follow it in the driver run under the new passage's narration. `hold(<seconds>)` waits for the narration and actions before it to finish, then holds the picture in silence. `timelapse(<seconds>, <async function>)` runs the function, normally a wait for something slow to finish, and the video plays that stretch in the given number of seconds. Use it only where the script asks for a time-lapse, and never call `say`, `hold`, or `timelapse` inside it. Speak every passage exactly once, in order, and perform the script's direction between and around them. Use no selector the code or pages you read did not show you.
+
+A successful take's driver is saved in the demo repository, so keep it in this one file, importing only Node built-ins, and write no token, app address, home directory path, or personal detail in it.
 
 ## Step 5 — Start the app, seeded
 
@@ -83,7 +89,7 @@ Execute `ai/tasks/workspace/stop-application.md` for `./temp/demo-app/`, on the 
 
 ## Step 8 — Assemble, push the captions, and release
 
-Run `demo-video assemble <name>`, retaining the duration it prints. Run `demo-video push <name>` again, this time for the captions `assemble` wrote to `temp/demos/<name>/captions.vtt`. Then run `demo-video release <name>`, retaining the stable release URL it prints. A failure at any of these stops the build at that step; the app is already stopped, so the report carries the Teardown line Step 7 retained.
+Run `demo-video assemble <name>`, retaining the duration it prints. Run `demo-video push <name>` again, this time for the captions `assemble` wrote to `temp/demos/<name>/captions.vtt` and the driver that made the take, which it saves as `demos/<name>/driver.mjs`. Then run `demo-video release <name>`, retaining the stable release URL it prints. A failure at any of these stops the build at that step; the app is already stopped, so the report carries the Teardown line Step 7 retained.
 
 ## Step 9 — Clean up
 

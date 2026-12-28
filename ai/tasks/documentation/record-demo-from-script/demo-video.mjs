@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { assembleDemo } from './demo-video/assemble.mjs';
+import { startFromSavedDriver } from './demo-video/driver.mjs';
 import { checkFiles } from './demo-video/files.mjs';
 import { planNarration } from './demo-video/narration.mjs';
 import { pullDemos, pushDemos } from './demo-video/repository.mjs';
@@ -156,6 +157,33 @@ function runPush(args) {
   }
 }
 
+function runDriver(args) {
+  if (args.length !== 1) {
+    console.error('usage: demo-video driver <name>');
+    return 1;
+  }
+  const name = args[0];
+  const loaded = loadParsedDemo(name);
+  if (loaded === null) return 1;
+  if (loaded.problemLines.length > 0) {
+    for (const line of loaded.problemLines) console.log(line);
+    return 1;
+  }
+  try {
+    const { state } = startFromSavedDriver(process.cwd(), name);
+    if (state === 'none') {
+      console.log('no saved driver');
+      return 0;
+    }
+    console.log(`Copied demos/${name}/driver.mjs to temp/demos/${name}/driver.mjs`);
+    console.log(state === 'unchanged' ? 'script.md is unchanged since that driver was recorded' : 'script.md has changed since that driver was recorded');
+    return 0;
+  } catch (error) {
+    console.log(error instanceof Error ? oneLine(error.message) : 'driver failed');
+    return 1;
+  }
+}
+
 function oneLine(text) {
   return String(text).replaceAll(/\s+/g, ' ').trim();
 }
@@ -278,7 +306,7 @@ function runRelease(args) {
   }
 }
 
-const handlers = new Map([['check', runCheck], ['pull', runPull], ['narration', runNarration], ['push', runPush], ['record', runRecord], ['assemble', runAssemble], ['release', runRelease]]);
+const handlers = new Map([['check', runCheck], ['pull', runPull], ['narration', runNarration], ['push', runPush], ['driver', runDriver], ['record', runRecord], ['assemble', runAssemble], ['release', runRelease]]);
 
 async function main(argv) {
   const subcommand = argv[0];
