@@ -1642,7 +1642,9 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
     const output: string[] = [];
     const socket = relayPeer(repoDir, peer.session, (data) => { output.push(data); }, vi.fn())!;
     try {
-      await vi.waitFor(() => expect(output.join('')).toContain('attach-result'));
+      // The replay spans many socket reads, so wait for its last frame rather than its first.
+      const lastFrame = `${encodeFrame({ type: 'transcript', blocks: [`${big}-29`] })}\n`;
+      await vi.waitFor(() => expect(output.join('').endsWith(lastFrame)).toBe(true));
       const frames = output.join('').trim().split('\n').map((line) => decodeFrame(line));
       expect(frames[0]).toMatchObject({ type: 'attach-result', accepted: true, truncated: true });
       const transcripts = frames.filter((frame) => 'type' in frame && frame.type === 'transcript') as Extract<ServerFrame, { type: 'transcript' }>[];
