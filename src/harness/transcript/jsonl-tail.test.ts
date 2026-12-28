@@ -60,6 +60,34 @@ describe('JsonlTail', () => {
     expect(tail.read()).toEqual([{ type: 'assistant' }]);
   });
 
+  it('preserves a UTF-8 character split across polls', () => {
+    const file = session([]);
+    const tail = new JsonlTail(file);
+    const record = Buffer.from('{"path":"café.md"}\n');
+    const split = record.indexOf('é') + 1;
+
+    writeFileSync(file, record.subarray(0, split));
+    expect(tail.read()).toEqual([]);
+    expect(tail.read()).toEqual([]);
+
+    appendFileSync(file, record.subarray(split));
+    expect(tail.read()).toEqual([{ path: 'café.md' }]);
+    expect(tail.read()).toEqual([]);
+  });
+
+  it('discards an incomplete UTF-8 character when the file shrinks', () => {
+    const file = session([]);
+    const tail = new JsonlTail(file);
+    const partial = Buffer.from('{"path":"drafts/🧭').subarray(0, -2);
+    writeFileSync(file, partial);
+    expect(tail.read()).toEqual([]);
+
+    const replacement = '{"type":"new"}\n';
+    expect(Buffer.byteLength(replacement)).toBeLessThan(partial.length);
+    writeFileSync(file, replacement);
+    expect(tail.read()).toEqual([{ type: 'new' }]);
+  });
+
   it('skips a corrupt line rather than stopping at it', () => {
     const tail = new JsonlTail(session(['{"type":"user"}', 'not json at all', '{"type":"assistant"}']));
     expect(tail.read()).toEqual([{ type: 'user' }, { type: 'assistant' }]);

@@ -41,6 +41,11 @@ directory. This holds for local and remote children alike. The harness's own dir
 ever read, never written to, and a harness launched into a sandboxed workspace (`-w`) still records
 its session normally.
 
+Claude and Codex transcripts preserve UTF-8 characters even when Janissary reads part of a
+character on one poll and the rest on the next. Each session and Claude subagent contributes
+only complete records. If a session or subagent file shrinks, Janissary discards its unfinished
+record and reads the shorter file from the start.
+
 Entries are labeled with the subagent that produced them, so a subagent's work stays
 distinguishable from the parent's once the two are interleaved.
 

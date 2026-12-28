@@ -1,4 +1,5 @@
 import { openSync, readSync, closeSync, statSync } from 'node:fs';
+import { StringDecoder } from 'node:string_decoder';
 import { parseRecordLine } from './json.js';
 
 // An incremental reader over a JSONL file another process is appending to. It reads only the bytes
@@ -8,6 +9,7 @@ import { parseRecordLine } from './json.js';
 export class JsonlTail {
   private offset = 0;
   private pending = '';
+  private decoder = new StringDecoder('utf8');
 
   constructor(readonly file: string) {}
 
@@ -20,6 +22,7 @@ export class JsonlTail {
     if (size < this.offset) {
       this.offset = 0;
       this.pending = '';
+      this.decoder = new StringDecoder('utf8');
     }
     if (size === this.offset) return [];
     const chunk = this.readFrom(size - this.offset);
@@ -37,9 +40,8 @@ export class JsonlTail {
     }
   }
 
-  // Read `length` bytes from the current offset, advancing it by however many bytes actually
-  // arrived. A multi-byte character split across two reads is decoded as replacement characters
-  // rather than being held back — harmless in rendered text, and not worth a decoder per file.
+  // Advance by the bytes read. The decoder holds an incomplete character until the next poll
+  // so a split inside a filename or tool argument preserves the original text.
   private readFrom(length: number): string | undefined {
     const buffer = Buffer.alloc(length);
     let handle: number | undefined;
@@ -47,7 +49,7 @@ export class JsonlTail {
       handle = openSync(this.file, 'r');
       const read = readSync(handle, buffer, 0, length, this.offset);
       this.offset += read;
-      return buffer.subarray(0, read).toString('utf8');
+      return this.decoder.write(buffer.subarray(0, read));
     } catch {
       return undefined;
     } finally {
