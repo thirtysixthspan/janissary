@@ -2,7 +2,7 @@ import path from 'node:path';
 import { containedAbsolute, containedStrictly } from '../path-containment.js';
 import { reRootTree, revealPath } from './navigation.js';
 import { openOrRetargetLocalAt, type OpenPort } from './open.js';
-import { localCloneOf } from '../plugins/origin-workspace-records.js';
+import { localCloneOf } from '../plugins/origin/workspace-records.js';
 import { nextRestoreRevision } from './restore.js';
 import { isRemoteCacheFile, remoteFileFor } from './remote/file-cache.js';
 import type { EditorView } from '../tab/types.js';

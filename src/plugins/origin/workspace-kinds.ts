@@ -1,11 +1,11 @@
 import path from 'node:path';
-import type { Managers } from '../managers.js';
-import type { Tab } from '../tab/types.js';
-import { isRemoteCacheFile, remoteFileFor } from '../file-navigator/remote/file-cache.js';
-import type { OriginWorkspaceAnswer } from './origin-workspace.js';
+import type { Managers } from '../../managers.js';
+import type { Tab } from '../../tab/types.js';
+import { isRemoteCacheFile, remoteFileFor } from '../../file-navigator/remote/file-cache.js';
+import type { OriginWorkspaceAnswer } from './workspace.js';
 import {
   channelWorkspace, cloneWorkspace, goneWorkspace, localCloneOf, ridingTabFor,
-} from './origin-workspace-records.js';
+} from './workspace-records.js';
 
 // The origin-workspace rules for tabs that carry no remote target of their own: agent monitors,
 // editors, and file navigators. Each answers gone once its workspace no longer exists.

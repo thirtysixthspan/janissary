@@ -1,9 +1,9 @@
-import type { Managers } from '../managers.js';
-import type { Tab } from '../tab/types.js';
-import type { OriginWorkspace } from './api/origin-tab.js';
-import { goneWorkspace, localWorkspace, remoteWorkspace } from './origin-workspace-records.js';
-import { agentMonitorWorkspace, editorWorkspace, navigatorWorkspace } from './origin-workspace-kinds.js';
-import { agentMonitorManifest } from './agent-monitor/manifest.js';
+import type { Managers } from '../../managers.js';
+import type { Tab } from '../../tab/types.js';
+import type { OriginWorkspace } from '../api/origin-tab.js';
+import { goneWorkspace, localWorkspace, remoteWorkspace } from './workspace-records.js';
+import { agentMonitorWorkspace, editorWorkspace, navigatorWorkspace } from './workspace-kinds.js';
+import { agentMonitorManifest } from '../agent-monitor/manifest.js';
 
 export type OriginWorkspaceAnswer = { workspace?: OriginWorkspace; provisioning: boolean; workspaceLabel?: string };
 

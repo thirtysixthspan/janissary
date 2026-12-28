@@ -1,7 +1,7 @@
 import type { Tab } from '../../tab/types.js';
 
 // The workspace a tab is in, as `originTab()` reports it. One definition shared by the record and
-// the host resolver in `src/plugins/origin-workspace.ts`, so every plugin gets the same answer.
+// the host resolver in `src/plugins/origin/workspace.ts`, so every plugin gets the same answer.
 export type OriginWorkspace = {
   // The workspace clone's directory: local, or on the far side for a remote one. Empty for a
   // gone riding tab whose channel entry has been released.

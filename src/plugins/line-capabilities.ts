@@ -6,7 +6,7 @@ import { recordGlobalHistory } from '../global-history.js';
 import { messageBus } from '../bus.js';
 import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api/index.js';
 import { ownTabLabel } from './own-tab.js';
-import { originWorkspace } from './origin-workspace.js';
+import { originWorkspace } from './origin/workspace.js';
 import { ownedPluginTabs } from '../tab/lookup.js';
 
 // The capabilities that make a plugin tab a place a line can be typed and a process can be checked
@@ -48,7 +48,7 @@ export function lineCapabilities(input: {
       }
       if (!tab) return null;
       // Which workspace the tab is in, and whether it has landed, answered by the one host resolver
-      // every plugin shares (`src/plugins/origin-workspace.ts`).
+      // every plugin shares (`src/plugins/origin/workspace.ts`).
       const { workspace, provisioning, workspaceLabel } = originWorkspace(managers, tab);
       return {
         label: tab.label,

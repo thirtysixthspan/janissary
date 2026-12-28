@@ -2,15 +2,15 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll, describe, it, expect } from 'vitest';
-import type { Managers } from '../managers.js';
-import type { Tab } from '../tab/types.js';
-import { initWorkspaceDir } from '../workspace/index.js';
-import type { FileSystemPort } from '../file-navigator/filesystem-port.js';
+import type { Managers } from '../../managers.js';
+import type { Tab } from '../../tab/types.js';
+import { initWorkspaceDir } from '../../workspace/index.js';
+import type { FileSystemPort } from '../../file-navigator/filesystem-port.js';
 import {
   clearRemoteFileCache, forgetRemoteFilesOf, initRemoteFileCache, materializeRemoteFile,
-} from '../file-navigator/remote/file-cache.js';
-import { agentMonitorManifest } from './agent-monitor/manifest.js';
-import { originWorkspace } from './origin-workspace.js';
+} from '../../file-navigator/remote/file-cache.js';
+import { agentMonitorManifest } from '../agent-monitor/manifest.js';
+import { originWorkspace } from './workspace.js';
 
 type Entry = { dir?: string; label?: string };
 
