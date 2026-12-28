@@ -114,6 +114,41 @@ describe('JanusClient', () => {
     await expect(promise).resolves.toEqual({ ok: true, value: { done: true } });
   });
 
+  it.each([
+    { deadline: 'with a deadline', options: { timeoutMs: 100 } },
+    { deadline: 'without a deadline', options: undefined },
+  ])('rejects a circular plugin payload $deadline without sending or retaining work', async ({ options }) => {
+    const client = new JanusClient();
+    const timersBeforeRequest = vi.getTimerCount();
+    const payload: { self?: unknown } = {};
+    payload.self = payload;
+
+    const promise = client.request({
+      method: 'pluginIntent', params: { tab: 'video', intent: 'capture-frame', payload },
+    }, options);
+
+    await expect(promise).rejects.toMatchObject({ name: 'TypeError', message: expect.stringMatching(/circular/i) });
+    expect(inst.send).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(timersBeforeRequest);
+    expect(client['rpc']['pending'].size).toBe(0);
+  });
+
+  it('settles a plugin request when the reply arrives synchronously during send', async () => {
+    const client = new JanusClient();
+    const timersBeforeRequest = vi.getTimerCount();
+    inst.send.mockImplementationOnce((data: string) => {
+      const { id } = JSON.parse(data) as { id: number };
+      messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id, result: { done: true } }) });
+    });
+
+    const promise = client.request({
+      method: 'pluginIntent', params: { tab: 'video', intent: 'capture-frame', payload: {} },
+    }, { timeoutMs: 100 });
+
+    await expect(promise).resolves.toEqual({ ok: true, value: { done: true } });
+    expect(vi.getTimerCount()).toBe(timersBeforeRequest);
+  });
+
   it('settles a silent request at its deadline and ignores a late reply', async () => {
     const client = new JanusClient();
     const timersBeforeRequest = vi.getTimerCount();

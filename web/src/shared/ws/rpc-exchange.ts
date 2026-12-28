@@ -77,6 +77,7 @@ export class RpcExchange {
     const id = this.nextId++;
     return new Promise<RequestResult<T>>((resolve) => {
       if (this.socket().readyState !== WebSocket.OPEN) { resolve({ ok: false }); return; }
+      const payload = JSON.stringify({ t: 'rpc', id, ...call });
       const request: PendingRequest = {
         settle: (result, error) => resolve(error === undefined ? { ok: true, value: result as T } : { ok: false, error }),
       };
@@ -84,7 +85,7 @@ export class RpcExchange {
       if (options?.timeoutMs !== undefined) {
         request.timer = setTimeout(() => this.settle(id, undefined, REQUEST_TIMED_OUT), options.timeoutMs);
       }
-      this.dispatch(id, JSON.stringify({ t: 'rpc', id, ...call }));
+      this.dispatch(id, payload);
     });
   }
 }

@@ -4,13 +4,6 @@
 
 ## ready
 
-* Serialize WebSocket requests before reserving a reply callback or deadline.
-Complexity: 2/10, Risk: 2/10
-In `web/src/shared/ws/rpc-exchange.ts`, build the JSON payload in `RpcExchange.request` after the open-socket check and before inserting the pending entry or starting its timer. Pass the serialized string to `dispatch` after registration so a synchronous reply can still settle the request. Keep the existing promise rejection for serialization errors. Add a circular plugin payload case to `web/src/shared/ws/ws.test.ts` through `JanusClient.request` in `web/src/shared/ws/ws.ts`. Check that the promise rejects, nothing is sent and no timer remains. The existing send-throw, deadline, late-reply and disconnect cases cover failures after registration. `web/src/plugins/api.test.ts` covers successful and refused calls through `createPluginClientCapabilities` in `web/src/plugins/plugin-client-capabilities.ts`.
-The exchange registers work before it knows whether the call can be encoded. Plugin intents accept an unknown payload, so a circular value can make `JSON.stringify` throw outside the send error handler. The promise rejects but the map keeps a callback for a reply that can never arrive. An intent without a deadline retains it until disconnect.
-Moving registration past the send would lose an immediate reply. A payload that serializes successfully but loses a required field can still produce an unanswered request without a deadline.
-
-
 * Share worker entry resolution and loader setup between search matching and file grep.
 Complexity: 4/10, Risk: 3/10
 Extract `workerExecArgv` from `src/search/matching-worker.ts` into `src/search/worker-launch.ts` and put the common source-versus-compiled URL rule there. Take the caller's module URL and entry stem so `defaultWorker` in `src/search/matching-worker.ts` selects `matcher-worker-entry` and `startFilterWorker` in `src/file-grep/filter-worker.ts` selects `filter-worker-entry` beside its own module. Replace `workerEntry` and `grepFilterWorkerEntry` with direct calls to the shared resolver. Update the imports and URL assertions in `src/search/matching-worker.test.ts` and `src/file-grep/filter-worker.test.ts`. Both suites cover source and compiled paths, TypeScript startup and a working directory with a different loader. Keep the grep worker identification in `src/file-grep/grep.test.ts`.
