@@ -4,7 +4,11 @@
 
 ## ready
 
-## development
+* Group the server plugin contract by moving `src/plugins/api-*` into `src/plugins/api/`.
+Complexity: 7/10, Risk: 6/10
+Move 12 prefixed sources from `src/plugins/` into `src/plugins/api/` and drop `api-` from their names. The files are `api-capabilities.ts`, `api-host-state.ts`, `api-launch.ts`, `api-origin-tab.ts`, `api-own-tab.ts`, `api-project.ts`, `api-remote-workspace.ts`, `api-topic-action-capability.ts`, `api-topics-commands.ts`, `api-topics-connections.ts`, `api-topics-models.ts`, `api-topics.ts`. Rename the bare entry `api.ts` to `index.ts`. Move 3 colocated tests with them. The tests are `api-contract.test.ts`, `api-topic-action-capability.test.ts`, `api-topics.test.ts`. The target directory does not exist yet. Update imports in about 246 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/api-*` prefix.
+The API entry, capability definitions, launch types and topic contracts describe the same host surface. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
+A stale contract path could prevent bundled plugins from loading. The proposal to retire `promptAcp` edits `src/plugins/api.ts` and `src/plugins/api-capabilities.ts`. Settle it first. `eslint.config.mjs` exempts `src/plugins/api.ts` from the re-export rule. Update that exception and the plugin import rules in `eslint.plugin-boundaries.mjs` for `api/index.js`. Make `src/plugins/api-contract.test.ts` find the plugin root. Update the `src/plugins/api.ts` reads in `web/src/plugins/commands/chunk-imports.test.ts`, `web/src/plugins/models/chunk-imports.test.ts` and `web/src/plugins/roles/chunk-imports.test.ts`. Update the `../api.js` matcher in the contract test and settle how the frozen `src/plugins/fixture-v1/activate.ts` can keep importing the API before relocating it.
 
 * Release the window listeners for a tab drag when either the main or nested strip unmounts.
 Complexity: 3/10, Risk: 3/10
@@ -39,6 +43,8 @@ Complexity: 4/10, Risk: 3/10
 Extract `workerExecArgv` from `src/search/matching-worker.ts` into `src/search/worker-launch.ts` and put the common source-versus-compiled URL rule there. Take the caller's module URL and entry stem so `defaultWorker` in `src/search/matching-worker.ts` selects `matcher-worker-entry` and `startFilterWorker` in `src/file-grep/filter-worker.ts` selects `filter-worker-entry` beside its own module. Replace `workerEntry` and `grepFilterWorkerEntry` with direct calls to the shared resolver. Update the imports and URL assertions in `src/search/matching-worker.test.ts` and `src/file-grep/filter-worker.test.ts`. Both suites cover source and compiled paths, TypeScript startup and a working directory with a different loader. Keep the grep worker identification in `src/file-grep/grep.test.ts`.
 Grep imports its loader from the matcher implementation but repeats the extension choice locally. A change to how workers start in a source checkout now requires coordinating two URL builders and a helper owned by one consumer. A mismatch can leave one command looking for a compiled file while the other runs from source.
 Resolving relative to the helper would break grep, and a loader mistake could prevent both workers from starting. The tests check compiled URLs without launching the compiled entries, so verify both commands in a built checkout.
+
+## development
 
 ## deferred
 
