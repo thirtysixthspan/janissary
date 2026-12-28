@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Managers } from '../managers.js';
-import type { Tab } from '../tab/types.js';
-import { composeConnectionsTopicData } from './connections-topic-rows.js';
+import type { Managers } from '../../managers.js';
+import type { Tab } from '../../tab/types.js';
+import { composeConnectionsTopicData } from './topic-rows.js';
 
 function fixture() {
   const tabs: Tab[] = [

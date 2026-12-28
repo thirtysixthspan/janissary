@@ -21,9 +21,32 @@ const serverPluginImports = {
 };
 
 const hostPluginImports = {
-  regex: String.raw`^\./(?!api/)[^/]+/(?!manifest\.js$)|^\.\./(?:[^/]+/activate|commands/topic)\.js$`,
+  regex: String.raw`^\./(?!api/)[^/]+/(?!manifest\.js$)|^\.\./(?:[^/]+/activate|commands/topic|connections/topic(?:-actions|-rows)?)\.js$`,
   message: 'Host plugin infrastructure may statically import only a plugin manifest; behavior loads through src/plugins/loaders.ts.',
 };
+
+// The host modules behind the connections topic. `runtime` matches what each one may import as a value,
+// and `types` lists what it may import only as a type.
+const connectionsTopicModules = [
+  {
+    file: 'topic.ts',
+    runtime: String.raw`\.\./\.\./bus|\./topic-(?:actions|rows)`,
+    types: ['../../managers.js', '../api/topics-connections.js'],
+  },
+  {
+    file: 'topic-actions.ts',
+    runtime: String.raw`\.\./\.\./(?:acp-records/model|connection/list|controller/connection-records)|\./topic-rows`,
+    types: ['../../managers.js', '../../protocol/connections.js', '../api/topics-connections.js'],
+  },
+  {
+    file: 'topic-rows.ts',
+    runtime: String.raw`\.\./\.\./(?:connection/catalog|acp/role|remote/address)`,
+    types: [
+      '../../managers.js', '../../connection/types.js', '../../protocol/connections.js',
+      '../../protocol/tab.js', '../../tab/types.js',
+    ],
+  },
+];
 
 export const pluginBoundaries = [
   // Concrete plugin implementations receive only their public host API, their own files, and
@@ -73,6 +96,38 @@ export const pluginBoundaries = [
       }],
     },
   },
+  // The connections topic is split across three host modules, under the same rule as the commands
+  // topic: the tab beside them reaches none of them, and each one reaches only what it needs.
+  {
+    files: ['src/plugins/connections/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [serverPluginImports],
+        paths: ['./topic.js', './topic-actions.js', './topic-rows.js'].map((name) => ({
+          name,
+          message: serverPluginImports.message,
+        })),
+      }],
+    },
+  },
+  ...connectionsTopicModules.map(({ file, runtime, types }) => ({
+    files: [`src/plugins/connections/${file}`],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          regex: String.raw`^(?!(?:${runtime})\.js$)(?!(?:${types.map((name) => name.replaceAll('.', String.raw`\.`)).join('|')})$)`,
+          caseSensitive: true,
+          message: 'The connections topic adapter may import only its host dependencies and topic types.',
+        }],
+        paths: types.map((name) => ({
+          name,
+          allowTypeImports: true,
+          message: 'The connections topic adapter must use a type-only import here.',
+        })),
+      }],
+    },
+  })),
   // `../shared.css` is the one other thing a client plugin may reach for: the stylesheet holding the
   // rules more than one plugin renders and no host component does. It is part of the plugin layer,
   // not host internals, and it carries no behavior — a stylesheet cannot reach back into the host.
@@ -107,7 +162,7 @@ export const pluginBoundaries = [
       'no-restricted-imports': ['error', {
         patterns: [{
           ...hostPluginImports,
-          regex: String.raw`^(?!\./commands/topic\.js$)(?:${hostPluginImports.regex})`,
+          regex: String.raw`^(?!\./(?:commands|connections)/topic\.js$)(?:${hostPluginImports.regex})`,
         }],
       }],
     },
