@@ -4,13 +4,6 @@
 
 ## ready
 
-* Group command settings notifications by moving `src/plugins/commands-*` into `src/plugins/commands/`.
-Complexity: 4/10, Risk: 3/10
-Move the single prefixed source from `src/plugins/` into `src/plugins/commands/` and drop `commands-` from its name. The source is `commands-topic.ts`. There is no bare entry. There are no colocated tests. The target directory already exists. It contains the commands tab's activation, payload and manifest. The adapter supplies its settings data. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/commands-*` prefix.
-The topic adapter reads the settings and delivers updates to the commands tab. Keeping the adapter outside the directory makes it harder to find the full feature and gives new helpers two possible homes.
-A broken subscription could leave the commands list stale. The host adapter imports `../managers.js` and `../bus.js` in `src/plugins/commands-topic.ts`. First allow the host topic under `src/plugins/commands/` in `eslint.plugin-boundaries.mjs` and permit `src/plugins/topics.ts` to import it without exposing plugin activation.
-
-
 * Group connection notifications by moving `src/plugins/connections-*` into `src/plugins/connections/`.
 Complexity: 4/10, Risk: 4/10
 Move 3 prefixed sources from `src/plugins/` into `src/plugins/connections/` and drop `connections-` from their names. The files are `connections-topic-actions.ts`, `connections-topic-rows.ts`, `connections-topic.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `connections-topic-rows.test.ts`, `connections-topic.test.ts`. The target directory already exists. It contains the connections tab, its payload and its lookup handlers. The adapter supplies the rows and actions they use. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/connections-*` prefix.
