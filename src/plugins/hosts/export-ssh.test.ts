@@ -173,7 +173,7 @@ describe('exportSshHosts', () => {
       error: 'Cannot read ssh config ~/.ssh/config: file is too large.',
     });
     expect(writeSshConfigFile).not.toHaveBeenCalled();
-    expect(readFileSync(file)).toEqual(before);
+    expect(readFileSync(file).equals(before)).toBe(true);
   });
 
   it('reports one, several, and zero hosts with the exact singular, plural, and empty wording', () => {
