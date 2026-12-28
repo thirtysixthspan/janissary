@@ -5,7 +5,7 @@
 You can have an agent review an open pull request and write down every problem it finds, without changing the pull request itself. Pick `review-pull-request` from the [task picker](/user-documentation/command-bar/tasks), then add the pull request after it:
 
 ```
-execute ./ai/tasks/feature/review-pull-request.md 232
+execute ./ai/tasks/feature/review-pull-request/task.md 232
 ```
 
 The target can be a number (`232`), `#232`, a full pull request URL, or the head branch name. With no target, the agent uses the pull request for the branch you have checked out. If that finds nothing, it uses the only open pull request, and it stops and lists the candidates when there are none or several. It also stops if the pull request isn't open.
@@ -15,7 +15,7 @@ The target can be a number (`232`), `#232`, a full pull request URL, or the head
 Add a scope after the target to review one commit or a range of commits. For example:
 
 ```
-execute ./ai/tasks/feature/review-pull-request.md 232 scope: commit 1a2b3c4
+execute ./ai/tasks/feature/review-pull-request/task.md 232 scope: commit 1a2b3c4
 ```
 
 The scope takes one of these forms: `scope: commit <sha>`, `scope: range <base>..<head>`, or `scope: aggregate`. With no scope, the agent uses `aggregate` and reviews the whole pull request. `commit` reviews one commit against its parent. `range` reviews the changes from `<base>` to `<head>`.
