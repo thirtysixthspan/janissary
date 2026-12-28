@@ -31,6 +31,7 @@ export type StripDragOptions<Snapshot> = {
 
 export function useStripDrag<Snapshot>(options: StripDragOptions<Snapshot>) {
   const dragRef = useRef<StripDrag<Snapshot> | null>(null);
+  const cleanupRef = useRef<(() => void) | null>(null);
   const [drag, setDrag] = useState<StripDrag<Snapshot> | null>(null);
   const optionsRef = useLatestRef(options);
 
@@ -48,6 +49,9 @@ export function useStripDrag<Snapshot>(options: StripDragOptions<Snapshot>) {
   }, [cancel]);
 
   useEffect(() => () => {
+    cleanupRef.current?.();
+    cleanupRef.current = null;
+    dragRef.current = null;
     globalThis.removeEventListener('keydown', onEscape);
   }, [onEscape]);
 
@@ -66,7 +70,7 @@ export function useStripDrag<Snapshot>(options: StripDragOptions<Snapshot>) {
       started: false,
     };
     dragRef.current = current;
-    startDrag((move) => {
+    cleanupRef.current = startDrag((move) => {
       if (current.cancelled) return;
       const pointer = { x: move.clientX, y: move.clientY };
       const currentOptions = optionsRef.current;
@@ -87,8 +91,9 @@ export function useStripDrag<Snapshot>(options: StripDragOptions<Snapshot>) {
       setDrag({ ...current });
     }, (up) => {
       globalThis.removeEventListener('keydown', onEscape);
-      optionsRef.current.onEnd(current, up);
+      cleanupRef.current = null;
       dragRef.current = null;
+      optionsRef.current.onEnd(current, up);
       setDrag(null);
     });
   }, [onEscape, optionsRef]);

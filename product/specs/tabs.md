@@ -126,6 +126,8 @@ Releasing the mouse (mouse-up) anywhere in the body of a shell tab also moves fo
 
 ### Dragging tabs to reorder
 
+If a tab strip disappears while the mouse button is down, the drag ends immediately. This applies to the main and nested strips, both before and after the movement threshold. Later movement and release send no reorder or pane move.
+
 Dragging a tab label reorders it within its strip. In a split center area, releasing it over the other pane's strip moves the tab to that pane instead. Sidebar and reporting strips do not accept center tabs. Once the pointer moves past a small threshold, the dragged tab follows the pointer and neighboring tabs shift live to preview the resulting order. The within-strip destination is clamped to the dragged tab's own group, so dragging beyond a group edge leaves the preview pinned at that edge.
 
 Releasing the mouse elsewhere commits the previewed order even when the pointer is outside the source strip. Pressing Escape cancels instead, restores the original order, and sends no reorder or pane move. A press that stays below the movement threshold remains an ordinary click, so selecting and double-clicking to rename keep their existing behavior. After a committed drag, the dragged tab remains focused.

@@ -137,4 +137,31 @@ describe('useStripDrag', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onCancel).not.toHaveBeenCalled();
   });
+
+  it('ignores movement and release after unmount below the drag threshold', () => {
+    const { result, unmount, onEnd } = setup();
+
+    act(() => { result.current.begin(0, mouseDown(40)); });
+    fireEvent.mouseMove(document, { clientX: 43, clientY: 15 });
+    expect(result.current.transformFor(0)).toBeUndefined();
+    unmount();
+
+    expect(fireEvent.mouseMove(document, { clientX: 240, clientY: 15 })).toBe(true);
+    fireEvent.mouseUp(document);
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+
+  it('abandons the preview and ignores release after unmount during a drag', () => {
+    const { result, unmount, onEnd, commits } = setup();
+
+    act(() => { result.current.begin(0, mouseDown(40)); });
+    fireEvent.mouseMove(document, { clientX: 240, clientY: 15 });
+    expect(result.current.transformFor(0)).toEqual({ x: 200, y: 0, dragged: true });
+    unmount();
+
+    expect(fireEvent.mouseMove(document, { clientX: 140, clientY: 15 })).toBe(true);
+    fireEvent.mouseUp(document);
+    expect(onEnd).not.toHaveBeenCalled();
+    expect(commits).toEqual([]);
+  });
 });
