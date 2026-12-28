@@ -10,7 +10,7 @@ import { decodeFileGrepArgs } from '../remote/filesystem/grep-files-arguments.js
 import type { NavigatorListener } from '../remote/channel/types.js';
 import type { ClientFrame, RemoteFrame, ServerFrame } from '../remote/protocol-frames.js';
 import { decodeFrame, encodeFrame } from '../remote/protocol.js';
-import { RemoteFileNavigators } from '../remote/serve-file-navigator.js';
+import { RemoteFileNavigators } from '../remote/serve/file-navigator.js';
 import { fakeChannel, type RequestFrame } from '../testing/fake-remote-channel.js';
 import { command } from './file.js';
 

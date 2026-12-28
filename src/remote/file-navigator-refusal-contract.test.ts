@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { RemoteFileNavigators } from './serve-file-navigator.js';
+import { RemoteFileNavigators } from './serve/file-navigator.js';
 import { RemoteFileSystemPort } from '../file-navigator/remote/port/index.js';
 import { LocalFileSystemPort, type FileSystemPort } from '../file-navigator/filesystem-port.js';
 import { deleteOne, moveOne, renameOne } from '../file-navigator/manager/item-operations.js';

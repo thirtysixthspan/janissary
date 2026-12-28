@@ -11,7 +11,7 @@ import { pidBelongsToCurrentUser } from './process-owner.js';
  * live process and is reported as one. A probe failing any other way, `ESRCH` above all, is reported
  * dead.
  *
- * This is the question the detached-peer rendezvous in `src/remote/serve-detach.ts` asks: it wants
+ * This is the question the detached-peer rendezvous in `src/remote/serve/detach.ts` asks: it wants
  * to know whether the peer it holds a record for is still there before dialling its socket, and a
  * peer running under another account is still there. It is *not* the question the instance lock and
  * `janus stop` ask — see `isOwnInstanceAlive`.

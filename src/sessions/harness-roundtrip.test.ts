@@ -12,7 +12,7 @@ import { RemoteManager } from '../remote/manager.js';
 import { REMOTE_SHUTDOWN_DRAIN_MS } from '../remote/shutdown-drain.js';
 import { decodeFrame, encodeFrame, encodeHandshake } from '../remote/protocol.js';
 import type { ClientFrame, ServerFrame } from '../remote/protocol-frames.js';
-import { RemoteProcesses } from '../remote/serve-processes.js';
+import { RemoteProcesses } from '../remote/serve/processes.js';
 import { TabManager } from '../tab/manager.js';
 import { PROVISION_FAILURE_CLOSE_DELAY_MS } from '../workspace/provision-wire.js';
 import { SessionsManager } from './manager.js';
@@ -40,7 +40,7 @@ vi.mock('../harness/observers.js', () => ({
 }));
 vi.mock('../harness/scratch-dir.js', () => ({ harnessSpawnEnv: () => ({}) }));
 vi.mock('../file-navigator/remote/file-cache.js', () => ({ clearRemoteFileCacheForWorkspace: vi.fn() }));
-vi.mock('../remote/serve-mcp.js', () => ({
+vi.mock('../remote/serve/mcp.js', () => ({
   FarSideMcp: class {
     launch = vi.fn().mockResolvedValue({ url: 'http://127.0.0.1:51234/mcp', token: 'far-test-token' });
     revoke = vi.fn();

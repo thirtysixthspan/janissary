@@ -17,7 +17,7 @@ import type { AcpSessionListener } from '../remote/channel/acp.js';
 import { dispatchAcp } from '../remote/channel/acp.js';
 import type { ClientFrame, RemoteFrame, ServerFrame } from '../remote/protocol-frames.js';
 import { decodeFrame, encodeFrame } from '../remote/protocol.js';
-import { startRemoteLoop, type RemoteLoopHandle } from '../remote/serve-acp-loop.js';
+import { startRemoteLoop, type RemoteLoopHandle } from '../remote/serve/acp-loop.js';
 import { NATIVE_ACP_COMMANDS } from '../plugins/roles/shared.js';
 import { closeTabResources } from '../tab/cleanup.js';
 

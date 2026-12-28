@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageBus } from '../bus.js';
-import { createFarSideExecutor } from '../remote/serve-mcp-executor.js';
+import { createFarSideExecutor } from '../remote/serve/mcp-executor.js';
 import { initMemoryDirectory } from '../memory/directory.js';
 import { EDITOR_MAX_BYTES } from '../openers/editor.js';
 import { FILE_CANCELLED, FILE_UNAUTHORIZED } from './file/executor.js';

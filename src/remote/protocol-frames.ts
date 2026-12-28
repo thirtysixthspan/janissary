@@ -188,7 +188,7 @@ export type ServerFrame =
   // `notice` is what the remote knows about the workspace it just made and the local side cannot
   // work out for itself: whether its processes are actually confined, and which GitHub credential
   // it ended up with. Both are facts about the machine they hold on, so they are reported from
-  // there; `serve-notice.ts` composes them into this one string.
+  // there; `serve/notice.ts` composes them into this one string.
   // `cleaned` is the absolute path of a leftover workspace under the same label that was removed
   // before this one was cloned, so the local side can say so. `cloned` is the project root this
   // provision cloned first, after an accepted `clone-offer`.

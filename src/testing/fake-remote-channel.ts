@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import type { RemoteChannel } from '../remote/channel/index.js';
 import type { NavigatorListener } from '../remote/channel/types.js';
 import type { ClientFrame } from '../remote/protocol-frames.js';
-import { RemoteFileNavigators } from '../remote/serve-file-navigator.js';
+import { RemoteFileNavigators } from '../remote/serve/file-navigator.js';
 
 // Test-only: the one fake remote channel harness shared by the file command tests.
 // Its listener accessor and filesystem-request guard are the canonical reply path;

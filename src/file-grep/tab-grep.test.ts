@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RemoteChannel } from '../remote/channel/index.js';
 import type { NavigatorListener } from '../remote/channel/types.js';
 import type { ClientFrame } from '../remote/protocol-frames.js';
-import { RemoteFileNavigators } from '../remote/serve-file-navigator.js';
+import { RemoteFileNavigators } from '../remote/serve/file-navigator.js';
 import { OUTSIDE_ROOT_REASON } from '../file-navigator/file-operation-result.js';
 import { REQUEST_DEADLINE_MS } from '../file-navigator/remote/port/requests.js';
 import type * as grepModule from './grep.js';

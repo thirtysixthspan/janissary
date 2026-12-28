@@ -201,7 +201,7 @@ describe('endsWithRecap', () => {
 });
 
 // The far side's counterpart of `busyStatusHandler` reuses this class directly — see
-// `src/remote/serve-processes-detect.ts` — so its own behavior is covered here independent of the
+// `src/remote/serve/processes-detect.ts` — so its own behavior is covered here independent of the
 // `Managers`-backed wrapper, and `busyStatusHandler`'s tests below exercise the same logic again
 // through that wrapper's surface.
 describe('BusyTracker', () => {
