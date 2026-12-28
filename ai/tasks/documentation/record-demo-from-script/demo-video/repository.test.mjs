@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -789,6 +790,7 @@ describe('demo listing', () => {
 
 describe('push with a local bare remote', () => {
   const CLIP = 'aaaaaaaaaaaaaaaa.mp3';
+  const DRIVER = 'export default async () => {};\n';
   const UNUSED_CLIP = 'bbbbbbbbbbbbbbbb.mp3';
   const MISSING_CLIP = 'cccccccccccccccc.mp3';
 
@@ -895,6 +897,55 @@ describe('push with a local bare remote', () => {
     expect(headOf(remote.bare)).toBe(bareAfterFirst);
     expect(headOf(demos)).toBe(demosAfterFirst);
     expect(runner.calls.filter((call) => call.args.includes('push'))).toEqual([]);
+    expect(git(demos, ['status', '--porcelain'])).toBe('');
+  });
+
+  it('saves the driver of a successful take, stamped with the script it was recorded from', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md']);
+    const demos = cloneInto(root, remote.bare);
+    waitingClip(root, CLIP, 'clip audio\n');
+    waitingCaptions(root, 'WEBVTT\n\ncaptions\n');
+    writeFile(root, 'temp/demos/example/driver.mjs', DRIVER);
+    writeFile(root, 'temp/demos/example/take.json', '{"start":1,"end":2}\n');
+    const runner = makeRunner({ bare: remote.bare, realPush: true });
+    const result = pushDemos(root, baseEnv(), runner, 'example', [CLIP]);
+    expect(result.subject).toBe('chore(example): add narration, captions and driver');
+    const hash = createHash('sha256').update(readFileSync(path.join(demos, 'example', 'script.md'))).digest('hex');
+    expect(git(remote.bare, ['show', 'HEAD:example/driver.mjs'])).toBe(`${DRIVER}// Recorded from script.md sha256:${hash}\n`);
+    expect(readFileSync(path.join(root, 'temp/demos/example/driver.mjs'), 'utf8')).toBe(DRIVER);
+    writeFile(root, 'temp/demos/example/driver.mjs', readFileSync(path.join(demos, 'example', 'driver.mjs'), 'utf8'));
+    expect(pushDemos(root, baseEnv(), runner, 'example', [CLIP]).action).toBe('nothing-to-push');
+  });
+
+  it.each([
+    ['no take', {}],
+    ['a failed take', { 'temp/demos/example/take.json': '{"start":1,"end":2,"error":"driver threw"}\n' }],
+    ['an unreadable take', { 'temp/demos/example/take.json': '{' }],
+  ])('keeps the saved driver when there is %s', (_, takeFiles) => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md', 'example/driver.mjs']);
+    const demos = cloneInto(root, remote.bare);
+    const saved = readFileSync(path.join(demos, 'example', 'driver.mjs'), 'utf8');
+    waitingCaptions(root, 'WEBVTT\n\ncaptions\n');
+    writeFile(root, 'temp/demos/example/driver.mjs', DRIVER);
+    for (const [file, content] of Object.entries(takeFiles)) writeFile(root, file, content);
+    const result = pushDemos(root, baseEnv(), makeRunner({ bare: remote.bare, realPush: true }), 'example', []);
+    expect(result.files).toEqual(['example/captions.vtt']);
+    expect(readFileSync(path.join(demos, 'example', 'driver.mjs'), 'utf8')).toBe(saved);
+  });
+
+  it('restores the saved driver when the push fails', () => {
+    const root = makeWorkspace();
+    const remote = makeBareRemote(['README.md', 'example/script.md', 'example/driver.mjs']);
+    const demos = cloneInto(root, remote.bare);
+    const saved = readFileSync(path.join(demos, 'example', 'driver.mjs'), 'utf8');
+    writeFile(root, 'temp/demos/example/driver.mjs', DRIVER);
+    writeFile(root, 'temp/demos/example/take.json', '{"start":1,"end":2}\n');
+    git(demos, ['remote', 'set-url', 'origin', '/nonexistent/demo-video-bare.git']);
+    const error = thrownBy(() => pushDemos(root, baseEnv(), makeRunner({ bare: remote.bare, realPush: true }), 'example', []));
+    expect(error.message).toContain("Can't push example to the demo repository.");
+    expect(readFileSync(path.join(demos, 'example', 'driver.mjs'), 'utf8')).toBe(saved);
     expect(git(demos, ['status', '--porcelain'])).toBe('');
   });
 

@@ -1,5 +1,6 @@
 import { copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { recordedDriver } from './driver.mjs';
 import { attachedBrowserFromEnv } from './session.mjs';
 
 const PART = /^[A-Za-z0-9._-]+$/;
@@ -306,6 +307,10 @@ export function pullDemos(root, env, run) {
   return { action, demos: listDemos(demosDirectory), name: repository.name, owner: repository.owner, repository: repository.repository };
 }
 
+function describeKinds(kinds) {
+  return kinds.length < 2 ? kinds.join('') : `${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}`;
+}
+
 export function pushDemos(root, env, run, name, clipFileNames) {
   const workspaceRoot = path.resolve(root);
   const demosDirectory = path.join(workspaceRoot, 'demos');
@@ -354,6 +359,16 @@ export function pushDemos(root, env, run, name, clipFileNames) {
       source: waitingCaptionsPath,
     });
   }
+  const driverText = recordedDriver(path.join(workspaceRoot, 'temp', 'demos', name), path.join(demosDirectory, name, 'script.md'));
+  if (driverText !== null) {
+    const committedDriverPath = path.join(demosDirectory, name, 'driver.mjs');
+    copies.push({
+      content: driverText,
+      destination: committedDriverPath,
+      preexisting: pathExists(committedDriverPath),
+      relative: `${name}/driver.mjs`,
+    });
+  }
   if (copies.length === 0) return { action: 'nothing-to-push', files: [], name };
   const copied = [];
   const restoreClone = () => {
@@ -367,7 +382,8 @@ export function pushDemos(root, env, run, name, clipFileNames) {
     for (const copy of copies) {
       copied.push(copy);
       mkdirSync(path.dirname(copy.destination), { recursive: true });
-      copyFileSync(copy.source, copy.destination);
+      if (copy.content === undefined) copyFileSync(copy.source, copy.destination);
+      else writeFileSync(copy.destination, copy.content);
     }
     if (!succeeded(gitIn(demosDirectory, ['add', '--', ...relativePaths], env, run))) {
       throw new Error(`Can't stage the waiting files for ${name} in demos/.`);
@@ -376,13 +392,12 @@ export function pushDemos(root, env, run, name, clipFileNames) {
     if (!succeeded(staged)) throw new Error(`Can't check the staged files for ${name} in demos/.`);
     const stagedFiles = stdoutOf(staged).split('\n').map((line) => line.trim()).filter((line) => line !== '');
     if (stagedFiles.length === 0) return { action: 'nothing-to-push', files: [], name };
-    const hasNarration = stagedFiles.some((file) => file.startsWith(`${name}/narration/`));
-    const hasCaptions = stagedFiles.includes(`${name}/captions.vtt`);
-    const subject = hasNarration && hasCaptions
-      ? `chore(${name}): add narration and captions`
-      : hasNarration
-        ? `chore(${name}): add narration`
-        : `chore(${name}): add captions`;
+    const kinds = [
+      stagedFiles.some((file) => file.startsWith(`${name}/narration/`)) && 'narration',
+      stagedFiles.includes(`${name}/captions.vtt`) && 'captions',
+      stagedFiles.includes(`${name}/driver.mjs`) && 'driver',
+    ].filter(Boolean);
+    const subject = `chore(${name}): add ${describeKinds(kinds)}`;
     if (!succeeded(gitIn(demosDirectory, ['commit', '--quiet', '--message', subject], env, run))) {
       throw new Error(`Can't commit the waiting files for ${name} in demos/.`);
     }

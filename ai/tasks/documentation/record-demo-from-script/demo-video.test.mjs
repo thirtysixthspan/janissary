@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { stampDriver } from './demo-video/driver.mjs';
 import { clipHash, SHARED_MODEL, SHARED_VOICE_ID } from './demo-video/narration.mjs';
 import { commitFiles, git, gitEnv } from '../../../../scripts/git-fixture.mjs';
 
@@ -412,18 +413,18 @@ describe('demo-video check through the entry script', () => {
     expect(result.stderr).toBe('');
   });
 
-  it('lists check, pull, narration, push, record, assemble and release when no subcommand is given', () => {
+  it('lists check, pull, narration, push, driver, record, assemble and release when no subcommand is given', () => {
     const result = runDemoVideo();
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('usage: demo-video <check|pull|narration|push|record|assemble|release>\n');
+    expect(result.stderr).toBe('usage: demo-video <check|pull|narration|push|driver|record|assemble|release>\n');
   });
 
-  it('lists check, pull, narration, push, record, assemble and release for an unknown subcommand', () => {
+  it('lists check, pull, narration, push, driver, record, assemble and release for an unknown subcommand', () => {
     const result = runDemoVideo('frobnicate');
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check, pull, narration, push, record, assemble, release)\n');
+    expect(result.stderr).toBe('unknown subcommand: frobnicate (available: check, pull, narration, push, driver, record, assemble, release)\n');
   });
 
   it('reports the pull usage line for an extra argument', () => {
@@ -592,6 +593,43 @@ describe('demo-video push through the entry script', () => {
     expect(rerun.stdout).toBe('nothing to push\n');
     expect(git(remote.bare, ['rev-parse', 'HEAD']).trim()).toBe(bareAfter);
   }, 30_000);
+});
+
+describe('demo-video driver through the entry script', () => {
+  const driver = 'export default async () => {};\n';
+
+  it('prints the usage line without a name and says when there is no saved driver', () => {
+    const missing = runDemoVideo('driver');
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toBe('usage: demo-video driver <name>\n');
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    const none = runDemoVideo('driver', 'example');
+    expect(none.status).toBe(0);
+    expect(none.stdout).toBe('no saved driver\n');
+    expect(existsSync(path.join(root, 'temp'))).toBe(false);
+  });
+
+  it('copies the saved driver and says whether the script changed since', () => {
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    writeFixture('demos/example/driver.mjs', stampDriver(driver, '> Spoken words.\n'));
+    const unchanged = runDemoVideo('driver', 'example');
+    expect(unchanged.status).toBe(0);
+    expect(unchanged.stdout).toBe('Copied demos/example/driver.mjs to temp/demos/example/driver.mjs\nscript.md is unchanged since that driver was recorded\n');
+    expect(readFileSync(path.join(root, 'temp/demos/example/driver.mjs'), 'utf8').startsWith(driver)).toBe(true);
+    rmSync(path.join(root, 'temp'), { recursive: true });
+    writeFixture('demos/example/script.md', '> Other words.\n');
+    expect(runDemoVideo('driver', 'example').stdout).toBe('Copied demos/example/driver.mjs to temp/demos/example/driver.mjs\nscript.md has changed since that driver was recorded\n');
+  });
+
+  it('leaves a driver already in temp untouched', () => {
+    writeFixture('demos/example/script.md', '> Spoken words.\n');
+    writeFixture('demos/example/driver.mjs', driver);
+    writeFixture('temp/demos/example/driver.mjs', 'mine\n');
+    const result = runDemoVideo('driver', 'example');
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('temp/demos/example/driver.mjs already exists. Leaving it untouched.\n');
+    expect(readFileSync(path.join(root, 'temp/demos/example/driver.mjs'), 'utf8')).toBe('mine\n');
+  });
 });
 
 describe('demo-video narration and push failure catches through the entry script', () => {
