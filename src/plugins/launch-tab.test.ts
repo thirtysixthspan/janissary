@@ -19,7 +19,7 @@ import type * as Sandbox from '../sandbox/index.js';
 import {
   TAB_PLUGIN_API_VERSION, type TabPluginDeclaration, type TabPluginLaunchReadyHandler,
   type TabPluginLaunchRequest, type TabPluginLaunchResult, type TabPluginServerCapabilities,
-} from './api.js';
+} from './api/index.js';
 import { TabPluginHost } from './host.js';
 import { launchCapabilities } from './launch-tab.js';
 

@@ -1,7 +1,7 @@
 import {
   TAB_PLUGIN_API_VERSION,
   type TabPluginDeclaration,
-} from '../api.js';
+} from '../api/index.js';
 import { SESSIONS_PAYLOAD_SCHEMA_VERSION } from './shared.js';
 
 // The remote sessions list. Like the schedules list it opens on no file: it claims no extensions, is

@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { errorText } from '../../error-text.js';
-import { defineIntents, isEmptyIntent, noFileOpener, parseDockArgument } from '../api.js';
-import type { TabActivityEntry, TabPluginActivation, TabPluginNotification, TabPluginServerCapabilities } from '../api.js';
+import { defineIntents, isEmptyIntent, noFileOpener, parseDockArgument } from '../api/index.js';
+import type { TabActivityEntry, TabPluginActivation, TabPluginNotification, TabPluginServerCapabilities } from '../api/index.js';
 import {
   LAUNCHER_INSTANCE_KEY,
   LAUNCHER_LABEL,

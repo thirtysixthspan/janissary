@@ -2,7 +2,7 @@ import type { Tab, FileNavigatorView, RemoteTarget } from './types.js';
 import type {
   TabPluginPayload, TabPluginResources, TabPluginTabUpdate,
   TabPluginTerminal, TabPluginTerminalOptions,
-} from '../plugins/api.js';
+} from '../plugins/api/index.js';
 import { messageBus } from '../bus.js';
 import {
   addPluginTab, addFilesTab, addNotificationsTab,

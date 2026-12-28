@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { commands } from '../../commands/index.js';
-import { TAB_PLUGIN_API_VERSION } from '../api.js';
+import { TAB_PLUGIN_API_VERSION } from '../api/index.js';
 import { tabPluginCatalog } from '../catalog.js';
 import { createPluginCommands } from '../command-adapter.js';
 import { clearContributionRejections, contributionRejection } from '../rejections.js';

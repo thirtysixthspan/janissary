@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TabPluginRejection, type TabPluginServerCapabilities } from './api.js';
+import { TabPluginRejection, type TabPluginServerCapabilities } from './api/index.js';
 import { defineIntents } from './define-intents.js';
 
 type FixturePayload = { path: string };

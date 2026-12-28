@@ -1,4 +1,4 @@
-import type { TabPluginOpener } from './api.js';
+import type { TabPluginOpener } from './api/index.js';
 
 // The opener a plugin reached only through its own command supplies because the contract requires
 // one. Its manifest claims no file extensions, so the open pipeline never routes here — but if a file

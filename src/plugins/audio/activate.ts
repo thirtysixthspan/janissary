@@ -3,7 +3,7 @@ import {
   defineIntents,
   type TabPluginActivation,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { fileSize, openFileInConfiguredViewer, servesContentType } from '../files.js';
 import { audioManifest } from './manifest.js';
 import {

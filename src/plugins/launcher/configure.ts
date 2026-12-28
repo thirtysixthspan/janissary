@@ -1,4 +1,4 @@
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 import { createDefaultLauncherFile } from './commands-file.js';
 import {
   CONFIGURE_INTENT_ID,

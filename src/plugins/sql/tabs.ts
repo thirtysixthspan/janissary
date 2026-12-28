@@ -2,7 +2,7 @@ import {
   type DatabasesView,
   type DatabaseResultView,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { PAGE_SIZES } from './shared-intents.js';
 import type {
   SqlDatabaseRef,

@@ -31,7 +31,7 @@ export function isShellMarkerNonce(value: unknown): value is string {
 }
 
 // The intent-payload gates the bundled plugins share. A plugin cannot import this module across the
-// plugin boundary, so `../plugins/api.ts` re-exports these for the server side, where they replace
+// plugin boundary, so `../plugins/api/index.ts` re-exports these for the server side, where they replace
 // the copy each plugin's activation module used to keep in its own `shared.ts`.
 export function isEmptyIntent(value: unknown): value is Record<string, never> {
   return isRecord(value) && Object.keys(value).length === 0;

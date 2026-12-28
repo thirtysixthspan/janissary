@@ -1,4 +1,4 @@
-import type { TabPluginActivation } from '../api.js';
+import type { TabPluginActivation } from '../api/index.js';
 import {
   isFixtureIntentPayload,
   isFixturePayload,

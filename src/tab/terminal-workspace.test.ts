@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TabPluginRejection } from '../plugins/api-capabilities.js';
+import { TabPluginRejection } from '../plugins/api/capabilities.js';
 import { terminalConfinement } from './terminal-workspace.js';
 
 const source = { workspaceDir: '/repo/.janissary/workspace/worker', offline: true };

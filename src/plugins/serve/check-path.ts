@@ -1,7 +1,7 @@
 import { realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { isInsideRoot } from '../files.js';
-import type { TabPluginOriginTab } from '../api.js';
+import type { TabPluginOriginTab } from '../api/index.js';
 
 type Origin = NonNullable<TabPluginOriginTab>;
 

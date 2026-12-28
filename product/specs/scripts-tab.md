@@ -14,7 +14,7 @@ When there are no runscripts, the list area reads `No runscripts yet. Press + to
 
 ### Live list and refresh
 
-The rows reach the tab through the `runscripts` host topic, declared in `src/plugins/api-topics.ts`. Its payload is `{ rows }`, and each row carries `name`, `schedules` (the number of system schedules that name the runscript), and `open` (whether an editor tab holds its file). Rows are sorted by name. Opening the tab reads the topic at once.
+The rows reach the tab through the `runscripts` host topic, declared in `src/plugins/api/topics.ts`. Its payload is `{ rows }`, and each row carries `name`, `schedules` (the number of system schedules that name the runscript), and `open` (whether an editor tab holds its file). Rows are sorted by name. Opening the tab reads the topic at once.
 
 After that, the scheduler's one-second tick (`ScheduleManager` in `src/schedule/manager.ts`) drives `createRunscriptRefresh` in `src/schedule/system/runscript-refresh.ts`. Each tick recomputes every row, and the topic is published only when a name, a schedule count, or an open flag differs from the rows last published. A runscript created or deleted outside Janissary therefore appears or disappears within about one second. The refresh only reads. It never creates a directory and never writes the Git exclusion.
 

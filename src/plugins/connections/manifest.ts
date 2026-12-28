@@ -1,4 +1,4 @@
-import { TAB_PLUGIN_API_VERSION, type TabPluginDeclaration } from '../api.js';
+import { TAB_PLUGIN_API_VERSION, type TabPluginDeclaration } from '../api/index.js';
 import { CONNECTIONS_PAYLOAD_SCHEMA_VERSION } from './shared.js';
 
 export const connectionsManifest = {

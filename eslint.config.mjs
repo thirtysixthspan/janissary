@@ -147,7 +147,7 @@ export default ts.config(
   // and the frozen v1 compatibility fixture.
   {
     files: ['src/**/*.ts', 'src/**/*.tsx'],
-    ignores: ['src/protocol.ts', 'src/plugins/api.ts', 'src/plugins/fixture-v1/activate.ts'],
+    ignores: ['src/protocol.ts', 'src/plugins/api/index.ts', 'src/plugins/fixture-v1/activate.ts'],
     rules: {
       'no-restricted-syntax': ['error', ...reexportSelectors],
     },

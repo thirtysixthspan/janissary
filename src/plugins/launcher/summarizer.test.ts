@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TabActivityEntry } from '../api.js';
+import type { TabActivityEntry } from '../api/index.js';
 import {
   buildSummarizerPrompt,
   describeTab,

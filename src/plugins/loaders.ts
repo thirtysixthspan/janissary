@@ -1,4 +1,4 @@
-import type { TabPluginLoader } from './api.js';
+import type { TabPluginLoader } from './api/index.js';
 import type { ProductionTabPluginId } from './catalog.js';
 
 export const tabPluginLoaders = {

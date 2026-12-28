@@ -1,4 +1,4 @@
-import { TabPluginRejection, type TabPluginOriginTab, type TabPluginResources, type TabPluginServerCapabilities } from '../api.js';
+import { TabPluginRejection, type TabPluginOriginTab, type TabPluginResources, type TabPluginServerCapabilities } from '../api/index.js';
 import { displayDirectory, resolveServedDirectory, serveArea } from './check-path.js';
 import { parseServeArgument } from './parse-argument.js';
 import { isServePort, type ServePayload } from './shared.js';

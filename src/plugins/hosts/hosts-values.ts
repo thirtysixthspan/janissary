@@ -1,4 +1,4 @@
-import { isRecord } from '../api.js';
+import { isRecord } from '../api/index.js';
 
 export type SavedHost = {
   name: string;

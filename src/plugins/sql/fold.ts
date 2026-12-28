@@ -1,4 +1,4 @@
-import type { DatabaseResultView, TabPluginResources } from '../api.js';
+import type { DatabaseResultView, TabPluginResources } from '../api/index.js';
 import type { SqlExport, SqlPayload, SqlPending } from './shared.js';
 import { planRequest, type SqlRequest } from './request.js';
 import { addExport, firstObject, type SqlTabs } from './tabs.js';

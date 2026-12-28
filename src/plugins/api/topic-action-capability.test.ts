@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { TabPluginTopicAction } from './api-topics.js';
-import { disabledTopicActionResult, isAwaitedTopicAction } from './api-topic-action-capability.js';
+import type { TabPluginTopicAction } from './topics.js';
+import { disabledTopicActionResult, isAwaitedTopicAction } from './topic-action-capability.js';
 
 const awaited: TabPluginTopicAction[] = [
   { topic: 'models', action: 'delete' } as TabPluginTopicAction,

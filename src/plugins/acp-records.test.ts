@@ -3,8 +3,8 @@ import type { AcpOptions, PromptHandlers } from '../acp/types.js';
 import { createControllerTestProject } from '../controller/test-project.js';
 import { seedRootTab } from '../tab/root-tab-test-fixture.js';
 import { TabPluginHost } from './host.js';
-import { TAB_PLUGIN_API_VERSION } from './api.js';
-import type { TabPluginDeclaration } from './api.js';
+import { TAB_PLUGIN_API_VERSION } from './api/index.js';
+import type { TabPluginDeclaration } from './api/index.js';
 
 const mock = vi.hoisted(() => ({ connect: vi.fn() }));
 vi.mock('../acp/index.js', () => ({ connectAcp: mock.connect }));

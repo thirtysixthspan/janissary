@@ -1,4 +1,4 @@
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 import type { ScanOptions } from './scan.js';
 import type { SearchScope } from './scope.js';
 import type { SearchRequest } from '../../search/types.js';

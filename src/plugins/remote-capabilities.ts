@@ -1,7 +1,7 @@
 import type { Managers } from '../managers.js';
 import { materializeRemoteFile } from '../file-navigator/remote/file-cache.js';
 import { remoteCacheOwner } from '../remote/attach.js';
-import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api.js';
+import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api/index.js';
 import type { SearchRequest } from '../protocol.js';
 import type { PluginRemoteResources } from './remote-resources.js';
 

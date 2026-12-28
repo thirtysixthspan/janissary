@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import path from 'node:path';
 import type { Managers } from '../managers.js';
-import type { TabPluginTopicAction } from './api.js';
+import type { TabPluginTopicAction } from './api/index.js';
 import { runRunscriptNow } from '../commands/execute.js';
 import { notify } from '../notifications/index.js';
 import { errorText } from '../error-text.js';

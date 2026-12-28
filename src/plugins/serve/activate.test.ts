@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   TabPluginRejection, type TabPluginLaunchRequest, type TabPluginOriginTab, type TabPluginPayload,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { activate } from './activate.js';
 import { SERVE_USAGE } from './parse-argument.js';
 import { isServePayload, type ServePayload } from './shared.js';

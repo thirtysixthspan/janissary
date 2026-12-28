@@ -3,7 +3,7 @@ import type { Subscription } from '../bus.js';
 import type {
   TabPluginNotification,
   TabPluginNotificationTopic,
-} from './api.js';
+} from './api/index.js';
 import { readTopicData, subscribeTopic } from './topics.js';
 import { deliverBackground, type BackgroundDeliveryPort } from './background-delivery.js';
 import { ownedPluginTabs } from '../tab/lookup.js';

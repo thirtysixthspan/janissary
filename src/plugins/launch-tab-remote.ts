@@ -10,8 +10,8 @@ import { launchLabelCandidates } from './launch-tab-label.js';
 import { adoptRemotePluginTab, launchJoinedRemotePluginTab } from './launch-tab-remote-reuse.js';
 import { SHELL_CLONE_DEPTH } from '../workspace/clone-depth.js';
 import { wireProvisioning } from '../workspace/provision-wire.js';
-import { TabPluginRejection } from './api-capabilities.js';
-import type { TabPluginLaunchFactory, TabPluginLaunchReadyHandler, TabPluginLaunchRequest, TabPluginLaunchResult } from './api-launch.js';
+import { TabPluginRejection } from './api/capabilities.js';
+import type { TabPluginLaunchFactory, TabPluginLaunchReadyHandler, TabPluginLaunchRequest, TabPluginLaunchResult } from './api/launch.js';
 import type { LaunchInput } from './launch-tab.js';
 
 function launchCwd(input: LaunchInput): string {

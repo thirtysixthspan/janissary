@@ -7,7 +7,7 @@ import {
   type TabPluginPayload,
   type TabPluginServerCapabilities,
   type TabPluginTabUpdate,
-} from '../api.js';
+} from '../api/index.js';
 import { openerForExtension, playablePluginForExtension, pluginOpeners } from '../../openers/index.js';
 import { tabPluginCatalog } from '../catalog.js';
 import { pluginContentTypes } from '../opener-adapter.js';

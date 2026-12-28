@@ -3,7 +3,7 @@ import {
   defineIntents,
   type TabPluginActivation,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { fileTabPayload, openFileExternally } from '../files.js';
 import { isMarkdownPayload } from './shared.js';
 

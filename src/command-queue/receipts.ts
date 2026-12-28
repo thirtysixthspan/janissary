@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { TabPluginRejection } from '../plugins/api-capabilities.js';
+import { TabPluginRejection } from '../plugins/api/capabilities.js';
 import type { QueueEntry } from './entry.js';
 import { queueEntryLine } from './entry.js';
 import type { TabRuntime } from '../tab/types.js';

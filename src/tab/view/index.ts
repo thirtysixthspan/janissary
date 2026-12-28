@@ -2,7 +2,7 @@ import { queueProjection } from '../../command-queue/support.js';
 import { incarnationIdentity, tabIdentityOf } from '../runtime.js';
 import type { Tab } from '../types.js';
 import type { ConnectionView, PendingBatchView, PendingQuestionView, ScheduleView, TabView, TabViewBase } from '../../protocol.js';
-import type { TabPluginDeclaration } from '../../plugins/api.js';
+import type { TabPluginDeclaration } from '../../plugins/api/index.js';
 import { abbreviateWorkspacePath } from '../../paths.js';
 import { flattenBuffer } from '../formatting.js';
 import { remoteFileNavigatorRoot } from '../remote/file-navigator-root.js';

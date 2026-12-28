@@ -9,7 +9,7 @@ import { PROVISION_FAILURE_CLOSE_DELAY_MS, wireProvisioning } from '../workspace
 import type {
   TabPluginDeclaration, TabPluginLaunchFactory, TabPluginLaunchReadyHandler, TabPluginLaunchRequest,
   TabPluginLaunchResult, TabPluginPayload, TabPluginServerCapabilities,
-} from './api.js';
+} from './api/index.js';
 import { declaredResources } from './declared-resources.js';
 import type { PluginFailureOrigin } from './failure.js';
 import { resolveLaunchLabel } from './launch-tab-label.js';

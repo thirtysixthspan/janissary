@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as api from './api.js';
+import * as api from './index.js';
 
-const pluginsDir = fileURLToPath(new URL('.', import.meta.url));
+const pluginsDir = fileURLToPath(new URL('..', import.meta.url));
 
 function pluginSources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -16,7 +16,7 @@ function pluginSources(dir: string): string[] {
 
 function importedApiValues(source: string): string[] {
   const values: string[] = [];
-  const imports = /import\s*\{([^}]*)\}\s*from\s*['"]\.\.\/api\.js['"]/g;
+  const imports = /import\s*\{([^}]*)\}\s*from\s*['"]\.\.\/api\/index\.js['"]/g;
   const matches = source.matchAll(imports);
   for (const match of matches) {
     const clauses = match[1]!.split(',', 32);

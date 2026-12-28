@@ -1,7 +1,7 @@
 import type { Tab, EditorView, FileNavigatorView } from './types.js';
 import type {
   TabPluginResources, TabPluginTabUpdate, TabPluginTerminal, TabPluginTerminalOptions,
-} from '../plugins/api.js';
+} from '../plugins/api/index.js';
 import type { Managers } from '../managers.js';
 import { TabQueueState } from './queue-state.js';
 import * as tabOpeners from './openers.js';

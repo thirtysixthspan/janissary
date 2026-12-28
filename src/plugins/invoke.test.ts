@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
-import type { TabPluginActivation, TabPluginDeclaration } from './api.js';
+import type { TabPluginActivation, TabPluginDeclaration } from './api/index.js';
 import type { PluginFailureOrigin } from './failure.js';
 
 const { createPluginContext } = vi.hoisted(() => ({ createPluginContext: vi.fn() }));

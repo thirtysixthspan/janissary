@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
 import { fakeNotificationsHost } from '../notifications/tab-test-fixture.js';
 import { NotificationQueue } from '../notifications/queue.js';
-import type { TabPluginActivation, TabPluginDeclaration } from './api.js';
-import { TAB_PLUGIN_API_VERSION } from './api.js';
+import type { TabPluginActivation, TabPluginDeclaration } from './api/index.js';
+import { TAB_PLUGIN_API_VERSION } from './api/index.js';
 import { TabPluginHost } from './host.js';
 
 const declaration: TabPluginDeclaration = {

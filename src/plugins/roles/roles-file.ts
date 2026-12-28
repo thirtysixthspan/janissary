@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { readJsonConfigFile, readProjectOrHomeFile, writeJsonConfigFile } from '../files.js';
 import type { ProjectOrHomeAttempt, ProjectOrHomeSource } from '../files.js';
-import { isRecord } from '../api.js';
+import { isRecord } from '../api/index.js';
 import type { Role, RoleEntry, RolesSource } from './shared.js';
 import { orderedJsonKeys, serializeRoles } from './ordered-json.js';
 

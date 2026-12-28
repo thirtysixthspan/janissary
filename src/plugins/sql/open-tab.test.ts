@@ -4,7 +4,7 @@ import {
   type DatabasesView,
   type TabPluginPayload,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { openDatabase, UNKNOWN_DATABASE } from './open-tab.js';
 import { apply, planRequest } from './request.js';
 import { remoteInstanceKey, type SqlRemoteTarget } from './tabs.js';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeTab } from '../tab/index.js';
 import { tabRuntime } from '../tab/runtime.js';
 import { getQueue, updateQueueEntry, removeQueueEntry, shiftQueue } from '../tab/queue.js';
-import { TabPluginRejection } from '../plugins/api-capabilities.js';
+import { TabPluginRejection } from '../plugins/api/capabilities.js';
 import {
   MAX_OUTSTANDING_QUEUE_RECEIPTS, consumeReceipt, dequeueWithReceipt, discardReceipt,
   enqueueSystemSchedule, releasePluginReceipts,

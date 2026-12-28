@@ -1,7 +1,7 @@
 import {
   TAB_PLUGIN_API_VERSION,
   type TabPluginDeclaration,
-} from '../api.js';
+} from '../api/index.js';
 import { SCHEDULES_PAYLOAD_SCHEMA_VERSION } from './shared.js';
 
 // The aggregated schedule list. Unlike every other bundled plugin this one opens on no file: it

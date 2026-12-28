@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = process.cwd();
-const SERVER_API = path.join(ROOT, 'src/plugins/api.ts');
+const SERVER_API = path.join(ROOT, 'src/plugins/api/index.ts');
 const SPECIFIER = /(?:^|\n)\s*(?:import|export)\s+([^;\n]*?)from\s*['"]([^'"]+)['"]/g;
 const SOURCES = ['.ts', '.tsx'];
 

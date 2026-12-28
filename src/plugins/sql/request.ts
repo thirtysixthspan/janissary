@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { TabPluginServerCapabilities, TabPluginTopicAction } from '../api.js';
+import type { TabPluginServerCapabilities, TabPluginTopicAction } from '../api/index.js';
 import { isFilterOn, type SqlPayload, type SqlPending } from './shared.js';
 import type { SqlTabs } from './tabs.js';
 

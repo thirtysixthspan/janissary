@@ -2,7 +2,7 @@ import type {
   TabPluginNotification,
   TabPluginNotificationTopic,
   TabPluginServerCapabilities,
-} from './api.js';
+} from './api/index.js';
 import { parseDockArgument } from './dock-argument.js';
 
 // What a dockable list plugin has to say about itself: which host topic feeds it, the instance key

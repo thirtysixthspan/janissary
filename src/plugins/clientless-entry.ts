@@ -1,4 +1,4 @@
-import type { TabPluginActivation, TabPluginServerCapabilities } from './api.js';
+import type { TabPluginActivation, TabPluginServerCapabilities } from './api/index.js';
 import type { PluginFailureOrigin } from './failure.js';
 import type { PluginRequestPort } from './requests.js';
 import type { PluginRecord } from './status.js';

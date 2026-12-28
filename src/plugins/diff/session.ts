@@ -1,4 +1,4 @@
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 import { readChangeSet } from './change-set.js';
 import { readRemoteChangeSet } from './remote-change-set.js';
 import { DiffTab, type ChangeSetReader, type DiffOrigin } from './tab-state.js';

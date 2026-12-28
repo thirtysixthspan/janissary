@@ -2,7 +2,7 @@ import type { ClientFrame, ServerFrame } from '../protocol-frames.js';
 
 // The admitted frame types as data, keyed by the `ClientFrame` and `ServerFrame` unions in
 // `protocol-frames.ts` rather than re-listed as strings —
-// the idiom `CAPABILITIES` in `src/plugins/api.ts` uses and explains: adding a name to `ClientFrame`
+// the idiom `CAPABILITIES` in `src/plugins/api/index.ts` uses and explains: adding a name to `ClientFrame`
 // or `ServerFrame` without an entry here is a compile error, instead of a frame type that encodes,
 // ships, and is then silently refused by the receiving end as unknown.
 export const CLIENT_FRAME_TYPES: Record<ClientFrame['type'], true> = {

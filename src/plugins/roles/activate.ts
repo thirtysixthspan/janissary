@@ -4,7 +4,7 @@ import {
   noFileOpener,
   type TabPluginActivation,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import {
   isAddEntryIntent,
   isAddCommandIntent,

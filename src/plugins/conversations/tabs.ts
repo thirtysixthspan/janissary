@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ConversationsView, TabPluginServerCapabilities } from '../api.js';
+import type { ConversationsView, TabPluginServerCapabilities } from '../api/index.js';
 import { isConversationsData, type ConversationTabPayload } from './shared.js';
 
 export function dataFrom(capabilities: TabPluginServerCapabilities): ConversationsView {

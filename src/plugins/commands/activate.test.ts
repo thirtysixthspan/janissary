@@ -6,7 +6,7 @@ import {
   type TabPluginServerCapabilities,
   type TabPluginTabUpdate,
   type TabPluginTopicAction,
-} from '../api.js';
+} from '../api/index.js';
 import { activate } from './activate.js';
 import type { CommandsPayload } from './shared.js';
 

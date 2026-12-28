@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isJsonCompatible, validateTabValue } from './tab-value.js';
-import type { TabPluginActivation } from './api.js';
+import type { TabPluginActivation } from './api/index.js';
 
 // Everything a plugin produces — a tab payload, an intent result — is broadcast or replied to as
 // JSON. Values JavaScript is happy with but JSON is not would be silently rewritten in transit, so

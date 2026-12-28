@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TAB_PLUGIN_API_VERSION } from '@shared/plugins/api';
+import { TAB_PLUGIN_API_VERSION } from '@shared/plugins/api/index';
 import type { PluginClientCapabilityOptions, TabPluginState } from './api';
 import type { JanusClient } from '../shared/ws/ws';
 import { createPluginHost } from './host';

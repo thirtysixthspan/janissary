@@ -1,5 +1,5 @@
 import type { Managers } from '../managers.js';
-import type { TabPluginActivation, TabPluginServerCapabilities } from './api.js';
+import type { TabPluginActivation, TabPluginServerCapabilities } from './api/index.js';
 import { isJsonCompatible } from './tab-value.js';
 import { pluginFailureMessage, type PluginFailureOrigin } from './failure.js';
 import type { PluginCallOutcome } from './invoke.js';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { isEmptyIntent } from '../api.js';
+import { isEmptyIntent } from '../api/index.js';
 import {
   CONFIGURE_INTENT_ID,
   LAUNCHER_INSTANCE_KEY,
@@ -19,7 +19,7 @@ import type { LauncherCommand, LauncherPayload, LauncherTabRow } from './shared.
 // The contract both sides read. It is the one module the client reaches from inside the launcher's
 // own lazy chunk, so it must import nothing: a guard borrowed from the host's API module would drag
 // that module's graph into the browser bundle for three lines of predicate. The boundary lint cannot
-// see it — the server plugin block permits `../api.js` — so the source is read here instead.
+// see it — the server plugin block permits `../api/index.js` — so the source is read here instead.
 const CONTRACT_SOURCE = readFileSync(new URL('shared.ts', import.meta.url), 'utf8');
 
 function command(overrides: Partial<LauncherCommand> = {}): LauncherCommand {

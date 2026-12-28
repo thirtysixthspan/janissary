@@ -1,4 +1,4 @@
-import { createShellMarkerNonce, type TabPluginServerCapabilities } from '../api.js';
+import { createShellMarkerNonce, type TabPluginServerCapabilities } from '../api/index.js';
 import { isInsideRoot } from '../files.js';
 import { spawnShell } from './spawn-shell.js';
 

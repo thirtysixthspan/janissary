@@ -7,7 +7,7 @@ import {
   type ConversationsView,
   type TabPluginActivation,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import {
   isConversationsPayload,
   isConversationsData,

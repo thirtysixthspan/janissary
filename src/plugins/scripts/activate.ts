@@ -4,7 +4,7 @@ import {
   type TabPluginActivation,
   type TabPluginServerCapabilities,
   type TabPluginTopicAction,
-} from '../api.js';
+} from '../api/index.js';
 import {
   isCreateIntent,
   isNameIntent,

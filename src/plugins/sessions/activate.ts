@@ -8,7 +8,7 @@ import {
   type TabPluginIntentEntry,
   type TabPluginNotification,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import {
   isSessionIntent,
   isSessionsPayload,

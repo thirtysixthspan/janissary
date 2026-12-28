@@ -29,12 +29,12 @@ export const pluginBoundaries = [
   // spelling out its own stat-and-format block again would be caught here.
   {
     files: ['src/plugins/*/**/*.ts', 'src/plugins/*/*.ts'],
-    ignores: ['**/*.test.ts', '**/*.test.tsx'],
+    ignores: ['src/plugins/api/**', '**/*.test.ts', '**/*.test.tsx'],
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
-          regex: String.raw`^\.\./(?!(?:api\.js|files\.js|\.\./openers/(?:web-target|numbered-sibling)\.js|\.\./error-text\.js|\.\./shared/application-commands\.js|\.\./search/(?:compile-matcher|filter-paths|matching-worker|matcher-worker-protocol|search-files|types)\.js)$)`,
-          message: 'Server tab plugins must use src/plugins/api.ts capabilities instead of host internals.',
+          regex: String.raw`^\.\./(?!(?:api/index\.js|files\.js|\.\./openers/(?:web-target|numbered-sibling)\.js|\.\./error-text\.js|\.\./shared/application-commands\.js|\.\./search/(?:compile-matcher|filter-paths|matching-worker|matcher-worker-protocol|search-files|types)\.js)$)`,
+          message: 'Server tab plugins must use src/plugins/api/index.ts capabilities instead of host internals.',
         }],
       }],
     },
@@ -58,14 +58,15 @@ export const pluginBoundaries = [
   // The host's own plugin infrastructure. It is exempt from the core rule below because it composes
   // manifests and loader maps, which would otherwise trip it — but that exemption must not become a
   // hole: a static import of behavior here defeats the lazy loader map exactly as it would in core.
-  // Only a manifest, which is pure data, may be reached directly.
+  // The API directory belongs to the host. Of the concrete plugin modules, only a manifest
+  // may be reached directly. The API sits one level deeper than the rest of the host.
   {
-    files: ['src/plugins/*.ts'],
+    files: ['src/plugins/*.ts', 'src/plugins/api/*.ts'],
     ignores: ['**/*.test.ts'],
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
-          regex: String.raw`^\./[^/]+/(?!manifest\.js$)`,
+          regex: String.raw`^\./(?!api/)[^/]+/(?!manifest\.js$)|^\.\./[^/]+/activate\.js$`,
           message: 'Host plugin infrastructure may statically import only a plugin manifest; behavior loads through src/plugins/loaders.ts.',
         }],
       }],

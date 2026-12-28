@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { openerPresentation } from './presentation.js';
-import type { TabPluginActivation, TabPluginOpener } from './api.js';
+import type { TabPluginActivation, TabPluginOpener } from './api/index.js';
 
 function activationWith(opener: Partial<TabPluginOpener>): TabPluginActivation {
   return { opener: { inline: vi.fn(), external: vi.fn(), ...opener } } as unknown as TabPluginActivation;

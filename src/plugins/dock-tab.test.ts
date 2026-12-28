@@ -5,7 +5,7 @@ import {
   TAB_PLUGIN_API_VERSION,
   type TabPluginCapabilityName,
   type TabPluginDeclaration,
-} from './api.js';
+} from './api/index.js';
 import { TabPluginHost } from './host.js';
 import { seedRootTab } from '../tab/root-tab-test-fixture.js';
 

@@ -6,7 +6,7 @@ import { TabManager } from './manager.js';
 import type { PluginTabRequest } from './openers.js';
 import { makeTab } from './index.js';
 import type { Managers } from '../managers.js';
-import { TabPluginRejection, type TabPluginResources } from '../plugins/api.js';
+import { TabPluginRejection, type TabPluginResources } from '../plugins/api/index.js';
 import { seedRootTab } from './root-tab-test-fixture.js';
 import { messageBus } from '../bus.js';
 import { UNREAD_DWELL_MS } from './dwell.js';

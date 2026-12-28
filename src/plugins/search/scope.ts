@@ -1,4 +1,4 @@
-import type { TabPluginOriginTab } from '../api.js';
+import type { TabPluginOriginTab } from '../api/index.js';
 
 // Which workspace one search runs over: the launch directory, a local workspace clone, or a
 // remote workspace reached through a tab riding its channel. `display` is the origin's own display

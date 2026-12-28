@@ -9,8 +9,8 @@ import { currentEditorContent } from '../editor/content.js';
 // summarize what it is doing. It deliberately carries no transcript content beyond the capped `tail`,
 // so a plugin that only lists tabs is never handed another tab's output unless it says it wants it.
 //
-// It lives beside the reader that builds it rather than in `api.ts`, which is the contract's surface
-// and not a bag of payload types — a plugin reaches both from `api.js`, which re-exports this one.
+// It lives beside the reader that builds it rather than in `api/index.ts`, which is the contract's surface
+// and not a bag of payload types — a plugin reaches both from `api/index.js`, which re-exports this one.
 export type TabActivityEntry = {
   label: string;
   type?: string;

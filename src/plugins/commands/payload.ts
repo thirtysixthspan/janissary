@@ -1,4 +1,4 @@
-import type { CommandsTopicNotification } from '../api.js';
+import type { CommandsTopicNotification } from '../api/index.js';
 import { KINDS, NATIVE_TOOLS, SOURCES, isRecord, type CommandRow, type CommandsPayload } from './shared.js';
 
 type SourceCommand = CommandsTopicNotification['data']['commands'][number];

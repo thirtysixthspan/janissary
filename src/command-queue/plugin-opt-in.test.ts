@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { activatePlugin } from '../plugins/activate.js';
-import { TAB_PLUGIN_API_VERSION, noFileOpener } from '../plugins/api.js';
-import type { TabPluginDeclaration } from '../plugins/api.js';
+import { TAB_PLUGIN_API_VERSION, noFileOpener } from '../plugins/api/index.js';
+import type { TabPluginDeclaration } from '../plugins/api/index.js';
 import { declaresCommandQueue } from './support.js';
 
 describe('independent plugin queue opt-in', () => {

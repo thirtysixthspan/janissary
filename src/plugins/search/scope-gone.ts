@@ -1,4 +1,4 @@
-import type { TabActivityEntry, TabPluginServerCapabilities } from '../api.js';
+import type { TabActivityEntry, TabPluginServerCapabilities } from '../api/index.js';
 import type { SearchScope } from './scope.js';
 
 type GoneQuestions = Pick<TabPluginServerCapabilities, 'originTab' | 'workspaceTracked'>;

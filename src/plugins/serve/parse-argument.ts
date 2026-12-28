@@ -1,4 +1,4 @@
-import { readToken, skipSpaces } from '../api.js';
+import { readToken, skipSpaces } from '../api/index.js';
 
 export const SERVE_USAGE = 'Usage: serve web [<path>] [--port <number>]';
 

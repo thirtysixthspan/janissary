@@ -1,6 +1,6 @@
-import type { TabPluginTopicAction } from './api-topics.js';
-import type { CommandsTopicSetAction } from './api-topics-commands.js';
-import type { ModelsTopicDeleteAction } from './api-topics-models.js';
+import type { TabPluginTopicAction } from './topics.js';
+import type { CommandsTopicSetAction } from './topics-commands.js';
+import type { ModelsTopicDeleteAction } from './topics-models.js';
 
 export type AwaitedTabPluginTopicAction = ModelsTopicDeleteAction | CommandsTopicSetAction;
 

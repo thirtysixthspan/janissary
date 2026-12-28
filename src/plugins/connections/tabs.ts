@@ -1,4 +1,4 @@
-import type { ConnectionsTopicNotification, TabPluginServerCapabilities } from '../api.js';
+import type { ConnectionsTopicNotification, TabPluginServerCapabilities } from '../api/index.js';
 import { isConnectionRow, isConnectionsPayload, type ConnectionRow, type ConnectionsPayload } from './payload.js';
 import { ConnectionRecordTabs } from './record-tabs.js';
 

@@ -1,6 +1,6 @@
 import type { BusyOwner, Tab } from './types.js';
 import type { ConnectionView, ScheduleView, TabView } from '../protocol.js';
-import type { TabPluginTerminal, TabPluginTerminalOptions } from '../plugins/api.js';
+import type { TabPluginTerminal, TabPluginTerminalOptions } from '../plugins/api/index.js';
 import type { Managers } from '../managers.js';
 import { abbreviateDisplayPath } from '../paths.js';
 import { getConfig } from '../config.js';

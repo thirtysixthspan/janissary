@@ -2,7 +2,7 @@
 
 Janissary's tab-plugin API is for trusted plugins bundled in this repository. A plugin may contribute file extensions, one command, and a persistent center-tab body. It cannot be installed at runtime and is not sandboxed.
 
-The authoritative types are `src/plugins/api.ts`, `web/src/plugins/api.ts`, and `src/protocol.ts`. The current contract is API v3. The examples use `satisfies` and shared portions of the permanent `fixture-v1` implementation. Its manifest pins the live `TAB_PLUGIN_API_VERSION` constant, while the historical refusal test declares API version 1 explicitly. The frozen `fixture-v2` manifest declares version 2 explicitly. Host tests refuse both historical declarations and exercise the shared round trip under v3.
+The authoritative types are `src/plugins/api/index.ts`, `web/src/plugins/api/index.ts`, and `src/protocol.ts`. The current contract is API v3. The examples use `satisfies` and shared portions of the permanent `fixture-v1` implementation. Its manifest pins the live `TAB_PLUGIN_API_VERSION` constant, while the historical refusal test declares API version 1 explicitly. The frozen `fixture-v2` manifest declares version 2 explicitly. Host tests refuse both historical declarations and exercise the shared round trip under v3.
 
 ## Smallest working example
 

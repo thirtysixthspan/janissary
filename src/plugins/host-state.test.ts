@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { messageBus } from '../bus.js';
 import { subscribeTabPluginHostState, type TabPluginHostStatePort } from './host-state.js';
-import type { TabPluginActivation, TabPluginServerCapabilities } from './api.js';
+import type { TabPluginActivation, TabPluginServerCapabilities } from './api/index.js';
 import type { PluginRecord } from './status.js';
 import type { Managers } from '../managers.js';
 import type { Tab } from '../tab/types.js';

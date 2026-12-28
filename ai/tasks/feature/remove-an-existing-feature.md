@@ -103,7 +103,7 @@ Search the codebase, specs, documentation, `help/`, backlog files, and the code 
 2. **Touch points.** Every remaining feature that calls into, renders, routes to, or documents the removed one, and what it would have to change to keep working without it.
 3. **Shared pieces.** Helpers, types, styles, and doc sections used both by the feature and by something that stays.
 4. **Deep ties.** Any remaining feature built around the removed one, or one that would lose its main purpose without it, so that detaching it would mean redesigning it.
-5. **Extension contracts.** Whether the feature is, or shrinks, a published extension contract such as a tab plugin or a capability in `src/plugins/api.ts`.
+5. **Extension contracts.** Whether the feature is, or shrinks, a published extension contract such as a tab plugin or a capability in `src/plugins/api/index.ts`.
 6. **Backlog entries.** Every entry, in any section of any `./product/backlog/*.md` file, that concerns the feature. Mark each as concerning only the removed feature, or concerning it and something else as well.
 7. **Data already on users' machines.** Each kind of configuration key, state file, or saved profile the feature may have left behind, and the code that loads it. Read that loader and decide whether the app will still start and load with the old data present. On Janissary this already holds for configuration: `decodeConfig` in `src/config-decode.ts` reads only the keys it knows and ignores the rest.
 

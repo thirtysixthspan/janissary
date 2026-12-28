@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { defineDockableList } from './define-list-tab.js';
-import { TabPluginRejection, type TabPluginServerCapabilities } from './api.js';
-import type { TabPluginNotification } from './api.js';
+import { TabPluginRejection, type TabPluginServerCapabilities } from './api/index.js';
+import type { TabPluginNotification } from './api/index.js';
 
 // The two steps every dockable list plugin would otherwise re-implement by hand. The guards are the
 // interesting half: a host and a plugin that disagree about a topic's shape must fail the request

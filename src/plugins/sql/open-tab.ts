@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 import type { SqlPayload } from './shared.js';
 import type { SqlTabs } from './tabs.js';
 import { databasesFrom, emptyPayload, instanceKeyFor, refs, remoteInstanceKey, type SqlRemoteTarget } from './tabs.js';

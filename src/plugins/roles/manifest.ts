@@ -1,7 +1,7 @@
 import {
   TAB_PLUGIN_API_VERSION,
   type TabPluginDeclaration,
-} from '../api.js';
+} from '../api/index.js';
 import { ROLES_PAYLOAD_SCHEMA_VERSION } from './shared.js';
 
 // The roles tab: a configuration tool mapping named roles to ordered harness/model/effort entries,

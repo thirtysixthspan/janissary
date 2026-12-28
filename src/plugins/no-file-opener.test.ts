@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TabPluginRejection, type TabPluginServerCapabilities } from './api.js';
+import { TabPluginRejection, type TabPluginServerCapabilities } from './api/index.js';
 import { noFileOpener } from './no-file-opener.js';
 
 const capabilities = {

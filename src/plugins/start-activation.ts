@@ -1,5 +1,5 @@
 import { activatePlugin, disposePluginActivation } from './activate.js';
-import type { TabPluginActivation, TabPluginLoaders } from './api.js';
+import type { TabPluginActivation, TabPluginLoaders } from './api/index.js';
 import type { PluginFailureOrigin } from './failure.js';
 import type { PluginRecord } from './status.js';
 

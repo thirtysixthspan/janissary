@@ -1,5 +1,5 @@
-import type { TabPluginTerminalOptions } from '../plugins/api.js';
-import { TabPluginRejection } from '../plugins/api-capabilities.js';
+import type { TabPluginTerminalOptions } from '../plugins/api/index.js';
+import { TabPluginRejection } from '../plugins/api/capabilities.js';
 import type { Tab } from './types.js';
 
 // Which clone a plugin terminal is confined to: the one its options name, when that is the source

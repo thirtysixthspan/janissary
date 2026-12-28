@@ -3,7 +3,7 @@ import { apply, planRequest } from './request.js';
 import { intentsFor } from './intents.js';
 import { remoteInstanceKey, SqlTabs } from './tabs.js';
 import type { SqlPayload } from './shared.js';
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 
 function payload(over: Partial<SqlPayload> = {}): SqlPayload {
   return {

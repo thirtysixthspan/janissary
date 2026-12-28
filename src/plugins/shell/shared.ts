@@ -1,4 +1,4 @@
-import { isShellMarkerNonce as isMarkerNonce } from '../api.js';
+import { isShellMarkerNonce as isMarkerNonce } from '../api/index.js';
 
 export const SHELL_PAYLOAD_SCHEMA_VERSION = 5;
 
@@ -17,7 +17,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export const SHELL_PROGRAM = '/bin/zsh';
 
 // One row of a connection or schedule window, re-declared rather than imported from `@shared/protocol`
-// because this module's only import is a published guard through `../api.js`: the client runs these
+// because this module's only import is a published guard through `../api/index.js`: the client runs these
 // guards through `@shared`, and any other import could pull NodeNext resolution into the browser graph.
 // `shared.test.ts` pins these two against the protocol's own shapes, the way the sessions plugin's does.
 export type ShellConnectionKind =

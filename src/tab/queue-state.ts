@@ -7,7 +7,7 @@ import type { QueueEntry } from '../command-queue/entry.js';
 import { enqueueSystemSchedule, dequeueWithReceipt, consumeReceipt, discardReceipt } from '../command-queue/receipts.js';
 import { pushQueue } from './queue.js';
 import type { DequeuedCommand, QueueReceipt } from '../command-queue/receipts.js';
-import { TabPluginRejection } from '../plugins/api-capabilities.js';
+import { TabPluginRejection } from '../plugins/api/capabilities.js';
 
 export abstract class TabQueueState {
   protected abstract tabs: Tab[];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CommandsTopicNotification } from '../api.js';
+import type { CommandsTopicNotification } from '../api/index.js';
 import { isCommandsData, toPayload } from './payload.js';
 
 type SourceCommand = CommandsTopicNotification['data']['commands'][number];

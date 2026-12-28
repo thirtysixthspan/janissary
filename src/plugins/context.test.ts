@@ -13,7 +13,7 @@ import {
   type TabPluginCapabilityName,
   type TabPluginDeclaration,
   type TabPluginServerCapabilities,
-} from './api.js';
+} from './api/index.js';
 import { createPluginContext } from './context.js';
 import { sqlManifest } from './sql/manifest.js';
 import { HARNESS_NAMES } from '../harness/index.js';

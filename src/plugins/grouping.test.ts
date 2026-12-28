@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
 import { TabManager } from '../tab/manager.js';
-import { TAB_PLUGIN_API_VERSION, type TabPluginDeclaration } from './api.js';
+import { TAB_PLUGIN_API_VERSION, type TabPluginDeclaration } from './api/index.js';
 import { TabPluginHost } from './host.js';
 import { seedRootTab } from '../tab/root-tab-test-fixture.js';
 

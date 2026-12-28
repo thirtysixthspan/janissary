@@ -3,7 +3,7 @@ import path from 'node:path';
 import { atomicWriteFile } from '../atomic-write.js';
 import { humanSize } from '../openers/size.js';
 import { containedAbsolute } from '../path-containment.js';
-import type { TabPluginDeclaration, TabPluginResources, TabPluginServerCapabilities } from './api.js';
+import type { TabPluginDeclaration, TabPluginResources, TabPluginServerCapabilities } from './api/index.js';
 
 // Whether `candidate` is `root` itself or lies beneath it, by the host's one containment rule
 // (`../path-containment.ts`): both are resolved first, so a path carrying `..` is compared on its
@@ -101,7 +101,7 @@ export function replaceFileAtomically(filePath: string, content: Uint8Array, cre
 // file is unusable — stays with each caller, because the two do not agree on it.
 //
 // Published here rather than in a module of its own because this is the one host file module the
-// plugin import boundary admits to a concrete plugin, alongside `../api.js`; a new host module would
+// plugin import boundary admits to a concrete plugin, alongside `../api/index.js`; a new host module would
 // be unreachable from a plugin without widening that boundary.
 export function readJsonConfigFile<T>(
   filePath: string,

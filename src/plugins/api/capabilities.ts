@@ -1,6 +1,6 @@
 // The capability half of the v3 tab plugin contract: what a plugin may ask the host to do, the set
 // as data, the guard that admits a name, and the rejection one bad request raises. Split out of
-// `api.ts` beside `api-topics.ts` and re-exported from it, so a plugin still imports the whole
+// `index.ts` beside `topics.ts` and re-exported from it, so a plugin still imports the whole
 // contract from one module.
 
 export const TAB_PLUGIN_API_VERSION = 3;

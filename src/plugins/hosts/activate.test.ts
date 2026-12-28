@@ -11,7 +11,7 @@ import {
   type TabPluginPayload,
   type TabPluginServerCapabilities,
   type TabPluginTabUpdate,
-} from '../api.js';
+} from '../api/index.js';
 import { activate } from './activate.js';
 import type { HostRow, HostsPayload, SaveHostResult } from './shared.js';
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PseudoterminalManager } from '../../pseudoterminal-manager.js';
 import type { RemoteChannel } from '../../remote/channel/index.js';
-import { TabPluginRejection } from '../../plugins/api-capabilities.js';
+import { TabPluginRejection } from '../../plugins/api/capabilities.js';
 import { spawnRemotePluginTerminal } from './plugin-terminal.js';
 
 describe('spawnRemotePluginTerminal', () => {

@@ -1,4 +1,4 @@
-import { TabPluginRejection } from '../api.js';
+import { TabPluginRejection } from '../api/index.js';
 import type { EntryPrecondition, Role, RoleEntry } from './shared.js';
 
 // The nine role-list edits, as pure functions over the decoded role list. Each answers the new list

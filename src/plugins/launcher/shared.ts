@@ -1,8 +1,8 @@
 // The launcher's shared contract: the payload shape, the intent shapes, and the guards both sides
 // check against. It imports nothing, because the client reaches it from inside the launcher's own
 // lazy chunk and a contract that reached the host's module graph would drag it in. The one predicate
-// below is the reason: it is three lines, and borrowing them from `src/plugins/api.ts` would cost the
-// whole of `api.ts`.
+// below is the reason: it is three lines, and borrowing them from `src/plugins/api/index.ts` would cost the
+// whole of `api/index.ts`.
 
 export const LAUNCHER_PAYLOAD_SCHEMA_VERSION = 1;
 

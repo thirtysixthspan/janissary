@@ -5,7 +5,7 @@ import {
   TAB_PLUGIN_CAPABILITY_NAMES,
   type TabPluginActivation,
   type TabPluginDeclaration,
-} from './api.js';
+} from './api/index.js';
 import { createPluginContext } from './context.js';
 import { TabManager } from '../tab/manager.js';
 import { resolveLaunchLabel } from './launch-tab-label.js';

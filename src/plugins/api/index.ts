@@ -1,51 +1,51 @@
 import type {
   TabPluginNotification, TabPluginNotificationTopic,
-} from './api-topics.js';
-import type { TabPluginTopicActionCapability } from './api-topic-action-capability.js';
-import type { TabPluginCapabilityName } from './api-capabilities.js';
-import type { TabActivityEntry } from './activity.js';
+} from './topics.js';
+import type { TabPluginTopicActionCapability } from './topic-action-capability.js';
+import type { TabPluginCapabilityName } from './capabilities.js';
+import type { TabActivityEntry } from '../activity.js';
 import type {
   TabPluginLaunchFactory, TabPluginLaunchReadyHandler, TabPluginLaunchRequest, TabPluginLaunchResult,
-} from './api-launch.js';
-import type { CompletionResult } from '../completion/types.js';
-import type { AcpPromptResult } from '../acp/types.js';
-import type { QueueCapabilityTypes } from './queue-capability-types.js';
-import type { TabPluginOriginTab } from './api-origin-tab.js';
-import type { TabPluginRemoteWorkspaceCapabilities } from './api-remote-workspace.js';
-import type { TabPluginOwnTabCapabilities } from './api-own-tab.js';
-import type { TabPluginProjectCapabilities } from './api-project.js';
-import type { TabPluginHostState, TabPluginHostStateSlice } from './api-host-state.js';
-import type { MemoryOpenTarget } from './failure.js';
+} from './launch.js';
+import type { CompletionResult } from '../../completion/types.js';
+import type { AcpPromptResult } from '../../acp/types.js';
+import type { QueueCapabilityTypes } from '../queue-capability-types.js';
+import type { TabPluginOriginTab } from './origin-tab.js';
+import type { TabPluginRemoteWorkspaceCapabilities } from './remote-workspace.js';
+import type { TabPluginOwnTabCapabilities } from './own-tab.js';
+import type { TabPluginProjectCapabilities } from './project.js';
+import type { TabPluginHostState, TabPluginHostStateSlice } from './host-state.js';
+import type { MemoryOpenTarget } from '../failure.js';
 
 // The capability half of the contract, and the topic half below it, live in modules of their own and
 // are re-exported here, so a plugin still reads the whole v3 contract from one module.
 export {
   TAB_PLUGIN_API_VERSION, TAB_PLUGIN_CAPABILITY_NAMES, isTabPluginCapability, TabPluginRejection,
-} from './api-capabilities.js';
-export type { TabPluginCapabilityName } from './api-capabilities.js';
+} from './capabilities.js';
+export type { TabPluginCapabilityName } from './capabilities.js';
 // The one open tab the `tabActivity` capability reports and the `tabs` topic delivers. Re-exported
 // from beside its reader so a plugin reaches both from this module, the only one a plugin may import.
-export type { TabActivityEntry } from './activity.js';
-export type { MemoryOpenTarget } from './failure.js';
-export type { TabPluginOriginTab } from './api-origin-tab.js';
-export type { TabPluginRemoteWorkspaceCapabilities } from './api-remote-workspace.js';
-export type { TabPluginOwnTabCapabilities } from './api-own-tab.js';
-export { isTabPluginHostStateSlice, type TabPluginHostState, type TabPluginHostStateSlice } from './api-host-state.js';
+export type { TabActivityEntry } from '../activity.js';
+export type { MemoryOpenTarget } from '../failure.js';
+export type { TabPluginOriginTab } from './origin-tab.js';
+export type { TabPluginRemoteWorkspaceCapabilities } from './remote-workspace.js';
+export type { TabPluginOwnTabCapabilities } from './own-tab.js';
+export { isTabPluginHostStateSlice, type TabPluginHostState, type TabPluginHostStateSlice } from './host-state.js';
 // What a core ACP prompt answered with, re-exported so a plugin reading a result names the type from
 // the same module it read the capability from.
-export type { AcpPromptResult } from '../acp/types.js';
+export type { AcpPromptResult } from '../../acp/types.js';
 
 export {
   isTabPluginNotificationTopic,
   type TabPluginNotification, type TabPluginNotificationTopic, type TabPluginTopicAction,
-} from './api-topics.js';
-export type { CommandsTopicAction, CommandsTopicNotification, CommandsTopicSetAction } from './api-topics-commands.js';
-export type { ConnectionsTopicAction, ConnectionsTopicNotification } from './api-topics-connections.js';
-export type { ModelsTopicAction, ModelsTopicDeleteAction, ModelsTopicNotification } from './api-topics-models.js';
+} from './topics.js';
+export type { CommandsTopicAction, CommandsTopicNotification, CommandsTopicSetAction } from './topics-commands.js';
+export type { ConnectionsTopicAction, ConnectionsTopicNotification } from './topics-connections.js';
+export type { ModelsTopicAction, ModelsTopicDeleteAction, ModelsTopicNotification } from './topics-models.js';
 export type {
   TabPluginLaunchFactory, TabPluginLaunchReady, TabPluginLaunchReadyHandler, TabPluginLaunchRequest,
   TabPluginLaunchResult, TabPluginLaunchStart,
-} from './api-launch.js';
+} from './launch.js';
 
 export type TabPluginDeclaration = {
   id: string;
@@ -441,33 +441,33 @@ export type TabPluginActivationModule = {
 
 // The declared intent table lives beside the contract it completes; re-exported here so a plugin
 // imports it from the same module as everything else in the contract.
-export { defineIntents, type TabPluginIntentEntry } from './define-intents.js';
-export { settleInBackground } from '../background.js';
+export { defineIntents, type TabPluginIntentEntry } from '../define-intents.js';
+export { settleInBackground } from '../../background.js';
 
 // The dockable-list command and notify pair, for the same reason and on the same terms as the intent
 // table beside it: a plugin whose whole tab is one dockable list of records wrote both by hand.
-export { defineDockableList,  } from './define-list-tab.js';
+export { defineDockableList,  } from '../define-list-tab.js';
 
 // The `<command> [left|right]` grammar every dockable list plugin reads its argument with, and the
 // opener pair a plugin that claims no files answers a stray file with — each published once so the
 // wording a user sees has one owner rather than a copy per plugin.
-export { parseDockArgument } from './dock-argument.js';
-export { noFileOpener } from './no-file-opener.js';
+export { parseDockArgument } from '../dock-argument.js';
+export { noFileOpener } from '../no-file-opener.js';
 // Which SQL statements come back as rows, published for the same reason the numbered-sibling writer
 // is: the test itself is pure data, it already has two callers that must agree (`db sqlite query` and
 // the database browser's console), and the import boundary would otherwise force one of them to
 // re-derive it. Additive, so `TAB_PLUGIN_API_VERSION` does not move.
-export { READ_QUERY } from '../database/query.js';
+export { READ_QUERY } from '../../database/query.js';
 // The nonce a `zshHooks` terminal's markers are signed with, published so a plugin can mint one before
 // the terminal starts — it belongs in the tab's payload, where the client reads it — without crossing
 // the import boundary into the host module that owns the startup files. Additive, so
 // `TAB_PLUGIN_API_VERSION` does not move.
-export { createShellMarkerNonce } from '../shell/zsh-startup/script.js';
-export { createUntrustedFraming } from '../shared/untrusted-framing.js';
+export { createShellMarkerNonce } from '../../shell/zsh-startup/script.js';
+export { createUntrustedFraming } from '../../shared/untrusted-framing.js';
 // The application's quoted-word reader, published so a plugin command that takes a path reads quotes
 // the way the application's own commands do. Additive, so `TAB_PLUGIN_API_VERSION` does not move.
-export { readToken, skipSpaces } from '../command/quoted-token.js';
-export { isAgentTerminalStatus, type AgentTerminalStatus } from '../agent/outcome.js';
+export { readToken, skipSpaces } from '../../command/quoted-token.js';
+export { isAgentTerminalStatus, type AgentTerminalStatus } from '../../agent/outcome.js';
 
 export type TabPluginLoader = () => Promise<TabPluginActivationModule>;
 export type TabPluginLoaders = Readonly<Record<string, TabPluginLoader>>;
@@ -475,10 +475,10 @@ export type TabPluginLoaders = Readonly<Record<string, TabPluginLoader>>;
 // The two guards a plugin payload decoder opens with, re-exported for the same reason the protocol
 // types above are: a plugin cannot import `../value-guards.js` across the plugin import boundary, and
 // every bundled plugin's `shared.ts` had its own copy of both.
-export { isModelPair, isRecord, isEmptyIntent, isRefreshIntent, isIdIntent } from '../value-guards.js';
+export { isModelPair, isRecord, isEmptyIntent, isRefreshIntent, isIdIntent } from '../../value-guards.js';
 // The shell plugin's marker-nonce guard, published on the same route so its `shared.ts` checks the
 // same format the zsh startup script and the remote frame decoders do.
-export { isShellMarkerNonce } from '../value-guards.js';
+export { isShellMarkerNonce } from '../../value-guards.js';
 // Re-exported so a plugin can type a `schedules` notification handler without importing
 // `../protocol.js`, which the plugin import boundary forbids.
 export type {
@@ -492,8 +492,8 @@ export type {
   
   
   RemoteSessionView,
-} from '../protocol.js';
-export type { RemoteSessionKind, RemoteSessionState, RemoteSessionAction } from '../protocol.js';
+} from '../../protocol.js';
+export type { RemoteSessionKind, RemoteSessionState, RemoteSessionAction } from '../../protocol.js';
 // The database-browser slice, re-exported for the same reason: a plugin reaches the SQLite registry
 // only through the `databases` topic, and typing that topic's data and actions needs these.
 export type {
@@ -511,7 +511,7 @@ export type {
   DatabaseResultView,
   
   DatabasesView,
-} from '../protocol.js';
+} from '../../protocol.js';
 
 // Resolution: core openers and commands resolve first, then one plugin contribution by exact
 // extension or case-insensitive first token. Ordering: duplicate claims are rejected, so array

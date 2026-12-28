@@ -1,4 +1,4 @@
-import { noFileOpener, type TabPluginActivation } from '../api.js';
+import { noFileOpener, type TabPluginActivation } from '../api/index.js';
 import { serveCommand, serveFromNavigator } from './command.js';
 import { serveIntents } from './intents.js';
 import { isServePayload } from './shared.js';
