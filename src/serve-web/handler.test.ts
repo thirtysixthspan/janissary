@@ -69,7 +69,10 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await new Promise((resolve) => (server ? server.close(resolve) : resolve(undefined)));
+  const closed = new Promise((resolve) => (server ? server.close(resolve) : resolve(undefined)));
+  // `fetch` keeps its connections alive, and `close` would otherwise wait for them to go idle.
+  server?.closeAllConnections();
+  await closed;
   server = undefined;
   await rm(base, { recursive: true, force: true });
 });

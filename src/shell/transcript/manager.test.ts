@@ -309,8 +309,9 @@ describe('ShellTranscriptManager', () => {
   it('stops waiting for a writer that never settles after the shutdown wait', async () => {
     manager.install('pty-1', 'shell');
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const stuck = Promise.withResolvers<void>();
     try {
-      vi.spyOn(ShellTranscriptWriter.prototype, 'dispose').mockReturnValue(new Promise(() => {}));
+      vi.spyOn(ShellTranscriptWriter.prototype, 'dispose').mockReturnValue(stuck.promise);
       let resolved = false;
       const shutdown = manager.dispose();
       void shutdown?.then(() => { resolved = true; });
@@ -319,6 +320,8 @@ describe('ShellTranscriptManager', () => {
       await vi.advanceTimersByTimeAsync(1);
       expect(resolved).toBe(true);
     } finally {
+      // Settled so the shared teardown does not wait out the real shutdown limit for it.
+      stuck.resolve();
       vi.useRealTimers();
       vi.restoreAllMocks();
       emit({ type: 'exit', id: 'pty-1', exitCode: 0 });

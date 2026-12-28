@@ -25,7 +25,10 @@ function seed(catalog: ModelCatalog): string {
 function fixture(options: Omit<ModelCatalogManagerOptions, 'projectDir'> = {}) {
   const tabs: Tab[] = [];
   const managers = { tab: { tabs } } as unknown as Managers;
-  const manager = new ModelCatalogManager(managers, { ...options, projectDir });
+  // A provider the manager is not given falls back to the real one, which runs a CLI or calls the network.
+  const manager = new ModelCatalogManager(managers, {
+    ...options, projectDir, providers: { ...providers(), ...options.providers },
+  });
   return { manager, managers, tabs };
 }
 
