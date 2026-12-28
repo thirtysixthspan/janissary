@@ -4,7 +4,7 @@
 
 A demo is described by `<name>/script.md` in the demo repository, and every file it uses is in that same `<name>/` directory there; no demo file is stored in the project repository. The script is plain prose with voiceover and actions interleaved in order and no timestamps: blockquotes are the voiceover, and everything else is direction for the agent driving the app. A passage is a run of consecutive lines beginning with `>`, and passages are numbered from 1 in the order they appear. Emphasis (asterisk, underscore or strikethrough), code marks and links in spoken text are flattened to their plain text before hashing, speaking and captioning, while underscores between word characters inside a word such as `snake_case_file.md` stay. A hold is written `[hold <number>s]` with a whole or decimal number of seconds above zero, inline anywhere in the script, including the beginning, the end and the middle of a passage; any other text starting with `[hold` fails the check, and a hold inside a passage splits its narration into two clips with the pause between them.
 
-The `Setup` section links the seed files and says how to seed them. Two labelled lines of their own in `Setup` override the shared voice and model for this demo only: `Voice: <ElevenLabs display name>` and `Model: <model id>`, and either can be left out, in which case the shared default for that part applies. An example script:
+The `Setup` section links the seed files and says how to seed them. Two labelled lines of their own in `Setup` override the shared voice and model for this demo only: `Voice: <ElevenLabs display name>` and `Model: <model id>`, and either can be left out, in which case the shared default for that part applies. The optional `Cleanup` section says how to undo what the demo did outside the scratch project, such as closing a pull request it opened and deleting the branches it pushed. It is carried out after the recording, so nothing in it is part of the video. An example script:
 
 ```markdown
 # Open files in tabs
@@ -24,6 +24,10 @@ Open the file navigator.
 > The file navigator shows every file in your project. [hold 1s] Click one to open it.
 
 Click `notes.md`.
+
+## Cleanup
+
+Close the pull request this demo opened, and delete its branch.
 ```
 
 ### Checking a demo script
@@ -53,6 +57,8 @@ An executable script in the demo directory is a problem unless it is under the d
 A fenced block in a script continues until a fence line with the same marker, at least as many markers as the opening fence, and nothing after the markers but trailing spaces or tabs. A shorter fence line, or a fence line carrying info text, stays inside the block, so a script may show a shorter fence example inside a longer outer fence without its contents being read as passages, holds, links or overrides. Each block's marker count is taken from its own opening fence, so a second, longer fence that follows a closed first fence is not closed by a shorter fence line inside it.
 
 A `Setup` heading opens the span in which `Voice:` and `Model:` lines are read as overrides. A later heading at the same level as Setup or above it, with the same number of `#` marks or fewer, closes that span, while a deeper heading does not close it, so a labelled line after the closing heading is reported as outside Setup and is not read as an override.
+
+A `Cleanup` heading, in any letter case, opens a span that closes the same way as Setup's. A spoken passage that starts in that span is reported as `spoken passage in Cleanup`, and a standalone hold there as `hold in Cleanup`. Links there are checked like any other.
 
 A quote line is spoken whether or not a space follows the quote mark, after up to three leading spaces, so a quote mark directly against its words still begins spoken text.
 
@@ -118,9 +124,14 @@ The `record-demo-from-script` task module ([[task-picker]]) builds a demo withou
 6. Run `record` exactly once and never retry it: `record <name> --log <server log>` for a Janissary app, whose log is the scratch working directory's `.janissary/logs/server/latest.log`, or `record <name> --url <address>` for any other project whose app is a local web app, with the loopback address the start task reports. The finished picture is 2560×1600 with the app shown at twice its normal size, the pointer and click marks drawn in the picture and staying on screen between actions, and no action label drawn; the captions are a switchable track in the MP4 and a separate WebVTT file.
 7. Stop the app through `ai/tasks/workspace/stop-application.md` for `./temp/demo-app/`.
 8. Run `assemble <name>`, `push <name>` again for the captions, and `release <name>`.
-9. Report.
+9. Carry out the script's `Cleanup` section, if it has one, with the agent's own tools rather than the driver.
+10. Report.
 
-A failed step stops the build before the release and the output stays in `temp/demos/<name>/`. Once the start task has been invoked, every failure path goes through the stop task for `./temp/demo-app/` before the report, with no later step and no release; the stop task treats an app that already quit on its own as a successful stop, so a take that ended the app is not a teardown failure on that ground alone. A failure before the start task was invoked goes straight to the report. The closing report has exactly these lines and values:
+A failed step stops the build before the release and the output stays in `temp/demos/<name>/`. Once the start task has been invoked, every failure path goes through the stop task for `./temp/demo-app/` before the report, with no later step and no release; the stop task treats an app that already quit on its own as a successful stop, so a take that ended the app is not a teardown failure on that ground alone. A failure before the start task was invoked goes straight to the report.
+
+Cleanup runs once, after the release or, when a build fails after `record` was invoked, before the report. It does only what the section says, and only to things that take created: anything the agent can't confirm as the take's own, or that someone else has since added to, is left and reported. A build that stops before `record` skips it, so a branch or pull request that already existed is never touched. A cleanup that can't finish leaves the release in place and is reported on its own line.
+
+The closing report has exactly these lines and values:
 
 ```text
 Demo:         <name as given, or none when no name was given>
@@ -129,6 +140,7 @@ Narration:    <n> clips made, <m> reused
 Video:        <duration> — <stable release URL printed by release>, or none on a stopped build
 Files:        temp/demos/<name>/, or none until the clearing step of order step 2 has run
 Teardown:     complete | incomplete — <reason> (from the stop task), or complete — not started when the build stopped before the start task was invoked
+Cleanup:      complete | incomplete — <what is left and why> | none in the script | not needed — nothing was recorded
 Status:       released | stopped at <step>: <reason>
 ```
 
