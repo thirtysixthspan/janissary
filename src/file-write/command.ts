@@ -3,7 +3,7 @@ import { displayPath } from './messages.js';
 import { FILE_POLICY_MAX_BYTES } from '../file-read/policy.js';
 import { describePatchCommand, isFilePatchCommandLine } from '../file-patch/command.js';
 import { isRecord } from '../value-guards.js';
-import { commandExample } from '../acp/command-example.js';
+import { commandExample } from '../acp/command/example.js';
 
 export const FILE_MUTATION_PRIMER = [
   'To write or edit a file in the workspace, put exactly one command inside a final fenced block whose info string is exactly `janissary`. Write the command without a `janissary` prefix; prose may follow the block.',

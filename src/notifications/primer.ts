@@ -1,4 +1,4 @@
-import { commandExample } from '../acp/command-example.js';
+import { commandExample } from '../acp/command/example.js';
 
 export const NOTIFY_PRIMER = [
   'You can push a message into the user\'s notifications feed with the notify command.',

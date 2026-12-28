@@ -3,8 +3,8 @@
 // (src/plugins/connections/parse.ts) and `parseDatabaseCommand` in src/database/parsing.ts. Pure — no I/O.
 // The host (src/browser/index.ts) performs the actual Playwright actions against the tab's browser.
 
-import { findLastCommandLine } from '../acp/command-line.js';
-import { commandExample } from '../acp/command-example.js';
+import { findLastCommandLine } from '../acp/command/line.js';
+import { commandExample } from '../acp/command/example.js';
 import type { BrowserParsed } from './types.js';
 
 const USAGE =

@@ -1,4 +1,4 @@
-import { commandExample } from '../acp/command-example.js';
+import { commandExample } from '../acp/command/example.js';
 import type { AgentSnapshot } from '../agent/types.js';
 
 export const SUBAGENT_PRIMER = [

@@ -4,12 +4,6 @@
 
 ## ready
 
-* Group ACP reply commands by moving `src/acp/command-*` into `src/acp/command/`.
-Complexity: 5/10, Risk: 3/10
-Move 4 prefixed sources from `src/acp/` into `src/acp/command/` and drop `command-` from their names. The files are `command-block.ts`, `command-example.ts`, `command-line.ts`, `command-protocol.ts`. There is no bare entry. Move 4 colocated tests with them. The tests are `command-block.test.ts`, `command-example.test.ts`, `command-line.test.ts`, `command-protocol.test.ts`. Keep `command-path.ts` and `command-path.test.ts` in `src/acp/` for executable lookup. The target directory does not exist yet. Update imports in about 22 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/acp/command-*` prefix.
-The primer and examples explain the syntax that the block and line readers accept. The flat list mixes reply handling with executable lookup and makes each new reply helper repeat the prefix.
-The loop could miss a fenced command if its extractor import is stale.
-
 * Group browser sessions for end-to-end testing by moving `src/browser/e2e-*` into `src/browser/e2e/`.
 Complexity: 6/10, Risk: 6/10
 Move 14 prefixed sources from `src/browser/` into `src/browser/e2e/` and drop `e2e-` from their names. The files are `e2e-child-command.ts`, `e2e-child.ts`, `e2e-exit.ts`, `e2e-frame-filter.ts`, `e2e-guard.ts`, `e2e-loopback.ts`, `e2e-ports.ts`, `e2e-ready.ts`, `e2e-refusal.ts`, `e2e-scratch.ts`, `e2e-server-test-fixture.ts`, `e2e-server.ts`, `e2e-session.ts`, `e2e-spawn.ts`. There is no bare entry. Move 11 colocated tests with them. The tests are `e2e-child-command.test.ts`, `e2e-child.test.ts`, `e2e-exit.test.ts`, `e2e-frame-filter.test.ts`, `e2e-guard.test.ts`, `e2e-ports.test.ts`, `e2e-ready.test.ts`, `e2e-scratch.test.ts`, `e2e-server-launch.test.ts`, `e2e-server-lazy.test.ts`, `e2e-server-lifecycle.test.ts`. The target directory does not exist yet. Update imports in about 11 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/browser/e2e-*` prefix.

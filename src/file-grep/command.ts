@@ -1,5 +1,5 @@
 import { positiveInteger } from '../positive-integer.js';
-import { commandExample } from '../acp/command-example.js';
+import { commandExample } from '../acp/command/example.js';
 import { SEARCH_MAX_RESULTS } from '../search/types.js';
 
 export type FileGrepArgs = {

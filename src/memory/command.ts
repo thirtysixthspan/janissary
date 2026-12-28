@@ -1,4 +1,4 @@
-import { commandExample } from '../acp/command-example.js';
+import { commandExample } from '../acp/command/example.js';
 import { quotedWords } from '../command/quoted-words.js';
 import type { MemoryRunArgs } from './command-args.js';
 import { readOpenId, readRunArgs } from './command-args.js';

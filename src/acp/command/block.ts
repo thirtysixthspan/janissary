@@ -3,7 +3,7 @@
 // display span. The three-variant result lets the caller tell a final answer from a batch that
 // needs correcting.
 
-import { nativeCommandName } from './native-commands.js';
+import { nativeCommandName } from '../native-commands.js';
 
 export type CodeFence = { character: '`' | '~'; length: number };
 

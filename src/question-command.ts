@@ -1,5 +1,5 @@
-import { findLastCommandLine } from './acp/command-line.js';
-import { commandExample } from './acp/command-example.js';
+import { findLastCommandLine } from './acp/command/line.js';
+import { commandExample } from './acp/command/example.js';
 import { quotedWords } from './command/quoted-words.js';
 import type { ParsedBatchQuestion } from './question-batch-command.js';
 import { parseQuestionBatchCommand } from './question-batch-command.js';

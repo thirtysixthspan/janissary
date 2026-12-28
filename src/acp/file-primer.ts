@@ -1,4 +1,4 @@
-import { commandExample } from './command-example.js';
+import { commandExample } from './command/example.js';
 import { FILE_GLOB_PRIMER } from '../file-glob/command.js';
 import { FILE_GREP_PRIMER } from '../file-grep/command.js';
 import { FILE_PATCH_PRIMER } from '../file-patch/command.js';

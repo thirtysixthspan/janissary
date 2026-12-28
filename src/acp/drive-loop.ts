@@ -1,6 +1,6 @@
 import type { AcpLoopHandlers, AcpLoopSession, AcpRunSnapshot, AcpToolHost } from './types.js';
 import { getConfig } from '../config.js';
-import { extractCommandBlock } from './command-block.js';
+import { extractCommandBlock } from './command/block.js';
 import type { RemoteAcpSession } from '../remote/acp-session.js';
 import { createAcpToolTable, gateCommand, toolExtractor, toolPrimer, type AcpTool } from './tool-table.js';
 import { runAcpToolLoop } from './loop.js';
@@ -8,7 +8,7 @@ import { DISABLED_HARNESS_TOOLS_LINE, NO_BUILTIN_TOOLS_LINE, NO_TOOLS_LINE } fro
 import { MARKDOWN_INSTRUCTION } from './launch.js';
 import { NATIVE_ACP_COMMANDS } from '../plugins/roles/shared.js';
 import { describeLoopCommand } from '../file-write/command.js';
-import { commandProtocolPrimer } from './command-protocol.js';
+import { commandProtocolPrimer } from './command/protocol.js';
 
 const TELL_INSTRUCTION = 'The user is instructing you to carry out a task. Gather all the input you need from your commands and execute all the tasks before providing a final summary message. The final summary must be a summary of the work that was done.';
 const ASK_INSTRUCTION = 'Gather all the input you need from your commands before providing a final response. The final response must answer the question in the user prompt.';

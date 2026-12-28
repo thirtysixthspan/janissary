@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commandProtocolPrimer } from './command-protocol.js';
+import { commandProtocolPrimer } from './protocol.js';
 
 describe('commandProtocolPrimer', () => {
   const text = commandProtocolPrimer(8);

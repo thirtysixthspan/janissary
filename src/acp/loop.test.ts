@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { CORRECTION_PROMPT, runAcpToolLoop } from './loop.js';
-import { extractCommandBlock, type CommandBlockResult } from './command-block.js';
-import { cleanCommandLine } from './command-line.js';
+import { extractCommandBlock, type CommandBlockResult } from './command/block.js';
+import { cleanCommandLine } from './command/line.js';
 import type { AcpLoopSession, AcpLoopHandlers } from './types.js';
 import { extractDatabaseCommand } from '../database/primer.js';
 import { extractBrowserCommand } from '../browser/command.js';

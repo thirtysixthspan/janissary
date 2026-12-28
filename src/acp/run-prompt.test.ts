@@ -34,7 +34,7 @@ import { FILE_GREP_PRIMER, FILE_GREP_USAGE } from '../file-grep/command.js';
 import { FILE_LIST_USAGE } from '../file-list/command.js';
 import * as fileGrepCandidates from '../file-grep/candidates.js';
 import * as fileGrepScan from '../file-grep/scan.js';
-import { commandProtocolPrimer } from './command-protocol.js';
+import { commandProtocolPrimer } from './command/protocol.js';
 import { maxToolSteps } from './drive-loop.js';
 import { getConfig } from '../config.js';
 import { deferred } from '../deferred.js';

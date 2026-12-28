@@ -2,7 +2,7 @@ import { isMemoryCommandLine, memoryPrimer } from '../memory/command.js';
 import { isBrowserCommandLine, BROWSER_PRIMER } from '../browser/command.js';
 import { isQuestionCommandLine, QUESTION_PRIMER } from '../question-command.js';
 import { DB_PRIMER, isDatabaseCommandLine } from '../database/primer.js';
-import { extractCommandBlock, type CommandBlockResult } from './command-block.js';
+import { extractCommandBlock, type CommandBlockResult } from './command/block.js';
 import { NATIVE_ACP_COMMANDS } from '../plugins/roles/shared.js';
 import { nativeCommandName, nativeCommandTool, type NativeCommandTool } from './native-commands.js';
 import type { AcpRunSnapshot } from './types.js';

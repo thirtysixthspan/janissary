@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commandExample } from './command-example.js';
+import { commandExample } from './example.js';
 
 describe('commandExample', () => {
   it('wraps one command in a fence labelled exactly janissary', () => {

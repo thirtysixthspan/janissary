@@ -1,7 +1,7 @@
 import { positiveInteger } from '../../positive-integer.js';
 import { flagValue, scanFlagArguments } from '../flag-scan.js';
 import type { WebFetchFormat } from '../providers/contract.js';
-import { commandExample } from '../../acp/command-example.js';
+import { commandExample } from '../../acp/command/example.js';
 
 export type WebFetchCommand = {
   url: string;
