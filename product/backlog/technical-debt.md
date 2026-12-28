@@ -4,12 +4,6 @@
 
 ## ready
 
-* Group plugin tab launches by moving `src/plugins/launch-*` into `src/plugins/launch/`.
-Complexity: 4/10, Risk: 3/10
-Move 4 prefixed sources from `src/plugins/` into `src/plugins/launch/` and drop `launch-` from their names. The files are `launch-tab-label.ts`, `launch-tab-remote-reuse.ts`, `launch-tab-remote.ts`, `launch-tab.ts`. There is no bare entry. Move 3 colocated tests with them. The tests are `launch-origin.test.ts`, `launch-tab-remote.test.ts`, `launch-tab.test.ts`. The target directory does not exist yet. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/launch-*` prefix.
-The launch capability, label chooser and remote reuse helpers coordinate one tab launch. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A missed reuse import could prevent a remote tab from joining its workspace. First change `eslint.plugin-boundaries.mjs` to allow `src/plugins/context.ts` to import the launch helpers and preserve their host access to `src/harness/remote-launch.ts` and `src/workspace/manager.ts`.
-
 * Group plugin origin workspaces by moving `src/plugins/origin-*` into `src/plugins/origin/`.
 Complexity: 4/10, Risk: 3/10
 Move 3 prefixed sources from `src/plugins/` into `src/plugins/origin/` and drop `origin-` from their names. The files are `origin-workspace-kinds.ts`, `origin-workspace-records.ts`, `origin-workspace.ts`. There is no bare entry. Move the single colocated test, `origin-workspace.test.ts`. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/origin-*` prefix.

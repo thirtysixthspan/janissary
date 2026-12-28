@@ -1,8 +1,8 @@
-import type { Managers } from '../managers.js';
-import { poolCandidates, suffixCandidates } from '../launch-name/check.js';
-import { resolveLocalLaunchName } from '../launch-name/local.js';
-import type { TabPluginDeclaration, TabPluginLaunchRequest } from './api/index.js';
-import type { PluginFailureOrigin } from './failure.js';
+import type { Managers } from '../../managers.js';
+import { poolCandidates, suffixCandidates } from '../../launch-name/check.js';
+import { resolveLocalLaunchName } from '../../launch-name/local.js';
+import type { TabPluginDeclaration, TabPluginLaunchRequest } from '../api/index.js';
+import type { PluginFailureOrigin } from '../failure.js';
 
 function* poolThenPrefix(prefix: string): Generator<string> {
   yield* poolCandidates();

@@ -1,10 +1,17 @@
 // The import boundaries of concrete server tab plugins, and of the host modules that live in a
-// plugin's directory. `eslint.plugin-boundaries.mjs` places these blocks first and explains the whole
-// set. For one rule, the last block matching a file wins, so a narrower block follows a wider one.
+// plugin's directory or in a directory of their own. `eslint.plugin-boundaries.mjs` places these
+// blocks first and explains the whole set. For one rule, the last block matching a file wins, so a
+// narrower block follows a wider one.
 const serverPluginImports = {
   regex: String.raw`^\.\./(?!(?:api/index\.js|files\.js|\.\./openers/(?:web-target|numbered-sibling)\.js|\.\./error-text\.js|\.\./shared/application-commands\.js|\.\./search/(?:compile-matcher|filter-paths|matching-worker|matcher-worker-protocol|search-files|types)\.js)$)`,
   message: 'Server tab plugins must use src/plugins/api/index.ts capabilities instead of host internals.',
 };
+
+// The directories under `src/plugins/` that group host modules and hold no concrete plugin. Their
+// modules keep the access of a host module directly under `src/plugins/`, and no concrete plugin can
+// reach them. `api/` is a host directory too, but it is the published contract and has its own rules.
+export const hostDirectories = ['launch'];
+const hostDirectoryFiles = hostDirectories.map((name) => `src/plugins/${name}/*.ts`);
 
 // The host modules behind the connections topic. `runtime` matches what each one may import as a value,
 // and `types` lists what it may import only as a type.
@@ -43,9 +50,23 @@ export const serverPluginBoundaries = [
   // spelling out its own stat-and-format block again would be caught here.
   {
     files: ['src/plugins/*/**/*.ts', 'src/plugins/*/*.ts'],
-    ignores: ['src/plugins/api/**', '**/*.test.ts', '**/*.test.tsx'],
+    ignores: ['src/plugins/api/**', ...hostDirectoryFiles, '**/*.test.ts', '**/*.test.tsx'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [serverPluginImports] }],
+    },
+  },
+  // The host's rule from `eslint.plugin-boundaries.mjs`, one directory deeper: `../` is the plugin host
+  // and `../../` is core, so only a concrete plugin's own modules are out of reach.
+  {
+    files: hostDirectoryFiles,
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          regex: String.raw`^\.\./(?!(?:\.\.|api|${hostDirectories.join('|')})/)[^/]+/(?!manifest\.js$)`,
+          message: 'A host directory may statically import only a plugin manifest; behavior loads through src/plugins/loaders.ts.',
+        }],
+      }],
     },
   },
   // The commands topic belongs to the host. Its neighbours still use the published capabilities,
