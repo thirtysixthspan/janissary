@@ -186,16 +186,8 @@ export class OpenFileManager {
     return opened instanceof Promise ? opened : undefined;
   }
 
-  // Whether `file` is a candidate for GitHub syncing at all — the sole gate for the entire feature
-  // (see `src/git/sync.ts`); there is no UI toggle. Two conditions: `file`'s project-relative path is
-  // config-listed, and the governing checkout is confirmably on its primary branch. The governing
-  // checkout is the activating tab's own navigator root when that tree governs at all (see
-  // `governingNavigator`) and has already loaded its git metadata — falling back to the launch dir's
-  // cached pair for a shell tab's `edit`, a plugin opener, a navigator rooted
-  // outside the launch dir, or one still loading its first metadata result; a
-  // feature-branch (or unconfirmable) checkout answers "no", so the file opens as an ordinary
-  // editor tab against the real file on disk. Both inputs are values resolved elsewhere — this
-  // stays synchronous, never a git call made here.
+  // Only configured paths need a branch check. The governing checkout's current branch
+  // is read at open time, even if the navigator still displays an earlier branch.
   private isSyncPath(file: string, label: string): boolean {
     const launchDir = this.managers.tab.launchDir;
     if (!launchDir) return false;
@@ -203,8 +195,7 @@ export class OpenFileManager {
     if (!isSyncedPath(relative, getConfig().syncPaths)) return false;
     const navigatorPrimary = this.governingNavigator(label, launchDir)?.onPrimaryBranch(label);
     if (navigatorPrimary !== undefined) return navigatorPrimary;
-    // Unawaited by design: this open is classified from whatever is already cached, and the refresh
-    // is what makes the *next* one current. Concurrent opens share one resolution.
+    // Refresh the launch directory's detected default branch for subsequent opens.
     void refreshLaunchDirBranch(launchDir);
     return isLaunchDirOnPrimaryBranch(launchDir) ?? false;
   }
@@ -215,7 +206,7 @@ export class OpenFileManager {
   // branch is the branch the matched file belongs to. A tree rooted *above* the launch dir (`files
   // ~/dev` with the project at `~/dev/janissary`) lists files that do match the launch-dir-relative
   // sync paths while reporting a different repository's branch, or none at all; it falls back to the
-  // launch dir's own cached pair, which is what a non-navigator open already uses.
+  // launch directory, as a non-navigator open does.
   private governingNavigator(label: string, launchDir: string): Managers['fileNavigator'] | undefined {
     const root = this.managers.fileNavigator.rootOf(label);
     if (root === undefined) return undefined;
