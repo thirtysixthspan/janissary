@@ -43,7 +43,7 @@ The governing checkout is:
 
 When the governing checkout is off its primary branch (or unconfirmable), the file opens as an ordinary editor tab at its real path instead: saves land in the branch's own working tree, nothing is committed or pushed, and there's no sync status icon. The missing icon is the only signal — nothing else calls out the difference.
 
-This decision is made once, when the file is opened. A tab that's already open keeps its sync behavior even if the governing checkout later switches branches; only the next time you open that file is affected.
+Janissary checks the current branch when you open the file. If you switch from `master` to a feature branch in a shell, the navigator header can still show `master` until the tree refreshes. Open a backlog file now and your save goes to the feature branch's working tree without a commit or push. A tab you opened before switching branches keeps its original sync behavior.
 
 ## How the sync happens on save
 

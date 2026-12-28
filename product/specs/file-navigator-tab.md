@@ -225,16 +225,14 @@ currently checked-out branch name next to the root path. A detached-HEAD checkou
 tree rooted outside any git repository, or where the branch cannot be determined, shows only the
 path with no branch text. The branch refreshes together with the tree itself (on open, on reroot,
 and on every automatic or interactive refresh), never on a timer of its own, and is never recomputed
-between refreshes. The same branch also governs syncing: a file activated from this tree is opened
-through GitHub syncing (see [[editor-tab]]) only while the header's branch is the repository's
-default branch, and as an ordinary editor tab for branch content otherwise. This applies only while
-the tree is rooted at the project directory or inside it; a tree rooted above the project shows a
-branch that need not belong to the project's own repository, so activations from it follow the
-project directory's branch rather than the header's. Until the branch has
-been loaded for the tree's current root — while the header still shows no branch text on a freshly
-opened or freshly re-rooted tree — this tree governs nothing, and an activation from it follows the
-project launch directory's own branch instead. Nothing about the header's rendering changes either
-way.
+between refreshes. A shell branch switch can leave the previous branch in the header until the next
+refresh.
+
+For GitHub syncing (see [[editor-tab]]), opening an eligible file checks the branch currently
+checked out at the tree's root. A tree rooted at or below the project directory governs this check
+once its branch information has loaded. A tree rooted above the project or still loading its first
+branch information uses the project launch directory's current branch. On a feature branch, the
+file opens in the local checkout even if the header still shows the default branch.
 
 **Git-status coloring.** When the tree is rooted inside a git repository, a file row's name renders
 in a color reflecting its git status: **green** when the file has staged changes (added to the

@@ -666,9 +666,10 @@ activation a moment later would not. A detached-HEAD checkout, a checkout outsid
 repository, or any git failure all count as off-primary and disable syncing. When either condition
 is not met, the file opens instead as an ordinary editor tab against the real file where it lives —
 its saves commit and push nothing — with no sync status icon, and nothing else announces the
-difference: the absent icon is the entire signal. Branch membership is decided once, when the file
-is opened; a synced tab that is already open keeps its sync behavior when the checkout later
-switches branches, and only the next open of that file is affected.
+difference: the absent icon is the entire signal. Each eligible open checks the governing checkout's
+current branch, even if the navigator header still shows a previous branch. After a shell switch
+from `master` to a feature branch, the first open uses the local checkout. A synced tab already
+open when the checkout switches branches keeps its sync behavior.
 
 Every file that does sync is edited from inside a single shared workspace dedicated to syncing,
 separate from the main project checkout and from any agent workspace. A config-listed file that does

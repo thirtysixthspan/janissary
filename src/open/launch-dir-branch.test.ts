@@ -39,9 +39,21 @@ describe('launch-dir branch cache', () => {
     expect(isLaunchDirOnPrimaryBranch(root)).toBeUndefined();
   });
 
-  it('reports the resolved pair after a refresh', async () => {
+  it('recognizes master when the remote default is unavailable', async () => {
     repo(root, 'master');
     await refreshLaunchDirBranch(root);
+    expect(isLaunchDirOnPrimaryBranch(root)).toBe(true);
+  });
+
+  it('uses the current checkout on the first open after a branch switch', async () => {
+    repo(root, 'master');
+    await refreshLaunchDirBranch(root);
+    expect(isLaunchDirOnPrimaryBranch(root)).toBe(true);
+
+    execSync('git switch -c todays-special', { cwd: root, stdio: 'pipe' });
+    expect(isLaunchDirOnPrimaryBranch(root)).toBe(false);
+
+    execSync('git switch master', { cwd: root, stdio: 'pipe' });
     expect(isLaunchDirOnPrimaryBranch(root)).toBe(true);
   });
 
@@ -71,9 +83,7 @@ describe('launch-dir branch cache', () => {
     expect(isLaunchDirOnPrimaryBranch(root)).toBeUndefined();
   });
 
-  // A read never schedules a refresh, so a burst of opens that all reach the launch-dir fallback
-  // must share one resolution rather than spawning a `git` pair each.
-  it('coalesces concurrent refreshes for the same launch dir into one resolution', async () => {
+  it('coalesces concurrent default-branch refreshes for the same launch dir', async () => {
     repo(root, 'master');
     const first = refreshLaunchDirBranch(root);
     const second = refreshLaunchDirBranch(root);

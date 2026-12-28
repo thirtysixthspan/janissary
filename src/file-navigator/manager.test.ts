@@ -18,6 +18,7 @@ vi.mock('node:fs', async (importOriginal) => {
 
 const changedPathsMock = vi.fn((_root: string): Promise<Map<string, string>> => Promise.resolve(new Map<string, string>()));
 const currentBranchMock = vi.fn((_root: string): Promise<string | undefined> => Promise.resolve(undefined));
+const currentBranchSyncMock = vi.fn<(_root: string) => string | undefined>();
 const remoteUrlMock = vi.fn((_root: string): Promise<string | undefined> => Promise.resolve(undefined));
 const defaultBranchMock = vi.fn((_root: string): Promise<string | undefined> => Promise.resolve(undefined));
 const pullRootMock = vi.fn((_root: string): Promise<string> => Promise.resolve(''));
@@ -31,6 +32,7 @@ vi.mock('../git/status.js', async (importOriginal) => ({
   ...(await importOriginal()) as Record<string, unknown>,
   changedPaths: (...args: [string]) => changedPathsMock(...args),
   currentBranch: (...args: [string]) => currentBranchMock(...args),
+  currentBranchSync: (...args: [string]) => currentBranchSyncMock(...args),
   remoteUrl: (...args: [string]) => remoteUrlMock(...args),
   defaultBranch: (...args: [string]) => defaultBranchMock(...args),
 }));
@@ -80,6 +82,7 @@ describe('FileNavigatorManager', () => {
     changedPathsMock.mockResolvedValue(new Map());
     currentBranchMock.mockReset();
     currentBranchMock.mockResolvedValue(undefined);
+    currentBranchSyncMock.mockReset();
     remoteUrlMock.mockReset();
     remoteUrlMock.mockResolvedValue(undefined);
     defaultBranchMock.mockReset();
@@ -2301,6 +2304,10 @@ describe('FileNavigatorManager', () => {
   });
 
   describe('default branch metadata', () => {
+    beforeEach(() => {
+      currentBranchSyncMock.mockReturnValue('master');
+    });
+
     const navLabel = () => tabs.find((t) => t.label.startsWith('navigator'))!.label;
     const managerState = (_manager: FileNavigatorManagerInstance, label: string) =>
       tabs.find((t) => t.label === label)?.runtime?.filesState;
@@ -2325,6 +2332,7 @@ describe('FileNavigatorManager', () => {
       const label = navLabel();
       await vi.waitFor(() => expect(defaultBranchMock).toHaveBeenCalledTimes(1));
       currentBranchMock.mockResolvedValue('feature');
+      currentBranchSyncMock.mockReturnValue('feature');
       defaultBranchMock.mockResolvedValue(undefined);
       manager.reroot(label, undefined);
       await vi.waitFor(() => {
@@ -2332,6 +2340,34 @@ describe('FileNavigatorManager', () => {
         expect(state.branch).toBe('feature');
         expect(state.defaultBranch).toBeUndefined();
       });
+      expect(manager.onPrimaryBranch(label)).toBe(false);
+    });
+
+    it('checks the checkout after a shell branch switch without refreshing the navigator', async () => {
+      mkdirSync(path.join(root, 'product'));
+      currentBranchMock.mockResolvedValue('master');
+      defaultBranchMock.mockResolvedValue('master');
+      const manager = run();
+      manager.open('files product', 'janus');
+      const label = navLabel();
+      await vi.waitFor(() => expect(manager.onPrimaryBranch(label)).toBe(true));
+
+      currentBranchSyncMock.mockReturnValue('todays-special');
+
+      expect(manager.onPrimaryBranch(label)).toBe(false);
+      expect(currentBranchSyncMock).toHaveBeenCalledWith(path.join(root, 'product'));
+      expect(tabs.find((tab) => tab.label === label)?.files?.branch).toBe('master');
+    });
+
+    it('disables sync when a loaded navigator can no longer read HEAD', async () => {
+      currentBranchMock.mockResolvedValue('master');
+      defaultBranchMock.mockResolvedValue('master');
+      const manager = run();
+      manager.open('files', 'janus');
+      const label = navLabel();
+      await vi.waitFor(() => expect(manager.onPrimaryBranch(label)).toBe(true));
+
+      currentBranchSyncMock.mockReturnValue(undefined);
       expect(manager.onPrimaryBranch(label)).toBe(false);
     });
 
@@ -2371,6 +2407,7 @@ describe('FileNavigatorManager', () => {
 
       const deferred = Promise.withResolvers<string | undefined>();
       currentBranchMock.mockImplementationOnce(() => deferred.promise).mockResolvedValue('feature');
+      currentBranchSyncMock.mockReturnValue('feature');
       manager.reroot(label);
 
       expect(manager.onPrimaryBranch(label)).toBeUndefined();
