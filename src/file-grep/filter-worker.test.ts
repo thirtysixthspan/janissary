@@ -5,8 +5,8 @@ import type * as workerThreads from 'node:worker_threads';
 import { Worker } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { filterPaths } from '../search/filter-paths.js';
-import { workerExecArgv } from '../search/matching-worker.js';
-import { filterGrepPaths, grepFilterWorkerEntry } from './filter-worker.js';
+import { workerEntry, workerExecArgv } from '../search/worker-launch.js';
+import { filterGrepPaths } from './filter-worker.js';
 
 type WorkerFactory = (url: URL, options: workerThreads.WorkerOptions) => unknown | undefined;
 
@@ -141,13 +141,15 @@ describe('filter worker adapter', () => {
   });
 
   it('uses the source entry beside a TypeScript module', () => {
-    expect(grepFilterWorkerEntry('file:///repo/src/file-grep/filter-worker.ts').pathname)
+    expect(workerEntry('file:///repo/src/file-grep/filter-worker.ts', 'filter-worker-entry').pathname)
       .toBe('/repo/src/file-grep/filter-worker-entry.ts');
   });
 
-  it('uses the compiled entry beside a JavaScript module', () => {
-    expect(grepFilterWorkerEntry('file:///repo/dist/file-grep/filter-worker.js').pathname)
+  it('uses the compiled entry beside a JavaScript module without a loader', () => {
+    const compiled = 'file:///repo/dist/file-grep/filter-worker.js';
+    expect(workerEntry(compiled, 'filter-worker-entry').pathname)
       .toBe('/repo/dist/file-grep/filter-worker-entry.js');
+    expect(workerExecArgv(compiled)).toEqual([]);
   });
 
   it('loads its TypeScript entry on a Node version where tsx registers only on the main thread', async () => {
@@ -265,7 +267,7 @@ describe('filter worker adapter', () => {
 
 function startEntry(payload: unknown): workerThreads.Worker {
   const moduleUrl = new URL('filter-worker.ts', import.meta.url).href;
-  return new Worker(grepFilterWorkerEntry(moduleUrl), {
+  return new Worker(workerEntry(moduleUrl, 'filter-worker-entry'), {
     workerData: payload,
     execArgv: workerExecArgv(moduleUrl),
   });

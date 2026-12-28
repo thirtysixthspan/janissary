@@ -4,13 +4,6 @@
 
 ## ready
 
-* Share worker entry resolution and loader setup between search matching and file grep.
-Complexity: 4/10, Risk: 3/10
-Extract `workerExecArgv` from `src/search/matching-worker.ts` into `src/search/worker-launch.ts` and put the common source-versus-compiled URL rule there. Take the caller's module URL and entry stem so `defaultWorker` in `src/search/matching-worker.ts` selects `matcher-worker-entry` and `startFilterWorker` in `src/file-grep/filter-worker.ts` selects `filter-worker-entry` beside its own module. Replace `workerEntry` and `grepFilterWorkerEntry` with direct calls to the shared resolver. Update the imports and URL assertions in `src/search/matching-worker.test.ts` and `src/file-grep/filter-worker.test.ts`. Both suites cover source and compiled paths, TypeScript startup and a working directory with a different loader. Keep the grep worker identification in `src/file-grep/grep.test.ts`.
-Grep imports its loader from the matcher implementation but repeats the extension choice locally. A change to how workers start in a source checkout now requires coordinating two URL builders and a helper owned by one consumer. A mismatch can leave one command looking for a compiled file while the other runs from source.
-Resolving relative to the helper would break grep, and a loader mistake could prevent both workers from starting. The tests check compiled URLs without launching the compiled entries, so verify both commands in a built checkout.
-
-
 * Group command settings notifications by moving `src/plugins/commands-*` into `src/plugins/commands/`.
 Complexity: 4/10, Risk: 3/10
 Move the single prefixed source from `src/plugins/` into `src/plugins/commands/` and drop `commands-` from its name. The source is `commands-topic.ts`. There is no bare entry. There are no colocated tests. The target directory already exists. It contains the commands tab's activation, payload and manifest. The adapter supplies its settings data. Update imports in about 2 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/commands-*` prefix.
