@@ -1,6 +1,6 @@
 # Find Namespaces
 
-Find related files under `src/` that share a prefix and belong in a namespace directory. Record each new group in `product/backlog/technical-debt.md` under `## development` if it can move now or `## deferred` if a blocker prevents the move. Every entry names [`improve-namespacing.md`](../hygiene/improve-namespacing.md) as the task to run once the group is ready.
+Find related files under `src/` that share a prefix and belong in a namespace directory. Skip groups too small to start a new namespace. Record each remaining new group in `product/backlog/technical-debt.md` under `## development` if it can move now or `## deferred` if a blocker prevents the move. Every entry names [`improve-namespacing.md`](../hygiene/improve-namespacing.md) as the task to run once the group is ready.
 
 The goal is the same as `improve-namespacing.md`: a group like `src/acp-loop.ts`, `src/acp-manager.ts`, `src/acp-runner.ts` reads better as `src/acp/loop.ts`, `manager.ts`, `runner.ts`, because the directory carries the namespace and each filename drops the redundant prefix. The difference is the output. That task performs one move per run and verifies it. This task performs no moves at all. It writes down the candidates it found, with enough detail that whoever picks one up can go straight to the move without re-surveying the tree.
 
@@ -53,7 +53,7 @@ find src -type d -print
 
 Use only filenames containing a hyphen. Take the text before the first hyphen in the filename and count files by `<base>/<prefix>`. Count each distinct pair once in the Step 7 report, before filtering. For example, `src/acp/command-block.ts` and `src/acp/command-line.ts` both count toward `src/acp/command`. A bare entry such as `src/acp/command.ts` does not count toward the threshold. Consider these groups:
 
-- **New namespace.** At least **2** matching sibling sources and no `<base>/<prefix>/` directory yet. Step 3 defers a related pair until a third source joins it.
+- **New namespace.** At least **3** matching sibling sources and no `<base>/<prefix>/` directory yet. Skip smaller groups as “Too small for a new namespace”. Recheck the count after excluding unrelated siblings.
 - **Existing namespace.** At least **1** matching sibling source where `<base>/<prefix>/` already exists and holds clearly related code.
 
 For every candidate, list the exact files. Run the second command only if the target directory exists:
@@ -71,13 +71,14 @@ Read enough of each file to identify the shared concern. Exclude unrelated sibli
 
 ## Step 3 — Identify blockers
 
-Skip coincidental matches, lone files without a related target directory, and groups already in the Step 1 dedupe set. Check every remaining group for all of these blockers:
+Skip coincidental matches and groups already in the Step 1 dedupe set. If a new namespace has fewer than 3 related prefixed sources, report it only under `Skipped` in Step 7 as “Too small for a new namespace”. Drop it from both backlog lists even if another blocker applies. An existing namespace can receive a single related source.
 
-1. **Too small for a new namespace.** Fewer than 3 related prefixed sources and no existing `<base>/<prefix>/` directory.
-2. **A name collision.** Compare every destination, including tests and any bare entry, against the other destinations and the contents of `<base>/<prefix>/`.
-3. **The move would need a logic edit.** A namespace move only relocates files and rewrites import path strings. Identify any required changes to behavior, exports, or signatures.
-4. **`src/controller.ts` is one of the files that would move.** It is the biggest and riskiest file in the tree. A group that would relocate it is blocked. A group that controller merely *imports* is fine.
-5. **A config or build file hard-codes an exact old path.** Glob patterns like `src/**/*.ts` already cover subdirectories and need no change. A literal filename does not. Check the ones that could carry a path:
+Check every remaining group for all of these blockers:
+
+1. **A name collision.** Compare every destination, including tests and any bare entry, against the other destinations and the contents of `<base>/<prefix>/`.
+2. **The move would need a logic edit.** A namespace move only relocates files and rewrites import path strings. Identify any required changes to behavior, exports, or signatures.
+3. **`src/controller.ts` is one of the files that would move.** It is the biggest and riskiest file in the tree. A group that would relocate it is blocked. A group that controller merely *imports* is fine.
+4. **A config or build file hard-codes an exact old path.** Glob patterns like `src/**/*.ts` already cover subdirectories and need no change. A literal filename does not. Check the ones that could carry a path:
 
    ```bash
    rg -n -F '<prefix>' package.json tsconfig.json vitest.config.ts eslint.config.mjs knip.json fta.json scripts
@@ -85,7 +86,7 @@ Skip coincidental matches, lone files without a related target directory, and gr
 
    Only a literal path to a file in this group's move list blocks it. Check the parent directory and any bare entry. Ignore globs, unrelated strings and paths to other groups.
 
-6. **A conflicting backlog proposal.** Identify the existing item and the files both changes would affect.
+5. **A conflicting backlog proposal.** Identify the existing item and the files both changes would affect.
 
 For each new group, record every blocker. Assign blocked groups to `## deferred` and groups with no blockers to `## development`. Record the parent, prefix, source and test counts, whether the target directory and bare entry exist, and roughly how many other files import the group. Search for the prefix across both trees:
 
@@ -142,7 +143,7 @@ Before moving on, verify:
 2. `git diff` shows only additions at the ends of `## development` or `## deferred`.
 3. Every new entry is a complete Change Item, with both scores and all three paragraphs, spaced as the guideline's “Common rules” section says.
 4. Every new entry names its target directory and ends its change plan with the trigger sentence in the exact form given in Step 4.
-5. Each blocked group appears once in `## deferred` with its blockers explained. Each unblocked group appears once in `## development`. No entry duplicates an item from Step 1.
+5. Each eligible blocked group appears once in `## deferred` with its blockers explained. Each eligible unblocked group appears once in `## development`. Neither section has a new entry for a group skipped as too small. No entry duplicates an item from Step 1.
 
 If anything else changed on disk, revert it (`git checkout -- <file>`) before committing.
 
