@@ -51,7 +51,7 @@ find src -type f \( -name '*.ts' -o -name '*.tsx' \) ! -name '*.test.ts' ! -name
 find src -type d -print
 ```
 
-Use only filenames containing a hyphen. Take the text before the first hyphen in the filename and count files by `<base>/<prefix>`. Count each distinct pair once in the Step 7 report, before filtering. For example, `src/acp/command-block.ts` and `src/acp/command-line.ts` both count toward `src/acp/command`. A bare entry such as `src/acp/command.ts` does not count toward the threshold. Consider these groups:
+Use only filenames containing a hyphen. Take the text before the first hyphen in the filename and count files by `<base>/<prefix>`. Count each distinct pair once in the Step 7 report, before filtering. For example, `src/remote/widget-loop.ts` and `src/remote/widget-tools.ts` would both count toward `src/remote/widget`. A bare entry such as `src/remote/widget.ts` does not count toward the threshold. Consider these groups:
 
 - **New namespace.** At least **3** matching sibling sources and no `<base>/<prefix>/` directory yet. Skip smaller groups as “Too small for a new namespace”. Recheck the count after excluding unrelated siblings.
 - **Existing namespace.** At least **1** matching sibling source where `<base>/<prefix>/` already exists and holds clearly related code.
@@ -65,7 +65,7 @@ ls <base>/<prefix>/
 
 Include each selected source's colocated tests, checking both extensions. A related bare `<base>/<prefix>.ts` or `.tsx` becomes `<base>/<prefix>/index.ts` or `index.tsx` with any companion tests renamed to `index.test.ts` or `index.test.tsx`. Record whether a bare entry exists.
 
-Read enough of each file to identify the shared concern. Exclude unrelated siblings and their tests. For example, in `src/acp/`, `command-block.ts`, `command-line.ts`, `command-example.ts` and `command-protocol.ts` handle commands in agent replies. Leave `command-path.ts` and its test out of that group because it resolves the executable used to launch the agent.
+Read enough of each file to identify the shared concern. Exclude unrelated siblings and their tests. For example, `block.ts`, `line.ts`, `example.ts` and `protocol.ts` moved from `src/acp/command-*` into `src/acp/command/` because they handle commands in agent replies. `command-path.ts` and its test stay in `src/acp/`, outside that group, because it resolves the executable used to launch the agent.
 
 ---
 
