@@ -46,6 +46,8 @@ The latest attachment for a PTY receives its live output. Releasing an earlier a
 
 Client requests are JSON objects with `t: "rpc"`, a numeric `id`, a recognized `method`, and an object-valued `params`. Methods with no arguments still send `params: {}`. Accepted requests are dispatched once, and replies that a method produces carry the request's `id`.
 
+If a request on an open socket cannot be encoded as JSON, the client rejects it with the original error before sending anything. For example, a circular plugin payload rejects with a TypeError. The client waits for no reply and starts no deadline for that request.
+
 Every field a method's `params` declares is checked at the boundary, before the request is dispatched, and every method is checked — not a chosen few. A field must be of the type the method declares for it: a number where a number is declared, a string where a string is, and one of the listed values where the method accepts a fixed set. Optional fields may be omitted but not sent at the wrong type. Extra keys the method does not declare are ignored rather than refused, so a client running ahead of the server still talks to it. Methods that take no arguments accept any object.
 
 ### Reply contracts
