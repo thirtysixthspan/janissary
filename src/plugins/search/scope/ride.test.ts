@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { enterScope } from './scope-ride.js';
-import type { SearchScope } from './scope.js';
+import { enterScope } from './ride.js';
+import type { SearchScope } from './index.js';
 
 const remote = (ride: string, dir = '/far/clone'): SearchScope =>
   ({ kind: 'remote', dir, label: ride, display: '$workspace/clone', host: 'box', ride });

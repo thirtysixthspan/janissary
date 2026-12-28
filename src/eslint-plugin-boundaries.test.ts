@@ -340,6 +340,61 @@ describe('plugin architecture import boundaries', () => {
       'capabilities instead of host internals',
     ],
     [
+      'the search scope modules importing the plugin host',
+      importOf('../../host.js'), 'src/plugins/search/scope/files.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'the search scope modules importing the shared file operations',
+      importOf('../../files.js'), 'src/plugins/search/scope/files.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'the search scope modules importing an API implementation module',
+      importOf('../../api/capabilities.js'), 'src/plugins/search/scope/files.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'the search scope modules importing another plugin',
+      importOf('../../video/activate.js'), 'src/plugins/search/scope/gone.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'the search scope modules importing the remote host modules',
+      importOf('../../remote/resources.js'), 'src/plugins/search/scope/ride.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'the search scope modules importing a core module',
+      importOf('../../../managers.js'), 'src/plugins/search/scope/index.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'the search scope modules importing another shared search module',
+      importOf('../../../search/search-files.js'), 'src/plugins/search/scope/files.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'the search scope modules importing the shared search types at runtime',
+      importOf('../../../search/types.js'), 'src/plugins/search/scope/files.ts',
+      'type-only',
+    ],
+    [
+      'the search scope modules leaving their plugin through a nested path',
+      importOf('../scope/../../host.js'), 'src/plugins/search/scope/index.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'another plugin importing the search scope modules',
+      importOf('../search/scope/index.js'), 'src/plugins/roles/activate.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'host infrastructure importing the search scope modules',
+      importOf('./search/scope/index.js'), 'src/plugins/host.ts',
+      'only a plugin manifest',
+    ],
+    [
       'a core server module importing plugin behavior',
       importOf('../plugins/video/activate.js'), 'src/tab/openers.ts',
       'through src/plugins/loaders.ts',
@@ -407,6 +462,11 @@ describe('plugin architecture import boundaries', () => {
     ['the hosts ssh exchange using its plugin ssh config parser', importOf('../ssh-config/parse.js'), 'src/plugins/hosts/ssh/intents.ts'],
     ['the hosts ssh exchange using a sibling module', importOf('./config-target.js'), 'src/plugins/hosts/ssh/intents.ts'],
     ['hosts activation using the ssh exchange', importOf('./ssh/intents.js'), 'src/plugins/hosts/activate.ts'],
+    ['the search scope modules using their host API', typeImportOf('../../api/index.js'), 'src/plugins/search/scope/index.ts'],
+    ['the search scope modules using their plugin scan', typeImportOf('../scan.js'), 'src/plugins/search/scope/files.ts'],
+    ['the search scope modules using the shared search types', typeImportOf('../../../search/types.js'), 'src/plugins/search/scope/files.ts'],
+    ['the search scope modules using a sibling module', importOf('./index.js'), 'src/plugins/search/scope/ride.ts'],
+    ['the search session using the scope modules', importOf('./scope/index.js'), 'src/plugins/search/session.ts'],
     ['host infrastructure using the launch capability', importOf('./launch/tab.js'), 'src/plugins/context.ts'],
     ['host infrastructure using a launch type', typeImportOf('./launch/tab.js'), 'src/plugins/invoke.ts'],
     ['the launch host modules using the remote launcher', importOf('../../harness/remote-launch.js'), 'src/plugins/launch/tab-remote.ts'],

@@ -1,5 +1,5 @@
-import type { TabPluginServerCapabilities } from '../api/index.js';
-import type { SearchScope } from './scope.js';
+import type { TabPluginServerCapabilities } from '../../api/index.js';
+import type { SearchScope } from './index.js';
 
 const INSTANCE_KEY = 'search';
 

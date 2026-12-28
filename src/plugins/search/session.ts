@@ -4,10 +4,10 @@ import { isInsideRoot } from '../files.js';
 import { startScan, type ScanHandle, type ScanMatcherFactory, type ScanRead } from './scan.js';
 import { patternError } from '../../search/compile-matcher.js';
 import { modesFrom, sameModes, type SearchModes } from './saved-modes.js';
-import { refusalLine, sameScope, scopeDisplay, scopeFrom, type SearchScope } from './scope.js';
-import { scopeFileAccess } from './scope-files.js';
-import { enterScope } from './scope-ride.js';
-import { scopeGone } from './scope-gone.js';
+import { refusalLine, sameScope, scopeDisplay, scopeFrom, type SearchScope } from './scope/index.js';
+import { scopeFileAccess } from './scope/files.js';
+import { enterScope } from './scope/ride.js';
+import { scopeGone } from './scope/gone.js';
 import type { SearchIntent, SearchMatch, SearchPayload } from './shared.js';
 
 type RescopeOutcome = 'same' | 'moved' | 'join-failed';
