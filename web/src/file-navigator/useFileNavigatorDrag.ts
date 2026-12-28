@@ -4,7 +4,7 @@ import type { FileNavigatorRow } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 import { parentPath, resolveDropTarget, type DropTarget } from './file/navigator-drag';
 import { hoveredEditor, hoveredElement, hoveredHarnessPty, hoveredRowInfo } from './drag-hover';
-import { joinDropFileNames, joinHarnessPaths } from './file/navigator-relative-path';
+import { joinDropFileNames, joinNavigatorPaths } from './file/navigator-relative-path';
 import { useFileNavigatorMoveOperations } from './useFileNavigatorMoveOperations';
 import type { CommandInputDropHandle } from '../shared/drop-handles';
 import { editorDropHandle, harnessDropHandle } from '../shared/drop-registry';
@@ -70,7 +70,7 @@ export function useFileNavigatorDrag(
     const gesture = gestureRef.current;
     try {
       if (gesture?.started && commandBar.isOver()) {
-        commandBar.insert(joinDropFileNames(absoluteRoot, gesture.sourcePaths, remoteHost, ' '));
+        commandBar.insert(joinDropFileNames(absoluteRoot, gesture.sourcePaths, remoteHost));
         return;
       }
       // Keyed by the label on the editor body under the pointer, so the drop lands in that editor or
@@ -78,18 +78,16 @@ export function useFileNavigatorDrag(
       const editorLabel = overEditorRef.current;
       if (gesture?.started && editorLabel !== null) {
         editorDropHandle(editorLabel)?.insertAtCaret(
-          joinDropFileNames(absoluteRoot, gesture.sourcePaths, remoteHost, '\n'),
+          joinNavigatorPaths(absoluteRoot, gesture.sourcePaths, remoteHost),
         );
         return;
       }
-      // A harness terminal is a command line, so the paths arrive space-separated and anchored to the
-      // harness's workspace (`$workspace/…`) or the tree's root (`$root/…`): newlines would submit all
-      // but the last of them to the harness as commands.
+      // Newlines would submit the preceding paths as commands.
       const harnessPty = overHarnessRef.current;
       if (gesture?.started && harnessPty) {
         const harness = harnessDropHandle(harnessPty);
         harness?.insertAtCaret(
-          joinHarnessPaths(absoluteRoot, displayRoot, gesture.sourcePaths, harness.workspaceDir, remoteHost),
+          joinNavigatorPaths(absoluteRoot, gesture.sourcePaths, remoteHost, ' '),
         );
         return;
       }

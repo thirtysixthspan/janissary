@@ -372,7 +372,7 @@ it never prompts and never overwrites, since a name is always available. The cop
 on the tab's undo/redo stack like any other paste. Duplicate neither reads nor disturbs the
 clipboard, so it is offered whether or not anything has been copied, and a pending copy or cut
 survives it untouched. **Copy file path** is like Duplicate in that it neither reads nor disturbs
-the clipboard: it writes the copy-paste buffer alone, placing the **absolute path(s)** of the
+the clipboard: it writes the copy-paste buffer alone, placing the navigator-relative paths of the
 selected rows on the system clipboard as text — every selected row, one per line, when the
 clicked row is part of a multi-row selection, and the clicked row alone otherwise — leaving the
 file clipboard and the row marks exactly where they were. For a remote tree each path takes the
@@ -484,18 +484,16 @@ whether the shell is in the center or docked beside the tree.
 
 ### Dragging a row into an editor tab
 
-Releasing a selection over an open plain-text editor inserts every selected visible row's file
-name at the editor's current cursor position, separated by newlines and recorded as one editor
-undo step, without moving anything on disk. As with a command-bar drop, the file name is
-inserted rather than the tree-relative path. Unlike dropping onto the command bar, the editor
-body shows no highlight while a drag passes over it.
+Releasing a selection over a visible plain-text editor inserts each selected row's path at the
+cursor, one per line, as one undo step. Local paths are relative to the navigator root. The editor
+shows no highlight during the drag and nothing moves on disk.
 
 The drop moves keyboard focus to the editor, and leaves the cursor at the end of the path it
 inserted — the end of the last one where several were dropped at once — so typing carries straight
 on from there. Without that, focus would stay in the file tree the drag started in, where the next
 letters typed select a row rather than entering text.
 
-For a remote tree, each inserted editor name uses the same `<host>:<absolute-remote-path>` form
+For a remote tree, each inserted path uses the same `<host>:<absolute-remote-path>` form
 as a command-bar drop.
 
 An editor tab is a valid drop target while it is visible, whether or not it holds focus. The drop
@@ -509,12 +507,9 @@ Releasing a selection over a harness tab's terminal types every selected visible
 harness, exactly as if it had been typed there, without moving anything on disk. Nothing is
 submitted: the paths arrive as text, and the harness sees them at whatever prompt it is showing.
 
-A harness terminal is a command line, so the paths take the same form a command-bar drop uses
-rather than the editor's — separated by single spaces. A local path is anchored with the same
-shortcuts the metadata row uses: `$workspace/<clone-name>/…` when the file is inside that harness
-tab's own workspace clone, and otherwise `$root/…` (or the `~` / absolute form where the tree's
-root is not under `$root`). A path no longer depends on which tab is active or on the harness's
-working directory. For a remote tree, a path is written as `<host>:<absolute-remote-path>`. Paths are
+The harness receives paths separated by single spaces. Local paths are relative to the navigator
+root, regardless of the harness's working directory or workspace. For a remote tree, each path
+uses `<host>:<absolute-remote-path>`. Paths are
 inserted exactly as computed, never quoted, even when one contains spaces. Newlines are never used
 as a separator here, since each one would submit the path before it to the harness as a command.
 
