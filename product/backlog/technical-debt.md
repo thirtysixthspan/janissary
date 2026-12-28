@@ -6,6 +6,40 @@
 
 ## development
 
+* Release the window listeners for a tab drag when either the main or nested strip unmounts.
+Complexity: 3/10, Risk: 3/10
+Have `startDrag` in `web/src/shared/drag-resize.ts` return an idempotent function that removes both mouse listeners without calling `onEnd`. Use it before `onEnd` on mouseup. In `web/src/shared/tab/useStripDrag.ts`, retain that function in a ref from `begin`, clear it on release, and call it alongside the existing Escape cleanup on unmount. Clear the drag ref there too. Extend `web/src/shared/tab/useStripDrag.test.ts` beyond its Escape check to send movement and mouseup after unmount, both before and after crossing the threshold. Assert that neither gesture calls `onEnd`. Keep the threshold and cancellation cases there, the main strip drops in `web/src/TabStrip.test.tsx` and the nested click suppression in `web/src/harness/NestedHarnessStrip.test.tsx`.
+The hook owns the keyboard listener but only mouseup can release the mouse listeners. A strip removed during a drag leaves the old callback alive. The release can still reach `onReorder` in `web/src/useTabReorder.ts` or `sendReorder` in `web/src/harness/useNestedStripReorder.ts` when the last known entries still match.
+Removing listeners too early could lose a valid drop. The resize callers of `beginResizeDrag` still rely on mouseup, so a missed release during a resize can still leave a listener attached.
+
+
+* Preserve split UTF-8 characters across polls of Claude and Codex transcripts.
+Complexity: 2/10, Risk: 2/10
+Give each `JsonlTail` in `src/harness/transcript/jsonl-tail.ts` its own Node `StringDecoder` for UTF-8. Feed it only the bytes returned by `readFrom`, and reset it with the offset and pending line when `read` sees a smaller file. Replace the comment that treats split characters as harmless. Extend `src/harness/transcript/jsonl-tail.test.ts` with a record split inside a multibyte character and a truncation with an incomplete character buffered. The existing partial-line, shrink and retry cases cover record boundaries. Keep the polling cases in `src/harness/transcript/claude.test.ts` and `src/harness/transcript/codex.test.ts` for the tails created by `ClaudeTranscriptSource.resolve`, `discoverSubagents` and `CodexTranscriptSource.resolve`.
+The reader carries an unfinished JSON line across polls but decodes each byte range independently. A poll inside a character can replace it with replacement characters before the line is complete. The resulting JSON still parses, so a filename or tool argument can reach the transcript with its original spelling lost.
+A decoder shared between files or retained after truncation could mix bytes from different records. The size check still misses a replacement file that has already grown to the old offset.
+
+
+* Skip WebSocket state notifications when an agent run update changes no tab.
+Complexity: 2/10, Risk: 2/10
+In `web/src/shared/ws/agent-run-merge.ts`, have `mergeAgentRunRevision` return `undefined` when no tab passes the existing label, plugin, payload, run ID and revision checks. Find the eligible tab before copying the array and replace only that entry. This uses the existing no-change result of `mergePartialState` in `web/src/shared/ws/tab-view-merge.ts` and the guard in `JanusClient.publishMerged` in `web/src/shared/ws/ws.ts`. Extend the newer-run and invalid-payload cases in `web/src/shared/ws/ws.test.ts` to count calls to the state listener after stale, duplicate, mismatched and invalid updates. Those cases currently check only the last value. Keep the missing-tab and identity checks in `web/src/shared/ws/tab-view-merge.test.ts`.
+The two partial update paths disagree on how to report an ignored event. Even when every tab fails the checks, the run merge creates a fresh array and snapshot, so every subscriber receives an update. That invalidates work keyed on the tab array, including the sidebar entry calculation in `web/src/useSidebarSelection.ts`.
+An overly broad early return could leave a monitor showing an older revision. Accepted updates still copy the tab array and notify all state subscribers.
+
+
+* Serialize WebSocket requests before reserving a reply callback or deadline.
+Complexity: 2/10, Risk: 2/10
+In `web/src/shared/ws/rpc-exchange.ts`, build the JSON payload in `RpcExchange.request` after the open-socket check and before inserting the pending entry or starting its timer. Pass the serialized string to `dispatch` after registration so a synchronous reply can still settle the request. Keep the existing promise rejection for serialization errors. Add a circular plugin payload case to `web/src/shared/ws/ws.test.ts` through `JanusClient.request` in `web/src/shared/ws/ws.ts`. Check that the promise rejects, nothing is sent and no timer remains. The existing send-throw, deadline, late-reply and disconnect cases cover failures after registration. `web/src/plugins/api.test.ts` covers successful and refused calls through `createPluginClientCapabilities` in `web/src/plugins/plugin-client-capabilities.ts`.
+The exchange registers work before it knows whether the call can be encoded. Plugin intents accept an unknown payload, so a circular value can make `JSON.stringify` throw outside the send error handler. The promise rejects but the map keeps a callback for a reply that can never arrive. An intent without a deadline retains it until disconnect.
+Moving registration past the send would lose an immediate reply. A payload that serializes successfully but loses a required field can still produce an unanswered request without a deadline.
+
+
+* Share worker entry resolution and loader setup between search matching and file grep.
+Complexity: 4/10, Risk: 3/10
+Extract `workerExecArgv` from `src/search/matching-worker.ts` into `src/search/worker-launch.ts` and put the common source-versus-compiled URL rule there. Take the caller's module URL and entry stem so `defaultWorker` in `src/search/matching-worker.ts` selects `matcher-worker-entry` and `startFilterWorker` in `src/file-grep/filter-worker.ts` selects `filter-worker-entry` beside its own module. Replace `workerEntry` and `grepFilterWorkerEntry` with direct calls to the shared resolver. Update the imports and URL assertions in `src/search/matching-worker.test.ts` and `src/file-grep/filter-worker.test.ts`. Both suites cover source and compiled paths, TypeScript startup and a working directory with a different loader. Keep the grep worker identification in `src/file-grep/grep.test.ts`.
+Grep imports its loader from the matcher implementation but repeats the extension choice locally. A change to how workers start in a source checkout now requires coordinating two URL builders and a helper owned by one consumer. A mismatch can leave one command looking for a compiled file while the other runs from source.
+Resolving relative to the helper would break grep, and a loader mistake could prevent both workers from starting. The tests check compiled URLs without launching the compiled entries, so verify both commands in a built checkout.
+
 ## deferred
 
 * Retire the ambiguous `promptAcp` capability and make the ACP command gate use `promptAcpResult`. — deferred: complexity 6/10, retires a published v3 capability and needs a deprecation-window and backward-compatibility decision across the contract union and table, two manifests, the ACP gate, and six pinned test suites.
