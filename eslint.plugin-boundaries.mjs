@@ -1,4 +1,4 @@
-import { serverPluginBoundaries } from './eslint.server-plugin-boundaries.mjs';
+import { hostDirectories, serverPluginBoundaries } from './eslint.server-plugin-boundaries.mjs';
 
 // The plugin architecture's import boundaries, as lint rules.
 //
@@ -18,7 +18,7 @@ import { serverPluginBoundaries } from './eslint.server-plugin-boundaries.mjs';
 // `registry.tsx` are deliberately untouched by the rules below. That is the whole point — those two
 // maps are the only sanctioned way in, and everything else is closed.
 const hostPluginImports = {
-  regex: String.raw`^\./(?!api/)[^/]+/(?!manifest\.js$)|^\.\./(?:[^/]+/activate|commands/topic|connections/topic(?:-actions|-rows)?)\.js$`,
+  regex: String.raw`^\./(?!(?:api|${hostDirectories.join('|')})/)[^/]+/(?!manifest\.js$)|^\.\./(?:[^/]+/activate|commands/topic|connections/topic(?:-actions|-rows)?)\.js$`,
   message: 'Host plugin infrastructure may statically import only a plugin manifest; behavior loads through src/plugins/loaders.ts.',
 };
 
@@ -43,8 +43,8 @@ export const pluginBoundaries = [
   // The host's own plugin infrastructure. It is exempt from the core rule below because it composes
   // manifests and loader maps, which would otherwise trip it — but that exemption must not become a
   // hole: a static import of behavior here defeats the lazy loader map exactly as it would in core.
-  // The API directory belongs to the host. Of the concrete plugin modules, only a manifest
-  // may be reached directly. The API sits one level deeper than the rest of the host.
+  // The API directory and `hostDirectories` belong to the host. Of the concrete plugin modules, only a
+  // manifest may be reached directly. The API sits one level deeper than the rest of the host.
   {
     files: ['src/plugins/*.ts', 'src/plugins/api/*.ts'],
     ignores: ['**/*.test.ts'],

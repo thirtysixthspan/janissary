@@ -2,32 +2,32 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Managers } from '../managers.js';
-import { TabManager } from '../tab/manager.js';
-import { makeTab } from '../tab/index.js';
-import { tabRuntime } from '../tab/runtime.js';
-import { seedRootTab } from '../tab/root-tab-test-fixture.js';
-import { agentNames } from '../agent/names.js';
-import { AgentRunManager } from '../agent/manager.js';
-import { OpenFileManager } from '../open/file-manager.js';
-import { initWorkspaceDir } from '../workspace/index.js';
-import { NO_REPO } from '../workspace/manager.js';
-import { PROVISION_FAILURE_CLOSE_DELAY_MS } from '../workspace/provision-wire.js';
-import { notify } from '../notifications/index.js';
-import type * as Notifications from '../notifications/index.js';
-import type * as Sandbox from '../sandbox/index.js';
+import type { Managers } from '../../managers.js';
+import { TabManager } from '../../tab/manager.js';
+import { makeTab } from '../../tab/index.js';
+import { tabRuntime } from '../../tab/runtime.js';
+import { seedRootTab } from '../../tab/root-tab-test-fixture.js';
+import { agentNames } from '../../agent/names.js';
+import { AgentRunManager } from '../../agent/manager.js';
+import { OpenFileManager } from '../../open/file-manager.js';
+import { initWorkspaceDir } from '../../workspace/index.js';
+import { NO_REPO } from '../../workspace/manager.js';
+import { PROVISION_FAILURE_CLOSE_DELAY_MS } from '../../workspace/provision-wire.js';
+import { notify } from '../../notifications/index.js';
+import type * as Notifications from '../../notifications/index.js';
+import type * as Sandbox from '../../sandbox/index.js';
 import {
   TAB_PLUGIN_API_VERSION, type TabPluginDeclaration, type TabPluginLaunchReadyHandler,
   type TabPluginLaunchRequest, type TabPluginLaunchResult, type TabPluginServerCapabilities,
-} from './api/index.js';
-import { TabPluginHost } from './host.js';
-import { launchCapabilities } from './launch-tab.js';
+} from '../api/index.js';
+import { TabPluginHost } from '../host.js';
+import { launchCapabilities } from './tab.js';
 
-vi.mock('../notifications/index.js', async (importOriginal) => ({
+vi.mock('../../notifications/index.js', async (importOriginal) => ({
   ...await importOriginal<typeof Notifications>(),
   notify: vi.fn(),
 }));
-vi.mock('../sandbox/index.js', async (importOriginal) => ({
+vi.mock('../../sandbox/index.js', async (importOriginal) => ({
   ...await importOriginal<typeof Sandbox>(),
   sandboxNotice: () => 'workspace isolation off: sandbox-exec unavailable',
 }));
