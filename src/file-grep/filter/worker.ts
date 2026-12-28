@@ -1,7 +1,7 @@
 import { Worker } from 'node:worker_threads';
-import { workerEntry, workerExecArgv } from '../search/worker-launch.js';
-import { isRecord } from '../value-guards.js';
-import type { GrepFilterRequest, GrepFilterResponse } from './filter-worker-protocol.js';
+import { workerEntry, workerExecArgv } from '../../search/worker-launch.js';
+import { isRecord } from '../../value-guards.js';
+import type { GrepFilterRequest, GrepFilterResponse } from './worker-protocol.js';
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
@@ -13,7 +13,7 @@ function isGrepFilterResponse(value: unknown): value is GrepFilterResponse {
 
 function startFilterWorker(paths: readonly string[], include: string, exclude: string): Worker {
   const request: GrepFilterRequest = { paths: [...paths], include, exclude };
-  return new Worker(workerEntry(import.meta.url, 'filter-worker-entry'), {
+  return new Worker(workerEntry(import.meta.url, 'worker-entry'), {
     workerData: request,
     execArgv: workerExecArgv(import.meta.url),
   });

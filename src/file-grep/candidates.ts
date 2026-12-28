@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { listProjectFiles } from '../file-navigator/search.js';
-import { filterGrepPaths } from './filter-worker.js';
+import { filterGrepPaths } from './filter/worker.js';
 import type { GrepSearchTarget } from './path-target.js';
 
 function dedupe(paths: readonly string[]): string[] {

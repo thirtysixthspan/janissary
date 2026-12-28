@@ -4,9 +4,9 @@ import path from 'node:path';
 import type * as workerThreads from 'node:worker_threads';
 import { Worker } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { filterPaths } from '../search/filter-paths.js';
-import { workerEntry, workerExecArgv } from '../search/worker-launch.js';
-import { filterGrepPaths } from './filter-worker.js';
+import { filterPaths } from '../../search/filter-paths.js';
+import { workerEntry, workerExecArgv } from '../../search/worker-launch.js';
+import { filterGrepPaths } from './worker.js';
 
 type WorkerFactory = (url: URL, options: workerThreads.WorkerOptions) => unknown | undefined;
 
@@ -115,7 +115,7 @@ describe('filter worker adapter', () => {
 
     expect(control.calls).toHaveLength(1);
     const [{ url, options }] = control.calls;
-    expect(url.pathname.endsWith('/src/file-grep/filter-worker-entry.ts')).toBe(true);
+    expect(url.pathname.endsWith('/src/file-grep/filter/worker-entry.ts')).toBe(true);
     expect(options.workerData).toEqual({ paths: ['b.ts', 'a.md', 'src/c.ts'], include: '*.ts', exclude: '' });
 
     fake.reply({ paths: ['b.ts', 'src/c.ts'] });
@@ -141,14 +141,14 @@ describe('filter worker adapter', () => {
   });
 
   it('uses the source entry beside a TypeScript module', () => {
-    expect(workerEntry('file:///repo/src/file-grep/filter-worker.ts', 'filter-worker-entry').pathname)
-      .toBe('/repo/src/file-grep/filter-worker-entry.ts');
+    expect(workerEntry('file:///repo/src/file-grep/filter/worker.ts', 'worker-entry').pathname)
+      .toBe('/repo/src/file-grep/filter/worker-entry.ts');
   });
 
   it('uses the compiled entry beside a JavaScript module without a loader', () => {
-    const compiled = 'file:///repo/dist/file-grep/filter-worker.js';
-    expect(workerEntry(compiled, 'filter-worker-entry').pathname)
-      .toBe('/repo/dist/file-grep/filter-worker-entry.js');
+    const compiled = 'file:///repo/dist/file-grep/filter/worker.js';
+    expect(workerEntry(compiled, 'worker-entry').pathname)
+      .toBe('/repo/dist/file-grep/filter/worker-entry.js');
     expect(workerExecArgv(compiled)).toEqual([]);
   });
 
@@ -266,8 +266,8 @@ describe('filter worker adapter', () => {
 });
 
 function startEntry(payload: unknown): workerThreads.Worker {
-  const moduleUrl = new URL('filter-worker.ts', import.meta.url).href;
-  return new Worker(workerEntry(moduleUrl, 'filter-worker-entry'), {
+  const moduleUrl = new URL('worker.ts', import.meta.url).href;
+  return new Worker(workerEntry(moduleUrl, 'worker-entry'), {
     workerData: payload,
     execArgv: workerExecArgv(moduleUrl),
   });

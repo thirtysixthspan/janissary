@@ -1,7 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
-import { filterPaths } from '../search/filter-paths.js';
-import { isRecord } from '../value-guards.js';
-import type { GrepFilterRequest, GrepFilterResponse } from './filter-worker-protocol.js';
+import { filterPaths } from '../../search/filter-paths.js';
+import { isRecord } from '../../value-guards.js';
+import type { GrepFilterRequest, GrepFilterResponse } from './worker-protocol.js';
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
