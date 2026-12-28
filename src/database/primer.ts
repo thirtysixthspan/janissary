@@ -1,5 +1,5 @@
-import { findLastCommandLine } from '../acp/command-line.js';
-import { commandExample } from '../acp/command-example.js';
+import { findLastCommandLine } from '../acp/command/line.js';
+import { commandExample } from '../acp/command/example.js';
 
 // Primer injected into an ACP agent so it understands the `db` grammar and can
 // drive an autonomous tool loop: it emits a command, the host runs it, and the

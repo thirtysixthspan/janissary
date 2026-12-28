@@ -1,5 +1,5 @@
 import { positiveInteger } from '../positive-integer.js';
-import { commandExample } from '../acp/command-example.js';
+import { commandExample } from '../acp/command/example.js';
 
 export type FileReadArgs = {
   path: string;

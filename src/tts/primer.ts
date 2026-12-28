@@ -1,4 +1,4 @@
-import { commandExample } from '../acp/command-example.js';
+import { commandExample } from '../acp/command/example.js';
 
 export const TTS_PRIMER_INTRO =
   'To turn text into speech, put exactly one command inside a final fenced block whose info string is exactly `janissary`. Write the command without a `janissary` prefix; prose may follow the block.';

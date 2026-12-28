@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractCommandBlock } from './command-block.js';
+import { extractCommandBlock } from './block.js';
 
 describe('extractCommandBlock', () => {
   it('returns the whole trimmed block as a one-entry batch with its span', () => {

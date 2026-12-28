@@ -1,4 +1,4 @@
-import { commandExample } from '../acp/command-example.js';
+import { commandExample } from '../acp/command/example.js';
 import { TAB_SUBCOMMANDS } from './parse/tab.js';
 
 export const TAB_PRIMER = [

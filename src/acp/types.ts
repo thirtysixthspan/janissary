@@ -1,5 +1,5 @@
 import type { ProjectTokens } from '../project/tokens.js';
-import type { CommandBlockResult } from './command-block.js';
+import type { CommandBlockResult } from './command/block.js';
 import type { AcpRole } from './role.js';
 
 export type PromptHandlers = {

@@ -6,7 +6,7 @@ import type { AcpLoopHandlers, AcpLoopSession, AcpRunSnapshot, AcpRunSnapshotRow
 import type { RemoteAcpSession } from '../remote/acp-session.js';
 import { corePrimer, driveToolLoop, maxToolSteps, runToolLoop } from './drive-loop.js';
 import { getConfig } from '../config.js';
-import { commandProtocolPrimer } from './command-protocol.js';
+import { commandProtocolPrimer } from './command/protocol.js';
 import { createAcpToolTable } from './tool-table.js';
 import { DISABLED_HARNESS_TOOLS_LINE, NO_BUILTIN_TOOLS_LINE, NO_TOOLS_LINE } from './internal-tools.js';
 import { MARKDOWN_INSTRUCTION } from './launch.js';

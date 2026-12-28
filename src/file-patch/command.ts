@@ -1,7 +1,7 @@
 import { FILE_POLICY_MAX_BYTES } from '../file-read/policy.js';
 import { displayPath } from '../file-write/messages.js';
 import { isRecord } from '../value-guards.js';
-import { commandExample } from '../acp/command-example.js';
+import { commandExample } from '../acp/command/example.js';
 import { parsePatchText } from './parse.js';
 import type { PatchSection } from './parse.js';
 

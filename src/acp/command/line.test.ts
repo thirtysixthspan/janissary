@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cleanCommandLine, findLastCommandLine } from './command-line.js';
+import { cleanCommandLine, findLastCommandLine } from './line.js';
 
 const isDb = (line: string) => line.startsWith('db ');
 
