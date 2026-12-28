@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AcpRecord } from '../acp-records/types.js';
-import type { Managers } from '../managers.js';
-import type { Tab } from '../tab/types.js';
-import { ACP_RECORD_WINDOW_SIZE, recordWindow } from '../acp-records/model.js';
-import { messageBus } from '../bus.js';
-import { SHELL_NAME } from '../shell/manager.js';
-import { readConnectionsTopic, runConnectionsTopicAction, subscribeConnectionsTopic } from './connections-topic.js';
-import { openRecordJson } from '../controller/connection-records.js';
+import type { AcpRecord } from '../../acp-records/types.js';
+import type { Managers } from '../../managers.js';
+import type { Tab } from '../../tab/types.js';
+import { ACP_RECORD_WINDOW_SIZE, recordWindow } from '../../acp-records/model.js';
+import { messageBus } from '../../bus.js';
+import { SHELL_NAME } from '../../shell/manager.js';
+import { readConnectionsTopic, runConnectionsTopicAction, subscribeConnectionsTopic } from './topic.js';
+import { openRecordJson } from '../../controller/connection-records.js';
 
-vi.mock('../controller/connection-records.js', () => ({ openRecordJson: vi.fn() }));
+vi.mock('../../controller/connection-records.js', () => ({ openRecordJson: vi.fn() }));
 
 function fixture() {
   const tabs: Tab[] = [

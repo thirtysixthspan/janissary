@@ -1,8 +1,8 @@
-import type { Managers } from '../managers.js';
-import { messageBus, type Subscription } from '../bus.js';
-import type { ConnectionsTopicAction } from './api/topics-connections.js';
-import { connectionsTopicAction } from './connections-topic-actions.js';
-import { composeConnectionsTopicData } from './connections-topic-rows.js';
+import type { Managers } from '../../managers.js';
+import { messageBus, type Subscription } from '../../bus.js';
+import type { ConnectionsTopicAction } from '../api/topics-connections.js';
+import { connectionsTopicAction } from './topic-actions.js';
+import { composeConnectionsTopicData } from './topic-rows.js';
 
 const NOTIFICATION_WINDOW_MS = 100;
 const requestedWindows = new WeakMap<Managers, Map<string, number>>();

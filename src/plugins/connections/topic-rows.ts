@@ -1,16 +1,16 @@
-import { connectionCatalog } from '../connection/catalog.js';
-import type { ConnectionKind } from '../connection/types.js';
-import type { AcpRef } from '../protocol/tab.js';
-import { DEFAULT_ACP_ROLE } from '../acp/role.js';
-import { bareHost } from '../remote/address.js';
-import type { Tab, TabRuntime } from '../tab/types.js';
-import type { Managers } from '../managers.js';
+import { connectionCatalog } from '../../connection/catalog.js';
+import type { ConnectionKind } from '../../connection/types.js';
+import type { AcpRef } from '../../protocol/tab.js';
+import { DEFAULT_ACP_ROLE } from '../../acp/role.js';
+import { bareHost } from '../../remote/address.js';
+import type { Tab, TabRuntime } from '../../tab/types.js';
+import type { Managers } from '../../managers.js';
 import type {
   ConnectionsTopicData,
   ConnectionsTopicLiveRow,
   ConnectionsTopicRecordRow,
   ConnectionsTopicRow,
-} from '../protocol/connections.js';
+} from '../../protocol/connections.js';
 
 export function composeConnectionsTopicData(
   managers: Managers,

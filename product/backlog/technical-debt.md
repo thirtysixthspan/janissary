@@ -4,12 +4,6 @@
 
 ## ready
 
-* Group connection notifications by moving `src/plugins/connections-*` into `src/plugins/connections/`.
-Complexity: 4/10, Risk: 4/10
-Move 3 prefixed sources from `src/plugins/` into `src/plugins/connections/` and drop `connections-` from their names. The files are `connections-topic-actions.ts`, `connections-topic-rows.ts`, `connections-topic.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `connections-topic-rows.test.ts`, `connections-topic.test.ts`. The target directory already exists. It contains the connections tab, its payload and its lookup handlers. The adapter supplies the rows and actions they use. Update imports in one other file. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/connections-*` prefix.
-The topic builds connection rows, handles actions and sends updates to the connections tab. Keeping the adapter outside the directory makes it harder to find the full feature and gives new helpers two possible homes.
-A missed adapter import could prevent connection updates. The rules in `eslint.plugin-boundaries.mjs` would forbid `src/plugins/topics.ts` from importing `./connections/topic.js` and block the adapter's access to managers and `src/connection/catalog.ts`. First allow these host modules under `src/plugins/connections/` while keeping activation lazy.
-
 * Group ACP reply commands by moving `src/acp/command-*` into `src/acp/command/`.
 Complexity: 5/10, Risk: 3/10
 Move 4 prefixed sources from `src/acp/` into `src/acp/command/` and drop `command-` from their names. The files are `command-block.ts`, `command-example.ts`, `command-line.ts`, `command-protocol.ts`. There is no bare entry. Move 4 colocated tests with them. The tests are `command-block.test.ts`, `command-example.test.ts`, `command-line.test.ts`, `command-protocol.test.ts`. Keep `command-path.ts` and `command-path.test.ts` in `src/acp/` for executable lookup. The target directory does not exist yet. Update imports in about 22 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/acp/command-*` prefix.
