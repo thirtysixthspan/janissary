@@ -25,7 +25,7 @@ import { noteInOriginTab } from './transcript-note.js';
 import { openPluginSibling, runPluginCommand } from './sibling.js';
 import { reattachPlugin } from './reattach.js';
 import { authorizeRestartIntent } from './restart-intent-authorization.js';
-import { PluginRemoteResources } from './remote-resources.js';
+import { PluginRemoteResources } from './remote/resources.js';
 import { deliverTabClosed } from './tab-closed.js';
 
 export type TabPluginHostOptions = {

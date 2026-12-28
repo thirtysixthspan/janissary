@@ -1,6 +1,6 @@
-import type { Managers } from '../managers.js';
-import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api/index.js';
-import type { PluginRemoteResources } from './remote-resources.js';
+import type { Managers } from '../../managers.js';
+import type { TabPluginDeclaration, TabPluginServerCapabilities } from '../api/index.js';
+import type { PluginRemoteResources } from './resources.js';
 
 export function remoteJoinCapabilities(input: {
   managers: Managers;

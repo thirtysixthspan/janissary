@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { messageBus } from '../bus.js';
-import type { Managers } from '../managers.js';
-import { makeTab } from '../tab/index.js';
-import { closeTabResources } from '../tab/cleanup.js';
-import type { Tab } from '../tab/types.js';
-import type { TabPluginDeclaration } from './api/index.js';
-import { remoteJoinCapabilities } from './remote-join-capabilities.js';
-import { PluginRemoteResources } from './remote-resources.js';
+import { messageBus } from '../../bus.js';
+import type { Managers } from '../../managers.js';
+import { makeTab } from '../../tab/index.js';
+import { closeTabResources } from '../../tab/cleanup.js';
+import type { Tab } from '../../tab/types.js';
+import type { TabPluginDeclaration } from '../api/index.js';
+import { remoteJoinCapabilities } from './join-capabilities.js';
+import { PluginRemoteResources } from './resources.js';
 
 const remoteResources = new PluginRemoteResources();
 

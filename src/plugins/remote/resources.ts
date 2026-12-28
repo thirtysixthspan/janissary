@@ -1,7 +1,7 @@
-import type { Managers } from '../managers.js';
-import type { RemoteChannel } from '../remote/channel/index.js';
-import { RemoteFileSystemPort } from '../file-navigator/remote/port/index.js';
-import { forgetRemoteFilesOf } from '../file-navigator/remote/file-cache.js';
+import type { Managers } from '../../managers.js';
+import type { RemoteChannel } from '../../remote/channel/index.js';
+import { RemoteFileSystemPort } from '../../file-navigator/remote/port/index.js';
+import { forgetRemoteFilesOf } from '../../file-navigator/remote/file-cache.js';
 
 type PluginRemoteResource = {
   channel: RemoteChannel;

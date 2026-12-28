@@ -10,7 +10,7 @@ import type { PluginFailureOrigin } from './failure.js';
 import { guardPluginCall } from './guard.js';
 import type { DeferredPluginCall } from './launch/tab.js';
 import { withRunAllocationAsync } from './run-allocation.js';
-import type { PluginRemoteResources } from './remote-resources.js';
+import type { PluginRemoteResources } from './remote/resources.js';
 
 // What one guarded host-to-plugin call produced. `rejected` is the plugin answering a bad request
 // and staying enabled; `failed` is the plugin itself breaking and crossing the failure boundary.

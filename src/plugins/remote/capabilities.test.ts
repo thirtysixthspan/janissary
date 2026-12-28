@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Managers } from '../managers.js';
-import { remoteCapabilities } from './remote-capabilities.js';
-import { PluginRemoteResources } from './remote-resources.js';
+import type { Managers } from '../../managers.js';
+import { remoteCapabilities } from './capabilities.js';
+import { PluginRemoteResources } from './resources.js';
 
 const port = vi.hoisted(() => ({
   search: vi.fn(),
@@ -12,7 +12,7 @@ const port = vi.hoisted(() => ({
   dispose: vi.fn(),
 }));
 
-vi.mock('../file-navigator/remote/port/index.js', () => ({
+vi.mock('../../file-navigator/remote/port/index.js', () => ({
   RemoteFileSystemPort: vi.fn(function portFactory() { return port; }),
 }));
 
