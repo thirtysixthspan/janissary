@@ -1,7 +1,7 @@
 import path from 'node:path';
 import {
   defineIntents, type TabPluginActivation, type TabPluginResources, type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { fileSize, fileTabPayload, openFileExternally } from '../files.js';
 import { saveImageEdit } from './edit.js';
 import {

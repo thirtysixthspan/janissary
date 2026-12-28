@@ -1,4 +1,4 @@
-import { createShellMarkerNonce, type TabPluginIntentEntry, type TabPluginServerCapabilities } from '../api.js';
+import { createShellMarkerNonce, type TabPluginIntentEntry, type TabPluginServerCapabilities } from '../api/index.js';
 import { spawnShell } from './spawn-shell.js';
 import { isRestartTerminalRequest, type RestartTerminalRequest, type ShellPayload } from './shared.js';
 

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PseudoterminalManager } from '../pseudoterminal-manager.js';
-import { TabPluginRejection } from '../plugins/api-capabilities.js';
+import { TabPluginRejection } from '../plugins/api/capabilities.js';
 import { ZshStartupDirectory } from '../shell/zsh-startup/directory.js';
 import { shellSetupScript } from '../shell/zsh-startup/script.js';
 import { awaitsTerminal, ownsTerminal, pluginTabPtyId, spawnPluginTerminal } from './plugin-terminals.js';

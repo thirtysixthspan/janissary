@@ -1,4 +1,4 @@
-import type { TabPluginActivation, TabPluginDeclaration } from './api.js';
+import type { TabPluginActivation, TabPluginDeclaration } from './api/index.js';
 
 // What `plugins` prints and what the host records per plugin. `declared` has never been imported,
 // `active` has been activated successfully, `disabled` has crossed the failure boundary and stays

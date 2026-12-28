@@ -5,7 +5,7 @@ import {
   type TabPluginLaunchRequest,
   type TabPluginPayload,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { activate } from './activate.js';
 import { SHELL_USAGE } from './parse-argument.js';
 import { SHELL_PROGRAM, isShellPayload, type ShellPayload } from './shared.js';

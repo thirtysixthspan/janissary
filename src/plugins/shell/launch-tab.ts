@@ -1,4 +1,4 @@
-import { createShellMarkerNonce, type TabPluginLaunchResult, type TabPluginServerCapabilities } from '../api.js';
+import { createShellMarkerNonce, type TabPluginLaunchResult, type TabPluginServerCapabilities } from '../api/index.js';
 import type { ShellLaunchArgument } from './parse-argument.js';
 import { provisioningShell, spawnShell } from './spawn-shell.js';
 

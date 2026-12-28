@@ -1,4 +1,4 @@
-import type { RemoteSessionAction, RemoteSessionKind, RemoteSessionState } from '../api.js';
+import type { RemoteSessionAction, RemoteSessionKind, RemoteSessionState } from '../api/index.js';
 
 export const SESSIONS_PAYLOAD_SCHEMA_VERSION = 1;
 

@@ -4,7 +4,7 @@ import {
   type DatabaseResultView,
   type TabPluginActivation,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { openFileExternally } from '../files.js';
 import { isSqlPayload, type SqlPayload, type SqlPending } from './shared.js';
 import { databasesFrom, NO_DATABASES, resultFor, SqlTabs } from './tabs.js';

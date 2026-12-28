@@ -5,7 +5,7 @@ import {
   type TabPluginHostState,
   type TabPluginIntentEntry,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import {
   isEmptyShellIntent, isShellCommandState, isShellCompleteRequest, isShellCwd, isShellDispatch, isShellTerminalStatusRequest,
   isShellPayload, isShellQueuedCommandRequest,

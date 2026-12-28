@@ -4,7 +4,7 @@ import {
   type TabPluginActivation,
   type TabPluginDeclaration,
   type TabPluginServerCapabilities,
-} from './api.js';
+} from './api/index.js';
 import { createPluginContext, type PluginInvocationOptions } from './context.js';
 import type { PluginFailureOrigin } from './failure.js';
 import { guardPluginCall } from './guard.js';

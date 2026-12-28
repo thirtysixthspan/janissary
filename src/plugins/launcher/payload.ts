@@ -1,4 +1,4 @@
-import type { TabActivityEntry } from '../api.js';
+import type { TabActivityEntry } from '../api/index.js';
 import type { LauncherCommand, LauncherPayload, LauncherTabRow } from './shared.js';
 import { isLauncherOwn } from './shared.js';
 

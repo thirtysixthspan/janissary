@@ -1,7 +1,7 @@
 import {
   TAB_PLUGIN_API_VERSION,
   type TabPluginDeclaration,
-} from '../api.js';
+} from '../api/index.js';
 import { DIFF_PAYLOAD_SCHEMA_VERSION } from './shared.js';
 
 // The workspace's changes, GitHub's files-changed format, in a tab. Like the search tab it opens on

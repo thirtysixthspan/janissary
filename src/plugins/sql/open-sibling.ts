@@ -1,4 +1,4 @@
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 import { openDatabase } from './open-tab.js';
 import type { SqlTabs } from './tabs.js';
 

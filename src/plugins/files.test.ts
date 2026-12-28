@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type * as Fs from 'node:fs';
-import type { TabPluginServerCapabilities } from './api.js';
+import type { TabPluginServerCapabilities } from './api/index.js';
 import { audioManifest } from './audio/manifest.js';
 import { markdownManifest } from './markdown/manifest.js';
 import {

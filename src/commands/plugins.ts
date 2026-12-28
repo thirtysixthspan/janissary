@@ -1,5 +1,5 @@
 import type { Command } from './types.js';
-import type { TabPluginDeclaration } from '../plugins/api.js';
+import type { TabPluginDeclaration } from '../plugins/api/index.js';
 import type { TabPluginStatus } from '../plugins/status.js';
 import { appendCommandOutput } from '../command/append.js';
 

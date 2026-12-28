@@ -1,4 +1,4 @@
-import { TabPluginRejection, type TabPluginActivation, type TabPluginServerCapabilities } from './api.js';
+import { TabPluginRejection, type TabPluginActivation, type TabPluginServerCapabilities } from './api/index.js';
 
 export function openPluginSibling(
   activation: TabPluginActivation, capabilities: TabPluginServerCapabilities,

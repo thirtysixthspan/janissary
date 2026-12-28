@@ -1,4 +1,4 @@
-import { defineIntents, type TabPluginIntentEntry, type TabPluginServerCapabilities } from '../api.js';
+import { defineIntents, type TabPluginIntentEntry, type TabPluginServerCapabilities } from '../api/index.js';
 import {
   isEmptyServeIntent, isServePayload, isServePortReport, isServeTerminalStatusRequest, serveUrl,
   type ServePayload, type ServePortReport, type ServeTerminalStatus, type ServeTerminalStatusRequest,

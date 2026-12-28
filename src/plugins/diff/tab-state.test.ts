@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 import type { ChangeSetResult } from './change-set.js';
 import type { DiffPayload } from './shared.js';
 import { DiffTab, type ChangeSetReader } from './tab-state.js';

@@ -1,4 +1,4 @@
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 import { parseConnectionsCommand } from './parse.js';
 import { openConnectionLookup } from './lookup.js';
 import type { ConnectionTabs } from './tabs.js';

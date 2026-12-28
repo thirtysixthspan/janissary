@@ -1,4 +1,4 @@
-import { isRecord } from '../api.js';
+import { isRecord } from '../api/index.js';
 import { NATIVE_ACP_COMMANDS, type CommandRestriction } from './shared.js';
 
 const NATIVE = new Set<string>(NATIVE_ACP_COMMANDS);

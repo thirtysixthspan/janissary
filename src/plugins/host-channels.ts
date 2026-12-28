@@ -1,6 +1,6 @@
 import type { Managers } from '../managers.js';
 import type { Subscription } from '../bus.js';
-import type { TabPluginDeclaration } from './api.js';
+import type { TabPluginDeclaration } from './api/index.js';
 import type { PluginFailureOrigin } from './failure.js';
 import type { BackgroundDeliveryPort } from './background-delivery.js';
 import { subscribeTabPluginNotifications } from './notifications.js';

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { TabActivityEntry } from '../api.js';
+import type { TabActivityEntry } from '../api/index.js';
 import { scopeGone } from './scope-gone.js';
 import type { SearchScope } from './scope.js';
 

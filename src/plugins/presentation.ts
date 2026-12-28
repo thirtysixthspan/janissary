@@ -3,7 +3,7 @@ import {
   type TabPluginActivation,
   type TabPluginPresentation,
   type TabPluginServerCapabilities,
-} from './api.js';
+} from './api/index.js';
 
 // The handler behind one opener presentation. `inline` and `external` are required by the contract;
 // only `edit` is optional, and `validateActivation` already refused a declaration that claims the

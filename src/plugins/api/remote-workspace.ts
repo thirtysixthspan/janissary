@@ -1,4 +1,4 @@
-import type { SearchMatch, SearchRequest } from '../protocol.js';
+import type { SearchMatch, SearchRequest } from '../../protocol.js';
 
 // The capabilities that reach the remote workspace a plugin's answering tab rides, split off the main
 // contract module and intersected back into `TabPluginServerCapabilities`.

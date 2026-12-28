@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRefreshIntent } from '../api.js';
+import { isRefreshIntent } from '../api/index.js';
 import {
   HOSTS_PAYLOAD_SCHEMA_VERSION,
   isDeleteHostIntent,

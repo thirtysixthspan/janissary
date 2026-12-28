@@ -1,4 +1,4 @@
-import type { TabPluginResources } from '../api.js';
+import type { TabPluginResources } from '../api/index.js';
 import { SHELL_PROGRAM, type ShellProvisioningPayload, type ShellTerminalPayload } from './shared.js';
 
 // The one place a shell tab's zsh is started and its payload built, shared by a typed `shell`, the

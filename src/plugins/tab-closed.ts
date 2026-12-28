@@ -2,7 +2,7 @@ import type { Managers } from '../managers.js';
 import { BACKGROUND_ORIGIN } from './background-delivery.js';
 import type { PluginCallOutcome } from './invoke.js';
 import type { PluginFailureOrigin } from './failure.js';
-import type { TabPluginActivation, TabPluginServerCapabilities } from './api.js';
+import type { TabPluginActivation, TabPluginServerCapabilities } from './api/index.js';
 import type { PluginRecord } from './status.js';
 
 export type TabClosedInvoke = (

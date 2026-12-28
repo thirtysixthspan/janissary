@@ -4,7 +4,7 @@ import type { Tab } from '../tab/types.js';
 import { abbreviateWorkspaceDir } from '../paths.js';
 import { containedStrictly } from '../path-containment.js';
 import { workspacePath } from '../workspace/index.js';
-import type { OriginWorkspace } from './api-origin-tab.js';
+import type { OriginWorkspace } from './api/origin-tab.js';
 
 // The record builders the origin-workspace rules share. Every manager method is called optionally,
 // because tests hand in partial managers.

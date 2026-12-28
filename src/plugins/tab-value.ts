@@ -1,4 +1,4 @@
-import type { TabPluginActivation } from './api.js';
+import type { TabPluginActivation } from './api/index.js';
 
 // The three checks a plugin-produced value has to pass, shared by the creation and update paths so a
 // payload can never enter a tab through one route under weaker rules than the other. Split out of

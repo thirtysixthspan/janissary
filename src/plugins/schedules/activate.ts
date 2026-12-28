@@ -5,7 +5,7 @@ import {
   type AggregatedScheduleView,
   type TabPluginActivation,
   type TabPluginNotification,
-} from '../api.js';
+} from '../api/index.js';
 import {
   isCancelIntent,
   isClearIntent,

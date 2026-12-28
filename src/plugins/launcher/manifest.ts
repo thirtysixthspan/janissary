@@ -1,7 +1,7 @@
 import {
   TAB_PLUGIN_API_VERSION,
   type TabPluginDeclaration,
-} from '../api.js';
+} from '../api/index.js';
 import { LAUNCHER_PAYLOAD_SCHEMA_VERSION } from './shared.js';
 
 // The launcher: the sidebar's home. It opens on no file — it claims no extensions and is reached only

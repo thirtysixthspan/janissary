@@ -3,16 +3,16 @@ import type {
   ConversationsView,
   DatabasesView,
   TabActivityEntry,
-} from './api.js';
-import type { DatabaseGridQuery, RemoteSessionView, RunscriptsView } from '../protocol.js';
-import type { ConversationHarness } from '../shared/conversation-harnesses.js';
-import type { CommandsTopicAction, CommandsTopicNotification } from './api-topics-commands.js';
-import type { ConnectionsTopicAction, ConnectionsTopicNotification } from './api-topics-connections.js';
-import type { ModelsTopicAction, ModelsTopicNotification } from './api-topics-models.js';
+} from './index.js';
+import type { DatabaseGridQuery, RemoteSessionView, RunscriptsView } from '../../protocol.js';
+import type { ConversationHarness } from '../../shared/conversation-harnesses.js';
+import type { CommandsTopicAction, CommandsTopicNotification } from './topics-commands.js';
+import type { ConnectionsTopicAction, ConnectionsTopicNotification } from './topics-connections.js';
+import type { ModelsTopicAction, ModelsTopicNotification } from './topics-models.js';
 
 // The topic half of the v1 tab plugin contract: the host topics a plugin may declare an interest in,
 // the shape of one delivery, and the actions it may ask the host to perform on them. Split out of
-// `api.ts` beside `define-intents.ts` and re-exported from it, so a plugin still imports the whole
+// `index.ts` and re-exported from it, so a plugin still imports the whole
 // contract — capabilities, declaration, activation — from one module.
 
 // Host state a plugin may ask to be told about. A topic is a named signal with its own delivery

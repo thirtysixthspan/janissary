@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isEmptyIntent } from '../api.js';
+import { isEmptyIntent } from '../api/index.js';
 import { modelsManifest } from './manifest.js';
 import {
   MODELS_PAYLOAD_SCHEMA_VERSION,

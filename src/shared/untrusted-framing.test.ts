@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createUntrustedFraming, TAB_PLUGIN_API_VERSION } from '../plugins/api.js';
+import { createUntrustedFraming, TAB_PLUGIN_API_VERSION } from '../plugins/api/index.js';
 
 describe('the server plugin framing API', () => {
   it('creates a fresh marker and wraps content verbatim with the marker named in its instructions', () => {

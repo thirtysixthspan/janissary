@@ -1,7 +1,7 @@
 import type { Managers } from '../managers.js';
 import { closeQuitsApp } from '../tab/placement.js';
 import { armHarnessIdleEscalation, cancelHarnessIdleEscalation } from '../harness/idle-notification.js';
-import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api.js';
+import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api/index.js';
 import { ownedPluginTabs } from '../tab/lookup.js';
 import { settleInBackground } from '../background.js';
 import { errorFirstLine } from '../error-text.js';

@@ -5,7 +5,7 @@ import {
   TAB_PLUGIN_API_VERSION,
   type TabPluginActivation,
   type TabPluginDeclaration,
-} from './api.js';
+} from './api/index.js';
 import { defaultMenuActionsFor } from './default-menu.js';
 import { TabPluginHost } from './host.js';
 import { NotificationQueue } from '../notifications/queue.js';

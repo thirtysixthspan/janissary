@@ -1,4 +1,4 @@
-import type { TabPluginDeclaration } from './api.js';
+import type { TabPluginDeclaration } from './api/index.js';
 import { rejectContribution } from './rejections.js';
 
 // Resolves the web-target claim: the one plugin that handles `open <url>` and `open page <address>`.

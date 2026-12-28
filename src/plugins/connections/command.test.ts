@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 import { runConnectionsCommand } from './command.js';
 import { ConnectionTabs } from './tabs.js';
 

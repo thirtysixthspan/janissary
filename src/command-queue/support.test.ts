@@ -3,7 +3,7 @@ import { declaresCommandQueue, supportsCommandQueue } from './support.js';
 import { buildTabView } from '../tab/view/index.js';
 import { makeTab } from '../tab/index.js';
 import { command } from '../commands/queue.js';
-import type { TabPluginDeclaration } from '../plugins/api.js';
+import type { TabPluginDeclaration } from '../plugins/api/index.js';
 import type { Managers } from '../managers.js';
 import { vi } from 'vitest';
 

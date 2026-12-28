@@ -2,7 +2,7 @@ import {
   defineIntents,
   READ_QUERY,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { isSqlPayload, type SqlFilterOperator, type SqlPayload } from './shared.js';
 import { selected, toggledOrder, withFilter, withFilterEnabled, withHidden } from './payload-changes.js';
 import {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isEmptyIntent, isIdIntent } from '../api.js';
+import { isEmptyIntent, isIdIntent } from '../api/index.js';
 import { connectionsManifest } from './manifest.js';
 import {
   CONNECTIONS_PAYLOAD_SCHEMA_VERSION, isKindIdOwnerIntent,

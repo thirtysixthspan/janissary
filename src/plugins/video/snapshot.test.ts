@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
-import { TabPluginRejection, type TabPluginOriginTab, type TabPluginServerCapabilities } from '../api.js';
+import { TabPluginRejection, type TabPluginOriginTab, type TabPluginServerCapabilities } from '../api/index.js';
 import type { FrameExtractor } from './snapshot-ffmpeg.js';
 import { snapshotFailure, startSnapshot } from './snapshot.js';
 

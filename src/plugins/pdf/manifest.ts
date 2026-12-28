@@ -1,7 +1,7 @@
 import {
   TAB_PLUGIN_API_VERSION,
   type TabPluginDeclaration,
-} from '../api.js';
+} from '../api/index.js';
 import { PDF_PAYLOAD_SCHEMA_VERSION } from './shared.js';
 
 // No `editGesture`: `openersForRow` checks one before it checks the `edit` branch, so a declaration

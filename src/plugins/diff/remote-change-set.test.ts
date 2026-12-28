@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 import { readRemoteChangeSet } from './remote-change-set.js';
 import type { DiffFile } from './shared.js';
 

@@ -4,7 +4,7 @@ import {
   type TabPluginPayload,
   type TabPluginServerCapabilities,
   type TabPluginTabUpdate,
-} from '../api.js';
+} from '../api/index.js';
 import { activate } from './activate.js';
 import { isPagePayload } from './shared.js';
 

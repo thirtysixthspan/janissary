@@ -1,4 +1,4 @@
-import type { TabPluginDeclaration, TabPluginResources } from './api.js';
+import type { TabPluginDeclaration, TabPluginResources } from './api/index.js';
 
 // `spawnTerminal` is granted on the resources a payload factory receives rather than on the
 // capability object, because a tab's label does not exist until its factory returns — so it is gated

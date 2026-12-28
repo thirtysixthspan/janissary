@@ -7,7 +7,7 @@ import {
   settleInBackground,
   type TabPluginActivation,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { isInsideRoot } from '../files.js';
 import {
   isDiffPayload,

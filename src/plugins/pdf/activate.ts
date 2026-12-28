@@ -3,7 +3,7 @@ import {
   defineIntents,
   type TabPluginActivation,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { fileTabPayload, openFileInConfiguredViewer, servesContentType } from '../files.js';
 import { pdfManifest } from './manifest.js';
 import {

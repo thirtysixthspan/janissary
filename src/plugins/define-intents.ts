@@ -1,4 +1,4 @@
-import type { TabPluginIntent, TabPluginServerCapabilities } from './api.js';
+import type { TabPluginIntent, TabPluginServerCapabilities } from './api/index.js';
 
 // One row of a plugin's intent table: the payload predicate a client's payload must satisfy and the
 // code to run once both payloads are trusted. `run` receives the tab payload already narrowed to

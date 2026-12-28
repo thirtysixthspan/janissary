@@ -1,4 +1,4 @@
-import type { TabPluginDeclaration } from '../api.js';
+import type { TabPluginDeclaration } from '../api/index.js';
 import { FIXTURE_PAYLOAD_SCHEMA_VERSION } from './shared.js';
 
 export const fixtureV2Manifest = {

@@ -1,5 +1,5 @@
 import type { Managers } from '../managers.js';
-import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api.js';
+import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api/index.js';
 import type { PluginRemoteResources } from './remote-resources.js';
 
 export function remoteJoinCapabilities(input: {

@@ -11,14 +11,14 @@ import {
   type TabPluginNotificationTopic,
   type TabPluginServerCapabilities,
   type TabPluginTopicAction,
-} from './api.js';
+} from './api/index.js';
 import type { PluginFailureOrigin } from './failure.js';
 import type { HandlerDeadline } from './guard.js';
 import { HARNESS_NAMES } from '../harness/index.js';
 import { EFFORT_LEVELS } from '../harness/effort-levels.js';
 import { readPluginSettings, savePluginSettings } from './settings.js';
 import { liveRecordingPaths } from './live-recordings.js';
-import { disabledTopicActionResult, type AwaitedTabPluginTopicAction } from './api-topic-action-capability.js';
+import { disabledTopicActionResult, type AwaitedTabPluginTopicAction } from './api/topic-action-capability.js';
 import { emptyTopicData, readTopicData, runTopicAction } from './topics.js';
 import { declaredResources } from './declared-resources.js';
 import { lineCapabilities } from './line-capabilities.js';

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   TabPluginRejection, type TabPluginPayload, type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { openerForExtension } from '../../openers/index.js';
 import { activate } from './activate.js';
 

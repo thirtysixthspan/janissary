@@ -1,7 +1,7 @@
 import type { Managers } from '../managers.js';
 import type { PluginFailureOrigin } from './failure.js';
-import type { TabPluginDeclaration } from './api.js';
-import { TabPluginRejection } from './api-capabilities.js';
+import type { TabPluginDeclaration } from './api/index.js';
+import { TabPluginRejection } from './api/capabilities.js';
 
 // The one ownership check the capability groups make: may this plugin act on that tab. It answers
 // with the label when the tab is this plugin's own, and a rejection naming the caller's own reason

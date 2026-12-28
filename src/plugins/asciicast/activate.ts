@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { defineIntents, type TabPluginActivation } from '../api.js';
+import { defineIntents, type TabPluginActivation } from '../api/index.js';
 import { fileTabPayload, servesContentType } from '../files.js';
 import { asciicastManifest } from './manifest.js';
 import { isAsciicastPayload, type AsciicastPayload } from './shared.js';

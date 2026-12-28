@@ -1,7 +1,7 @@
 import {
   TAB_PLUGIN_API_VERSION,
   type TabPluginDeclaration,
-} from '../api.js';
+} from '../api/index.js';
 import { MARKDOWN_PAYLOAD_SCHEMA_VERSION } from './shared.js';
 
 const MARKDOWN_CONTENT_TYPE = 'text/markdown; charset=utf-8';

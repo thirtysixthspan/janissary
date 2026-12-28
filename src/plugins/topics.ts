@@ -5,7 +5,7 @@ import type {
   TabPluginNotification,
   TabPluginNotificationTopic,
   TabPluginTopicAction,
-} from './api.js';
+} from './api/index.js';
 import { subscribeTabs } from './tabs-topic.js';
 import { tabActivityRows } from './activity.js';
 import { scheduleTopicAction } from './schedule-topic-actions.js';
@@ -14,7 +14,7 @@ import { readRunscriptRows } from '../schedule/system/runscript/rows.js';
 import { readConnectionsTopic, runConnectionsTopicAction, subscribeConnectionsTopic } from './connections-topic.js';
 import { readCommandsTopic, runCommandsTopicAction, subscribeCommandsTopic } from './commands-topic.js';
 import { readModelsTopic, runModelsTopicAction, subscribeModelsTopic } from './models-topic.js';
-import type { AwaitedTabPluginTopicAction } from './api-topic-action-capability.js';
+import type { AwaitedTabPluginTopicAction } from './api/topic-action-capability.js';
 import { isRemoteDatabaseAction, runRemoteDatabaseAction } from './topic-actions.js';
 
 // Where each host topic comes from, what it carries, and what a plugin may ask the host to do to it.

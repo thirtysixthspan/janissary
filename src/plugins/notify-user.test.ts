@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
-import { TAB_PLUGIN_API_VERSION, type TabPluginActivation, type TabPluginDeclaration } from './api.js';
+import { TAB_PLUGIN_API_VERSION, type TabPluginActivation, type TabPluginDeclaration } from './api/index.js';
 import { createPluginContext } from './context.js';
 
 // What the feed is told is the whole of what `notifyUser` decides, so the host's `notify` is the

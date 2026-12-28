@@ -1,7 +1,7 @@
 import path from 'node:path';
 import {
   defineIntents, type TabPluginActivation, type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { openFileExternally } from '../files.js';
 import { normalizeWebUrl, rootDomain } from '../../openers/web-target.js';
 import {

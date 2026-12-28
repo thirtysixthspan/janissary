@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TAB_PLUGIN_API_VERSION, TabPluginRejection, type TabPluginActivation, type TabPluginServerCapabilities } from './api.js';
+import { TAB_PLUGIN_API_VERSION, TabPluginRejection, type TabPluginActivation, type TabPluginServerCapabilities } from './api/index.js';
 import type { PluginCallOutcome } from './invoke.js';
 import type { PluginRecord } from './status.js';
 import { BACKGROUND_ORIGIN, deliverBackground, type BackgroundDeliveryPort } from './background-delivery.js';

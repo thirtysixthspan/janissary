@@ -1,7 +1,7 @@
 import {
   TAB_PLUGIN_API_VERSION,
   type TabPluginDeclaration,
-} from '../api.js';
+} from '../api/index.js';
 import { SEARCH_PAYLOAD_SCHEMA_VERSION } from './shared.js';
 
 // The project-wide search list. Like the schedules and sessions lists it opens on no file: it claims

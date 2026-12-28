@@ -14,8 +14,8 @@ import type {
   TabPluginLoader,
   TabPluginLoaders,
   TabPluginServerCapabilities,
-} from './api.js';
-import { TAB_PLUGIN_API_VERSION, TAB_PLUGIN_CAPABILITY_NAMES } from './api.js';
+} from './api/index.js';
+import { TAB_PLUGIN_API_VERSION, TAB_PLUGIN_CAPABILITY_NAMES } from './api/index.js';
 import { tabPluginCatalog } from './catalog.js';
 import { TabPluginHost } from './host.js';
 import { tabPluginLoaders } from './loaders.js';

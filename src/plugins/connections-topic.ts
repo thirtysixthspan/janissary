@@ -1,6 +1,6 @@
 import type { Managers } from '../managers.js';
 import { messageBus, type Subscription } from '../bus.js';
-import type { ConnectionsTopicAction } from './api-topics-connections.js';
+import type { ConnectionsTopicAction } from './api/topics-connections.js';
 import { connectionsTopicAction } from './connections-topic-actions.js';
 import { composeConnectionsTopicData } from './connections-topic-rows.js';
 

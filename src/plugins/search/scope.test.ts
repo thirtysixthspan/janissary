@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TabPluginOriginTab } from '../api.js';
+import type { TabPluginOriginTab } from '../api/index.js';
 import { refusalLine, sameScope, scopeDisplay, scopeFrom, type SearchScope } from './scope.js';
 
 const base = { label: 'tab', cwd: '/c', root: '/r' };

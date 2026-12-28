@@ -6,7 +6,7 @@ import {
   type TabPluginActivation,
   type TabPluginDeclaration,
   type TabPluginLoader,
-} from './api.js';
+} from './api/index.js';
 import { settleInBackground } from '../background.js';
 
 function validateDeclaration(declaration: TabPluginDeclaration): void {

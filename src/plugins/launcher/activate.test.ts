@@ -9,7 +9,7 @@ import {
   type TabPluginServerCapabilities,
   type TabPluginTabUpdate,
   type TabPluginTopicAction,
-} from '../api.js';
+} from '../api/index.js';
 import { activate } from './activate.js';
 import { DEFAULT_LAUNCHER_COMMANDS } from './commands-file.js';
 import { isLauncherPayload, LAUNCHER_LABEL } from './shared.js';

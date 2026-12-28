@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 // modelled, and for this plugin there is none inside the entry — the only one is the loader map in
 // `web/src/plugins/registry.tsx`, which is outside it.
 const ROOT = process.cwd();
-const SERVER_API = path.join(ROOT, 'src/plugins/api.ts');
+const SERVER_API = path.join(ROOT, 'src/plugins/api/index.ts');
 // Every static import clause, keeping the specifier and the clause it belongs to: `import type` and
 // `export type` are erased before the bundler sees them and contribute nothing to a chunk, so the walk
 // skips them rather than following a module that never ships.

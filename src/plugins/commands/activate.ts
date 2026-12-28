@@ -4,7 +4,7 @@ import {
   noFileOpener,
   type TabPluginActivation,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { isCommandsPayload, isSetIntent, type SetIntent } from './shared.js';
 import { isCommandsData, toPayload } from './payload.js';
 import { parseCommand, type CommandParse } from './parse-command.js';

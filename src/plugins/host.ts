@@ -3,7 +3,7 @@ import {
   type TabPluginActivation, type TabPluginDeclaration, type TabPluginLoaders,
   type TabPluginPresentation, type TabPluginServerCapabilities,
   type TabPluginReattachRecord,
-} from './api.js';
+} from './api/index.js';
 import { disposePluginHost } from './host-dispose.js';
 import { tabPluginCatalog } from './catalog.js';
 import { reportPluginFailure, type PluginFailureOrigin } from './failure.js';

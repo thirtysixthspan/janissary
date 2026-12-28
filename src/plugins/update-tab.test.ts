@@ -8,7 +8,7 @@ import {
   type TabPluginDeclaration,
   type TabPluginResources,
   type TabPluginTabUpdate,
-} from './api.js';
+} from './api/index.js';
 import { TabPluginHost } from './host.js';
 import { NotificationQueue } from '../notifications/queue.js';
 import { seedRootTab } from '../tab/root-tab-test-fixture.js';

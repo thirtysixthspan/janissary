@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { Managers } from '../managers.js';
 import type { Tab } from '../tab/types.js';
 import { openEditorTab } from '../tab/open-editor-tab.js';
-import type { TabPluginTopicAction } from './api.js';
+import type { TabPluginTopicAction } from './api/index.js';
 import { runscriptTopicAction } from './runscript-topic-actions.js';
 import { EDITOR_MAX_BYTES } from '../openers/editor.js';
 

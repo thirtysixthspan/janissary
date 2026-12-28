@@ -1,4 +1,4 @@
-import { noFileOpener, TabPluginRejection, type TabPluginActivation } from '../api.js';
+import { noFileOpener, TabPluginRejection, type TabPluginActivation } from '../api/index.js';
 import { isAgentMonitorPayload } from './shared.js';
 
 export function activate(): TabPluginActivation {

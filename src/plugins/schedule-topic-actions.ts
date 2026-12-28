@@ -1,5 +1,5 @@
 import type { Managers } from '../managers.js';
-import type { TabPluginTopicAction } from './api.js';
+import type { TabPluginTopicAction } from './api/index.js';
 
 type ScheduleAction = Extract<TabPluginTopicAction, { topic: 'schedules' }>;
 

@@ -1,6 +1,6 @@
 import type { Managers } from '../managers.js';
 import type { Tab } from '../tab/types.js';
-import type { OriginWorkspace } from './api-origin-tab.js';
+import type { OriginWorkspace } from './api/origin-tab.js';
 import { goneWorkspace, localWorkspace, remoteWorkspace } from './origin-workspace-records.js';
 import { agentMonitorWorkspace, editorWorkspace, navigatorWorkspace } from './origin-workspace-kinds.js';
 import { agentMonitorManifest } from './agent-monitor/manifest.js';

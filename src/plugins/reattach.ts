@@ -1,5 +1,5 @@
 import type { Managers } from '../managers.js';
-import type { TabPluginActivation, TabPluginReattachRecord, TabPluginServerCapabilities } from './api.js';
+import type { TabPluginActivation, TabPluginReattachRecord, TabPluginServerCapabilities } from './api/index.js';
 import { noteInOriginTab } from './transcript-note.js';
 import type { PluginFailureOrigin } from './failure.js';
 import type { PluginCallOutcome } from './invoke.js';

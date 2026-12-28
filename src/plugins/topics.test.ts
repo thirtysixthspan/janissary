@@ -15,7 +15,7 @@ import {
   type TabPluginDeclaration,
   type TabPluginTopicAction,
   type TabPluginNotificationTopic,
-} from './api.js';
+} from './api/index.js';
 import { createPluginContext } from './context.js';
 import { emptyTopicData, readTopicData, runTopicAction, subscribeTopic } from './topics.js';
 import { emitSessionsChanged } from '../remote/attach.js';

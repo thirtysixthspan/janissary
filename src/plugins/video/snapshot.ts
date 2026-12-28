@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 import { extractFrame, type FrameExtractionError, type FrameExtractor } from './snapshot-ffmpeg.js';
 import type { SnapshotRequest } from './snapshot-parse.js';
 

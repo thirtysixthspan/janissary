@@ -9,7 +9,7 @@ import {
   type TabPluginDeclaration,
   type TabPluginResources,
   type TabPluginServerCapabilities,
-} from './api.js';
+} from './api/index.js';
 import { createPluginContext } from './context.js';
 import { completeCommandLine } from '../completion/index.js';
 

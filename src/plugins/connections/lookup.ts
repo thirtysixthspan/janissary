@@ -1,4 +1,4 @@
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 import { recordConnectionName, type AcpRole, type LiveConnectionRow } from './shared.js';
 import type { ConnectionRow, RecordConnectionRow } from './payload.js';
 import { connectionsData, type ConnectionTabs } from './tabs.js';

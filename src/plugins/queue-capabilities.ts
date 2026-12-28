@@ -1,6 +1,6 @@
 import type { Managers } from '../managers.js';
 import type { PluginFailureOrigin } from './failure.js';
-import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api.js';
+import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api/index.js';
 import { ownTabLabel } from './own-tab.js';
 import type { HandlerDeadline } from './guard.js';
 import { queueEntryLine, queueEntryOrigin } from '../command-queue/entry.js';

@@ -1,4 +1,4 @@
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 import type { ChangeSetResult } from './change-set.js';
 import { isChangeSetResult } from './change-set.js';
 import type { DiffSource } from './shared.js';

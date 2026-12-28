@@ -1,6 +1,6 @@
 import type { Command } from '../commands/types.js';
 import { RESERVED_NON_COMMAND_NAMES } from '../commands/reserved.js';
-import type { TabPluginDeclaration } from './api.js';
+import type { TabPluginDeclaration } from './api/index.js';
 import { rejectContribution } from './rejections.js';
 
 function firstToken(command: string): string {

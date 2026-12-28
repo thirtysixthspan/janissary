@@ -1,5 +1,5 @@
 import type { Opener } from '../openers/types.js';
-import type { TabPluginDeclaration } from './api.js';
+import type { TabPluginDeclaration } from './api/index.js';
 import { rejectContribution } from './rejections.js';
 
 // Builds one opener per declaration that claims file extensions. A claim already owned by core or by

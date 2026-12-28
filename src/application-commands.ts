@@ -4,7 +4,7 @@ import { coreCommands, pluginCommandClaims } from './commands/index.js';
 import { tabPluginCatalog } from './plugins/catalog.js';
 import { NATIVE_ACP_COMMANDS } from './plugins/roles/shared.js';
 import { nativeCommandTool } from './acp/native-commands.js';
-import type { TabPluginDeclaration } from './plugins/api.js';
+import type { TabPluginDeclaration } from './plugins/api/index.js';
 import { atFormBoundary, normalizeCommandName, rankCommandRows } from './shared/command-matching.js';
 
 function builtinRows(declaration: ApplicationCommandDeclaration): ApplicationCommandRow[] {

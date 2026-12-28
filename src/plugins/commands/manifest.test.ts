@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TAB_PLUGIN_API_VERSION } from '../api.js';
+import { TAB_PLUGIN_API_VERSION } from '../api/index.js';
 import { tabPluginCatalog } from '../catalog.js';
 import { commandsManifest } from './manifest.js';
 import { COMMANDS_PAYLOAD_SCHEMA_VERSION } from './shared.js';

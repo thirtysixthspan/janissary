@@ -42,6 +42,16 @@ describe('plugin architecture import boundaries', () => {
       'capabilities instead of host internals',
     ],
     [
+      'a server plugin reaching an API implementation module',
+      importOf('../api/capabilities.js'), 'src/plugins/video/activate.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'the server API importing plugin behavior',
+      importOf('../video/activate.js'), 'src/plugins/api/index.ts',
+      'through src/plugins/loaders.ts',
+    ],
+    [
       'a client plugin reaching the websocket client',
       importOf('../../ws'), 'web/src/plugins/video/index.tsx',
       'must use their client API',
@@ -100,7 +110,9 @@ describe('plugin architecture import boundaries', () => {
   }, 15_000);
 
   it.each([
-    ['a server plugin using its host API', importOf('../api.js'), 'src/plugins/video/activate.ts'],
+    ['a server plugin using its host API', importOf('../api/index.js'), 'src/plugins/video/activate.ts'],
+    ['host infrastructure importing an API module', importOf('./api/capabilities.js'), 'src/plugins/host.ts'],
+    ['the server API using a host utility', importOf('../define-intents.js'), 'src/plugins/api/index.ts'],
     ['a server plugin using the shared file operations', importOf('../files.js'), 'src/plugins/video/activate.ts'],
     ['a server plugin using the web-target normalizer', importOf('../../openers/web-target.js'), 'src/plugins/page/activate.ts'],
     ['a server plugin using the numbered-sibling writer', importOf('../../openers/numbered-sibling.js'), 'src/plugins/video/activate.ts'],

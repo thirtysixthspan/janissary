@@ -1,5 +1,5 @@
 import type { Tab } from '../tab/types.js';
-import type { TabPluginDeclaration } from '../plugins/api.js';
+import type { TabPluginDeclaration } from '../plugins/api/index.js';
 import type { TabView } from '../protocol/tab.js';
 
 type QueueTab = Pick<Tab, 'view' | 'plugin' | 'hasCommandQueue'>;

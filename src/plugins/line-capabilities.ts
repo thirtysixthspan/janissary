@@ -4,7 +4,7 @@ import type { HandlerDeadline } from './guard.js';
 import { complete, completeInTab } from '../controller/completion.js';
 import { recordGlobalHistory } from '../global-history.js';
 import { messageBus } from '../bus.js';
-import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api.js';
+import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api/index.js';
 import { ownTabLabel } from './own-tab.js';
 import { originWorkspace } from './origin-workspace.js';
 import { ownedPluginTabs } from '../tab/lookup.js';

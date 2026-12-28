@@ -5,8 +5,8 @@ import {
   isRecord,
   noFileOpener,
   type TabPluginActivation,
-} from '../api.js';
-import type { ModelsTopicNotification } from '../api.js';
+} from '../api/index.js';
+import type { ModelsTopicNotification } from '../api/index.js';
 import {
   isDeleteIntent,
   isModelsPayload,

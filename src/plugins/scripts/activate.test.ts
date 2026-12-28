@@ -5,7 +5,7 @@ import {
   type TabPluginServerCapabilities,
   type TabPluginTabUpdate,
   type TabPluginTopicAction,
-} from '../api.js';
+} from '../api/index.js';
 import type { RunscriptsView } from '../../protocol.js';
 import { activate } from './activate.js';
 

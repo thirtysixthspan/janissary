@@ -1,4 +1,4 @@
-import { isAgentTerminalStatus, type AgentTerminalStatus } from '../api.js';
+import { isAgentTerminalStatus, type AgentTerminalStatus } from '../api/index.js';
 import {
   createConnectionGuards,
   type ConnectionRow as SharedConnectionRow,

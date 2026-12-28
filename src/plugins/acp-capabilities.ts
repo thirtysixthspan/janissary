@@ -1,8 +1,8 @@
 import type { Managers } from '../managers.js';
 import type { HandlerDeadline } from './guard.js';
 import type { PluginFailureOrigin } from './failure.js';
-import { TabPluginRejection } from './api-capabilities.js';
-import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api.js';
+import { TabPluginRejection } from './api/capabilities.js';
+import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api/index.js';
 import { ownTabLabel } from './own-tab.js';
 
 export function acpCapabilities(input: {

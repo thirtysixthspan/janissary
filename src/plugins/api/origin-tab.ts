@@ -1,4 +1,4 @@
-import type { Tab } from '../tab/types.js';
+import type { Tab } from '../../tab/types.js';
 
 // The workspace a tab is in, as `originTab()` reports it. One definition shared by the record and
 // the host resolver in `src/plugins/origin-workspace.ts`, so every plugin gets the same answer.

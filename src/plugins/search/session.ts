@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { TabPluginNotification, TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginNotification, TabPluginServerCapabilities } from '../api/index.js';
 import { isInsideRoot } from '../files.js';
 import { startScan, type ScanHandle, type ScanMatcherFactory, type ScanRead } from './scan.js';
 import { patternError } from '../../search/compile-matcher.js';

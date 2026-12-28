@@ -8,8 +8,8 @@ import {
   type TabPluginServerCapabilities,
   type TabPluginTabUpdate,
   type TabPluginTopicAction,
-} from '../api.js';
-import type { DatabaseResultView, DatabasesView } from '../api.js';
+} from '../api/index.js';
+import type { DatabaseResultView, DatabasesView } from '../api/index.js';
 import { activate } from './activate.js';
 import type { SqlPayload } from './shared.js';
 

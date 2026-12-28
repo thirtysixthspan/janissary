@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import type { Managers } from '../managers.js';
-import type { TabPluginDeclaration } from './api.js';
+import type { TabPluginDeclaration } from './api/index.js';
 import { projectCapabilities } from './project-capabilities.js';
 
 let launchDir: string;

@@ -1,5 +1,5 @@
-import { createUntrustedFraming } from '../api.js';
-import type { TabActivityEntry, TabPluginServerCapabilities } from '../api.js';
+import { createUntrustedFraming } from '../api/index.js';
+import type { TabActivityEntry, TabPluginServerCapabilities } from '../api/index.js';
 
 // How many characters one paragraph may be. The launcher clamps a row to three lines and expands it on
 // hover, so a longer paragraph is never read; this is where the prompt stops asking for one.

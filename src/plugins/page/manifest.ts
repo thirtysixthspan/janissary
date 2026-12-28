@@ -1,7 +1,7 @@
 import {
   TAB_PLUGIN_API_VERSION,
   type TabPluginDeclaration,
-} from '../api.js';
+} from '../api/index.js';
 import { PAGE_PAYLOAD_SCHEMA_VERSION } from './shared.js';
 
 // The embedded web page. It claims no file extensions and no command: it is reached only through the

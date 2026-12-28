@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { errorText } from '../../error-text.js';
-import type { TabPluginServerCapabilities } from '../api.js';
+import type { TabPluginServerCapabilities } from '../api/index.js';
 import { isInsideRoot } from '../files.js';
 import type { ChangeSetResult } from './change-set.js';
 import { displayRoot } from './display.js';

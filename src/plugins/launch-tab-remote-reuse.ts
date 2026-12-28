@@ -1,8 +1,8 @@
 import { resolveLocalLaunchName } from '../launch-name/local.js';
 import { notify } from '../notifications/index.js';
 import { isInsideRoot } from './files.js';
-import { TabPluginRejection } from './api-capabilities.js';
-import type { TabPluginLaunchFactory, TabPluginLaunchRequest, TabPluginLaunchResult } from './api-launch.js';
+import { TabPluginRejection } from './api/capabilities.js';
+import type { TabPluginLaunchFactory, TabPluginLaunchRequest, TabPluginLaunchResult } from './api/launch.js';
 import type { LaunchInput } from './launch-tab.js';
 import { launchLabelCandidates } from './launch-tab-label.js';
 

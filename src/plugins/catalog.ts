@@ -1,4 +1,4 @@
-import type { TabPluginDeclaration } from './api.js';
+import type { TabPluginDeclaration } from './api/index.js';
 import { asciicastManifest } from './asciicast/manifest.js';
 import { audioManifest } from './audio/manifest.js';
 import { agentMonitorManifest } from './agent-monitor/manifest.js';

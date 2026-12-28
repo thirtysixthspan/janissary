@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
-import type { TabPluginServerCapabilities } from './api.js';
+import type { TabPluginServerCapabilities } from './api/index.js';
 import { globalCommands, initGlobalHistory } from '../global-history.js';
 import { lineCapabilities } from './line-capabilities.js';
 import { activate } from './shell/activate.js';

@@ -1,8 +1,8 @@
-import type { TabPluginPayload, TabPluginResources, TabPluginServerCapabilities } from './api.js';
+import type { TabPluginPayload, TabPluginResources, TabPluginServerCapabilities } from './index.js';
 
 // The `launchTab` half of the v1 contract: a tab the host names, places, and — when asked — gives a
 // workspace clone of its own, finishing it through the plugin's ready handler once the clone lands.
-// Re-exported from `api.ts`, so a plugin still imports the whole contract from one module.
+// Re-exported from `index.ts`, so a plugin still imports the whole contract from one module.
 
 export type TabPluginLaunchRequest = {
   // A typed name. Held to the same name checks an agent launch is; absent, the host draws one.

@@ -2,7 +2,7 @@ import type { Managers } from '../managers.js';
 import type {
   TabPluginActivation, TabPluginDeclaration, TabPluginResources, TabPluginServerCapabilities,
   TabPluginTabUpdate,
-} from './api.js';
+} from './api/index.js';
 import { declaredResources } from './declared-resources.js';
 import type { PluginFailureOrigin } from './failure.js';
 import { validateTabValue } from './tab-value.js';

@@ -5,7 +5,7 @@ import {
   noFileOpener,
   type TabPluginActivation,
   type TabPluginServerCapabilities,
-} from '../api.js';
+} from '../api/index.js';
 import { parseCatalogCommand, runCatalogCommand } from './catalog-commands.js';
 import { deleteHostEdit, saveHostEdit } from './host-edits.js';
 import { readHostsFile, type HostsRead } from './hosts-file.js';

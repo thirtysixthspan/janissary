@@ -1,7 +1,7 @@
 import type { Managers } from '../managers.js';
 import type { Subscription } from '../bus.js';
 import { resolveExactApplicationCommand } from '../application-commands.js';
-import type { CommandsTopicAction, CommandsTopicNotification } from './api-topics-commands.js';
+import type { CommandsTopicAction, CommandsTopicNotification } from './api/topics-commands.js';
 
 export function readCommandsTopic(managers: Managers): CommandsTopicNotification['data'] {
   return managers.nativeCommandSettings.current();

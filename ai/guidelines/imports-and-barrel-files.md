@@ -9,7 +9,7 @@ A namespace is a directory of directly imported files, such as `./acp/loop.js`. 
 A published library may expose one deliberate entry point via `exports` or `main`. This application has three [ESLint re-export exceptions](../../eslint.config.mjs):
 
 - `src/protocol.ts` exposes the shared wire contract, including types defined beside their server-side owners. Clients import through `@shared/protocol` to stay independent of server file layout. Server code imports a wire type from its defining file where possible. See [Architecture principles](architecture-principles.md) §7.
-- `src/plugins/api.ts` exposes the published tab-plugin contract.
+- `src/plugins/api/index.ts` exposes the published tab-plugin contract.
 - `src/plugins/fixture-v1/activate.ts` is frozen for compatibility. Leave it unchanged.
 
 ESLint rejects `export … from` and `export *` in other TypeScript files under `src/`.

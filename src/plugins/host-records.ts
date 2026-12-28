@@ -1,4 +1,4 @@
-import type { TabPluginDeclaration } from './api.js';
+import type { TabPluginDeclaration } from './api/index.js';
 import { contributionRejection } from './rejections.js';
 import type { PluginRecord } from './status.js';
 
