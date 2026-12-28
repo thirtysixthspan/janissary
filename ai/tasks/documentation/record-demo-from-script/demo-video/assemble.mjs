@@ -4,6 +4,7 @@ import path from 'node:path';
 import { buildCaptions } from './captions.mjs';
 import { clipHash, clipTexts, resolveVoiceModel } from './narration.mjs';
 import { parseScript } from './script.mjs';
+import { readLapses, toVideoTime } from './timelapse.mjs';
 
 const VIDEO_WIDTH = 2560;
 const VIDEO_HEIGHT = 1600;
@@ -84,6 +85,8 @@ function readTake(outputDirectory, name) {
     }
     return { file: frame.file, timestamp: frame.timestamp };
   });
+  const lapses = readLapses(take, `temp/demos/${name}/take.json`);
+  for (const frame of frames) frame.timestamp = toVideoTime(frame.timestamp, lapses);
   return { start: take.start, end: take.end, clips: Array.isArray(take.clips) ? take.clips : [], frames };
 }
 

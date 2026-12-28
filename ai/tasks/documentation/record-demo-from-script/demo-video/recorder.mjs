@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openSession as defaultOpenSession, readAppUrl as defaultReadAppUrl } from './session.mjs';
+import { createFrameThinner } from './timelapse.mjs';
 import { createTimeline } from './timeline.mjs';
 
 const WIDTH_TIMEOUT_MS = 15_000;
@@ -134,7 +135,7 @@ export async function recordTake({
     let frameFailure = null;
     let frameChain = Promise.resolve();
     let frameNumber = 0;
-    const onFrame = (frame) => {
+    const writeFrame = (frame) => {
       frameNumber += 1;
       const file = `frame-${String(frameNumber).padStart(4, '0')}.jpg`;
       const previous = frameChain;
@@ -150,11 +151,13 @@ export async function recordTake({
       })();
       return frameChain;
     };
-    await page.screencast.start({ size: { width: 2560, height: 1600 }, quality: 90, onFrame });
+    const thinner = createFrameThinner(writeFrame);
+    const timelapse = (seconds, action) => timeline.timelapse(seconds, action, { onStart: thinner.start, onStop: thinner.stop });
+    await page.screencast.start({ size: { width: 2560, height: 1600 }, quality: 90, onFrame: thinner.frame });
     let failure = null;
     let finished = null;
     try {
-      await driverModule.default({ page, say: timeline.say, hold: timeline.hold, ...inspectHelpers });
+      await driverModule.default({ page, say: timeline.say, hold: timeline.hold, timelapse, ...inspectHelpers });
       finished = timeline.finish();
     } catch (error) {
       failure = asError(error);
@@ -176,6 +179,8 @@ export async function recordTake({
         clips: [...finished.clips],
         frames,
       };
+      const lapses = timeline.lapses();
+      if (lapses.length > 0) take.lapses = lapses;
     } else {
       const snapshot = timeline.snapshot();
       take = {

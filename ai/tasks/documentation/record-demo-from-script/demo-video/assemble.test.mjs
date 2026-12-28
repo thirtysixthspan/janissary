@@ -827,3 +827,40 @@ describe('assembleDemo encode and self-check failures', () => {
     expectFramesRemain();
   });
 });
+
+describe('assembleDemo time-lapse', () => {
+  const lapsedTake = (lapses) => {
+    const frames = [
+      { file: 'frame-0001.jpg', timestamp: EPOCH },
+      { file: 'frame-0002.jpg', timestamp: EPOCH + 51_000 },
+      { file: 'frame-0003.jpg', timestamp: EPOCH + 101_500 },
+    ];
+    writeScript();
+    writeClips();
+    writeFrameFiles(frames);
+    writeFixture('temp/demos/example/take.json', JSON.stringify({ start: EPOCH, end: EPOCH + 3000, clips: [250, 1750], frames, lapses }));
+  };
+
+  it('shows the frames of a time-lapse at their shortened times', async () => {
+    lapsedTake([{ start: EPOCH + 1000, end: EPOCH + 101_000, durationMs: 1000 }]);
+    await assemble(makeRunner().run);
+    expect(readFileSync(outputPath('concat.txt'), 'utf8')).toBe([
+      "file 'frame-0001.jpg'",
+      'duration 1.500',
+      "file 'frame-0002.jpg'",
+      'duration 1.000',
+      "file 'frame-0003.jpg'",
+      'duration 0.500',
+      "file 'frame-0003.jpg'",
+      '',
+    ].join('\n'));
+  });
+
+  it('refuses an unusable time-lapse before encoding or deleting anything', async () => {
+    lapsedTake([{ start: EPOCH + 1000, end: EPOCH + 1000, durationMs: 1000 }]);
+    const { calls, run } = makeRunner();
+    await expect(assemble(run)).rejects.toThrow('temp/demos/example/take.json: time-lapse 1 is not usable');
+    expect(calls).toEqual([]);
+    expect(existsSync(outputPath('frame-0001.jpg'))).toBe(true);
+  });
+});

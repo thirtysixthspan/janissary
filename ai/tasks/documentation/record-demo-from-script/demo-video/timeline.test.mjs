@@ -418,3 +418,59 @@ describe('snapshot', () => {
     expect(timeline.snapshot()).toEqual({ start: EPOCH, clips: [0] });
   });
 });
+
+describe('timelapse', () => {
+  const started = async (durations = [1000, 1000]) => {
+    const clock = makeClock();
+    const timeline = createTimeline(durations.map(() => spoken([clip()])), durations, clock);
+    await timeline.say(1);
+    return { clock, timeline };
+  };
+
+  it('places what follows on the shortened clock and reports the real stretch', async () => {
+    const { clock, timeline } = await started();
+    clock.advance(5000);
+    await timeline.timelapse(20, async () => clock.advance(600_000));
+    await timeline.say(2);
+
+    expect(timeline.lapses()).toEqual([{ start: EPOCH + 5000, end: EPOCH + 605_000, durationMs: 20_000 }]);
+    expect(timeline.finish()).toEqual({ start: EPOCH, endOffset: 26_000, clips: [0, 25_000] });
+  });
+
+  it('keeps narration that is still playing when the time-lapse is shorter than it', async () => {
+    const { clock, timeline } = await started([30_000, 1000]);
+    await timeline.timelapse(20, async () => clock.advance(600_000));
+    await timeline.say(2);
+    expect(timeline.finish().clips).toEqual([0, 30_000]);
+  });
+
+  it.each([[19_999], [20_000]])('leaves an action of %i ms in real time', async (ms) => {
+    const { clock, timeline } = await started([1000]);
+    await timeline.timelapse(20, async () => clock.advance(ms));
+    expect(timeline.lapses()).toEqual([]);
+    expect(timeline.finish().endOffset).toBe(ms);
+  });
+
+  it('refuses to start before time zero or after finish', async () => {
+    const timeline = createTimeline([spoken([clip()])], [1000], makeClock());
+    await expect(timeline.timelapse(20, async () => {})).rejects.toThrow('timelapse needs a say or hold call first');
+    await timeline.say(1);
+    timeline.finish();
+    await expect(timeline.timelapse(20, async () => {})).rejects.toThrow('cannot time-lapse after finish');
+  });
+
+  it.each([
+    ['say', (timeline) => timeline.say(2), 'cannot say during a time-lapse'],
+    ['hold', (timeline) => timeline.hold(1), 'cannot hold during a time-lapse'],
+    ['timelapse', (timeline) => timeline.timelapse(1, async () => {}), 'cannot time-lapse during a time-lapse'],
+  ])('refuses %s inside a time-lapse', async (_name, act, message) => {
+    const { timeline } = await started();
+    await expect(timeline.timelapse(20, () => act(timeline))).rejects.toThrow(message);
+  });
+
+  it('refuses a length that is not above zero and an action that is not a function', async () => {
+    const { timeline } = await started();
+    await expect(timeline.timelapse(0, async () => {})).rejects.toThrow('timelapse needs a positive finite number of seconds');
+    await expect(timeline.timelapse(20)).rejects.toThrow('timelapse needs an action to run');
+  });
+});

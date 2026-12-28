@@ -267,7 +267,7 @@ describe('recordTake happy paths', () => {
     expect(readFileSync(path.join(outputDirectory, 'frame-0003.jpg'), 'utf8')).toBe('jpeg-2');
   });
 
-  it('records the --url take with load readiness, an added viewport meta and only page, say and hold for the driver', async () => {
+  it('records the --url take with load readiness, an added viewport meta and only page, say, hold and timelapse for the driver', async () => {
     setupFake({ existingMeta: false });
     writeDriverBody([
       '  await say(1);',
@@ -283,7 +283,7 @@ describe('recordTake happy paths', () => {
     expect(doc.created).toHaveLength(1);
     expect(doc.created[0].attrs).toEqual({ name: 'viewport', content: 'width=1280' });
     expect(doc.head.children).toEqual([doc.created[0]]);
-    expect(Object.keys(state.driverArg).toSorted((a, b) => a.localeCompare(b))).toEqual(['hold', 'page', 'say']);
+    expect(Object.keys(state.driverArg).toSorted((a, b) => a.localeCompare(b))).toEqual(['hold', 'page', 'say', 'timelapse']);
     expect(state.driverArg.runCommand).toBeUndefined();
     expect(take).toEqual({
       start: EPOCH,
@@ -771,5 +771,32 @@ describe('recordTake pre-screencast refusals', () => {
 
     expect(opener.calls).toHaveLength(0);
     expect(existsSync(path.join(outputDirectory, 'take.json'))).toBe(false);
+  });
+});
+
+describe('recordTake time-lapse', () => {
+  it('thins the frames of a time-lapse and records its real stretch in the take', async () => {
+    setupFake();
+    state.clock = clock;
+    writeDriverBody([
+      '  await say(1);',
+      '  await page.emitFrame(Buffer.from("a"), state.clock.now());',
+      '  await args.timelapse(20, async () => {',
+      '    for (let step = 0; step < 4; step += 1) {',
+      '      state.clock.advance(100);',
+      '      await page.emitFrame(Buffer.from(`b${step}`), state.clock.now());',
+      '    }',
+      '    state.clock.advance(599_600);',
+      '  });',
+      '  await say(2);',
+    ].join('\n'));
+
+    await recordTake(takeInput());
+
+    const take = readTake();
+    expect(take.lapses).toEqual([{ start: EPOCH, end: EPOCH + 600_000, durationMs: 20_000 }]);
+    expect(take.frames.map((frame) => frame.timestamp - EPOCH)).toEqual([0, 100, 400]);
+    expect(take.clips).toEqual([0, 20_000]);
+    expect(take.end - take.start).toBe(21_000);
   });
 });
