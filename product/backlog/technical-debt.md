@@ -4,12 +4,6 @@
 
 ## ready
 
-* Group plugin origin workspaces by moving `src/plugins/origin-*` into `src/plugins/origin/`.
-Complexity: 4/10, Risk: 3/10
-Move 3 prefixed sources from `src/plugins/` into `src/plugins/origin/` and drop `origin-` from their names. The files are `origin-workspace-kinds.ts`, `origin-workspace-records.ts`, `origin-workspace.ts`. There is no bare entry. Move the single colocated test, `origin-workspace.test.ts`. The target directory does not exist yet. Update imports in about 3 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/origin-*` prefix.
-The resolver chooses a workspace from tab kinds and local or remote records. The flat list makes these files harder to find together and requires each new module to repeat the prefix.
-A stale resolver import could prevent a plugin from finding its origin workspace. First adapt `eslint.plugin-boundaries.mjs` for `src/plugins/origin/` and its host callers. The rules would reject the import from `src/plugins/line-capabilities.ts` and the resolver's access to `src/tab/types.ts`.
-
 * Group remote plugin resources by moving `src/plugins/remote-*` into `src/plugins/remote/`.
 Complexity: 4/10, Risk: 3/10
 Move 3 prefixed sources from `src/plugins/` into `src/plugins/remote/` and drop `remote-` from their names. The files are `remote-capabilities.ts`, `remote-join-capabilities.ts`, `remote-resources.ts`. There is no bare entry. Move 2 colocated tests with them. The tests are `remote-capabilities.test.ts`, `remote-join-capabilities.test.ts`. The target directory does not exist yet. Update imports in about 5 other files. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/remote-*` prefix.

@@ -334,7 +334,7 @@ export type TabPluginServerCapabilities =QueueCapabilityTypes & TabPluginRemoteW
   // navigator's without reading the host's tab list either. `workspace` also carries its `label`,
   // its `display` form, and for a remote one the `ride` tab and `host`; `gone` marks a riding tab
   // whose workspace no longer exists, and `workspaceLabel` names a remote workspace not yet ready.
-  // All of it is resolved by `src/plugins/origin-workspace.ts`.
+  // All of it is resolved by `src/plugins/origin/workspace.ts`.
   originTab(label?: string): TabPluginOriginTab;
   // The remote store this guarded call was invoked for, when one was named. Absent for every other
   // invocation, so a plugin cannot open a far-side store without the host handing it the target.
