@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { TabPluginOriginTab } from '../api/index.js';
-import { refusalLine, sameScope, scopeDisplay, scopeFrom, type SearchScope } from './scope.js';
+import type { TabPluginOriginTab } from '../../api/index.js';
+import { refusalLine, sameScope, scopeDisplay, scopeFrom, type SearchScope } from './index.js';
 
 const base = { label: 'tab', cwd: '/c', root: '/r' };
 const localWs = { dir: '/w/claude-2', label: 'claude-2', display: '$workspace/claude-2' };

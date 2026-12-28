@@ -146,4 +146,25 @@ export const serverPluginBoundaries = [
       }],
     },
   },
+  // The search tab keeps its scope decision one directory deeper, under the same rule as the ssh
+  // exchange. Beyond its plugin's own files it reaches only the published API and, as a type, the
+  // shared search request.
+  {
+    files: ['src/plugins/search/scope/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          ...serverPluginImports,
+          regex: String.raw`^\.\./(?!(?:(?:[\w-]+/)*[\w-]+|\.\./(?:api/index|\.\./search/types))\.js$)`,
+          caseSensitive: true,
+        }],
+        paths: [{
+          name: '../../../search/types.js',
+          allowTypeImports: true,
+          message: 'The search scope modules must use a type-only import here.',
+        }],
+      }],
+    },
+  },
 ];

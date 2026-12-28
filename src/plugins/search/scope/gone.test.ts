@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { TabActivityEntry } from '../api/index.js';
-import { scopeGone } from './scope-gone.js';
-import type { SearchScope } from './scope.js';
+import type { TabActivityEntry } from '../../api/index.js';
+import { scopeGone } from './gone.js';
+import type { SearchScope } from './index.js';
 
 const local: SearchScope = { kind: 'local', dir: '/repo/clone', label: 'claude-2', display: '$workspace/claude-2' };
 const remote: SearchScope = {
