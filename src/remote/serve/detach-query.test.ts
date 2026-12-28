@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, type Server } from 'node:net';
+import { createServer, Socket, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -86,12 +86,19 @@ describe('requestParkedCapture', () => {
 
   it.skipIf(peerSocketPathTooLong)('resolves undefined once the ten-second timeout fires, for a peer that never answers', async () => {
     // The socket's idle timeout runs through libuv rather than the global `setTimeout` fake timers
-    // patch, so this waits out the real ten seconds rather than advancing a fake clock.
+    // patch, so this asserts the ten seconds asked for and then shortens that socket's own timer.
     const peer = fakePeer(() => { /* accepts the connection, answers nothing */ });
+    const setSocketTimeout = vi.spyOn(Socket.prototype, 'setTimeout');
     try {
-      await expect(requestParkedCapture(root, peer.session, 'r1', 'q1')).resolves.toBeUndefined();
-    } finally { peer.close(); }
-  }, 15_000);
+      const capture = requestParkedCapture(root, peer.session, 'r1', 'q1');
+      expect(setSocketTimeout).toHaveBeenCalledExactlyOnceWith(10_000, expect.any(Function));
+      setSocketTimeout.mock.contexts[0].setTimeout(50);
+      await expect(capture).resolves.toBeUndefined();
+    } finally {
+      setSocketTimeout.mockRestore();
+      peer.close();
+    }
+  });
 
   it.skipIf(peerSocketPathTooLong)('resolves undefined for a reply naming a different id than the one requested', async () => {
     const peer = fakePeer((write) => {
