@@ -58,7 +58,7 @@ Cached copies are shared only between navigators that reach the same remote file
 
 Row sizes, modified times, and permissions come from the remote host. Until those details arrive, the row shows a blank value. A failed detail read is retried on the next refresh.
 
-Moves and copies stay on one machine. A drag onto a tree on another host has no drop highlight, and a cross-host paste is refused without changing anything or clearing the clipboard marks. Dragging a remote row into a command bar, an editor, or a harness inserts a host-qualified absolute path such as `devbox:/srv/project/src/index.ts`; local rows still insert short paths.
+Moves and copies stay on one machine. A drag onto a tree on another host has no drop highlight, and a cross-host paste is refused without changing anything or clearing the clipboard marks. Dragging a remote row into a command bar, an editor, or a harness inserts a host-qualified absolute path such as `devbox:/srv/project/src/index.ts`; local rows use paths relative to the navigator root in editors and harnesses.
 
 An agent's text edit or text write on a remote tree is bounded by the tree's own root, exactly as on a local tree: an absolute path, or one that climbs above the root, is refused as outside the workspace before anything is sent to the remote host, even when it would still land inside the remote workspace.
 
@@ -297,16 +297,15 @@ itself, or transcript search — nor for a harness tab, whose terminal takes the
 (below). Names are inserted exactly as computed, without quotes,
 even when a name contains spaces.
 
-Drag selected rows onto a visible plain-text editor to insert their file names, separated
-by newlines, as one editor undo step. The editor does not highlight during the drag. The names go
-into the editor you release over — with two editors side by side in split panes, that can be the
-one that isn't focused. Hidden editors are not drop targets.
+Drag selected rows onto a visible plain-text editor to insert their paths, one per line, as one undo step. If the navigator shows your project root, dragging `index.ts` from `src` inserts `src/index.ts`. If the navigator shows `src` itself, the same file inserts `index.ts`.
 
-Dropping hands keyboard focus to the editor and leaves the cursor just after the name it inserted,
+The editor you release over receives the paths, even if another editor has focus. The editor doesn't highlight during the drag. Hidden editors aren't drop targets.
+
+Dropping hands keyboard focus to the editor and leaves the cursor just after the last path,
 so you can keep typing without reaching for the mouse.
 
 Drag selected rows onto a [harness](/user-documentation/advanced-agents/harness) tab's terminal to
-type their paths into the harness. They arrive as if you had typed them, with nothing submitted, and separated by single spaces. A file inside that harness's workspace clone reads as `$workspace/salih/src/index.ts`. Any other file is anchored to the tree's own root as the header shows it, followed by the file's path in the tree. A tree rooted at `$root` gives `$root/src/index.ts`. A tree rooted at `$root/workspace` gives `$root/workspace/other/b.ts` for a file outside the `salih` clone. A remote tree writes each path in host-qualified form. Focus moves to the terminal, so you can
+type their paths into the harness. Local paths are relative to the navigator root. Remote paths include the host and absolute path. The terminal separates paths with spaces and waits for you to submit them. Focus moves to the terminal, so you can
 carry on typing from the path you just dropped. The terminal doesn't highlight during the drag, and
 a harness that is still provisioning its workspace isn't a target yet. With two harness tabs side by
 side, the paths go to the one you released over.
@@ -337,7 +336,7 @@ If the renamed file is already open in an editor tab, that tab's name and path u
 
 The clipboard is shared across the whole app, so you can copy in one navigator and paste into any other path **on the same host**. A paste onto a different host is refused in the notifications feed, moves nothing, and leaves the clipboard marks in place. Copying with nothing selected leaves the clipboard untouched, and pasting an empty clipboard does nothing.
 
-Copying also puts the paths on your **system clipboard** as text, so you can switch to an [editor tab](/user-documentation/tab-types/editor), a command bar, or any other field and paste them straight in with `Cmd+V` or the right-click **Paste**. The text is one path per line, relative to the tree's own root, or `devbox:/srv/project/src/index.ts` for a remote tree — unlike a drag onto an editor, which inserts file names only. Cutting doesn't do this — a cut is a pending move, so there's nothing useful to paste as text.
+Copying also puts the paths on your **system clipboard** as text, so you can switch to an [editor tab](/user-documentation/tab-types/editor), a command bar, or any other field and paste them straight in with `Cmd+V` or the right-click **Paste**. The text is one path per line, relative to the tree's own root, or `devbox:/srv/project/src/index.ts` for a remote tree. Cutting doesn't do this — a cut is a pending move, so there's nothing useful to paste as text.
 
 Rows on the clipboard are marked in every open navigator that shows them, until you paste, copy or cut something else, or press `Escape` to clear it. A cut shows its rows dimmed with a dashed outline; a copy shows its rows at full strength with a dashed outline, since the originals aren't going anywhere. Pasting a cut selection empties the clipboard, so pasting again does nothing; pasting a copy leaves the clipboard as-is, so you can paste the same selection again elsewhere.
 
@@ -355,7 +354,7 @@ your clipboard alone. Cut remains keyboard-only; dragging is the mouse route for
 directories.
 
 The context menu also offers **Copy file path**, for when you want where a file lives rather than
-the file itself. It puts the absolute path on your system clipboard — every selected row, one per
+the file itself. It puts the path relative to the navigator root on your system clipboard — every selected row, one per
 line, if you right-clicked inside a multi-row selection, and just the clicked row otherwise — for a
 remote tree written as `devbox:/srv/project/src/index.ts`. It leaves your clipboard marks alone: no
 rows are armed for pasting, and a pending copy or cut survives it untouched. It isn't offered on the

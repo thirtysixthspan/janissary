@@ -1015,10 +1015,9 @@ Other Ctrl-combinations (`Ctrl+C`, `Ctrl+D`, `Ctrl+R`, `Ctrl+E`, `Ctrl+Z`, etc.)
 Reorder chords (`Ctrl+←/→`) are **not** available while a harness is focused; switch to another tab
 first.
 
-A file navigator drag released over the terminal types the dragged paths into the harness, as if
-they had been typed there — space-separated, anchored with `$workspace/<clone-name>/…` or
-`$root/…`, and nothing submitted. Focus moves to the terminal on the drop; see `file-navigator-tab.md` for the
-full behavior.
+Dropping rows from a file navigator onto a harness terminal types their paths separated by spaces
+without submitting them. Local paths are relative to the navigator root. Remote paths include the
+host and absolute path. Focus moves to the terminal. See [[file-navigator-tab]].
 
 **Shift+Enter** is translated before it reaches the PTY: instead of a bare carriage return
 (which would submit), the terminal sends `ESC` + `CR` — the same sequence Alt/Option+Enter

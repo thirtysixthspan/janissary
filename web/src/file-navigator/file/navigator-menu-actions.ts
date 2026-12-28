@@ -1,6 +1,6 @@
 import type { FileNavigatorRow, FileNavigatorView } from '@shared/protocol';
 import type { JanusClient } from '../../shared/ws/ws';
-import { copyAbsolutePaths, copySelectionToClipboards } from './navigator-copy';
+import { copyFilePaths, copySelectionToClipboards } from './navigator-copy';
 import { newFileTargetDir, newDirectoryTargetPath } from './navigator-new-file';
 import { normalizeOperationPaths } from './navigator-selection';
 import type { FileNavigatorMenuActions } from './navigator-menu-items';
@@ -102,7 +102,7 @@ export function createFileNavigatorActions({
       params: { label, relPath: row.path, root: files.absoluteRoot, address: files.remote?.address },
     }),
     copy: (row) => copySelectionToClipboards(files.absoluteRoot, [row.path], files.remote?.host),
-    copyFilePath: (row) => copyAbsolutePaths(
+    copyFilePath: (row) => copyFilePaths(
       files.absoluteRoot,
       selection.selected.has(row.path) ? selection.operationPaths : [row.path],
       files.remote?.host,

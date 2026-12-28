@@ -436,7 +436,7 @@ describe('useFileNavigatorDrag', () => {
       act(() => { globalThis.dispatchEvent(new MouseEvent('mousemove', { clientX: 20, clientY: 0 })); });
       act(() => { result.current.drop(); });
 
-      expect(editor.insertAtCaret).toHaveBeenCalledWith('notes.txt');
+      expect(editor.insertAtCaret).toHaveBeenCalledWith('src/notes.txt');
       expect(client.send).not.toHaveBeenCalled();
     });
 
@@ -520,7 +520,7 @@ describe('useFileNavigatorDrag', () => {
       act(() => { globalThis.dispatchEvent(new MouseEvent('mousemove', { clientX: 20, clientY: 0 })); });
       act(() => { result.current.drop(); });
 
-      expect(harness.insertAtCaret).toHaveBeenCalledExactlyOnceWith('tree/notes.txt tree/src/a.ts');
+      expect(harness.insertAtCaret).toHaveBeenCalledExactlyOnceWith('notes.txt src/a.ts');
       expect(client.send).not.toHaveBeenCalled();
     });
 
@@ -535,14 +535,13 @@ describe('useFileNavigatorDrag', () => {
       act(() => { globalThis.dispatchEvent(new MouseEvent('mousemove', { clientX: 20, clientY: 0 })); });
       act(() => { result.current.drop(); });
 
-      expect(right.insertAtCaret).toHaveBeenCalledWith('$root/src/notes.txt');
+      expect(right.insertAtCaret).toHaveBeenCalledWith('src/notes.txt');
       expect(left.insertAtCaret).not.toHaveBeenCalled();
     });
 
-    it('anchors a file inside the harness workspace clone to $workspace', () => {
+    it('uses the navigator root inside a workspace clone', () => {
       const client = { send: vi.fn() } as unknown as JanusClient;
-      const handle = { insertAtCaret: vi.fn(), workspaceDir: '/work/.janissary/workspace/salih' };
-      registeredHarnesses.push(registerHarnessDrop('pty-ws', handle));
+      const handle = registerHarness('pty-ws');
       const { result } = renderHook(() =>
         useFileNavigatorDrag(makeRows(), client, '/work/.janissary/workspace/salih', '$root/workspace/salih'));
       document.elementFromPoint = vi.fn().mockReturnValue(makeHarnessBodyElement('pty-ws'));
@@ -551,7 +550,7 @@ describe('useFileNavigatorDrag', () => {
       act(() => { globalThis.dispatchEvent(new MouseEvent('mousemove', { clientX: 20, clientY: 0 })); });
       act(() => { result.current.drop(); });
 
-      expect(handle.insertAtCaret).toHaveBeenCalledWith('$workspace/salih/src/a.ts');
+      expect(handle.insertAtCaret).toHaveBeenCalledWith('src/a.ts');
     });
 
     it('a remote tree types host-qualified absolute paths, as it does into a command bar', () => {
@@ -666,7 +665,7 @@ describe('useFileNavigatorDrag', () => {
     expect(client.send).not.toHaveBeenCalled();
   });
 
-  it('inserts every selected file name once in the editor with newline separators and no cwd relativity', () => {
+  it('inserts every selected navigator-relative path once in the editor with newline separators', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const editor = registerEditor('notes-editor');
     const { result } = renderHook(() =>
@@ -684,7 +683,7 @@ describe('useFileNavigatorDrag', () => {
     act(() => { globalThis.dispatchEvent(new MouseEvent('mousemove', { clientX: 20, clientY: 0 })); });
     act(() => { result.current.drop(); });
 
-    expect(editor.insertAtCaret).toHaveBeenCalledExactlyOnceWith('notes.txt\na.ts');
+    expect(editor.insertAtCaret).toHaveBeenCalledExactlyOnceWith('notes.txt\nsrc/a.ts');
     expect(client.send).not.toHaveBeenCalled();
   });
 
