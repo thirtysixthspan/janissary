@@ -4,13 +4,6 @@
 
 ## ready
 
-* Preserve split UTF-8 characters across polls of Claude and Codex transcripts.
-Complexity: 2/10, Risk: 2/10
-Give each `JsonlTail` in `src/harness/transcript/jsonl-tail.ts` its own Node `StringDecoder` for UTF-8. Feed it only the bytes returned by `readFrom`, and reset it with the offset and pending line when `read` sees a smaller file. Replace the comment that treats split characters as harmless. Extend `src/harness/transcript/jsonl-tail.test.ts` with a record split inside a multibyte character and a truncation with an incomplete character buffered. The existing partial-line, shrink and retry cases cover record boundaries. Keep the polling cases in `src/harness/transcript/claude.test.ts` and `src/harness/transcript/codex.test.ts` for the tails created by `ClaudeTranscriptSource.resolve`, `discoverSubagents` and `CodexTranscriptSource.resolve`.
-The reader carries an unfinished JSON line across polls but decodes each byte range independently. A poll inside a character can replace it with replacement characters before the line is complete. The resulting JSON still parses, so a filename or tool argument can reach the transcript with its original spelling lost.
-A decoder shared between files or retained after truncation could mix bytes from different records. The size check still misses a replacement file that has already grown to the old offset.
-
-
 * Skip WebSocket state notifications when an agent run update changes no tab.
 Complexity: 2/10, Risk: 2/10
 In `web/src/shared/ws/agent-run-merge.ts`, have `mergeAgentRunRevision` return `undefined` when no tab passes the existing label, plugin, payload, run ID and revision checks. Find the eligible tab before copying the array and replace only that entry. This uses the existing no-change result of `mergePartialState` in `web/src/shared/ws/tab-view-merge.ts` and the guard in `JanusClient.publishMerged` in `web/src/shared/ws/ws.ts`. Extend the newer-run and invalid-payload cases in `web/src/shared/ws/ws.test.ts` to count calls to the state listener after stale, duplicate, mismatched and invalid updates. Those cases currently check only the last value. Keep the missing-tab and identity checks in `web/src/shared/ws/tab-view-merge.test.ts`.
