@@ -50,8 +50,9 @@ the workspace, find workspace files by path, find text inside workspace files, l
 read the first or last lines of a file with `file head` and `file tail`. Ask can also list and query
 databases, browse to a page and read its content, search the web, read a web page, and ask or approve
 a question. Tell starts with those same commands plus database create/delete, browser eval, writing
-and editing workspace files, and applying a patch that changes several files at once. With the
-built-in roles, tell grants thirty-four of the thirty-six native commands. It leaves out `tab` and
+and editing workspace files, and applying a patch that changes several files at once. It can also
+speak text or a text file into an audio file with `tts text` and `tts file`. The built-in `tell`
+role grants thirty-six of the thirty-eight native commands. It leaves out `tab` and
 `memory export`. If you add or remove a grant, the next prompt reads the updated role. A missing
 ask or tell role uses its built-in model and command defaults. An existing role with no model
 choices uses the built-in model choices but keeps its own grants, and an existing role with no
