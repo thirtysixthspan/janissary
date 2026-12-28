@@ -12,7 +12,9 @@ The PR body is the deliverable. It must be **thorough and self-contained** — a
 
 Read `ai/shared/git.md` in full and follow the “Leave change-set statistics out of the description” section at this point. Say what changed and why instead. The screenshot links in Step 7 pin a commit SHA so the images still resolve after the branch is deleted; those are links, not claims, and they stay.
 
-The body must include **every section below**, in this order:
+**Package upgrades.** When [`update-package-outside-range.md`](../hygiene/update-package-outside-range.md) calls this task, use the four sections in its Step 11 for the PR body. Follow the feature format below for all other calls.
+
+The feature body must include **every section below**, in this order:
 
 ### What
 
@@ -139,7 +141,9 @@ $janissary/scripts/run.mjs pr-push-branch origin my-branch-name
 
 ## Step 5 — Write the PR body
 
-Write the full PR body to `./temp/pr-body.md` following the structure at the top of this document:
+For a package upgrade, write the four review sections from the upgrade task to `./temp/pr-body.md` in the order given there. Use natural line breaks and continue to Step 6.
+
+For a feature, write the full PR body to `./temp/pr-body.md` following the structure at the top of this document:
 
 1. **Summary** - 1-2 sentences
 2. **What** — 3-5 paragraphs
@@ -159,7 +163,7 @@ Use the commit subject (which follows Conventional Commits format) as `<title>`.
 $janissary/scripts/run.mjs pr-create-pr owner/repo my-branch-name "<title>" ./temp/pr-body.md
 ```
 
-Record the PR number and URL that the command prints; Step 7 needs the number.
+Record the PR number and URL that the command prints. For a package upgrade, go directly to Step 8 and give “package upgrade review” as the reason for omitting screenshots. For a feature, use the PR number in Step 7.
 
 ---
 

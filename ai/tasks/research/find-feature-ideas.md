@@ -70,9 +70,9 @@ For every candidate gap, note: the comparable product, the specific feature it h
 
 ## Step 4 — Bound the run
 
-Cap this run at **10 new entries**. If you find more genuine candidates than that, keep the 10 you judge most valuable (closest fit to this application's existing point of view, most concretely specified, most likely to be genuinely missing rather than a matter of taste) and leave the rest for the next run — do not pad the list with vague or speculative entries just to hit the cap, and do not exceed it.
+Read `ai/shared/research-entry-limit.md` in full and follow it.
 
-If you find zero genuine candidates after a good-faith search, that is a valid outcome — do not invent gaps that aren't there.
+Prioritize specific ideas that fit the application’s existing approach and address a demonstrable gap in what users can do.
 
 ---
 

@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no error-severity violation lines and exit code 0 on the current tree: the eight error rules report nothing there, while `duplicate-instruction`, `duplicate-block-across-files`, `overlong-instruction`, `filler-phrase`, `generic-instruction`, and `instruction-override` warn hits print without failing the run. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, sets `broken-relative-link`, `missing-task-reference`, `missing-package-script`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to objects with severity `"error"`, and sets `duplicate-instruction`, `filler-phrase`, `generic-instruction`, and `instruction-override` to objects with severity `"warn"` and `duplicate-block-across-files` to an object with severity `"warn"` and all five of its options at their defaults and `overlong-instruction` to an object with severity `"warn"` and `sentence_max_words` 100, `list_item_max_words` 200, and `paragraph_max_words` 400, so their hits print without failing the run; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners.
+The root `agent-lint.config.json` checks `ai/**/*.md` and `AGENTS.md` and excludes `ai/AGENTS_TEMPLATE.md`. All 14 rules run at `error`. `npm run lint:agents` builds the linter and exits 1 if any rule reports a finding.
 
 ## Use it stand-alone
 
@@ -23,7 +23,7 @@ npm run build
 node dist/cli.js --config ../agent-lint.config.json
 ```
 
-The `--config` form is the working one in this repository. It passes the repository-root config one level up, so the run writes only `duplicate-instruction`, `duplicate-block-across-files`, `overlong-instruction`, `filler-phrase`, `generic-instruction`, and `instruction-override` warn lines and exits 0 on the current tree. `build` compiles the TypeScript sources under `src/` into `dist/`, and `dist/cli.js` is the entry point.
+The `--config` argument points to the repository root configuration. `build` compiles the TypeScript sources under `src/` into `dist/`, and `dist/cli.js` is the entry point.
 
 With no argument, the linter reads `agent-lint.config.json` in the current working directory, and the package directory ships no such file. The bare `node dist/cli.js` form therefore fails inside `agent-lint/` in this repository with a config error and exit code 2 before any file is linted. `--config` is optional only when the current working directory contains an `agent-lint.config.json`, as the preceding section's repository-root run does, or when you place your own config there. For a config elsewhere, pass `--config <path>` instead; the path resolves against the current working directory.
 
@@ -51,7 +51,7 @@ Three kinds of argument are accepted: `--config <path>`, `--file <pattern>`, and
 
 - **No `--file`.** The linter reads `agent-lint.config.json` in the current working directory, or the file `--config` names, resolved against the current working directory. It lints the config's `files` patterns minus its `ignores`, at the config's rule severities.
 - **`--file` with `--config`.** The config supplies the rules, and the `--file` patterns replace the config's `files` list for this run. Patterns resolve against the config file's directory, and config `ignores` do not remove files named with `--file`. The config file itself is still read and validated as usual.
-- **`--file` with no `--config`.** The `--file` patterns replace the file list of the config in the current working directory when one is there, running at that config's severities with patterns resolving against its directory. When no config is there, no configuration is required: patterns resolve against the current working directory, reported `file` paths are relative to it, and the built-in default severities apply: `broken-relative-link`, `missing-task-reference`, `missing-package-script`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` at `error`; `duplicate-instruction`, `duplicate-block-across-files`, `overlong-instruction`, `filler-phrase`, `generic-instruction`, and `instruction-override` at `warn`. A registered rule with no built-in default severity runs at `warn`.
+- **`--file` with no `--config`.** If the current directory has a config, its rules and severities apply and `--file` replaces its file list. Otherwise, all registered rules run at `error`. Patterns and reported paths are relative to the current directory.
 
 **`--rule` selection.** Naming one or more `--rule` values limits the run to those rules among the ones the run already enables — by its config when one is in play (named or found in the current directory), otherwise by the built-in defaults — in the order that config or default list enables them, with a repeated name counting once. An id this release does not know is a config error naming it. A named rule a config omits or sets to `off` does not run; naming it changes nothing there. `--rule` alone names no files: the file source still comes from `--file` patterns, or from a config — the default `agent-lint.config.json` in the current working directory when neither `--file` nor `--config` appears.
 
@@ -76,9 +76,9 @@ A config file is JSON with these keys:
     "placeholder-marker": { "severity": "error" },
     "invisible-unicode": { "severity": "error" },
     "hardcoded-secret": { "severity": "error" },
-    "duplicate-instruction": { "severity": "warn" },
+    "duplicate-instruction": { "severity": "error" },
     "duplicate-block-across-files": {
-      "severity": "warn",
+      "severity": "error",
       "minimum_files": 3,
       "minimum_words": 50,
       "minimum_shared_trigrams": 10,
@@ -86,14 +86,14 @@ A config file is JSON with these keys:
       "related_threshold": 0.35
     },
     "overlong-instruction": {
-      "severity": "warn",
+      "severity": "error",
       "sentence_max_words": 100,
       "list_item_max_words": 200,
       "paragraph_max_words": 400
     },
-    "filler-phrase": { "severity": "warn" },
-    "generic-instruction": { "severity": "warn" },
-    "instruction-override": { "severity": "warn" }
+    "filler-phrase": { "severity": "error" },
+    "generic-instruction": { "severity": "error" },
+    "instruction-override": { "severity": "error" }
   }
 }
 ```

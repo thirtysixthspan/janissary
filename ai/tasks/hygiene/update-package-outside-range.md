@@ -264,7 +264,7 @@ If anything else changed on disk, revert it before continuing.
 
 A breaking upgrade adopts new third-party code into the product, so a human approves it before it lands. Execute `ai/tasks/workspace/open-feature-pull-request.md` in full. That document owns the PR workflow — follow its steps without deviation, and **do not merge the PR**. Use commit type `build`, and name the package and both versions in the subject, e.g. `build: upgrade @xterm/xterm to 6.0.0`.
 
-The PR body is the deliverable a reviewer reads before trusting the upgrade, so it replaces that document's feature-shaped sections with the ones below, in this order. Write it to `./temp/pr-body.md` as that document directs, using natural line breaks.
+In the PR workflow’s Step 5, write the package upgrade review to `./temp/pr-body.md` using the four sections below in order. Use natural line breaks.
 
 Read `ai/shared/git.md` in full and follow the “Leave change-set statistics out of the description” section at this point. The upstream package's diff size and the test counts below aren't part of this pull request's change set, so they stay.
 

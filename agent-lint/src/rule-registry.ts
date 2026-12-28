@@ -33,7 +33,7 @@ export const ruleRegistry: Record<string, Rule> = {
 
 /**
  * Severities used when files are named on the command line with no
- * `--config`. A registered rule missing from this map runs at `warn`.
+ * `--config`. A registered rule missing from this map runs at `error`.
  */
 export const defaultRuleSeverities: Partial<Record<string, Exclude<Severity, 'off'>>> = {
   'broken-relative-link': 'error',
@@ -42,12 +42,12 @@ export const defaultRuleSeverities: Partial<Record<string, Exclude<Severity, 'of
   'placeholder-marker': 'error',
   'invisible-unicode': 'error',
   'hardcoded-secret': 'error',
-  'duplicate-instruction': 'warn',
-  'duplicate-block-across-files': 'warn',
-  'filler-phrase': 'warn',
-  'generic-instruction': 'warn',
+  'duplicate-instruction': 'error',
+  'duplicate-block-across-files': 'error',
+  'filler-phrase': 'error',
+  'generic-instruction': 'error',
   'missing-task-reference': 'error',
   'missing-package-script': 'error',
-  'instruction-override': 'warn',
-  'overlong-instruction': 'warn',
+  'instruction-override': 'error',
+  'overlong-instruction': 'error',
 };

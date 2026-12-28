@@ -82,7 +82,7 @@ function enabledFromRules(rules: Record<string, RuleSetting>, registry: Record<s
 function enabledByDefault(registry: Record<string, Rule>): EnabledRule[] {
   return Object.values(registry).map((rule) => ({
     rule,
-    severity: defaultRuleSeverities[rule.id] ?? 'warn',
+    severity: defaultRuleSeverities[rule.id] ?? 'error',
     options: {},
   }));
 }

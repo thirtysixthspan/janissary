@@ -58,9 +58,9 @@ For every candidate, note the file(s) it lives in and the specific thing you obs
 
 ## Step 3 — Bound the run
 
-Cap this run at **10 new entries**. If you find more genuine candidates than that, keep the 10 you judge most impactful (most files touched, most likely to cause a real bug or slow down future work, most visibly inconsistent with the project's own guidelines) and leave the rest for the next run — do not pad the list with marginal findings just to hit the cap, and do not exceed it.
+Read `ai/shared/research-entry-limit.md` in full and follow it.
 
-If you find zero genuine candidates after a good-faith read, that is a valid outcome — do not invent debt that isn't there.
+Prioritize findings likely to cause bugs or slow future work. Weigh how many files they affect and how clearly they conflict with the project’s guidelines.
 
 ---
 

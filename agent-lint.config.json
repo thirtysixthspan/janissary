@@ -10,9 +10,9 @@
     "placeholder-marker": { "severity": "error" },
     "invisible-unicode": { "severity": "error" },
     "hardcoded-secret": { "severity": "error" },
-    "duplicate-instruction": { "severity": "warn" },
+    "duplicate-instruction": { "severity": "error" },
     "duplicate-block-across-files": {
-      "severity": "warn",
+      "severity": "error",
       "minimum_files": 3,
       "minimum_words": 50,
       "minimum_shared_trigrams": 10,
@@ -20,13 +20,13 @@
       "related_threshold": 0.35
     },
     "overlong-instruction": {
-      "severity": "warn",
+      "severity": "error",
       "sentence_max_words": 100,
       "list_item_max_words": 200,
       "paragraph_max_words": 400
     },
-    "filler-phrase": { "severity": "warn" },
-    "generic-instruction": { "severity": "warn" },
-    "instruction-override": { "severity": "warn" }
+    "filler-phrase": { "severity": "error" },
+    "generic-instruction": { "severity": "error" },
+    "instruction-override": { "severity": "error" }
   }
 }

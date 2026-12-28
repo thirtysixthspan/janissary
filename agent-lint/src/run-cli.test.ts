@@ -156,11 +156,11 @@ describe('runCli', () => {
     expect(h.err).toEqual([]);
   });
 
-  it('lints --file files with no config file present, at default severities', () => {
+  it('lints --file files with no config file present, as errors', () => {
     const h = setup();
     const code = runCli(['--file', 'a.md', '--file', 'b.md'], engineDir, h.registry, h.io);
-    expect(code).toBe(0);
-    expect(h.out).toEqual([lineFor('a.md', 'warn'), lineFor('b.md', 'warn')]);
+    expect(code).toBe(1);
+    expect(h.out).toEqual([lineFor('a.md', 'error'), lineFor('b.md', 'error')]);
     expect(h.err).toEqual([]);
     expect(h.reads).toEqual([atEngine('a.md'), atEngine('b.md')]);
   });
@@ -188,8 +188,8 @@ describe('runCli', () => {
   it('expands --file globs, deduplicates overlaps, and sorts the matches', () => {
     const h = setup();
     const code = runCli(['--file', 'b.md', '--file', '*.md', '--file', 'a.md'], engineDir, h.registry, h.io);
-    expect(code).toBe(0);
-    expect(h.out).toEqual([lineFor('a.md', 'warn'), lineFor('b.md', 'warn'), lineFor('Z.md', 'warn')]);
+    expect(code).toBe(1);
+    expect(h.out).toEqual([lineFor('a.md', 'error'), lineFor('b.md', 'error'), lineFor('Z.md', 'error')]);
     expect(h.err).toEqual([]);
     expect(h.reads).toEqual([atEngine('a.md'), atEngine('b.md'), atEngine('Z.md')]);
   });
@@ -197,8 +197,8 @@ describe('runCli', () => {
   it('accepts an absolute --file path and reports it relative to the working directory', () => {
     const h = setup();
     const code = runCli(['--file', atEngine('a.md')], engineDir, h.registry, h.io);
-    expect(code).toBe(0);
-    expect(h.out).toEqual([lineFor('a.md', 'warn')]);
+    expect(code).toBe(1);
+    expect(h.out).toEqual([lineFor('a.md', 'error')]);
     expect(h.reads).toEqual([atEngine('a.md')]);
   });
 
@@ -263,14 +263,14 @@ describe('runCli', () => {
       'placeholder-marker': 'error',
       'invisible-unicode': 'error',
       'hardcoded-secret': 'error',
-      'duplicate-instruction': 'warn',
-      'duplicate-block-across-files': 'warn',
-      'filler-phrase': 'warn',
-      'generic-instruction': 'warn',
+      'duplicate-instruction': 'error',
+      'duplicate-block-across-files': 'error',
+      'filler-phrase': 'error',
+      'generic-instruction': 'error',
       'missing-task-reference': 'error',
       'missing-package-script': 'error',
-      'instruction-override': 'warn',
-      'overlong-instruction': 'warn',
+      'instruction-override': 'error',
+      'overlong-instruction': 'error',
     });
   });
 
@@ -286,8 +286,8 @@ describe('runCli', () => {
   it('runs only the --rule named rules from --file files with no config', () => {
     const h = setupTwoRules();
     const code = runCli(['--file', 'a.md', '--rule', 'rule-b'], engineDir, h.registry, h.io);
-    expect(code).toBe(0);
-    expect(h.out).toEqual([lineFor('a.md', 'warn', 'rule-b', 'rule-b problem')]);
+    expect(code).toBe(1);
+    expect(h.out).toEqual([lineFor('a.md', 'error', 'rule-b', 'rule-b problem')]);
     expect(h.err).toEqual([]);
     expect(h.reads).toEqual([atEngine('a.md')]);
   });
@@ -295,10 +295,10 @@ describe('runCli', () => {
   it('accumulates repeated --rule flags and runs a repeated rule once', () => {
     const h = setupTwoRules();
     const code = runCli(['--file', 'a.md', '--rule', 'rule-b', '--rule', 'rule-a', '--rule', 'rule-b'], engineDir, h.registry, h.io);
-    expect(code).toBe(0);
+    expect(code).toBe(1);
     expect(h.out).toEqual([
-      lineFor('a.md', 'warn', 'rule-a', 'rule-a problem'),
-      lineFor('a.md', 'warn', 'rule-b', 'rule-b problem'),
+      lineFor('a.md', 'error', 'rule-a', 'rule-a problem'),
+      lineFor('a.md', 'error', 'rule-b', 'rule-b problem'),
     ]);
     expect(h.reads).toEqual([atEngine('a.md')]);
   });
