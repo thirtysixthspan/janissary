@@ -2,7 +2,7 @@ import type { HostsNotify } from './hosts-file.js';
 import { readHostsFile } from './hosts-file.js';
 import type { SavedHost } from './hosts-values.js';
 import { sameHostName } from './hosts-values.js';
-import { readSshConfigFile, writeSshConfigFile } from './ssh-config-file.js';
+import { readSshConfigFile, writeSshConfigFile } from './ssh/config-file.js';
 import { findManagedSections, serializeManagedSection, spliceManagedSection } from './ssh-config/section.js';
 
 export type ExportSshHostsOutcome =

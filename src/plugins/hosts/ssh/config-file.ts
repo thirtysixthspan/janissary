@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { replaceFileAtomically } from '../files.js';
+import { replaceFileAtomically } from '../../files.js';
 
 const MAX_BYTES = 1024 * 1024;
 const TARGET_MODE = 0o600;

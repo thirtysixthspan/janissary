@@ -3,10 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { exportSshHosts } from './export-ssh.js';
-import type * as configFileModule from './ssh-config-file.js';
-import { writeSshConfigFile } from './ssh-config-file.js';
+import type * as configFileModule from './ssh/config-file.js';
+import { writeSshConfigFile } from './ssh/config-file.js';
 
-vi.mock('./ssh-config-file.js', async (importOriginal) => {
+vi.mock('./ssh/config-file.js', async (importOriginal) => {
   const actual = await importOriginal<typeof configFileModule>();
   return { ...actual, writeSshConfigFile: vi.fn(actual.writeSshConfigFile) };
 });
@@ -42,7 +42,7 @@ function writeConfig(root: string, text: string): string {
 }
 
 afterEach(async () => {
-  const actual = await vi.importActual<typeof configFileModule>('./ssh-config-file.js');
+  const actual = await vi.importActual<typeof configFileModule>('./ssh/config-file.js');
   vi.mocked(writeSshConfigFile).mockReset().mockImplementation(actual.writeSshConfigFile);
   for (const root of roots) rmSync(root, { recursive: true, force: true });
   roots.length = 0;

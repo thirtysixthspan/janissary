@@ -15,7 +15,7 @@ import {
   type DeleteHostIntent, type HostRow, type HostsPayload, type OpenIntent,
   type SaveHostIntent, type SaveHostResult,
 } from './shared.js';
-import { runExportIntent, runImportIntent, runSshIntent } from './ssh-intents.js';
+import { runExportIntent, runImportIntent, runSshIntent } from './ssh/intents.js';
 
 const INSTANCE_KEY = 'hosts';
 const TAB_TITLE = 'hosts';

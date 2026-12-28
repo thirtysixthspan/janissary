@@ -5,7 +5,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { readSshConfigFile, writeSshConfigFile } from './ssh-config-file.js';
+import { readSshConfigFile, writeSshConfigFile } from './config-file.js';
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof FileSystem>();

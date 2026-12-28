@@ -97,7 +97,7 @@ Treat bundled plugins as trusted code. Follow [Plugin architecture guidance](plu
 
 ## Import boundaries and versioning
 
-Use the published server and client APIs and only the exceptions in the [ESLint boundaries](../../eslint.plugin-boundaries.mjs). Concrete plugins may import their own modules. Runtime shared imports in concrete clients are limited to the configured exceptions and import-free shared contracts. Core reaches concrete `activate.js` and client `index` entries only through their dynamic loader maps.
+Use the published server and client APIs and only the exceptions in the ESLint boundaries for [server plugins](../../eslint.server-plugin-boundaries.mjs) and [client plugins](../../eslint.plugin-boundaries.mjs). Concrete plugins may import their own modules. Runtime shared imports in concrete clients are limited to the configured exceptions and import-free shared contracts. Core reaches concrete `activate.js` and client `index` entries only through their dynamic loader maps.
 
 The client plugin host consists of the files directly under `web/src/plugins/`. Those files are reachable from the entry bundle, so import plugin shared contracts there only as types. Keep the registry's type check against the server catalog so a missing entry is a compile error. Use literal schema versions and test them against the shared constants to avoid eager runtime imports. After changing `web/src/plugins/registry.tsx`, rebuild and confirm each plugin's modules stay in a separate chunk.
 
