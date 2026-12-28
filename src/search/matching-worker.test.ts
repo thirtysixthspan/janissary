@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createMatcherWorker, MatcherDeadlineError, workerEntry, workerExecArgv } from './matching-worker.js';
+import { createMatcherWorker, MatcherDeadlineError } from './matching-worker.js';
 import type { MatcherWorkerRequest, MatcherWorkerResponse } from './matcher-worker-protocol.js';
+import { workerEntry, workerExecArgv } from './worker-launch.js';
 
 type EventName = 'message' | 'error' | 'exit';
 type Listener = (value: unknown) => void;
@@ -58,11 +59,13 @@ async function rejection(promise: Promise<unknown>): Promise<Error> {
 }
 
 describe('matcher worker adapter', () => {
-  it('uses matching worker entries beside source and compiled modules', () => {
-    expect(workerEntry('file:///repo/src/search/matching-worker.ts').pathname)
+  it('uses sibling matcher entries and skips the loader for compiled modules', () => {
+    expect(workerEntry('file:///repo/src/search/matching-worker.ts', 'matcher-worker-entry').pathname)
       .toBe('/repo/src/search/matcher-worker-entry.ts');
-    expect(workerEntry('file:///repo/dist/search/matching-worker.js').pathname)
+    const compiled = 'file:///repo/dist/search/matching-worker.js';
+    expect(workerEntry(compiled, 'matcher-worker-entry').pathname)
       .toBe('/repo/dist/search/matcher-worker-entry.js');
+    expect(workerExecArgv(compiled)).toEqual([]);
   });
 
   it('terminates on a job deadline, settles all pending jobs, and ignores late replies', async () => {
@@ -252,7 +255,7 @@ describe('matcher worker adapter', () => {
     const moduleUrl = new URL('matching-worker.ts', import.meta.url).href;
     const execArgv = ['--import', `data:text/javascript,${encodeURIComponent(pinNode)}`, ...workerExecArgv(moduleUrl)];
     const matcher = createMatcherWorker('todo', modes, new AbortController().signal, {
-      createWorker: () => new Worker(workerEntry(moduleUrl), { execArgv }),
+      createWorker: () => new Worker(workerEntry(moduleUrl, 'matcher-worker-entry'), { execArgv }),
     });
     await expect(matcher.detect(['todo'])).resolves.toBe(true);
     matcher.dispose();

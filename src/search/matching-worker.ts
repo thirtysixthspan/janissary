@@ -4,6 +4,7 @@ import type {
   MatcherWorker, MatcherWorkerRequest, MatcherWorkerResponse,
 } from './matcher-worker-protocol.js';
 import type { SearchMatch } from './types.js';
+import { workerEntry, workerExecArgv } from './worker-launch.js';
 
 export const MATCHING_JOB_DEADLINE_MS = 1000;
 
@@ -28,19 +29,10 @@ export type MatcherWorkerOptions = {
   createWorker?: () => WorkerPort;
 };
 
-export function workerEntry(moduleUrl: string): URL {
-  const source = moduleUrl.endsWith('.ts');
-  return new URL(source ? './matcher-worker-entry.ts' : './matcher-worker-entry.js', moduleUrl);
-}
-
-export function workerExecArgv(moduleUrl: string): string[] {
-  if (!moduleUrl.endsWith('.ts')) return [];
-  const loader = `import { register } from ${JSON.stringify(import.meta.resolve('tsx/esm/api'))};\nregister();`;
-  return ['--import', `data:text/javascript,${encodeURIComponent(loader)}`];
-}
-
 function defaultWorker(): WorkerPort {
-  return new Worker(workerEntry(import.meta.url), { execArgv: workerExecArgv(import.meta.url) });
+  return new Worker(workerEntry(import.meta.url, 'matcher-worker-entry'), {
+    execArgv: workerExecArgv(import.meta.url),
+  });
 }
 
 export function createMatcherWorker(

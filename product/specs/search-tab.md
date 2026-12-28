@@ -163,10 +163,7 @@ When matching itself fails, the search ends with the reason it failed, even when
 before any file has been matched. A search is never reported as cancelled unless it actually was:
 a search the user replaces or closes settles silently.
 
-Searching works the same whichever directory the application was started from, including when it
-runs from a source checkout and the project has its own, different TypeScript tooling installed. A
-source checkout searches the same way on every Node.js release the application runs on, not only the
-newest ones.
+The search tab and `file grep` work from any launch directory, even when Janissary runs from a source checkout and the project has its own TypeScript tools. Both work from source on every Node.js release Janissary supports.
 
 ### Navigating and opening a result
 
