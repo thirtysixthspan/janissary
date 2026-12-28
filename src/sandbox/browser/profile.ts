@@ -15,7 +15,7 @@
 // follows Seatbelt's "last matching rule wins" semantic, same as the harness profile.
 //
 // The workspace this points at is created empty and is never a git clone (see
-// `src/browser/e2e-server.ts`), so a `file://` read that got past the protocol guard lands somewhere
+// `src/browser/e2e/server.ts`), so a `file://` read that got past the protocol guard lands somewhere
 // with nothing worth having. That is the second of the two independent layers; neither is offered
 // as sufficient alone.
 
@@ -44,7 +44,7 @@ export type BrowserProfilePaths = {
   // and every other tab's workspace clone.
   appModules: DualPath;
   // The tree the entry actually lives in: `src/` under tsx, `dist/` under a build. Whichever one
-  // this process is running (see `e2e-child-command.ts`), never both.
+  // this process is running (see `e2e/child-command.ts`), never both.
   appEntry: DualPath;
   // Resolved separately because a hoisted layout puts them beside the installation rather than
   // inside its `node_modules`, where `appModules` would not reach them.
@@ -93,7 +93,7 @@ export const BROWSER_SANDBOX_PROFILE = String.raw`(version 1)
 ; which together hold everything Chromium persists: downloads are pointed at the workspace
 ; explicitly, and Playwright's own profile directory lands in the temp sibling because the caller
 ; points TMPDIR there. The user data directory is not passed as an argument at all — Playwright owns
-; that flag and rejects an invocation supplying its own (see src/browser/e2e-child.ts).
+; that flag and rejects an invocation supplying its own (see src/browser/e2e/child.ts).
 ; Also allowed: DARWIN_USER_CACHE_DIR (the real per-user /var/folders/<hash>/C/ macOS confstr(3) hands out,
 ; which system frameworks write lock/cache files into regardless of any TMPDIR override) and
 ; /dev/null.
@@ -163,7 +163,7 @@ ${stateDenyClauses})
 ; above, and named here — narrowed to that one name, because an unqualified mach-register would let
 ; this process impersonate any service in the same bootstrap namespace (which is exactly what the
 ; pboard deny beside it exists to prevent reaching). The name is stable: the e2e child launches
-; Playwright's Chrome for Testing bundle and nothing else (see src/browser/e2e-child.ts).
+; Playwright's Chrome for Testing bundle and nothing else (see src/browser/e2e/child.ts).
 (allow mach-register (global-name-regex #"^com\.google\.chrome\.for\.testing\.MachPortRendezvousServer\."))
 
 ; POSIX shared memory: Chromium's multi-process architecture moves rendered frames and IPC buffers
@@ -187,7 +187,7 @@ ${stateDenyClauses})
 
 ; The browser has to reach the pages it is asked to test, including the AI's own server on
 ; 127.0.0.1, so the network is open. What it may navigate to is enforced at the protocol guard
-; (src/browser/e2e-guard.ts), not here.
+; (src/browser/e2e/guard.ts), not here.
 (allow network*)
 `;
 

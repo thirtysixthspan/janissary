@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { allocateBrowserPorts } from '../browser/e2e-ports.js';
+import { allocateBrowserPorts } from '../browser/e2e/ports.js';
 import { getConfig } from '../config.js';
 import { harnessSpawnEnv } from '../harness/scratch-dir.js';
 import { loopbackReachable } from '../http-test-fixture.js';

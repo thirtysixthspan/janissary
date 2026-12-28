@@ -4,7 +4,7 @@ import type { HarnessRecorder } from './recorder.js';
 import type { HarnessScreenReader } from './screen.js';
 import type { HarnessTranscriptTailer } from './transcript/tailer.js';
 import type { KeepAliveHandle } from './keep/alive.js';
-import type { E2EBrowserHandle } from '../browser/e2e-server.js';
+import type { E2EBrowserHandle } from '../browser/e2e/server.js';
 
 // Owns every observer attached to one terminal PTY, and every other per-PTY resource the tab
 // acquired at spawn. Keeping them together makes exit, tab close, and manager shutdown use the same

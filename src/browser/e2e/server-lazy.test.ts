@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   browserIsListening, child, e2eServerMocks, guardCall, guardClose, holdBrowserPort, internalPort,
   resetE2EServerFixture, startLazy,
-} from './e2e-server-test-fixture.js';
-import { RESTART_LIMIT } from './e2e-server.js';
-import { E2EClientRefusal } from './e2e-refusal.js';
+} from './server-test-fixture.js';
+import { RESTART_LIMIT } from './server.js';
+import { E2EClientRefusal } from './refusal.js';
 
 // The connect-triggered browser. What this suite pins is that a `-b` tab costs nothing until the
 // agent asks, that asking is patient rather than instant, and that a browser which dies leaves the
@@ -19,7 +19,7 @@ afterEach(() => { vi.useRealTimers(); });
 const SEVERAL_PROBES_MS = 60;
 
 // What the guard does on a client upgrade, and what the client does with the answer. The handshake
-// itself is tested in `e2e-guard.test.ts`; this is the far half of it.
+// itself is tested in `guard.test.ts`; this is the far half of it.
 function connect() {
   return guardCall().ensureUpstream();
 }

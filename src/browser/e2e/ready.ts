@@ -1,6 +1,6 @@
 import { connect } from 'node:net';
-import { E2E_LOOPBACK_HOST } from './e2e-loopback.js';
-import type { E2ESession } from './e2e-session.js';
+import { E2E_LOOPBACK_HOST } from './loopback.js';
+import type { E2ESession } from './session.js';
 
 // The one thing a spawn returning does not say: that the child has bound the port it was given.
 //

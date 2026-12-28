@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { newSession, stopSession, type E2ESession } from './e2e-session.js';
-import { waitForListening, type PortProbe } from './e2e-ready.js';
+import { newSession, stopSession, type E2ESession } from './session.js';
+import { waitForListening, type PortProbe } from './ready.js';
 
 // The wait that turns a spawn into a browser.
 //

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { inspectClientFrame, inspectServerFrame, isFileUrl } from './e2e-frame-filter.js';
+import { inspectClientFrame, inspectServerFrame, isFileUrl } from './frame-filter.js';
 
-// The matching rules on their own. `e2e-guard.test.ts` covers the same decisions end to end over
+// The matching rules on their own. `guard.test.ts` covers the same decisions end to end over
 // two real sockets; these cover the shapes that are awkward to construct through a socket — deep
 // nesting, unusual scheme spellings, non-object JSON.
 

@@ -8,7 +8,7 @@ import { stopInstance } from './stop-instance.js';
 import { clearStopRequest, watchStopRequest } from './stop-request.js';
 import { runInit } from './project/init-command.js';
 import { runRemoteServer } from './remote/serve/start.js';
-import { parseE2EBrowserArgs, runE2EBrowser } from './browser/e2e-child.js';
+import { parseE2EBrowserArgs, runE2EBrowser } from './browser/e2e/child.js';
 import { loadConfig } from './config.js';
 import { startLaunchSweeps } from './launch-sweeps.js';
 import { loadAgentNames } from './agent/names.js';

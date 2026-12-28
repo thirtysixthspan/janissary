@@ -12,7 +12,7 @@ import path from 'node:path';
 
 export type ChildRuntime = {
   // `import.meta.filename` of the calling module: `.ts` when it was loaded from `src/` through tsx,
-  // `.js` when it was loaded from `dist/`. The entry is its sibling-of-parent under the same
+  // `.js` when it was loaded from `dist/`. The entry sits at the root of that tree under the same
   // extension, so it always names the tree the parent itself is running.
   moduleFile: string;
   execPath: string;
@@ -31,10 +31,15 @@ export type ChildLaunch = {
 
 const SOURCE_EXTENSION = '.ts';
 
-/** The `main` entry beside this module's parent directory, in the same tree it was loaded from. */
+/** The `main` entry at the root of the nearest `src/` or `dist/` tree the module was loaded from. */
 export function janissaryEntry(moduleFile: string): string {
-  const extension = path.extname(moduleFile) === SOURCE_EXTENSION ? SOURCE_EXTENSION : '.js';
-  return path.join(path.dirname(moduleFile), '..', `main${extension}`);
+  const fromSource = path.extname(moduleFile) === SOURCE_EXTENSION;
+  const tree = fromSource ? 'src' : 'dist';
+  let directory = path.dirname(moduleFile);
+  while (path.basename(directory) !== tree && directory !== path.dirname(directory)) {
+    directory = path.dirname(directory);
+  }
+  return path.join(directory, `main${fromSource ? SOURCE_EXTENSION : '.js'}`);
 }
 
 /**

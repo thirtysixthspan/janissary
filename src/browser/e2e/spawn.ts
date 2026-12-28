@@ -1,13 +1,13 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
-import { sandboxSpawn } from '../sandbox/index.js';
-import { WS_PATH_ENV } from './e2e-child.js';
-import { resolveChildLaunch } from './e2e-child-command.js';
-import { withEndDetail } from './e2e-exit.js';
-import { stopSession, type E2ESession } from './e2e-session.js';
-import { chromiumBundleDir, playwrightPackagePaths } from './playwright-paths.js';
+import { sandboxSpawn } from '../../sandbox/index.js';
+import { WS_PATH_ENV } from './child.js';
+import { resolveChildLaunch } from './child-command.js';
+import { withEndDetail } from './exit.js';
+import { stopSession, type E2ESession } from './session.js';
+import { chromiumBundleDir, playwrightPackagePaths } from '../playwright-paths.js';
 
-// The one confined Chromium, spawned for a session. Split out of `e2e-server.ts` because this is
+// The one confined Chromium, spawned for a session. Split out of `server.ts` because this is
 // where a browser's containment is decided — the profile, the workspace, the two temp variables, and
 // the reporting of whatever the child says — and the one start sequence in that file needs all of it
 // without owning it.
@@ -23,7 +23,7 @@ export function spawnBrowserChild(session: E2ESession, port: number, wsPath: str
   const scratch = session.scratch;
   if (!scratch) throw new Error('no scratch directory was allocated');
   // The entry and the interpreter both come from whichever tree this process is running (see
-  // `e2e-child-command.ts`); a source run cannot reach `main.js` beside `src/`.
+  // `child-command.ts`); a source run cannot reach `main.js` beside `src/`.
   const launch = resolveChildLaunch({
     moduleFile: import.meta.filename, execPath: process.execPath, execArgv: process.execArgv,
   });
@@ -32,11 +32,11 @@ export function spawnBrowserChild(session: E2ESession, port: number, wsPath: str
   // child's environment instead (see `WS_PATH_ENV`), which narrows the disclosure without making the
   // path private — that is the deferred transport-boundary work.
   const args = ['e2e-browser', '--port', String(port), '--dir', scratch.dir];
-  // Janissary's installation root, two levels up from `src/browser/`, and the tree this process is
+  // Janissary's installation root, three levels up from `src/browser/e2e/`, and the tree this process is
   // actually running — `src/` or `dist/`, the same one the entry above came from. The profile takes
   // the runtime pieces it needs from these rather than carving in the root, which in a development
   // install is the project directory.
-  const appDir = path.join(import.meta.dirname, '..', '..');
+  const appDir = path.join(import.meta.dirname, '..', '..', '..');
   const appEntryDir = path.dirname(launch.args.at(-1) ?? import.meta.dirname);
   const wrapped = sandboxSpawn(
     {

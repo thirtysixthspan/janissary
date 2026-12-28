@@ -4,7 +4,7 @@ import type * as Http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { allocateBrowserPorts, reserveReachablePort } from '../../browser/e2e-ports.js';
+import { allocateBrowserPorts, reserveReachablePort } from '../../browser/e2e/ports.js';
 import { messageBus } from '../../bus.js';
 import type { OpenCodeApiResult, OpenCodeApiRunner } from '../../harness/delegation/opencode-api.js';
 import { initMemoryDirectory } from '../../memory/directory.js';

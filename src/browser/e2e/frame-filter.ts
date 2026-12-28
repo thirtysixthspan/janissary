@@ -1,5 +1,5 @@
 // The matching rules the e2e browser guard applies to one Playwright-protocol frame, kept pure and
-// separate from the socket plumbing in `e2e-guard.ts` so each rule can be tested on a string without
+// separate from the socket plumbing in `guard.ts` so each rule can be tested on a string without
 // standing up two websockets. Every function here answers one question — should this frame end the
 // session — and does no I/O.
 //

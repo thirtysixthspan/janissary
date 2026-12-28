@@ -3,7 +3,7 @@ import type { Readable } from 'node:stream';
 // A bounded tail of what a spawned child said on its own output streams, so a failure can be
 // reported in the child's words rather than as the bare fact that it failed. Janissary spawns a
 // harness into a sandbox (`src/acp/index.ts`) and a browser into another
-// (`src/browser/e2e-server.ts`), and neither has a terminal to write to — without this their
+// (`src/browser/e2e/server.ts`), and neither has a terminal to write to — without this their
 // diagnostics go nowhere and the tab that started them learns only that the thing exited.
 //
 // Attaching a reader also drains the pipe, which is the second reason this exists: a piped stream

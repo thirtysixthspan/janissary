@@ -1,6 +1,6 @@
 // The rejections a browser supplier may hand the confined client in its own words. Every other
 // rejection reaches the client as the guard's fixed start-failure phrase, because the errors behind a
-// failed start carry filesystem paths and spawn text the client is denied (see `e2e-guard.ts`).
+// failed start carry filesystem paths and spawn text the client is denied (see `guard.ts`).
 //
 // So the pass-through is an allowlist, and the list is this union: a reason is one of these phrases or
 // it does not typecheck. Letting a new phrase through is an edit here, never a string built elsewhere.

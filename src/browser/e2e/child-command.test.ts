@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { janissaryEntry, resolveChildLaunch } from './e2e-child-command.js';
+import { janissaryEntry, resolveChildLaunch } from './child-command.js';
 
 // Both layouts are driven from explicit runtimes rather than from the one the suite happens to run
 // under, since only one of them can ever be that.
@@ -10,26 +10,26 @@ const TSX_LOADER = [
 ];
 
 const SOURCE = {
-  moduleFile: '/app/src/browser/e2e-server.ts', execPath: '/usr/bin/node', execArgv: TSX_LOADER,
+  moduleFile: '/app/src/browser/e2e/spawn.ts', execPath: '/usr/bin/node', execArgv: TSX_LOADER,
 };
 
 const BUILT = {
-  moduleFile: '/app/dist/browser/e2e-server.js', execPath: '/usr/bin/node', execArgv: [],
+  moduleFile: '/app/dist/browser/e2e/spawn.js', execPath: '/usr/bin/node', execArgv: [],
 };
 
 describe('janissaryEntry', () => {
   it('names the TypeScript entry for a source run', () => {
-    expect(janissaryEntry('/app/src/browser/e2e-server.ts')).toBe('/app/src/main.ts');
+    expect(janissaryEntry('/app/src/browser/e2e/spawn.ts')).toBe('/app/src/main.ts');
   });
 
   it('names the compiled entry for a built run', () => {
-    expect(janissaryEntry('/app/dist/browser/e2e-server.js')).toBe('/app/dist/main.js');
+    expect(janissaryEntry('/app/dist/browser/e2e/spawn.js')).toBe('/app/dist/main.js');
   });
 
-  // The entry is always this module's own sibling-of-parent. A `dist/` build sitting beside a
+  // The entry is always at the root of this module's own tree. A `dist/` build sitting beside a
   // source tree is never preferred over the tree actually running, stale or not.
   it('stays in the tree the module was loaded from', () => {
-    expect(janissaryEntry('/app/src/browser/e2e-server.ts')).not.toContain('dist');
+    expect(janissaryEntry('/app/src/browser/e2e/spawn.ts')).not.toContain('dist');
   });
 });
 

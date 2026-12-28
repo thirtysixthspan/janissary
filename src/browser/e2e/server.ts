@@ -1,14 +1,14 @@
-import { makeToken } from '../security.js';
-import { errorText } from '../error-text.js';
-import { startE2EGuard } from './e2e-guard.js';
-import { loopbackWsUrl } from './e2e-loopback.js';
-import { allocateBrowserPorts, type BrowserPorts } from './e2e-ports.js';
-import { waitForListening } from './e2e-ready.js';
-import { E2EClientRefusal, WILL_NOT_RESTART } from './e2e-refusal.js';
-import { allocateBrowserScratch } from './e2e-scratch.js';
-import { newSession, stopSession, type E2ESession } from './e2e-session.js';
-import { spawnBrowserChild } from './e2e-spawn.js';
-import { playwrightPackagePaths } from './playwright-paths.js';
+import { makeToken } from '../../security.js';
+import { errorText } from '../../error-text.js';
+import { startE2EGuard } from './guard.js';
+import { loopbackWsUrl } from './loopback.js';
+import { allocateBrowserPorts, type BrowserPorts } from './ports.js';
+import { waitForListening } from './ready.js';
+import { E2EClientRefusal, WILL_NOT_RESTART } from './refusal.js';
+import { allocateBrowserScratch } from './scratch.js';
+import { newSession, stopSession, type E2ESession } from './session.js';
+import { spawnBrowserChild } from './spawn.js';
+import { playwrightPackagePaths } from '../playwright-paths.js';
 
 // Lifecycle orchestration for one harness tab's e2e browser: the guard, the confined child behind
 // it, and the scratch workspace the child lives in. Lives in `src/browser/` because it is browser
@@ -39,7 +39,7 @@ export type E2EBrowserServer = {
 
 export type E2EBrowserOptions = {
   // The tab's label. It names the scratch directory for a human reading a directory listing and
-  // nothing more — the directory itself is allocated exclusively (see `e2e-scratch.ts`).
+  // nothing more — the directory itself is allocated exclusively (see `scratch.ts`).
   label: string;
   // Invoked when a browser is gone for a reason the user did not ask for: a child that exits, a
   // child that never starts, or a guard that cannot listen — once per browser, so a tab that is

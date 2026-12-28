@@ -28,7 +28,7 @@ export function installReadRule(skillCount: number, adapterPackageCount: number,
 ; sandboxed process, which doesn't always find a working node first.
 ; PLAYWRIGHT_DIR/PLAYWRIGHT_CORE_DIR are janissary's own copy of the Playwright client, which a
 ; harness launched with -b imports from JANISSARY_PLAYWRIGHT to drive the e2e browser (see
-; src/browser/e2e-server.ts). Client and server must be the same version to connect, and a fresh
+; src/browser/e2e/server.ts). Client and server must be the same version to connect, and a fresh
 ; workspace clone has no node_modules until the AI installs them, so the project's own copy cannot
 ; be relied on. playwright-core is carved in separately because it is playwright's only runtime
 ; dependency and in a hoisted layout sits as a sibling rather than nested, so the parent alone
