@@ -57,9 +57,9 @@ Run `demo-video narration <name>` again to confirm every clip is now present and
 
 ## Step 4 — Write the throwaway driver
 
-Read the whole script at `demos/<name>/script.md` first, then read the project's own code or pages for the controls it names. Write `temp/demos/<name>/driver.mjs`: a module whose default export is one function receiving a single object with `page`, `say`, and `hold` — and, for a Janissary app recorded with the `--log` form in Step 6, the helpers from the project's own `scripts/e2e/inspect.mjs`, which that form spreads into the same object.
+Read the whole script at `demos/<name>/script.md` first, then read the project's own code or pages for the controls it names. Write `temp/demos/<name>/driver.mjs`: a module whose default export is one function receiving a single object with `page`, `say`, `hold`, and `timelapse` — and, for a Janissary app recorded with the `--log` form in Step 6, the helpers from the project's own `scripts/e2e/inspect.mjs`, which that form spreads into the same object.
 
-`say(<passage>)` takes the passage number counted from 1, waits for the previous passage's narration to end, and the actions that follow it in the driver run under the new passage's narration. `hold(<seconds>)` waits for the narration and actions before it to finish, then holds the picture in silence. Speak every passage exactly once, in order, and perform the script's direction between and around them. Use no selector the code or pages you read did not show you.
+`say(<passage>)` takes the passage number counted from 1, waits for the previous passage's narration to end, and the actions that follow it in the driver run under the new passage's narration. `hold(<seconds>)` waits for the narration and actions before it to finish, then holds the picture in silence. `timelapse(<seconds>, <async function>)` runs the function, normally a wait for something slow to finish, and the video plays that stretch in the given number of seconds. Use it only where the script asks for a time-lapse, and never call `say`, `hold`, or `timelapse` inside it. Speak every passage exactly once, in order, and perform the script's direction between and around them. Use no selector the code or pages you read did not show you.
 
 ## Step 5 — Start the app, seeded
 
