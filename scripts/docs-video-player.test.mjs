@@ -1,42 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createViewport } from './viewport-fixture.mjs';
+import { BUFFERING, ENDED, openVideoPage, PAUSED, PLAYING } from './video-page-fixture.mjs';
 
 const { document, location } = globalThis;
-const ENDED = 0;
-const PLAYING = 1;
-const PAUSED = 2;
 const SCRIPT = 'script[src="https://www.youtube.com/iframe_api"]';
 const cues = [{ start: 1, end: 2, text: 'Hello.' }, { start: 3, end: 4, text: 'Bye.' }];
 
 let startVideo;
 let element;
-let viewport;
+let page;
 let players;
 
-class FakePlayer {
-  state = -1;
-  time = 0;
-  playVideo = vi.fn();
-  pauseVideo = vi.fn(() => this.change(PAUSED));
-  destroy = vi.fn();
-  getOptions = vi.fn(() => ['captions']);
-  setOption = vi.fn();
-  constructor(frame, { events }) {
-    this.frame = frame;
-    this.events = events;
-    players.push(this);
-  }
-  getPlayerState() { return this.state; }
-  getCurrentTime() { return this.time; }
-  change(state) {
-    this.state = state;
-    this.events.onStateChange({ data: state });
-  }
-}
-
 const frame = () => element.querySelector('iframe');
-const scrollTo = (ratio) => viewport.scrollTo(ratio);
+const scrollTo = (ratio) => page.scrollTo(ratio);
 
 function start(options = {}) {
   const callbacks = { onCaption: vi.fn(), onOver: vi.fn() };
@@ -46,40 +22,23 @@ function start(options = {}) {
   return { stop, ...callbacks };
 }
 
-async function scriptLoads() {
-  vi.stubGlobal('YT', { Player: FakePlayer });
-  globalThis.onYouTubeIframeAPIReady();
-  await vi.advanceTimersByTimeAsync(0);
-}
-
 async function startPlaying(options) {
   const started = start(options);
   if (options?.muted) scrollTo(1);
-  await scriptLoads();
-  players[0].events.onReady();
-  players[0].change(PLAYING);
+  await page.scriptLoads();
+  page.play(players[0]);
   return { ...started, player: players[0] };
 }
 
 beforeEach(async () => {
-  viewport = createViewport();
-  players = [];
-  vi.useFakeTimers();
-  vi.stubGlobal('IntersectionObserver', viewport.IntersectionObserver);
+  page = openVideoPage();
+  ({ players } = page);
   element = document.createElement('div');
   document.body.append(element);
-  // A fresh module, because the script is loaded once per page load.
-  vi.resetModules();
   ({ startVideo } = await import('../documentation/.vitepress/video-player.ts'));
 });
 
-afterEach(() => {
-  document.head.replaceChildren();
-  document.body.replaceChildren();
-  delete globalThis.onYouTubeIframeAPIReady;
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
+afterEach(() => page.close());
 
 describe('starting a video', () => {
   it('waits for half of the element before a muted start, contacting nothing until then', () => {
@@ -109,7 +68,7 @@ describe('starting a video', () => {
 
   it('asks the player to play once it is ready', async () => {
     start();
-    await scriptLoads();
+    await page.scriptLoads();
     expect(players[0].playVideo).not.toHaveBeenCalled();
 
     players[0].events.onReady();
@@ -163,7 +122,7 @@ describe('captions', () => {
 
   it('start for a video that was already playing when the player became ready', async () => {
     const { onCaption } = start();
-    await scriptLoads();
+    await page.scriptLoads();
     players[0].state = PLAYING;
     players[0].time = 1;
     players[0].events.onReady();
@@ -213,7 +172,7 @@ describe('the end of playback', () => {
   it('comes at once when the browser refuses to autoplay', async () => {
     const { onOver } = start({ muted: true });
     scrollTo(1);
-    await scriptLoads();
+    await page.scriptLoads();
     players[0].events.onAutoplayBlocked();
 
     expect(frame()).toBeNull();
@@ -222,7 +181,7 @@ describe('the end of playback', () => {
 
   it('does not come when a clicked start is refused, so a second tap can play it', async () => {
     const { onOver } = start();
-    await scriptLoads();
+    await page.scriptLoads();
     players[0].events.onAutoplayBlocked();
 
     expect(frame()).not.toBeNull();
@@ -232,7 +191,7 @@ describe('the end of playback', () => {
   it('comes at once when YouTube cannot play a video that started by itself', async () => {
     const { onOver } = start({ muted: true });
     scrollTo(1);
-    await scriptLoads();
+    await page.scriptLoads();
     players[0].events.onReady();
     players[0].events.onError({ data: 150 });
 
@@ -242,12 +201,37 @@ describe('the end of playback', () => {
 
   it('does not come when YouTube cannot play a clicked video, so its reason stays in view', async () => {
     const { onOver } = start();
-    await scriptLoads();
+    await page.scriptLoads();
     players[0].events.onReady();
     players[0].events.onError({ data: 150 });
 
     expect(frame()).not.toBeNull();
     expect(onOver).not.toHaveBeenCalled();
+  });
+
+  describe.each([
+    ['an error', 'onError'],
+    ['a refused resume', 'onAutoplayBlocked'],
+  ])('does not come after %s', (_failure, event) => {
+    it('in a video that started by itself and has played', async () => {
+      const { player, onOver } = await startPlaying({ muted: true });
+      player.events[event]({ data: 5 });
+
+      expect(frame()).not.toBeNull();
+      expect(onOver).not.toHaveBeenCalled();
+    });
+
+    it('in a video the visitor paused before the player became ready', async () => {
+      const { onOver } = start({ muted: true });
+      scrollTo(1);
+      await page.scriptLoads();
+      players[0].state = PAUSED;
+      players[0].events.onReady();
+      players[0].events[event]({ data: 5 });
+
+      expect(frame()).not.toBeNull();
+      expect(onOver).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -282,7 +266,7 @@ describe('scrolling', () => {
   ])('leaves a video the visitor paused before the player became ready %s as it is', async (_, ratio) => {
     start();
     scrollTo(ratio);
-    await scriptLoads();
+    await page.scriptLoads();
     players[0].state = PAUSED;
     players[0].events.onReady();
     scrollTo(0);
@@ -294,7 +278,7 @@ describe('scrolling', () => {
   it('holds a video that becomes ready out of view until it returns', async () => {
     start();
     scrollTo(0);
-    await scriptLoads();
+    await page.scriptLoads();
     players[0].events.onReady();
     expect(players[0].playVideo).not.toHaveBeenCalled();
     expect(players[0].pauseVideo).toHaveBeenCalledTimes(1);
@@ -310,8 +294,7 @@ describe('two videos on one page', () => {
     document.body.append(second);
     start({ element: second });
     await vi.advanceTimersByTimeAsync(0);
-    players[1].events.onReady();
-    players[1].change(PLAYING);
+    page.play(players[1]);
     return players[1];
   }
 
@@ -335,6 +318,57 @@ describe('two videos on one page', () => {
 
     expect(first.playVideo).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['became ready out of view', (first) => {
+      scrollTo(0);
+      first.events.onReady();
+    }],
+    ['started playing out of view', (first) => {
+      first.events.onReady();
+      scrollTo(0);
+      first.change(PLAYING);
+    }],
+    ['left view while buffering', (first) => {
+      first.events.onReady();
+      first.change(BUFFERING);
+      scrollTo(0);
+    }],
+  ])('leave a first that %s paused after the second took over', async (_title, scrollAway) => {
+    start();
+    await page.scriptLoads();
+    const [first] = players;
+    scrollAway(first);
+    first.playVideo.mockClear();
+    const second = await startSecond();
+    scrollTo(1);
+
+    expect(first.playVideo).not.toHaveBeenCalled();
+    expect(second.pauseVideo).not.toHaveBeenCalled();
+  });
+
+  it('leave a first that becomes ready out of view only after the second plays paused', async () => {
+    start();
+    scrollTo(0);
+    await page.scriptLoads();
+    const [first] = players;
+    await startSecond();
+    first.events.onReady();
+    scrollTo(1);
+
+    expect(first.playVideo).not.toHaveBeenCalled();
+  });
+
+  it('let the first pause and continue with scrolling again once the visitor plays it', async () => {
+    const { player: first } = await startPlaying();
+    await startSecond();
+    first.change(PLAYING);
+    first.playVideo.mockClear();
+    scrollTo(0);
+    scrollTo(1);
+
+    expect(first.playVideo).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('when the player script fails to load', () => {
@@ -355,7 +389,34 @@ describe('when the player script fails to load', () => {
     start();
     expect(document.querySelectorAll(SCRIPT)).toHaveLength(2);
 
-    await scriptLoads();
+    await page.scriptLoads();
+    expect(players.map((player) => player.frame)).toEqual([frame()]);
+  });
+
+  it('loads it again for the next video after only its second file failed', async () => {
+    const PLAYER_SCRIPT = '#www-widgetapi-script';
+    // YouTube's script does this as it runs, and does nothing while `YT.loading` is set.
+    const runScript = (script) => {
+      if (!globalThis.YT?.loading) {
+        vi.stubGlobal('YT', { loading: 1 });
+        const playerScript = document.createElement('script');
+        playerScript.id = PLAYER_SCRIPT.slice(1);
+        script.before(playerScript);
+      }
+      script.dispatchEvent(new Event('load'));
+    };
+    const { stop, onOver } = start();
+    runScript(document.querySelector(SCRIPT));
+    document.querySelector(PLAYER_SCRIPT).dispatchEvent(new Event('error'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(frame()).not.toBeNull();
+    expect(onOver).not.toHaveBeenCalled();
+    stop();
+
+    start();
+    runScript([...document.querySelectorAll(SCRIPT)].at(-1));
+    expect(document.querySelectorAll(PLAYER_SCRIPT)).toHaveLength(1);
+    await page.scriptLoads();
     expect(players.map((player) => player.frame)).toEqual([frame()]);
   });
 });
@@ -366,7 +427,7 @@ describe('teardown', () => {
     stop();
 
     expect(vi.getTimerCount()).toBe(0);
-    expect(viewport.isObserving()).toBe(false);
+    expect(page.isObserving()).toBe(false);
     expect(player.destroy).toHaveBeenCalledTimes(1);
     expect(frame()).toBeNull();
     expect(onOver).not.toHaveBeenCalled();
@@ -383,14 +444,14 @@ describe('teardown', () => {
   it('attaches no player when it comes before the script', async () => {
     const { stop } = start();
     stop();
-    await scriptLoads();
+    await page.scriptLoads();
 
     expect(players).toHaveLength(0);
   });
 
   it('destroys a player that is not ready yet and ignores its late events', async () => {
     const { stop } = start();
-    await scriptLoads();
+    await page.scriptLoads();
     stop();
     players[0].events.onReady();
     players[0].change(PLAYING);

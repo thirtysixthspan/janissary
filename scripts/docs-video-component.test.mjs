@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, createSSRApp, h, nextTick, withDirectives } from 'vue';
 import { renderToString } from 'vue/server-renderer';
-import { createViewport } from './viewport-fixture.mjs';
+import { ENDED, openVideoPage } from './video-page-fixture.mjs';
 
 // The real loader downloads the captions from GitHub.
 vi.mock('../documentation/.vitepress/captions.data.ts', () => ({
@@ -11,33 +11,13 @@ vi.mock('../documentation/.vitepress/captions.data.ts', () => ({
 vi.mock('vitepress', () => ({ withBase: (path) => `/janissary${path}` }));
 
 const { document } = globalThis;
-const ENDED = 0;
-const PLAYING = 1;
 const PLAY_BUTTON = 'Play video: From Backlog Item to Pull Request with a Coding Agent';
 
 let DocVideo;
 let app;
 let page;
-let viewport;
-let players;
+let videoPage;
 let reducedMotion;
-
-class FakePlayer {
-  state = -1;
-  time = 0;
-  playVideo = vi.fn();
-  destroy = vi.fn();
-  constructor(_frame, { events }) {
-    this.events = events;
-    players.push(this);
-  }
-  getPlayerState() { return this.state; }
-  getCurrentTime() { return this.time; }
-  change(state) {
-    this.state = state;
-    this.events.onStateChange({ data: state });
-  }
-}
 
 const frames = () => [...page.querySelectorAll('iframe')];
 const still = () => page.querySelector('.still');
@@ -45,7 +25,7 @@ const otherLink = () => document.querySelector('[href="#elsewhere"]');
 const caption = () => page.querySelector('.caption').textContent;
 const isMuted = (frame) => new URL(frame.src).searchParams.get('mute') === '1';
 const contactsYouTube = () => document.querySelector('iframe, script[src*="youtube"]') !== null;
-const scrollTo = (ratio) => viewport.scrollTo(ratio);
+const scrollTo = (ratio) => videoPage.scrollTo(ratio);
 
 async function open(props = {}) {
   app = createApp(DocVideo, { name: 'work-an-issue', ...props });
@@ -59,28 +39,20 @@ function leave() {
 }
 
 async function playWithCaption() {
-  vi.stubGlobal('YT', { Player: FakePlayer });
-  globalThis.onYouTubeIframeAPIReady();
-  await vi.advanceTimersByTimeAsync(0);
-  const [player] = players;
-  player.events.onReady();
+  await videoPage.scriptLoads();
+  const [player] = videoPage.players;
   player.time = 1;
-  player.change(PLAYING);
+  videoPage.play(player);
   await nextTick();
   return player;
 }
 
 beforeEach(async () => {
-  viewport = createViewport();
-  players = [];
+  videoPage = openVideoPage();
   reducedMotion = false;
-  vi.useFakeTimers();
-  vi.stubGlobal('IntersectionObserver', viewport.IntersectionObserver);
   vi.stubGlobal('matchMedia', (query) => ({
     matches: query === '(prefers-reduced-motion: reduce)' && reducedMotion,
   }));
-  // A fresh player module, because it loads YouTube's script once per page load.
-  vi.resetModules();
   ({ default: DocVideo } = await import('../documentation/.vitepress/theme/DocVideo.vue'));
   page = document.createElement('div');
   document.body.append(page);
@@ -88,11 +60,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   leave();
-  document.head.replaceChildren();
-  document.body.replaceChildren();
-  delete globalThis.onYouTubeIframeAPIReady;
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
+  videoPage.close();
 });
 
 describe('a landing page video', () => {

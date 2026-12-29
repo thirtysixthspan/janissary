@@ -1,33 +1,5 @@
 import { findCue, type Cue } from "./captions.ts";
-
-interface Player {
-  playVideo(): void;
-  pauseVideo(): void;
-  getCurrentTime(): number;
-  getPlayerState(): number;
-  getOptions(): string[];
-  setOption(module: string, option: string, value: object): void;
-  destroy(): void;
-}
-
-interface PlayerEvents {
-  onReady(): void;
-  onStateChange(event: { data: number }): void;
-  onAutoplayBlocked(): void;
-  onError(): void;
-  onApiChange(): void;
-}
-
-interface YouTubeApi {
-  Player: new (frame: HTMLIFrameElement, options: { events: PlayerEvents }) => Player;
-}
-
-declare global {
-  interface Window {
-    YT?: YouTubeApi;
-    onYouTubeIframeAPIReady?: () => void;
-  }
-}
+import { loadApi, type Player, type YouTubeApi } from "./youtube-api.ts";
 
 export interface VideoOptions {
   element: HTMLElement;
@@ -50,24 +22,15 @@ const CAPTION_INTERVAL_MS = 250;
 const VISIBLE_RATIO = 0.5;
 const CAPTIONS_OFF_WINDOW_MS = 2000;
 
-let apiLoad: Promise<YouTubeApi> | undefined;
-/** Pauses the video that played last, so that two never play over each other. */
-let pauseLastPlayed: (() => void) | undefined;
+/** Stops a video from resuming by itself, and pauses it if it played last. */
+type Yield = () => void;
+const startedVideos = new Set<Yield>();
+let lastPlayed: Yield | undefined;
 
-// The script announces itself through one global callback, so it is loaded once per page load. A
-// failed load is forgotten, so the next video tries again.
-function loadApi(): Promise<YouTubeApi> {
-  apiLoad ??= new Promise((resolve, reject) => {
-    window.onYouTubeIframeAPIReady = () => resolve(window.YT!);
-    const script = document.createElement("script");
-    script.src = "https://www.youtube.com/iframe_api";
-    script.addEventListener("error", () => {
-      apiLoad = undefined;
-      reject(new Error("YouTube's player script failed to load"));
-    });
-    document.head.append(script);
-  });
-  return apiLoad;
+/** Two videos never play over each other: the latest to play wins. */
+function takeOver(video: Yield) {
+  for (const other of startedVideos) if (other !== video) other();
+  lastPlayed = video;
 }
 
 function createFrame({ youtubeId, title, muted }: VideoOptions): HTMLIFrameElement {
@@ -100,6 +63,8 @@ export function startVideo(options: VideoOptions): () => void {
   let stopped = false;
   let outOfView = false;
   let pausedByScroll = false;
+  let superseded = false;
+  let hasPlayed = false;
   let caption = "";
 
   function updateCaption() {
@@ -114,15 +79,16 @@ export function startVideo(options: VideoOptions): () => void {
     player!.pauseVideo();
   }
 
-  function pauseForAnotherVideo() {
-    pausedByScroll = false;
-    player!.pauseVideo();
+  function yieldToAnotherVideo() {
+    superseded = true;
+    if (lastPlayed === yieldToAnotherVideo) player!.pauseVideo();
   }
 
   function stop() {
     if (stopped) return;
     stopped = true;
-    if (pauseLastPlayed === pauseForAnotherVideo) pauseLastPlayed = undefined;
+    startedVideos.delete(yieldToAnotherVideo);
+    if (lastPlayed === yieldToAnotherVideo) lastPlayed = undefined;
     clearInterval(timer);
     observer.disconnect();
     player?.destroy();
@@ -136,9 +102,10 @@ export function startVideo(options: VideoOptions): () => void {
     onOver(hadFocus);
   }
 
-  // After a click the frame stays, so the visitor can tap again or read YouTube's error there.
-  function handleFailedStart() {
-    if (muted) finish();
+  // After a click, or once the video has played, the frame stays, so the visitor can tap again or
+  // read YouTube's error there.
+  function handleFailure() {
+    if (muted && !hasPlayed) finish();
   }
 
   function handleReady() {
@@ -146,10 +113,13 @@ export function startVideo(options: VideoOptions): () => void {
     ready = true;
     readyAt = Date.now();
     // Nothing here has touched the player yet, so a pause is the visitor's own.
-    if (player!.getPlayerState() !== PAUSED) {
+    if (player!.getPlayerState() === PAUSED) {
+      hasPlayed = true;
+    } else if (outOfView) {
+      pauseForScroll();
+    } else {
       // Desktop Safari can ignore the autoplay parameter on a frame created by a click.
-      if (outOfView) pauseForScroll();
-      else player!.playVideo();
+      player!.playVideo();
     }
     // The frame may have been playing since before the script arrived.
     handleState(player!.getPlayerState());
@@ -163,13 +133,14 @@ export function startVideo(options: VideoOptions): () => void {
       return;
     }
     if (state === PLAYING) {
+      hasPlayed = true;
       if (outOfView) {
         pauseForScroll();
         return;
       }
       pausedByScroll = false;
-      if (pauseLastPlayed !== pauseForAnotherVideo) pauseLastPlayed?.();
-      pauseLastPlayed = pauseForAnotherVideo;
+      superseded = false;
+      takeOver(yieldToAnotherVideo);
     }
     // YouTube reports no state change for a seek while paused, so the time is read then too.
     if (state === PLAYING || state === PAUSED) {
@@ -200,8 +171,8 @@ export function startVideo(options: VideoOptions): () => void {
         onReady: handleReady,
         onStateChange: (event) => handleState(event.data),
         onApiChange: turnOffYouTubeCaptions,
-        onAutoplayBlocked: handleFailedStart,
-        onError: handleFailedStart,
+        onAutoplayBlocked: handleFailure,
+        onError: handleFailure,
       },
     });
   }
@@ -209,6 +180,7 @@ export function startVideo(options: VideoOptions): () => void {
   function start() {
     frame = createFrame(options);
     element.replaceChildren(frame);
+    startedVideos.add(yieldToAnotherVideo);
     if (focus) frame.focus();
     // Watch the frame and not its container, because only the frame grows in fullscreen.
     observer.disconnect();
@@ -226,7 +198,7 @@ export function startVideo(options: VideoOptions): () => void {
     if (!player || !ready) return;
     if (outOfView && [PLAYING, BUFFERING].includes(player.getPlayerState())) {
       pauseForScroll();
-    } else if (mostlyVisible && pausedByScroll) {
+    } else if (mostlyVisible && pausedByScroll && !superseded) {
       pausedByScroll = false;
       player.playVideo();
     }

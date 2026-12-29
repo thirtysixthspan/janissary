@@ -35,6 +35,8 @@ It stays on the still image, ready to be clicked, in these cases:
 - The browser refuses to autoplay. The player is removed and the still image returns.
 - YouTube can't play the video, for example because it was removed, made private or can no longer be embedded. The player is removed and the still image returns.
 
+The last two cases apply only until the video first plays. After that, the player stays if YouTube reports an error or the browser refuses to continue the video when it returns to view. The visitor can read YouTube's message there, or tap to continue.
+
 ### Playback
 
 YouTube's own captions start turned off, because they would repeat the line below the player. The visitor can turn them on with YouTube's CC button, for example in fullscreen, and they stay on for that playback. YouTube decides whether they show if its player script fails to load, or if its captions load more than two seconds after the player is ready.
@@ -43,7 +45,7 @@ The player is YouTube's own, at 16:10 and never less than 200 pixels high. Nothi
 
 A playing video pauses when no part of it is visible and continues when at least half of it is visible again. This holds on every page, muted or not. A video the visitor paused stays paused, even if they paused it before YouTube's player script was ready.
 
-Only one video plays at a time. When a video starts or resumes, the one that was playing pauses, and it stays paused until the visitor plays it again.
+Only one video plays at a time. When a video starts or resumes, the one that was playing pauses, and it stays paused until the visitor plays it again. The same goes for a video that was scrolled out of view, even if it hadn't started playing yet: scrolling back doesn't start it.
 
 When a video ends, the player is removed, the still image returns and the caption line goes blank. If keyboard focus was in the player, it returns to the play button. Leaving the page stops playback and captions.
 
@@ -51,4 +53,4 @@ If a browser blocks a clicked video from starting, the player stays, and a secon
 
 If YouTube can't play a clicked video, the player stays and shows YouTube's own error message.
 
-If YouTube's player script fails to load, the video still plays. It then has no captions, doesn't pause when scrolled away, doesn't return to the still image at the end or after an error, and doesn't pause when another video plays. The next video that starts tries to load the script again.
+If YouTube's player script fails to load, the video still plays. It then has no captions, doesn't pause when scrolled away, doesn't return to the still image at the end or after an error, and doesn't pause when another video plays. The next video that starts tries to load the script again. YouTube delivers the script in two files, and this holds whichever one fails.

@@ -163,4 +163,13 @@ describe('the captions loader', () => {
     ]);
     expect(warn).not.toHaveBeenCalled();
   });
+
+  it.each([undefined, 'test'])('fails after a failed download when NODE_ENV is %s', async (environment) => {
+    const [[, respond, reason]] = failures;
+    await Promise.all([
+      expect(load(environment, respond)).rejects.toThrow(message(reason)),
+      vi.runAllTimersAsync(),
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
 });

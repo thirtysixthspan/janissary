@@ -44,10 +44,25 @@ describe('selectChecks', () => {
   });
 
   it("selects the server tests for the documentation site's own code, but not for its pages", () => {
-    expect(displays(selectChecks(['documentation/.vitepress/theme/DocVideo.vue']))).toEqual({
+    expect(displays(selectChecks(['documentation/.vitepress/theme/DocVideo.vue']))).toMatchObject({
       'test:server': 'npm run test:diff:server',
     });
     expect(selectChecks(['documentation/index.md'])).toEqual([]);
+  });
+
+  it.each([
+    'documentation/.vitepress/config.mts',
+    'documentation/.vitepress/theme/index.ts',
+  ])('names the test that reads %s as text, which --changed would miss', (file) => {
+    const landingPageTest = (base, quiet) => (
+      selectChecks([file], base, quiet).find((check) => check.name === 'test:docs')
+    );
+    const args = ['run', 'test:server', '--', 'scripts/docs-landing-page.test.mjs'];
+
+    expect(landingPageTest('origin/master', false)).toMatchObject({
+      display: 'npm run test:server -- scripts/docs-landing-page.test.mjs', args,
+    });
+    expect(landingPageTest(undefined, true).args).toEqual([...args, '--reporter=minimal']);
   });
 
   it('keeps the original arguments in verbose mode', () => {
