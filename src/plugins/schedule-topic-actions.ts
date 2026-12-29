@@ -1,10 +1,9 @@
 import type { Managers } from '../managers.js';
-import type { TabPluginTopicAction } from './api/index.js';
+import type { TabPluginTopicAction } from './api/topics/index.js';
 
 type ScheduleAction = Extract<TabPluginTopicAction, { topic: 'schedules' }>;
 
-export function scheduleTopicAction(managers: Managers, action: TabPluginTopicAction): string | undefined {
-  if (action.topic !== 'schedules') return;
+export function scheduleTopicAction(managers: Managers, action: ScheduleAction): string | undefined {
   switch (action.action) {
     case 'cancel': {
       const authorized = managers.schedule.aggregatedView().some((candidate) => candidate.tab === action.tab

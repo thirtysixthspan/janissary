@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { Managers } from '../managers.js';
 import type { Tab } from '../tab/types.js';
 import { openEditorTab } from '../tab/open-editor-tab.js';
-import type { TabPluginTopicAction } from './api/index.js';
+import type { TabPluginTopicAction } from './api/topics/index.js';
 import { runscriptTopicAction } from './runscript-topic-actions.js';
 import { EDITOR_MAX_BYTES } from '../openers/editor.js';
 
@@ -441,7 +441,7 @@ describe('the runscripts action return value', () => {
     const root = projectRoot();
     writeScripts(root, { deploy: 'echo deploy\n' });
     const { managers } = fixture(root);
-    const actions: TabPluginTopicAction[] = [
+    const actions: Extract<TabPluginTopicAction, { topic: 'runscripts' }>[] = [
       { topic: 'runscripts', action: 'delete', name: 'missing', origin: 'janus' },
       { topic: 'runscripts', action: 'open', name: 'deploy', origin: 'janus' },
       { topic: 'runscripts', action: 'create', origin: 'janus' },
