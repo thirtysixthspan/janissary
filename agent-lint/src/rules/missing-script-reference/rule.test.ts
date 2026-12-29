@@ -363,6 +363,37 @@ describe('missing-script-reference rule', () => {
     expect(atLines('main.md', 71)).toEqual([]);
   });
 
+  it('does not report the path of a module import in a fence', () => {
+    expect(atLines('main.md', 72, 83)).toEqual([]);
+  });
+
+  it('does not report the path of an import in a fence with no language or in a code span', () => {
+    expect(atLines('main.md', 84, 87)).toEqual([]);
+  });
+
+  it('reports a quoted path in code that is not the path of an import', () => {
+    expect(atLines('main.md', 88, 93)).toEqual([
+      violation('main.md', 89, 7, 'Script not found: ./missing/x.mjs'),
+      violation('main.md', 90, 17, 'Script not found: ./missing/x.mjs'),
+      violation('main.md', 91, 33, 'Script not found: ./missing/x.sh'),
+      violation('main.md', 92, 17, 'Script not found: ./missing/x.mjs'),
+    ]);
+  });
+
+  it('reports the path of an import passed to node on the command line', () => {
+    expect(atLines('main.md', 94, 98)).toEqual([
+      violation('main.md', 95, 18, 'Script not found: ./missing/x.mjs'),
+      violation('main.md', 96, 45, 'Script not found: ./missing/x.mjs'),
+      violation('main.md', 97, 23, 'Script not found: ./missing/x.mjs'),
+    ]);
+  });
+
+  it('reports the path of an import written in plain text', () => {
+    expect(atLines('main.md', 99)).toEqual([
+      violation('main.md', 99, 24, 'Script not found: ./missing/x.mjs'),
+    ]);
+  });
+
   it('checks .mjs and .sh paths by default', () => {
     expect(run(['--file', 'extensions.md']).violations).toEqual([
       violation('extensions.md', 1, 18, 'Script not found: missing/b.mjs'),

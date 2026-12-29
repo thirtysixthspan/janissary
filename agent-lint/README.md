@@ -206,6 +206,7 @@ It does not report:
 - A path joined, within one shell word, to a quoted part or a `$(...)` substitution when the text before it in that word contains `$` or `=`, such as `"$dir"/x.sh`, `$(pwd)/x.sh`, or `--log="logs/x.sh"`. A path after an option and a space, such as `--log logs/x.sh`, is still checked, because it can't be told from a script that follows a flag. Write an output path there with a `<name>` placeholder or the `=` form.
 - A path starting with `/`, such as `/tmp/install.sh`. In a command it means the root of the machine's filesystem, so whether it exists depends on the machine. `missing-task-reference` differs: it resolves a leading `/` from the config file's directory.
 - A path whose extension is followed by a second suffix that starts with a letter or digit, such as `config/setup.sh.template` or `lib/index.mjs.map`, because it names a different kind of file.
+- The quoted path of a module import in code, as in `import { a } from './x.mjs'`, `import './x.mjs'`, `export * from './x.mjs'`, `import('./x.mjs')`, or `require('./x.mjs')`, whatever the fence's language. An import resolves from the module that holds it, and the rule can't know where that is. An `import` or `export` statement must start a line or a code span, or follow a `;`. An import on the same line as `node -e`, `-p`, `--eval`, or `--print` is still checked, because Node resolves it from the working directory. An import in plain text is still checked too.
 - A bare file name with no `/`, a URL, or a link destination.
 - A path or name when git ignores any of the candidate paths it's tried at, as for `missing-task-reference`. So a relative path in a file that is itself in an ignored directory is not reported.
 - A word after the runner in plain text, because names are read only in code.
@@ -214,6 +215,8 @@ It does not report:
 - The runner's first argument as a script path, even when it is shaped like one, as in `./scripts/run.mjs e2e/session.mjs`. The runner looks it up in its own directory, so it is checked only as a runner name, and not at all in plain text, in quotes, or in any other form where no name is read.
 
 A sentence in code that starts with the runner, such as `scripts/run.mjs is the runner`, looks the same as a runner command, so `is` is reported as a missing script. Write the sentence outside code, or put only the path in a code span.
+
+Other paths that resolve from a module are still looked up as script paths: `vi.mock('./x.mjs')`, `new URL('./x.mjs', import.meta.url)`, a `from './x.mjs'` fragment with no `import` or `export` before it, and an import with a comment or a quoted name before `from`. Write such a path with a `<name>` placeholder. Code passed to `node -e` on a later line than the flag reads as a sample, so its imports are not reported.
 
 The rule doesn't follow a change of directory. After `cd packages/tool`, on the same line or an earlier one, `bash scripts/setup.sh` is still looked up from the config file's directory and the containing file's directory, so it is reported even when `packages/tool/scripts/setup.sh` exists. Write the path from the repository root instead, as in `bash packages/tool/scripts/setup.sh`.
 

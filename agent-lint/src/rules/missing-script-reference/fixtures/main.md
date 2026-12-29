@@ -69,3 +69,31 @@ Run missing/x.sh. _Then run missing/x.sh._
 `git add scripts/run.mjs missing/x.sh` and `git add "scripts/run.mjs" "missing/x.sh"` add a missing file beside the runner.
 `node ./scripts/run.mjs check-dif`, `LOG=1 ./scripts/run.mjs check-dif`, and `git add scripts/run.mjs && ./scripts/run.mjs check-dif` run the runner.
 Run git add scripts/run.mjs missing/x.sh in plain text.
+```js
+import { openSession } from './session.mjs';
+import './setup.mjs';
+export * from '../missing/helpers.mjs';
+import {
+  first,
+  second as other,
+} from "./missing/names.mjs";
+import a from './a.mjs'; import b from 'package/b.mjs';
+const lazy = await import('./lazy.mjs');
+const { c } = require('./c.mjs');
+```
+```
+import { openSession } from './session.mjs';
+```
+`import { openSession } from './session.mjs'` is an import in a span.
+```
+node "./missing/x.mjs"
+npm run import "./missing/x.mjs"
+export MODE=fast # copied from "./missing/x.sh"
+const script = './missing/x.mjs';
+```
+```bash
+node -e "import('./missing/x.mjs')"
+node --input-type=module -p "run(); import './missing/x.mjs'"
+node --eval 'require("./missing/x.mjs")'
+```
+In plain text, import './missing/x.mjs' is checked.
