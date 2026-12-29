@@ -12,6 +12,8 @@ A name that isn't in the list fails the docs build with `No video named "<name>"
 
 The docs build downloads each listed video's `<name>/captions.vtt` from the `janissary-demos` repository at the listed commit, so a reader's browser never fetches captions. Each download is tried up to three times, one second apart. When the last try fails, or the file holds no captions, the build fails with `Captions for video "<name>" failed to load from <address>: <reason>`. The reason is the HTTP status, the network error, or `no captions found`.
 
+The local documentation server (`npm run docs:dev`) keeps working instead. It prints the same message as a warning in the terminal and shows every page. The video still plays, with a blank caption line, and the other videos keep their captions. Restarting the server tries the download again.
+
 A new take reaches the site with the next docs deploy, once its list entry changes.
 
 While a video plays, the caption for the current time appears below it. A caption shows from its start time up to, but not including, its end time. The line is blank between captions, and keeps the current caption while the video is paused. Its space is reserved, two lines or four on screens narrower than 640 pixels, so the page doesn't move as captions change. A longer caption grows the line. Screen readers can read the line, but changes are never announced. No transcript is shown.

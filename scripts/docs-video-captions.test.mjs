@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildCaptions } from '../ai/tasks/documentation/record-demo-from-script/demo-video/captions.mjs';
+import captionsLoader from '../documentation/.vitepress/captions.data.ts';
 import { fetchCaptions, findCue, parseCaptions } from '../documentation/.vitepress/captions.ts';
-import { findVideo } from '../documentation/.vitepress/videos.ts';
+import { findVideo, videos } from '../documentation/.vitepress/videos.ts';
 
 const ADDRESS = 'https://raw.githubusercontent.com/thirtysixthspan/janissary-demos/abc123/demo/captions.vtt';
 const VTT = 'WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nHello.\n';
@@ -94,5 +95,57 @@ describe('fetchCaptions', () => {
   it('names the video and address when the file has no captions', async () => {
     await expect(fetchCaptions('demo', 'abc123', async () => ok('WEBVTT\n')))
       .rejects.toThrow(`Captions for video "demo" failed to load from ${ADDRESS}: no captions found`);
+  });
+});
+
+describe('the captions loader', () => {
+  const failures = [
+    ['a failed download', () => ({ ok: false, status: 503 }), 'HTTP 503'],
+    ['a file without captions', () => ({ ok: true, status: 200, text: async () => 'WEBVTT\n' }), 'no captions found'],
+  ];
+  const message = (reason) => `Captions for video "demo" failed to load from ${ADDRESS}: ${reason}`;
+  let originalVideos;
+  let warn;
+
+  beforeEach(() => {
+    originalVideos = { ...videos };
+    for (const name of Object.keys(videos)) delete videos[name];
+    Object.assign(videos, { demo: { commit: 'abc123' }, other: { commit: 'def456' } });
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    for (const name of Object.keys(videos)) delete videos[name];
+    Object.assign(videos, originalVideos);
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function load(environment, respond) {
+    vi.stubEnv('NODE_ENV', environment);
+    vi.stubGlobal('fetch', async (address) => (
+      address === ADDRESS ? respond() : { ok: true, status: 200, text: async () => VTT }
+    ));
+    return captionsLoader.load();
+  }
+
+  it.each(failures)('warns and leaves only that video without captions in the dev server after %s', async (_title, respond, reason) => {
+    const loading = load('development', respond);
+    await vi.runAllTimersAsync();
+
+    await expect(loading).resolves.toEqual({ demo: [], other: [{ start: 1, end: 2.5, text: 'Hello.' }] });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(message(reason)));
+  });
+
+  it.each(failures)('fails the docs build after %s', async (_title, respond, reason) => {
+    await Promise.all([
+      expect(load('production', respond)).rejects.toThrow(message(reason)),
+      vi.runAllTimersAsync(),
+    ]);
+    expect(warn).not.toHaveBeenCalled();
   });
 });
