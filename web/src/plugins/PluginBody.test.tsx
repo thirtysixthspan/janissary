@@ -1,9 +1,12 @@
 import React from 'react';
-import { act, fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render as renderBare, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TabView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 import { createPluginHost, PluginHostProvider, type PluginHost } from './host';
+import { pluginTabHostWrapper } from './PluginTabHost.fixture';
+import { PluginTabHostProvider, usePluginTabHost } from './PluginTabHost';
+import { PluginTabStateStore } from './tab-state-store';
 import { PluginBody } from './PluginBody';
 import { AppCommandBarProvider, useAppCommandBar } from '../shared/command-bar/AppCommandBar';
 import {
@@ -20,7 +23,7 @@ let host: PluginHost;
 // Shadows Testing Library's `render` so every call site below gets the provider without saying so.
 function render(ui: React.ReactElement) {
   return renderBare(ui, {
-    wrapper: ({ children }) => <PluginHostProvider host={host}>{children}</PluginHostProvider>,
+    wrapper: pluginTabHostWrapper(host),
   });
 }
 
@@ -185,6 +188,50 @@ describe('PluginBody failure isolation', () => {
 
     expect(fixture.send).toHaveBeenCalledOnce();
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it('requires a tab host even with a plugin registry present', () => {
+    const { element } = body();
+    expect(() => renderBare(
+      <PluginHostProvider host={host}>{element}</PluginHostProvider>,
+    )).toThrow('no PluginTabHostProvider above this plugin');
+  });
+
+  it('keeps the tab host stable when its callbacks stay the same', () => {
+    const store = new PluginTabStateStore();
+    const getPluginTabState = (label: string) => store.forTab(label);
+    const registerPluginDirtyHandle = vi.fn();
+    const { result, rerender } = renderHook(usePluginTabHost, {
+      wrapper: ({ children }) => (
+        <PluginTabHostProvider registerPluginDirtyHandle={registerPluginDirtyHandle} getPluginTabState={getPluginTabState}>
+          {children}
+        </PluginTabHostProvider>
+      ),
+    });
+    const initial = result.current;
+
+    rerender();
+
+    expect(result.current).toBe(initial);
+  });
+
+  it('keeps drafts separate for two tabs of the same plugin across renders', async () => {
+    registry.set('fixture', registration(async () => ({
+      isPayload: acceptsAnyPayload,
+      default: ({ capabilities: { label, tabState } }) => (
+        <button onClick={() => tabState?.set('draft', label)}>
+          {label} {tabState?.get<string>('draft') ?? 'empty'}
+        </button>
+      ),
+    })));
+    const tabs = () => <>{body('fixture', 'first').element}{body('fixture', 'second').element}</>;
+    const { rerender } = render(tabs());
+    fireEvent.click(await screen.findByRole('button', { name: 'first empty' }));
+
+    rerender(tabs());
+
+    expect(screen.getByRole('button', { name: 'first first' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'second empty' })).toBeInTheDocument();
   });
 
   it('throws when no PluginHostProvider sits above the body', () => {

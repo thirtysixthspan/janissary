@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TabView } from '@shared/protocol';
 import type { ConversationTabPayload } from '@shared/plugins/conversations/shared';
 import type { JanusClient } from '../shared/ws/ws';
-import { createPluginHost, PluginHostProvider, type PluginHost } from './host';
+import { createPluginHost, type PluginHost } from './host';
+import { pluginTabHostWrapper } from './PluginTabHost.fixture';
+import type { TabDirtyHandle } from './api';
 import { PluginTabLayer } from './PluginTabLayer';
 import type * as ConversationsEntry from './conversations/index';
 import {
@@ -21,9 +23,9 @@ let host: PluginHost;
 
 // Shadows Testing Library's `render` so every call site below gets the provider without saying so,
 // and `rerender` keeps it — the wrapper is what carries the host down to `PluginBody`.
-function render(ui: React.ReactElement) {
+function render(ui: React.ReactElement, registerPluginDirtyHandle?: (label: string, handle: TabDirtyHandle | null) => void) {
   return renderBare(ui, {
-    wrapper: ({ children }) => <PluginHostProvider host={host}>{children}</PluginHostProvider>,
+    wrapper: pluginTabHostWrapper(host, registerPluginDirtyHandle),
   });
 }
 
@@ -363,7 +365,7 @@ describe('PluginTabLayer lazy lifecycle', () => {
     expect(fixture.send).not.toHaveBeenCalled();
   });
 
-  // The host owns the registration: the plugin supplies a handle, the layer hands it up, and a
+  // The host owns the registration: the plugin supplies a handle, the body hands it up, and a
   // closed or remounted tab must never leave stale dirty state behind in the host's map.
   it('hands a registered dirty handle up to the host and drops it on unmount', async () => {
     const handle = { isDirty: () => true, save: async () => {}, focus: () => {} };
@@ -380,14 +382,15 @@ describe('PluginTabLayer lazy lifecycle', () => {
     const fixture = client();
     const onDirtyHandle = vi.fn();
     const { unmount } = render(
-      <PluginTabLayer {...properties(tab(), fixture.value)} onDirtyHandle={onDirtyHandle} />,
+      <PluginTabLayer {...properties(tab('fixture', 1, 'draft'), fixture.value)} />,
+      onDirtyHandle,
     );
     await waitFor(() => { expect(screen.getByText('fixture mounted')).toBeInTheDocument(); });
-    expect(onDirtyHandle).toHaveBeenCalledWith(handle);
+    expect(onDirtyHandle).toHaveBeenCalledWith('draft', handle);
 
     unmount();
 
-    expect(onDirtyHandle).toHaveBeenLastCalledWith(null);
+    expect(onDirtyHandle).toHaveBeenLastCalledWith('draft', null);
   });
 
   // A plugin with nothing to save registers nothing, and the host is never told about it.
@@ -397,7 +400,7 @@ describe('PluginTabLayer lazy lifecycle', () => {
     })));
     const fixture = client();
     const onDirtyHandle = vi.fn();
-    render(<PluginTabLayer {...properties(tab(), fixture.value)} onDirtyHandle={onDirtyHandle} />);
+    render(<PluginTabLayer {...properties(tab(), fixture.value)} />, onDirtyHandle);
     await waitFor(() => { expect(screen.getByText('fixture mounted')).toBeInTheDocument(); });
 
     expect(onDirtyHandle).not.toHaveBeenCalled();

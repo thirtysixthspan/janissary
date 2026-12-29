@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TabView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 import { Sidebar } from '../Sidebar';
-import { createPluginHost, PluginHostProvider, type PluginHost } from './host';
+import { createPluginHost, type PluginHost } from './host';
+import { pluginTabHostWrapper } from './PluginTabHost.fixture';
 import { clientPlugin, type ClientPluginRegistration } from './registry';
 import { DockedPluginBody } from './DockedPluginBody';
 import { sidebarSelectionFor } from '../sidebar-selection-coordinator';
@@ -18,7 +19,7 @@ let host: PluginHost;
 // The sidebar is what renders the docked body, so the wrapper is how the host reaches it.
 function render(ui: React.ReactElement) {
   return renderBare(ui, {
-    wrapper: ({ children }) => <PluginHostProvider host={host}>{children}</PluginHostProvider>,
+    wrapper: pluginTabHostWrapper(host),
   });
 }
 
@@ -79,7 +80,7 @@ describe('a plugin tab docked into a sidebar', () => {
     registerCountingPlugin('fixture', () => {});
     const client = { send: vi.fn() } as unknown as JanusClient;
 
-    render(<Sidebar side="left" tabs={[pluginTab('fixture', 'fixture')]} client={client} />);
+    render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[pluginTab('fixture', 'fixture')]} client={client} />);
 
     await waitFor(() => { expect(screen.getByTestId('fixture-body')).toBeInTheDocument(); });
     expect(screen.getByTestId('fixture-body')).toHaveTextContent('fixture body');
@@ -90,7 +91,7 @@ describe('a plugin tab docked into a sidebar', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
 
     render(
-      <Sidebar side="left" tabs={[pluginTab('shell-left', 'shell')]} client={client}
+      <Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[pluginTab('shell-left', 'shell')]} client={client}
         pickerSourceTab="shell-left" pickerOverlays={<div data-testid="app-picker">Theme choices</div>} />,
     );
 
@@ -106,7 +107,7 @@ describe('a plugin tab docked into a sidebar', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const tabs = [pluginTab('first', 'first'), pluginTab('second', 'second')];
 
-    const { container } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     await waitFor(() => { expect(screen.getByTestId('second-body')).toBeInTheDocument(); });
 
     // Both bodies exist; the sidebar hides the one that is not selected rather than unmounting it.
@@ -124,7 +125,7 @@ describe('a plugin tab docked into a sidebar', () => {
     registerCountingPlugin('second', second);
     const client = { send: vi.fn() } as unknown as JanusClient;
     const tabs = [pluginTab('first', 'first'), pluginTab('second', 'second')];
-    const { container } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     await waitFor(() => { expect(screen.getByTestId('first-body')).toBeInTheDocument(); });
 
     fireEvent.mouseDown(container.querySelectorAll('.tab')[1]);
@@ -144,7 +145,7 @@ describe('a plugin tab docked into a sidebar', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const tabs = [pluginTab('first', 'first'), pluginTab('second', 'second')];
 
-    render(<Sidebar side="left" tabs={tabs} client={client} />);
+    render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
 
     await waitFor(() => { expect(screen.getByTestId('second-body')).toBeInTheDocument(); });
     expect(screen.getByTestId('first-body')).toHaveAttribute('data-active', 'true');
@@ -157,7 +158,7 @@ describe('a plugin tab docked into a sidebar', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const coordinator = sidebarSelectionFor(client);
     const hidden = { ...pluginTab('system', 'fixture'), hidden: true as const, systemShell: true as const };
-    const { container, rerender } = render(<Sidebar side="left" tabs={[hidden]} client={client} />);
+    const { container, rerender } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[hidden]} client={client} />);
 
     await waitFor(() => { expect(screen.getByTestId('fixture-body')).toBeInTheDocument(); });
     expect(screen.getByTestId('fixture-body')).toHaveAttribute('data-active', 'false');
@@ -169,10 +170,10 @@ describe('a plugin tab docked into a sidebar', () => {
     expect(mounts).toHaveBeenCalledOnce();
 
     const revealed = { ...hidden, hidden: undefined };
-    rerender(<Sidebar side="left" tabs={[revealed]} client={client} />);
+    rerender(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[revealed]} client={client} />);
     expect(screen.getByTestId('fixture-body')).toHaveAttribute('data-active', 'true');
     expect(coordinator.isSelected('system')).toBe(true);
-    rerender(<Sidebar side="left" tabs={[{ ...revealed, hidden: true }]} client={client} />);
+    rerender(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[{ ...revealed, hidden: true }]} client={client} />);
     expect(screen.getByTestId('fixture-body')).toHaveAttribute('data-active', 'false');
     expect(container.querySelector(':scope .sidebar-left')).toHaveStyle({ display: 'none' });
     expect(mounts).toHaveBeenCalledOnce();
@@ -184,7 +185,7 @@ describe('a plugin tab docked into a sidebar', () => {
     registerCountingPlugin('fixture', () => {});
     const client = { send: vi.fn() } as unknown as JanusClient;
 
-    render(<Sidebar side="left" tabs={[pluginTab('fixture', 'fixture')]} client={client} />);
+    render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[pluginTab('fixture', 'fixture')]} client={client} />);
 
     await waitFor(() => { expect(screen.getByTestId('fixture-body')).toBeInTheDocument(); });
     expect(screen.getByTestId('fixture-body')).toHaveAttribute('data-dock', 'left');
@@ -195,7 +196,7 @@ describe('a plugin tab docked into a sidebar', () => {
     const send = vi.fn();
     const client = { send } as unknown as JanusClient;
 
-    render(<Sidebar side="left" tabs={[pluginTab('fixture', 'fixture')]} client={client} />);
+    render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[pluginTab('fixture', 'fixture')]} client={client} />);
     await waitFor(() => { expect(screen.getByTestId('fixture-body')).toBeInTheDocument(); });
     fireEvent.click(screen.getByRole('button', { name: /move to right sidebar/i }));
 
@@ -228,7 +229,7 @@ describe('a plugin tab docked into a sidebar', () => {
     const tab = pluginTab('devbox', 'fixture');
     tab.plugin!.recording = '/tmp/.janissary/recordings/devbox-2026.cast';
 
-    render(<Sidebar side="left" tabs={[tab]} client={client} />);
+    render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[tab]} client={client} />);
 
     await waitFor(() => { expect(screen.getByTestId('fixture-body')).toBeInTheDocument(); });
     const body = screen.getByTestId('fixture-body');
@@ -244,7 +245,7 @@ describe('a plugin tab docked into a sidebar', () => {
     const tab = pluginTab('devbox', 'fixture');
     tab.plugin!.recordingOff = true;
 
-    render(<Sidebar side="left" tabs={[tab]} client={client} />);
+    render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[tab]} client={client} />);
 
     await waitFor(() => { expect(screen.getByTestId('fixture-body')).toBeInTheDocument(); });
     const body = screen.getByTestId('fixture-body');
@@ -256,7 +257,7 @@ describe('a plugin tab docked into a sidebar', () => {
     registerCountingPlugin('fixture', () => {});
     const client = { send: vi.fn() } as unknown as JanusClient;
 
-    render(<Sidebar side="left" tabs={[pluginTab('fixture', 'fixture')]} client={client} />);
+    render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[pluginTab('fixture', 'fixture')]} client={client} />);
 
     await waitFor(() => { expect(screen.getByTestId('fixture-body')).toBeInTheDocument(); });
     expect(screen.getByTestId('fixture-body')).toHaveAttribute('data-recording-off', 'absent');
@@ -269,7 +270,7 @@ describe('a plugin tab docked into a sidebar', () => {
     const tab = pluginTab('devbox', 'fixture');
     tab.plugin!.transcript = '/tmp/.janissary/transcripts/devbox-2026.txt';
 
-    render(<Sidebar side="left" tabs={[tab]} client={client} />);
+    render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[tab]} client={client} />);
 
     await waitFor(() => { expect(screen.getByTestId('fixture-body')).toBeInTheDocument(); });
     const body = screen.getByTestId('fixture-body');
@@ -281,7 +282,7 @@ describe('a plugin tab docked into a sidebar', () => {
     registerCountingPlugin('fixture', () => {});
     const client = { send: vi.fn() } as unknown as JanusClient;
 
-    render(<Sidebar side="left" tabs={[pluginTab('fixture', 'fixture')]} client={client} />);
+    render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[pluginTab('fixture', 'fixture')]} client={client} />);
 
     await waitFor(() => { expect(screen.getByTestId('fixture-body')).toBeInTheDocument(); });
     const body = screen.getByTestId('fixture-body');

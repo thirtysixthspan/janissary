@@ -35,7 +35,7 @@ const tabs = [
 describe('Sidebar alert selection', () => {
   it('publishes its selected entry to the per-client coordinator', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
-    const { unmount } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { unmount } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     const coordinator = sidebarSelectionFor(client);
     expect(coordinator.isSelected('files')).toBe(true);
     expect(coordinator.isSelected('notifications')).toBe(false);
@@ -46,7 +46,7 @@ describe('Sidebar alert selection', () => {
   it('selects a docked entry on request without sending an undocking RPC', () => {
     const send = vi.fn();
     const client = { send } as unknown as JanusClient;
-    const { getByText } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { getByText } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     const coordinator = sidebarSelectionFor(client);
     let selected = false;
     act(() => { selected = coordinator.select('notifications'); });

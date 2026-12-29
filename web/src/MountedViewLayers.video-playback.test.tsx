@@ -5,7 +5,8 @@ import type { TabView } from '@shared/protocol';
 import type { HarnessTabHandle } from './shared/tab/handles';
 import type { DirtyTabHandle } from './shared/tab/handles';
 import { MountedViewLayers } from './MountedViewLayers';
-import { createPluginHost, PluginHostProvider } from './plugins/host';
+import { createPluginHost } from './plugins/host';
+import { pluginTabHostWrapper } from './plugins/PluginTabHost.fixture';
 
 // Deliberately kept out of `MountedViewLayers.test.tsx`, which installs a fixture registration:
 // these assertions load the real video plugin and pin its DOM node across focus changes.
@@ -16,7 +17,7 @@ const pluginHost = createPluginHost();
 
 function render(ui: React.ReactElement) {
   return renderBare(ui, {
-    wrapper: ({ children }) => <PluginHostProvider host={pluginHost}>{children}</PluginHostProvider>,
+    wrapper: pluginTabHostWrapper(pluginHost),
   });
 }
 
