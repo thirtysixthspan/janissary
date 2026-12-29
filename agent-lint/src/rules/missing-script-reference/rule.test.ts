@@ -264,6 +264,12 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('leaves a sentence-ending period out of a runner name', () => {
+    expect(atLines('main.md', 48, 51)).toEqual([
+      violation('main.md', 50, 30, 'Script not found: check-dif'),
+    ]);
+  });
+
   it('checks .mjs and .sh paths by default', () => {
     expect(run(['--file', 'extensions.md']).violations).toEqual([
       violation('extensions.md', 1, 18, 'Script not found: missing/b.mjs'),

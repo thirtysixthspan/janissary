@@ -58,7 +58,7 @@ function nameAt(text: string, offset: number): string | null {
     return null;
   }
   const next = text[offset + name.length] ?? '';
-  return next === '$' || hasPlaceholder(next) ? null : name;
+  return next === '$' || hasPlaceholder(next) ? null : name.replace(/\.+$/, '');
 }
 
 export function runnerNames(text: string): RunnerName[] {

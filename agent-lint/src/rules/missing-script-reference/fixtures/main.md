@@ -45,3 +45,7 @@ Run ./scripts/run.mjs e2e/session.mjs first, then ./scripts/run.mjs e2e/gone.mjs
 `./scripts/run.mjs check-diff missing/x.sh` and `./scripts/run.mjs --log missing/x.sh` name a path later in the command.
 Use ./scripts/run.mjs `missing/x.sh` in separate spans, or ./scripts/run.mjs
 missing/x.sh on the next line.
+```bash
+# Then run ./scripts/run.mjs check-diff.
+# Then run ./scripts/run.mjs check-dif.
+```

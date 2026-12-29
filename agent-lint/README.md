@@ -196,7 +196,7 @@ This rule implements the "Missing referenced script file" catalogue entry in `pr
 It reports:
 
 - A path ending in one of the `extensions` (default `.mjs` and `.sh`; see Configuration) that names no existing regular file, in prose, in an inline code span, or inside a fenced code block. A path that names a directory is reported. Each missing occurrence is reported once, in text order, at the path's first character, with the message `Script not found: <path as written>`. The path must contain at least one `/`, and it resolves as `missing-task-reference` resolves one, including `./` and `$janissary/`.
-- A name passed to `scripts/run.mjs` that names no script, in an inline code span or a fenced code block, at the name's first character, with the message `Script not found: <name as written>`. The name resolves inside the runner's own directory as `<name>.mjs`, then `<name>.sh`, then the exact name. A name that matches only a directory is reported. Names are checked whatever `extensions` lists.
+- A name passed to `scripts/run.mjs` that names no script, in an inline code span or a fenced code block, at the name's first character, with the message `Script not found: <name as written>`. Periods at the end of a name are left out, so a sentence can end with a runner command. The name resolves inside the runner's own directory as `<name>.mjs`, then `<name>.sh`, then the exact name. A name that matches only a directory is reported. Names are checked whatever `extensions` lists.
 - A path or name that exists only in different letter case, with ` (case differs from <on-disk path>)` appended. For the name `Check-Diff` after `./scripts/run.mjs`, the on-disk path is `./scripts/check-diff.mjs`.
 
 It does not report:

@@ -27,6 +27,18 @@ describe('runnerNames', () => {
     ]);
   });
 
+  it('leaves the periods at the end of a name out and keeps the ones inside it', () => {
+    expect(runnerNames('scripts/run.mjs name.')).toEqual([
+      { name: 'name', offset: 16, runner: 'scripts/run.mjs', runnerOffset: 0 },
+    ]);
+    expect(runnerNames('scripts/run.mjs name... then')).toEqual([
+      { name: 'name', offset: 16, runner: 'scripts/run.mjs', runnerOffset: 0 },
+    ]);
+    expect(runnerNames('scripts/run.mjs e2e/session.mjs.')).toEqual([
+      { name: 'e2e/session.mjs', offset: 16, runner: 'scripts/run.mjs', runnerOffset: 0 },
+    ]);
+  });
+
   it('yields nothing for a bare runner, a comment, a flag, or a quoted name', () => {
     expect(runnerNames('scripts/run.mjs')).toEqual([]);
     expect(runnerNames('`scripts/run.mjs` name')).toEqual([]);
@@ -40,6 +52,11 @@ describe('runnerNames', () => {
     expect(runnerNames('scripts/run.mjs name-<x>')).toEqual([]);
     expect(runnerNames('scripts/run.mjs $NAME')).toEqual([]);
     expect(runnerNames('scripts/run.mjs name-$NAME')).toEqual([]);
+  });
+
+  it('yields nothing for a name whose period runs into a placeholder or variable', () => {
+    expect(runnerNames('scripts/run.mjs name.<x>')).toEqual([]);
+    expect(runnerNames('scripts/run.mjs name.$NAME')).toEqual([]);
   });
 
   it('yields nothing for a name on the next line', () => {

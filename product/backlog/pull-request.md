@@ -2,12 +2,6 @@
 
 # pull-request
 
-* A runner name in a fenced code block absorbs a sentence-ending period, so an existing script is reported as missing.
-Severity: 3/10, Risk: 4/10
-`NAME` in `agent-lint/src/rules/missing-script-reference/runner-names.ts` is `/[A-Za-z0-9][A-Za-z0-9._/-]*/y`, and `nameAfter` returns the whole match without trimming trailing punctuation. A comment or text line in a fence such as `# Then run ./scripts/run.mjs check-diff.` gives the name `check-diff.`. `nameReference` in `agent-lint/src/rules/missing-script-reference/rule.ts` then tries `check-diff..mjs`, `check-diff..sh`, and `check-diff.`, none of which exists, and the rule reports `Script not found: check-diff.`. Paths don't have this problem, because `extensionEnd` in `agent-lint/src/markdown/referenced-paths.ts` ends a token at its extension and leaves a following period out. `agent-lint/src/rules/missing-script-reference/runner-names.test.ts` covers comments after a bare runner, placeholders, flags, and line breaks, and no case has a name followed by a period.
-Fenced prompts, commit messages, and shell comments often hold full sentences. Each one that ends with a runner name fails CI at `error` although the command is right, and the only hint is a trailing period in the message.
-
-
 * An absolute filesystem path in a command is looked up under the config directory, so a script outside the project is reported as missing.
 Severity: 4/10, Risk: 4/10
 `tokenBases` in `agent-lint/src/fs/missing-references.ts` gives a token starting with `/` one base, the config directory. That suits a root-relative Markdown reference, which is all the function served before this change, and `product/specs/agent-lint.md` describes it for those references. `scriptReferences` in `agent-lint/src/rules/missing-script-reference/rule.ts` now sends it paths from shell commands in fenced code, where a leading `/` means the filesystem root. For `bash /tmp/install.sh`, `resolveDestination` in `agent-lint/src/fs/resolve-path.ts` produces `<config directory>/tmp/install.sh`, the lookup fails, and the rule reports `Script not found: /tmp/install.sh`. `isLiteral` doesn't skip the token, because `/` is neither a shell character nor a placeholder, and the gitignore filter doesn't help unless the project happens to ignore a matching path. The plan's `Out of scope` list doesn't mention absolute paths. `agent-lint/src/rules/missing-script-reference/rule.test.ts` covers the plain, `./`, `../`, and `$janissary/` forms and has no case with a leading `/`. No linted file holds such a path today.
