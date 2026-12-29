@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
 import type { RemoteResume } from '../remote/resume.js';
-import { askSessionState } from '../remote/resume.js';
+import { askSessionState } from '../remote/session-state.js';
+import type * as SessionState from '../remote/session-state.js';
 import { startSshBridge } from './ssh-bridge.js';
 import { startSessionAttach } from './attach.js';
 import { restoreSessionTabs } from './restore-tabs.js';
@@ -11,7 +12,10 @@ import type { RemoteSessionRecord } from './store.js';
 // and no answer at all read differently on purpose, and the last of them used to not settle at all.
 // The connection itself is faked: `attachRemote` hands back whichever answer the case is about,
 // and the agent launch hands its resume straight back too.
-vi.mock('../remote/resume.js', () => ({ askSessionState: vi.fn() }));
+vi.mock('../remote/session-state.js', async (importOriginal) => ({
+  ...await importOriginal<typeof SessionState>(),
+  askSessionState: vi.fn(),
+}));
 vi.mock('./restore-tabs.js', () => ({ restoreSessionTabs: vi.fn(async () => []) }));
 vi.mock('./ssh-bridge.js', () => ({ startSshBridge: vi.fn() }));
 

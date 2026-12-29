@@ -36,6 +36,10 @@ The `agent-lint` package lint ignores its generated build output, so its results
 
 The root lint covers the `serve-web` launcher in `bin/`, which has no file extension, with the same options and Node globals as the package's other `bin/` scripts. Linting that file by name reports its problems rather than skipping it as unmatched.
 
+### Runtime import cycles
+
+The server test suite fails when static relative imports or re-exports form a cycle among production TypeScript modules in either source tree. The failure lists each group of mutually dependent files, including a module that imports itself. Type-only references, dynamic imports, aliases, declarations and tests fall outside this check.
+
 ### Test lint
 
 The root lint holds test files (`*.test.ts`, `*.test.tsx`, and `*.test.mjs`) to extra rules, every one reported as an error. They run through the existing `lint` and `lint:files` commands, so CI's `lint` job and the diff-scoped check apply them with no command of their own. Those commands reuse cached results for unchanged files, and an edit to the test lint itself makes the next run check every test file again.

@@ -17,7 +17,7 @@ import { commandNameCandidates, completionPolicy } from '../completion/command-p
 import { NATIVE_ACP_COMMANDS } from '../plugins/roles/shared.js';
 import { createAcpToolTable, gateCommand, toolExtractor, toolPrimer } from '../acp/tool-table.js';
 import type { AcpRunSnapshot } from '../acp/types.js';
-import { coreSnapshotRows } from '../acp/run-prompt.js';
+import { coreSnapshotRows } from '../acp/snapshot-rows.js';
 import { command as subagentCommand } from '../commands/subagent.js';
 import * as fileGrepCandidates from '../file-grep/candidates.js';
 import * as fileGrepScan from '../file-grep/scan.js';

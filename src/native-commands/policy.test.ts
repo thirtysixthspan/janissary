@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { NativeCommandSettingsManager } from './manager.js';
-import { disabledApplicationCommand, effectiveCommandSetting } from './policy.js';
+import { disabledApplicationCommand } from './policy.js';
+import { effectiveCommandSetting } from './effective-setting.js';
 import type { CommandSettingsSnapshot } from './settings-types.js';
 
 const snapshot = {

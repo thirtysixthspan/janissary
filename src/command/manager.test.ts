@@ -86,6 +86,23 @@ function seedHostsTab(managers: Managers, label = 'hosts'): void {
   }));
 }
 
+describe('CommandManager registry access', () => {
+  it('lists command names in registry order including duplicate names', () => {
+    const { managers } = makeManagers();
+    expect(managers.command.commandNames()).toEqual(commands.map(({ name }) => name));
+  });
+
+  it('matches the reset form before the general prompt', () => {
+    const { managers } = makeManagers();
+    expect(managers.command.matchCommand('ask reset')?.name).toBe('ask-reset');
+  });
+
+  it('returns no entry for an unknown command', () => {
+    const { managers } = makeManagers();
+    expect(managers.command.matchCommand('unrecognized-command')).toBeUndefined();
+  });
+});
+
 describe('CommandManager async commands', () => {
   it('records new tab allocations from a run-owned granted command', async () => {
     const { managers } = makeManagers();

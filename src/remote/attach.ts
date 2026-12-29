@@ -9,7 +9,7 @@ import type { RemoteProcessState } from './protocol-frames.js';
 import type { RemoteTranscriptSource } from './transcript-source.js';
 import type { RemoteAddress } from './address.js';
 import type { RemoteLaunchHandlers } from './manager.js';
-import { cancelSessionState } from './resume.js';
+import { cancelSessionState } from './session-state.js';
 
 export type RemoteEntry = {
   channel: RemoteChannel;

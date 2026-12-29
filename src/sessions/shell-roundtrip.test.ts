@@ -5,13 +5,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { restoreSessionTabs } from './restore-tabs.js';
 import { startSessionAttach } from './attach.js';
 import { startSshBridge } from './ssh-bridge.js';
-import { askSessionState, type RemoteResume } from '../remote/resume.js';
+import type { RemoteResume } from '../remote/resume.js';
+import { askSessionState } from '../remote/session-state.js';
+import type * as SessionState from '../remote/session-state.js';
 import { remoteServeCommand } from '../remote/entry-factory.js';
 import type { RemoteAddress } from '../remote/address.js';
 import type { Managers } from '../managers.js';
 import { initRemoteSessionStore, loadRemoteSessions, saveRemoteSessions, type RemoteSessionRecord } from './store.js';
 
-vi.mock('../remote/resume.js', () => ({ askSessionState: vi.fn() }));
+vi.mock('../remote/session-state.js', async (importOriginal) => ({
+  ...await importOriginal<typeof SessionState>(),
+  askSessionState: vi.fn(),
+}));
 vi.mock('./ssh-bridge.js', () => ({ startSshBridge: vi.fn() }));
 
 const nonce = 'a'.repeat(32);

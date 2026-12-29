@@ -1,5 +1,4 @@
 import type { Command, CommandManagers } from './types.js';
-import { commands } from './index.js';
 import { parseAgentCommand } from '../agent/command/parser.js';
 import { launchAgent } from '../agent/launch.js';
 import { appendCommandOutput } from '../command/append.js';
@@ -15,7 +14,7 @@ async function runAgent(
 ): Promise<AgentResult> {
   const launch = parseAgentCommand(commandText);
   if ('error' in launch) return { status: 'failed', response: launch.error, cleanupWarnings: [] };
-  return await launchAgent(launch, commandText, label, managers, invocation, commands.map(({ name }) => name));
+  return await launchAgent(launch, commandText, label, managers, invocation, managers.command.commandNames());
 }
 
 export const command: Command = {

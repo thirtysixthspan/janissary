@@ -1,4 +1,3 @@
-import { commands } from '../../commands/index.js';
 import type { CommandInvocationContext } from '../../commands/types.js';
 import type { Managers } from '../../managers.js';
 import type { AgentSnapshot } from '../types.js';
@@ -26,7 +25,7 @@ export async function runGrantedAgentCommand(
   if (refusedInAgentRun(input)) {
     return `Agent: command not permitted: ${command}.`;
   }
-  const entry = commands.find((candidate) => candidate.match(input));
+  const entry = managers.command.matchCommand(input);
   if (!entry || !snapshot.grants.includes(entry.name)) {
     return `Agent: command not permitted: ${command}.`;
   }

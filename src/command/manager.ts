@@ -1,24 +1,25 @@
-import { resolveDispatch } from './dispatch-resolution.js';
-import { findCommand } from '../commands/index.js';
+import { fromHostsTab, resolveDispatch } from './dispatch-resolution.js';
+import { commands, findCommand } from '../commands/index.js';
 import { recordGlobalHistory } from '../global-history.js';
 import type { Managers } from '../managers.js';
 import { errorText } from '../error-text.js';
 import { executeAndCapture } from '../capture/execute-and-capture.js';
-import type { CommandInvocationContext } from '../commands/types.js';
+import type { Command, CommandInvocationContext } from '../commands/types.js';
 import { childInvocationContext, createInvocationContext } from './invocation.js';
 import { refuseDisabledCommand } from '../native-commands/dispatch-policy.js';
 
 const DISPATCH_CAPTURE_LIMIT_MS = 30_000;
 
-// A Hosts row dispatches `ssh <name>` through the captured path but owns no transcript, so its
-// policy responses have to come back through the dispatch result rather than a log entry. Narrow
-// the exemption to this one command from this one plugin; every other caller keeps transcript capture.
-function fromHostsTab(managers: Managers, name: string, label: string): boolean {
-  return name === 'ssh' && managers.tab.byLabel(label)?.plugin?.id === 'hosts';
-}
-
 export class CommandManager {
   constructor(private managers: Managers) {}
+
+  commandNames(): string[] {
+    return commands.map(({ name }) => name);
+  }
+
+  matchCommand(input: string): Command | undefined {
+    return commands.find((candidate) => candidate.match(input));
+  }
 
   dispatch(text: string): void {
     const trimmed = this.managers.tab.recordHistory(this.managers.tab.activeTab, text);

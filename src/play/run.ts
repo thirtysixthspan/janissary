@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { parsePlay } from '../commands/play.js';
+import { parsePlay } from './parse.js';
 import type { Managers } from '../managers.js';
 import { playablePluginForExtension } from '../openers/index.js';
 import { resolveTabPath } from '../tab/resolve-path.js';

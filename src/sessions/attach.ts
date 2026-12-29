@@ -2,7 +2,7 @@ import { distinctColor } from '../tab/colors.js';
 import { uniqueLabel } from '../tab/utils.js';
 import type { Managers } from '../managers.js';
 import { startSshBridge } from './ssh-bridge.js';
-import { askSessionState } from '../remote/resume.js';
+import { askSessionState } from '../remote/session-state.js';
 import { restoreSessionTabs } from './restore-tabs.js';
 import { addressFromSessionRecord } from './record-address.js';
 import type { RemoteSessionRecord } from './store.js';
