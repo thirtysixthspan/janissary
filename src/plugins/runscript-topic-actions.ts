@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import path from 'node:path';
 import type { Managers } from '../managers.js';
-import type { TabPluginTopicAction } from './api/index.js';
+import type { TabPluginTopicAction } from './api/topics/index.js';
 import { runRunscriptNow } from '../commands/execute.js';
 import { notify } from '../notifications/index.js';
 import { errorText } from '../error-text.js';
@@ -125,8 +125,9 @@ function ensureDirectory(managers: Managers, origin: string): void {
   }
 }
 
-export function runscriptTopicAction(managers: Managers, action: TabPluginTopicAction): void {
-  if (action.topic !== 'runscripts') return;
+type RunscriptAction = Extract<TabPluginTopicAction, { topic: 'runscripts' }>;
+
+export function runscriptTopicAction(managers: Managers, action: RunscriptAction): void {
   if ('name' in action && !isRunscriptName(action.name)) return;
   const { origin } = action;
   switch (action.action) {

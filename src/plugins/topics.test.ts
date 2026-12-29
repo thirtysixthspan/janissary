@@ -37,7 +37,7 @@ const SESSION_ROWS: RemoteSessionView[] = [
   {
     id: 'bekir', host: 'devbox', name: 'bekir', kind: 'agent', state: 'active',
     activity: 950, destination: 'devbox', workspace: '/srv/ws', joined: true,
-    actions: ['focus', 'close'], label: 'bekir', session: 'session-1',
+    actions: ['focus', 'close', 'diff'], label: 'bekir', session: 'session-1',
   },
   {
     id: 'session-1:rpty1', host: 'devbox', name: 'parked', kind: 'harness', state: 'detached',
@@ -111,6 +111,7 @@ function makeManagers(rows: AggregatedScheduleView[] = ROWS) {
       browseUpdateCell: vi.fn(), browseInsertRow: vi.fn(), browseDeleteRow: vi.fn(),
       browseExport: vi.fn(), browseRecord: vi.fn(),
     },
+    plugins: { openSibling: vi.fn(() => Promise.resolve()) },
     remote: { entryForSession: vi.fn() },
     acpRecords: { rows: vi.fn(() => []) },
   } as unknown as Managers;
@@ -433,6 +434,18 @@ describe('the sessions topic source', () => {
     const { managers } = makeManagers();
     runTopicAction(managers, action as TabPluginTopicAction);
     expect(managers.sessions[method]).toHaveBeenCalledOnce();
+  });
+
+  it('opens the workspace diff once for a live row offering diff', () => {
+    const { managers } = makeManagers();
+    runTopicAction(managers, { topic: 'sessions', action: 'diff', label: 'bekir' });
+    expect(managers.plugins.openSibling).toHaveBeenCalledExactlyOnceWith('diff', { label: 'bekir', command: 'diff' });
+  });
+
+  it('refuses diff for a parked row that does not offer it', () => {
+    const { managers } = makeManagers();
+    runTopicAction(managers, { topic: 'sessions', action: 'diff', label: 'parked' });
+    expect(managers.plugins.openSibling).not.toHaveBeenCalled();
   });
 
   // Refresh re-reads local state and opens no ssh connection, so it needs no row to act on.
