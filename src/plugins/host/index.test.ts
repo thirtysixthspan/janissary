@@ -2,24 +2,24 @@ import { describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { messageBus } from '../bus.js';
-import { commands } from '../commands/index.js';
-import type { Managers } from '../managers.js';
-import { fakeNotificationsHost } from '../notifications/tab-test-fixture.js';
-import { NotificationQueue } from '../notifications/queue.js';
-import type { Tab } from '../tab/types.js';
+import { messageBus } from '../../bus.js';
+import { commands } from '../../commands/index.js';
+import type { Managers } from '../../managers.js';
+import { fakeNotificationsHost } from '../../notifications/tab-test-fixture.js';
+import { NotificationQueue } from '../../notifications/queue.js';
+import type { Tab } from '../../tab/types.js';
 import type {
   TabPluginActivation,
   TabPluginDeclaration,
   TabPluginLoader,
   TabPluginLoaders,
   TabPluginServerCapabilities,
-} from './api/index.js';
-import { TAB_PLUGIN_API_VERSION, TAB_PLUGIN_CAPABILITY_NAMES } from './api/index.js';
-import { tabPluginCatalog } from './catalog.js';
-import { TabPluginHost } from './host.js';
-import { tabPluginLoaders } from './loaders.js';
-import { clearContributionRejections, rejectContribution } from './rejections.js';
+} from '../api/index.js';
+import { TAB_PLUGIN_API_VERSION, TAB_PLUGIN_CAPABILITY_NAMES } from '../api/index.js';
+import { tabPluginCatalog } from '../catalog.js';
+import { TabPluginHost } from './index.js';
+import { tabPluginLoaders } from '../loaders.js';
+import { clearContributionRejections, rejectContribution } from '../rejections.js';
 
 const origin = { label: 'janus', command: 'open fixture.test' };
 
@@ -68,7 +68,7 @@ function makeManagers() {
 
 describe('tab plugin discovery', () => {
   it('keeps the catalog manifest-only and pins server loader parity', () => {
-    const source = readFileSync(new URL('catalog.ts', import.meta.url), 'utf8');
+    const source = readFileSync(new URL('../catalog.ts', import.meta.url), 'utf8');
     expect(source).not.toMatch(/activate\.js/u);
     expect(Object.keys(tabPluginLoaders).toSorted((a, b) => a.localeCompare(b))).toEqual(
       tabPluginCatalog.map((item) => item.id).toSorted((a, b) => a.localeCompare(b)),

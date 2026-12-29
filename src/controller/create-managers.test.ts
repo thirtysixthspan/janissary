@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createController, type Controller } from '../controller.js';
 import { openNotificationsTab } from '../notifications/tab.js';
-import { TabPluginHost } from '../plugins/host.js';
+import { TabPluginHost } from '../plugins/host/index.js';
 import { SystemShellManager } from '../system-shell.js';
 import { seedRootTab, seedTestTab } from '../tab/root-tab-test-fixture.js';
 import { AcpSessionRecords } from '../acp-records/manager.js';

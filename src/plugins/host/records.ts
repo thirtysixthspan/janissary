@@ -1,6 +1,6 @@
-import type { TabPluginDeclaration } from './api/index.js';
-import { contributionRejection } from './rejections.js';
-import type { PluginRecord } from './status.js';
+import type { TabPluginDeclaration } from '../api/index.js';
+import { contributionRejection } from '../rejections.js';
+import type { PluginRecord } from '../status.js';
 
 // What every declared plugin starts life as, before anything has activated or failed. Split out of
 // `TabPluginHost` because "a record starts as this" is `status.ts`'s subject rather than the host

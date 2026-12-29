@@ -7,7 +7,7 @@ import {
   type TabPluginDeclaration,
 } from './api/index.js';
 import { defaultMenuActionsFor } from './default-menu.js';
-import { TabPluginHost } from './host.js';
+import { TabPluginHost } from './host/index.js';
 import { NotificationQueue } from '../notifications/queue.js';
 import { seedRootTab } from '../tab/root-tab-test-fixture.js';
 

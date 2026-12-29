@@ -88,7 +88,7 @@ const ASSERTIONS = ['expect', 'expect*', 'assert', 'assert.*'];
 // `src/editor-suggest/handler.test.ts` only builds a value.
 const assertionHelpers = {
   'src/file-grep/filter/worker.test.ts': ['runHostile'],
-  'src/harness/transcript/opencode.test.ts': ['verifyLateDatabaseAndChild'],
+  'src/harness/transcript/opencode/index.test.ts': ['verifyLateDatabaseAndChild'],
   'src/memory/validate.test.ts': ['refused'],
 };
 

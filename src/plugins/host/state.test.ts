@@ -1,13 +1,13 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { messageBus } from '../bus.js';
-import { subscribeTabPluginHostState, type TabPluginHostStatePort } from './host-state.js';
-import type { TabPluginActivation, TabPluginServerCapabilities } from './api/index.js';
-import type { PluginRecord } from './status.js';
-import type { Managers } from '../managers.js';
-import type { Tab } from '../tab/types.js';
-import { makeTab } from '../tab/index.js';
-import { openPluginTab } from '../tab/openers.js';
-import { removeTabAt } from '../tab/reorder.js';
+import { messageBus } from '../../bus.js';
+import { subscribeTabPluginHostState, type TabPluginHostStatePort } from './state.js';
+import type { TabPluginActivation, TabPluginServerCapabilities } from '../api/index.js';
+import type { PluginRecord } from '../status.js';
+import type { Managers } from '../../managers.js';
+import type { Tab } from '../../tab/types.js';
+import { makeTab } from '../../tab/index.js';
+import { openPluginTab } from '../../tab/openers.js';
+import { removeTabAt } from '../../tab/reorder.js';
 
 function pluginTab(label: string, instanceKey: string, payload?: unknown): Tab {
   const held = payload ?? { ptyId: 'pty1' };

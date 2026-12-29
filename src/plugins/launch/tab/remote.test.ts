@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Managers } from '../../managers.js';
-import { AgentRunManager } from '../../agent/manager.js';
-import { PROVISION_FAILURE_CLOSE_DELAY_MS } from '../../workspace/provision-wire.js';
-import type { RemoteLaunchHandlers } from '../../remote/manager.js';
-import type { TabPluginDeclaration, TabPluginLaunchRequest, TabPluginLaunchStart } from '../api/index.js';
-import { TAB_PLUGIN_API_VERSION, TabPluginRejection } from '../api/capabilities.js';
-import { launchRemotePluginTab } from './tab-remote.js';
-import { launchCapabilities, type LaunchInput } from './tab.js';
-import { notify } from '../../notifications/index.js';
-import { readHostsFile } from '../hosts/hosts-file.js';
+import type { Managers } from '../../../managers.js';
+import { AgentRunManager } from '../../../agent/manager.js';
+import { PROVISION_FAILURE_CLOSE_DELAY_MS } from '../../../workspace/provision-wire.js';
+import type { RemoteLaunchHandlers } from '../../../remote/manager.js';
+import type { TabPluginDeclaration, TabPluginLaunchRequest, TabPluginLaunchStart } from '../../api/index.js';
+import { TAB_PLUGIN_API_VERSION, TabPluginRejection } from '../../api/capabilities.js';
+import { launchRemotePluginTab } from './remote.js';
+import { launchCapabilities, type LaunchInput } from './index.js';
+import { notify } from '../../../notifications/index.js';
+import { readHostsFile } from '../../hosts/hosts-file.js';
 
-vi.mock('../../notifications/index.js', () => ({ notify: vi.fn() }));
-vi.mock('../hosts/hosts-file.js', () => ({
+vi.mock('../../../notifications/index.js', () => ({ notify: vi.fn() }));
+vi.mock('../../hosts/hosts-file.js', () => ({
   readHostsFile: vi.fn(() => ({ hosts: [], path: '', usable: true, problems: [] })),
 }));
 

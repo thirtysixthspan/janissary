@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { OpencodeTranscriptSource } from './opencode.js';
-import * as opencodeDatabase from './opencode-db.js';
+import { OpencodeTranscriptSource } from './index.js';
+import * as opencodeDatabase from './db.js';
 
 let home = '';
 const cwd = '/work/project';

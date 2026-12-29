@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { TAB_PLUGIN_CAPABILITY_NAMES } from './api/index.js';
 import { TAB_PLUGIN_API_VERSION } from './api/capabilities.js';
-import { TAB_PLUGIN_NOTIFICATION_TOPICS } from './api/topics.js';
+import { TAB_PLUGIN_NOTIFICATION_TOPICS } from './api/topics/index.js';
 import { fixtureV1Manifest } from './fixture-v1/manifest.js';
 
 // `documentation/developer-documentation/tab-plugins.md` presents itself as the authoritative

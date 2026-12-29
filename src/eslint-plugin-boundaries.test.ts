@@ -50,6 +50,51 @@ describe('plugin architecture import boundaries', () => {
       'through src/plugins/loaders.ts',
     ],
     [
+      'the nested API importing plugin behavior',
+      importOf('../../video/activate.js'), 'src/plugins/api/topics/index.ts',
+      'only a plugin manifest',
+    ],
+    [
+      'the nested API importing the models adapter',
+      importOf('../../models/topic.js'), 'src/plugins/api/topics/models.ts',
+      'only a plugin manifest',
+    ],
+    [
+      'the models plugin importing its host adapter',
+      importOf('./topic.js'), 'src/plugins/models/activate.ts',
+      'capabilities instead of host internals',
+    ],
+    [
+      'another host module importing the models adapter',
+      importOf('./models/topic.js'), 'src/plugins/context.ts',
+      'only a plugin manifest',
+    ],
+    [
+      'the topic registry importing models activation',
+      importOf('./models/activate.js'), 'src/plugins/topics.ts',
+      'only a plugin manifest',
+    ],
+    [
+      'the models adapter importing a sibling implementation',
+      importOf('./activate.js'), 'src/plugins/models/topic.ts',
+      'models topic adapter',
+    ],
+    [
+      'the models adapter importing managers at runtime',
+      importOf('../../managers.js'), 'src/plugins/models/topic.ts',
+      'type-only',
+    ],
+    [
+      'the models adapter importing topic types at runtime',
+      importOf('../api/topics/models.js'), 'src/plugins/models/topic.ts',
+      'type-only',
+    ],
+    [
+      'a server plugin importing the plugin host',
+      importOf('../host/index.js'), 'src/plugins/video/activate.ts',
+      'capabilities instead of host internals',
+    ],
+    [
       'a client plugin reaching the websocket client',
       importOf('../../ws'), 'web/src/plugins/video/index.tsx',
       'must use their client API',
@@ -61,12 +106,12 @@ describe('plugin architecture import boundaries', () => {
     ],
     [
       'host infrastructure statically importing plugin behavior',
-      importOf('./video/activate.js'), 'src/plugins/host.ts',
+      importOf('../video/activate.js'), 'src/plugins/host/index.ts',
       'only a plugin manifest',
     ],
     [
       'another host module importing the commands topic',
-      importOf('./commands/topic.js'), 'src/plugins/host.ts',
+      importOf('../commands/topic.js'), 'src/plugins/host/index.ts',
       'only a plugin manifest',
     ],
     [
@@ -116,7 +161,7 @@ describe('plugin architecture import boundaries', () => {
     ],
     [
       'the commands manifest importing private topic types',
-      typeImportOf('../api/topics-commands.js'), 'src/plugins/commands/manifest.ts',
+      typeImportOf('../api/topics/commands.js'), 'src/plugins/commands/manifest.ts',
       'capabilities instead of host internals',
     ],
     [
@@ -126,7 +171,7 @@ describe('plugin architecture import boundaries', () => {
     ],
     [
       'another host module importing the connections topic',
-      importOf('./connections/topic.js'), 'src/plugins/host.ts',
+      importOf('../connections/topic.js'), 'src/plugins/host/index.ts',
       'only a plugin manifest',
     ],
     [
@@ -211,7 +256,7 @@ describe('plugin architecture import boundaries', () => {
     ],
     [
       'the hosts ssh exchange importing the plugin host',
-      importOf('../../host.js'), 'src/plugins/hosts/ssh/intents.ts',
+      importOf('../../host/index.js'), 'src/plugins/hosts/ssh/intents.ts',
       'capabilities instead of host internals',
     ],
     [
@@ -231,7 +276,7 @@ describe('plugin architecture import boundaries', () => {
     ],
     [
       'the hosts ssh exchange leaving its plugin through a nested path',
-      importOf('../ssh-config/../../host.js'), 'src/plugins/hosts/ssh/intents.ts',
+      importOf('../ssh-config/../../host/index.js'), 'src/plugins/hosts/ssh/intents.ts',
       'capabilities instead of host internals',
     ],
     [
@@ -251,17 +296,17 @@ describe('plugin architecture import boundaries', () => {
     ],
     [
       'the launch host modules importing plugin behavior',
-      importOf('../video/activate.js'), 'src/plugins/launch/tab.ts',
+      importOf('../../video/activate.js'), 'src/plugins/launch/tab/index.ts',
       'a host directory may statically import only a plugin manifest',
     ],
     [
       'the launch host modules importing a similarly named plugin',
-      importOf('../launcher/payload.js'), 'src/plugins/launch/tab.ts',
+      importOf('../../launcher/payload.js'), 'src/plugins/launch/tab/index.ts',
       'a host directory may statically import only a plugin manifest',
     ],
     [
       'the launch host modules importing the commands topic',
-      importOf('../commands/topic.js'), 'src/plugins/launch/tab-remote.ts',
+      importOf('../../commands/topic.js'), 'src/plugins/launch/tab/remote.ts',
       'a host directory may statically import only a plugin manifest',
     ],
     [
@@ -271,17 +316,17 @@ describe('plugin architecture import boundaries', () => {
     ],
     [
       'a server plugin importing the launch host modules',
-      importOf('../launch/tab.js'), 'src/plugins/shell/activate.ts',
+      importOf('../launch/tab/index.js'), 'src/plugins/shell/activate.ts',
       'capabilities instead of host internals',
     ],
     [
       'a server plugin importing a launch host type',
-      typeImportOf('../launch/tab.js'), 'src/plugins/launcher/activate.ts',
+      typeImportOf('../launch/tab/index.js'), 'src/plugins/launcher/activate.ts',
       'capabilities instead of host internals',
     ],
     [
       'the hosts ssh exchange importing the launch host modules',
-      importOf('../../launch/tab.js'), 'src/plugins/hosts/ssh/intents.ts',
+      importOf('../../launch/tab/index.js'), 'src/plugins/hosts/ssh/intents.ts',
       'capabilities instead of host internals',
     ],
     [
@@ -341,7 +386,7 @@ describe('plugin architecture import boundaries', () => {
     ],
     [
       'the search scope modules importing the plugin host',
-      importOf('../../host.js'), 'src/plugins/search/scope/files.ts',
+      importOf('../../host/index.js'), 'src/plugins/search/scope/files.ts',
       'capabilities instead of host internals',
     ],
     [
@@ -381,7 +426,7 @@ describe('plugin architecture import boundaries', () => {
     ],
     [
       'the search scope modules leaving their plugin through a nested path',
-      importOf('../scope/../../host.js'), 'src/plugins/search/scope/index.ts',
+      importOf('../scope/../../host/index.js'), 'src/plugins/search/scope/index.ts',
       'capabilities instead of host internals',
     ],
     [
@@ -391,7 +436,7 @@ describe('plugin architecture import boundaries', () => {
     ],
     [
       'host infrastructure importing the search scope modules',
-      importOf('./search/scope/index.js'), 'src/plugins/host.ts',
+      importOf('../search/scope/index.js'), 'src/plugins/host/index.ts',
       'only a plugin manifest',
     ],
     [
@@ -439,17 +484,26 @@ describe('plugin architecture import boundaries', () => {
 
   it.each([
     ['a server plugin using its host API', importOf('../api/index.js'), 'src/plugins/video/activate.ts'],
-    ['host infrastructure importing an API module', importOf('./api/capabilities.js'), 'src/plugins/host.ts'],
+    ['host infrastructure importing an API module', importOf('../api/capabilities.js'), 'src/plugins/host/index.ts'],
     ['the server API using a host utility', importOf('../define-intents.js'), 'src/plugins/api/index.ts'],
+    ['the public API using its topic contract', importOf('./topics/index.js'), 'src/plugins/api/index.ts'],
+    ['the nested API using core model types', typeImportOf('../../../models/groups.js'), 'src/plugins/api/topics/models.ts'],
+    ['the host using its disposal helper', importOf('./host/dispose.js'), 'src/plugins/teardown.ts'],
+    ['the topic registry using the models adapter', importOf('./models/topic.js'), 'src/plugins/topics.ts'],
+    ['the models adapter using the message bus', importOf('../../bus.js'), 'src/plugins/models/topic.ts'],
+    ['the models adapter using manager types', typeImportOf('../../managers.js'), 'src/plugins/models/topic.ts'],
+    ['the models adapter using its contract', typeImportOf('../api/topics/models.js'), 'src/plugins/models/topic.ts'],
+    ['the models plugin using its host API', importOf('../api/index.js'), 'src/plugins/models/activate.ts'],
     ['the topic registry using the commands adapter', importOf('./commands/topic.js'), 'src/plugins/topics.ts'],
     ['the commands topic using manager types', typeImportOf('../../managers.js'), 'src/plugins/commands/topic.ts'],
     ['the commands topic using bus types', typeImportOf('../../bus.js'), 'src/plugins/commands/topic.ts'],
     ['the commands topic using the command resolver', importOf('../../application-commands.js'), 'src/plugins/commands/topic.ts'],
-    ['the commands topic using its contract', typeImportOf('../api/topics-commands.js'), 'src/plugins/commands/topic.ts'],
+    ['the commands topic using its contract', typeImportOf('../api/topics/commands.js'), 'src/plugins/commands/topic.ts'],
     ['the topic registry using the connections adapter', importOf('./connections/topic.js'), 'src/plugins/topics.ts'],
     ['the connections topic using manager types', typeImportOf('../../managers.js'), 'src/plugins/connections/topic.ts'],
     ['the connections topic using the message bus', importOf('../../bus.js'), 'src/plugins/connections/topic.ts'],
-    ['the connections topic using its contract', typeImportOf('../api/topics-connections.js'), 'src/plugins/connections/topic.ts'],
+    ['the connections topic using its contract', typeImportOf('../api/topics/connections.js'), 'src/plugins/connections/topic.ts'],
+    ['the connections actions using their contract', typeImportOf('../api/topics/connections.js'), 'src/plugins/connections/topic-actions.ts'],
     ['the connections topic using its actions', importOf('./topic-actions.js'), 'src/plugins/connections/topic.ts'],
     ['the connections topic using its rows', importOf('./topic-rows.js'), 'src/plugins/connections/topic.ts'],
     ['the connections topic actions using the connection list', importOf('../../connection/list.js'), 'src/plugins/connections/topic-actions.ts'],
@@ -467,14 +521,14 @@ describe('plugin architecture import boundaries', () => {
     ['the search scope modules using the shared search types', typeImportOf('../../../search/types.js'), 'src/plugins/search/scope/files.ts'],
     ['the search scope modules using a sibling module', importOf('./index.js'), 'src/plugins/search/scope/ride.ts'],
     ['the search session using the scope modules', importOf('./scope/index.js'), 'src/plugins/search/session.ts'],
-    ['host infrastructure using the launch capability', importOf('./launch/tab.js'), 'src/plugins/context.ts'],
-    ['host infrastructure using a launch type', typeImportOf('./launch/tab.js'), 'src/plugins/invoke.ts'],
-    ['the launch host modules using the remote launcher', importOf('../../harness/remote-launch.js'), 'src/plugins/launch/tab-remote.ts'],
-    ['the launch host modules using the workspace manager', importOf('../../workspace/manager.js'), 'src/plugins/launch/tab.ts'],
-    ['the launch host modules using a host utility', importOf('../run-allocation.js'), 'src/plugins/launch/tab.ts'],
-    ['the launch host modules using an API module', importOf('../api/capabilities.js'), 'src/plugins/launch/tab-remote-reuse.ts'],
-    ['the launch host modules using a sibling module', importOf('./tab-label.js'), 'src/plugins/launch/tab.ts'],
-    ['the launch host modules importing a plugin manifest', importOf('../video/manifest.js'), 'src/plugins/launch/tab.ts'],
+    ['host infrastructure using the launch capability', importOf('./launch/tab/index.js'), 'src/plugins/context.ts'],
+    ['host infrastructure using a launch type', typeImportOf('./launch/tab/index.js'), 'src/plugins/invoke.ts'],
+    ['the launch host modules using the remote launcher', importOf('../../../harness/remote-launch.js'), 'src/plugins/launch/tab/remote.ts'],
+    ['the launch host modules using the workspace manager', importOf('../../../workspace/manager.js'), 'src/plugins/launch/tab/index.ts'],
+    ['the launch host modules using a host utility', importOf('../../run-allocation.js'), 'src/plugins/launch/tab/index.ts'],
+    ['the launch host modules using an API module', importOf('../../api/capabilities.js'), 'src/plugins/launch/tab/remote-reuse.ts'],
+    ['the launch host modules using a sibling module', importOf('./label.js'), 'src/plugins/launch/tab/index.ts'],
+    ['the launch host modules importing a plugin manifest', importOf('../../video/manifest.js'), 'src/plugins/launch/tab/index.ts'],
     ['host infrastructure using the origin resolver', importOf('./origin/workspace.js'), 'src/plugins/line-capabilities.ts'],
     ['the origin host modules using tab types', typeImportOf('../../tab/types.js'), 'src/plugins/origin/workspace.ts'],
     ['the origin host modules using the remote file cache', importOf('../../file-navigator/remote/file-cache.js'), 'src/plugins/origin/workspace-kinds.ts'],
@@ -483,10 +537,10 @@ describe('plugin architecture import boundaries', () => {
     ['the origin host modules importing a plugin manifest', importOf('../agent-monitor/manifest.js'), 'src/plugins/origin/workspace.ts'],
     ['core using the origin resolver', importOf('../plugins/origin/workspace.js'), 'src/file-navigator/serve-directory.ts'],
     ['core using the origin workspace records', importOf('../plugins/origin/workspace-records.js'), 'src/file-navigator/reveal-editor.ts'],
-    ['host infrastructure using the remote resource owner', importOf('./remote/resources.js'), 'src/plugins/host.ts'],
+    ['host infrastructure using the remote resource owner', importOf('../remote/resources.js'), 'src/plugins/host/index.ts'],
     ['host infrastructure using a remote resource type', typeImportOf('./remote/resources.js'), 'src/plugins/invoke.ts'],
-    ['host infrastructure using the core remote modules', importOf('../remote/attach.js'), 'src/plugins/host.ts'],
-    ['another host directory using the remote resource owner', importOf('../remote/resources.js'), 'src/plugins/launch/tab.ts'],
+    ['host infrastructure using the core remote modules', importOf('../../remote/attach.js'), 'src/plugins/host/index.ts'],
+    ['another host directory using the remote resource owner', importOf('../../remote/resources.js'), 'src/plugins/launch/tab/index.ts'],
     ['the remote host modules using the core remote channel', typeImportOf('../../remote/channel/index.js'), 'src/plugins/remote/resources.ts'],
     ['the remote host modules using the remote filesystem port', importOf('../../file-navigator/remote/port/index.js'), 'src/plugins/remote/resources.ts'],
     ['the remote host modules using an API module', typeImportOf('../api/index.js'), 'src/plugins/remote/join-capabilities.ts'],
@@ -502,7 +556,7 @@ describe('plugin architecture import boundaries', () => {
     ['a client plugin using the shared plugin stylesheet', importOf('../shared.css'), 'web/src/plugins/video/index.tsx'],
     ['a client plugin using its own shared contract', importOf('@shared/plugins/video/shared'), 'web/src/plugins/video/index.tsx'],
     ['a client plugin using the shared error-text formatter', importOf('@shared/error-text'), 'web/src/plugins/video/index.tsx'],
-    ['host infrastructure importing a plugin manifest', importOf('./video/manifest.js'), 'src/plugins/host.ts'],
+    ['host infrastructure importing a plugin manifest', importOf('../video/manifest.js'), 'src/plugins/host/index.ts'],
     ['the client plugin host importing a shared contract as a type', typeImportOf('@shared/plugins/video/shared'), 'web/src/plugins/registry.tsx'],
     ['an editor plugin using its contract', importOf('../api'), 'web/src/editor/plugins/multiselect/index.ts'],
     ['an overlay plugin using its contract', importOf('../api'), 'web/src/overlay-plugins/clipboard-history/index.tsx'],

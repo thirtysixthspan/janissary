@@ -3,7 +3,7 @@ import type { Managers } from '../managers.js';
 import { fakeNotificationsHost } from '../notifications/tab-test-fixture.js';
 import { NotificationQueue } from '../notifications/queue.js';
 import { TAB_PLUGIN_API_VERSION, type TabPluginActivation, type TabPluginDeclaration } from './api/index.js';
-import { TabPluginHost } from './host.js';
+import { TabPluginHost } from './host/index.js';
 
 // A line typed into a plugin tab's command bar can be any application command — another plugin's,
 // a large `open`, an agent launch — and the plugin waiting on it must not be disabled because that

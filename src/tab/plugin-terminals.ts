@@ -3,7 +3,7 @@ import type { Tab } from './types.js';
 import type { WorkspaceManager } from '../workspace/manager.js';
 import { SHELL_NAME, shellName } from '../shell/manager.js';
 import type { TabPluginTerminal, TabPluginTerminalOptions } from '../plugins/api/index.js';
-import type { TabPluginHost } from '../plugins/host.js';
+import type { TabPluginHost } from '../plugins/host/index.js';
 import { TabPluginRejection } from '../plugins/api/capabilities.js';
 import { isInsideRoot } from '../plugins/files.js';
 import { errorFirstLine } from '../error-text.js';

@@ -7,7 +7,7 @@ import {
   type TabPluginCapabilityName,
   type TabPluginDeclaration,
 } from './api/index.js';
-import { TabPluginHost } from './host.js';
+import { TabPluginHost } from './host/index.js';
 import { seedRootTab } from '../tab/root-tab-test-fixture.js';
 
 function manifest(

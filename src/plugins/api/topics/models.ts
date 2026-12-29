@@ -1,4 +1,4 @@
-import type { ModelGroup } from '../../models/groups.js';
+import type { ModelGroup } from '../../../models/groups.js';
 
 export type ModelsTopicNotification = {
   topic: 'models';

@@ -4,7 +4,7 @@ import { isCenterActionTab } from '../tab/placement.js';
 import { releasePluginReceipts } from '../command-queue/receipts.js';
 import { errorFirstLine } from '../error-text.js';
 import { reportPluginFailure, type PluginFailureOrigin } from './failure.js';
-import { disposePluginRecord } from './host-dispose.js';
+import { disposePluginRecord } from './host/dispose.js';
 import type { PluginRecord } from './status.js';
 
 // A disabled plugin owns no tabs. Closes every open tab belonging to one plugin and returns their

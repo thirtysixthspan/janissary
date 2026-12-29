@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { asRecord, asString } from './json.js';
+import { asRecord, asString } from '../json.js';
 
 export function placeholders(count: number): string {
   return Array.from({ length: count }, () => '?').join(', ');

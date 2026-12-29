@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TabPluginTopicAction } from './topics.js';
+import type { TabPluginTopicAction } from './topics/index.js';
 import { disabledTopicActionResult, isAwaitedTopicAction } from './topic-action-capability.js';
 
 const awaited: TabPluginTopicAction[] = [

@@ -10,8 +10,26 @@ const serverPluginImports = {
 // The directories under `src/plugins/` that group host modules and hold no concrete plugin. Their
 // modules keep the access of a host module directly under `src/plugins/`, and no concrete plugin can
 // reach them. `api/` is a host directory too, but it is the published contract and has its own rules.
-export const hostDirectories = ['launch', 'origin', 'remote'];
+export const hostDirectories = ['host', 'launch', 'origin', 'remote'];
 const hostDirectoryFiles = hostDirectories.map((name) => `src/plugins/${name}/*.ts`);
+const nestedHostFiles = ['src/plugins/api/topics/*.ts', 'src/plugins/launch/tab/*.ts'];
+
+// The path back to the host depends on the directory depth. Beyond it, only manifests
+// are public to the host, and the directories it owns keep access to one another.
+function hostDirectoryRule(files, hostPath) {
+  return {
+    files,
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          regex: String.raw`^${hostPath}(?!(?:\.\.|api|${hostDirectories.join('|')})/)[^/]+/(?!manifest\.js$)`,
+          message: 'A host directory may statically import only a plugin manifest; behavior loads through src/plugins/loaders.ts.',
+        }],
+      }],
+    },
+  };
+}
 
 // The host modules behind the connections topic. `runtime` matches what each one may import as a value,
 // and `types` lists what it may import only as a type.
@@ -19,12 +37,12 @@ const connectionsTopicModules = [
   {
     file: 'topic.ts',
     runtime: String.raw`\.\./\.\./bus|\./topic-(?:actions|rows)`,
-    types: ['../../managers.js', '../api/topics-connections.js'],
+    types: ['../../managers.js', '../api/topics/connections.js'],
   },
   {
     file: 'topic-actions.ts',
     runtime: String.raw`\.\./\.\./(?:acp-records/model|connection/list|controller/connection-records)|\./topic-rows`,
-    types: ['../../managers.js', '../../protocol/connections.js', '../api/topics-connections.js'],
+    types: ['../../managers.js', '../../protocol/connections.js', '../api/topics/connections.js'],
   },
   {
     file: 'topic-rows.ts',
@@ -50,29 +68,17 @@ export const serverPluginBoundaries = [
   // spelling out its own stat-and-format block again would be caught here.
   {
     files: ['src/plugins/*/**/*.ts', 'src/plugins/*/*.ts'],
-    ignores: ['src/plugins/api/**', ...hostDirectoryFiles, '**/*.test.ts', '**/*.test.tsx'],
+    ignores: ['src/plugins/api/**', ...hostDirectoryFiles, ...nestedHostFiles, '**/*.test.ts', '**/*.test.tsx'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [serverPluginImports] }],
     },
   },
-  // The host's rule from `eslint.plugin-boundaries.mjs`, one directory deeper: `../` is the plugin host
-  // and `../../` is core, so only a concrete plugin's own modules are out of reach.
+  hostDirectoryRule(hostDirectoryFiles, String.raw`\.\./`),
+  hostDirectoryRule(nestedHostFiles, String.raw`\.\./\.\./`),
+  // The commands and models topics belong to the host. Their neighbours still use the published
+  // capabilities, even though a sibling import would otherwise let them reach the adapter directly.
   {
-    files: hostDirectoryFiles,
-    ignores: ['**/*.test.ts'],
-    rules: {
-      'no-restricted-imports': ['error', {
-        patterns: [{
-          regex: String.raw`^\.\./(?!(?:\.\.|api|${hostDirectories.join('|')})/)[^/]+/(?!manifest\.js$)`,
-          message: 'A host directory may statically import only a plugin manifest; behavior loads through src/plugins/loaders.ts.',
-        }],
-      }],
-    },
-  },
-  // The commands topic belongs to the host. Its neighbours still use the published capabilities,
-  // even though a sibling import would otherwise let them reach the adapter directly.
-  {
-    files: ['src/plugins/commands/*.ts'],
+    files: ['src/plugins/commands/*.ts', 'src/plugins/models/*.ts'],
     ignores: ['**/*.test.ts'],
     rules: {
       'no-restricted-imports': ['error', {
@@ -86,14 +92,31 @@ export const serverPluginBoundaries = [
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
-          regex: String.raw`^(?!(?:\.\./\.\./(?:managers|bus|application-commands)\.js|\.\./api/topics-commands\.js)$)`,
+          regex: String.raw`^(?!(?:\.\./\.\./(?:managers|bus|application-commands)\.js|\.\./api/topics/commands\.js)$)`,
           caseSensitive: true,
           message: 'The commands topic adapter may import only its host dependencies and topic types.',
         }],
-        paths: ['../../managers.js', '../../bus.js', '../api/topics-commands.js'].map((name) => ({
+        paths: ['../../managers.js', '../../bus.js', '../api/topics/commands.js'].map((name) => ({
           name,
           allowTypeImports: true,
           message: 'The commands topic adapter must use a type-only import here.',
+        })),
+      }],
+    },
+  },
+  {
+    files: ['src/plugins/models/topic.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          regex: String.raw`^(?!(?:\.\./\.\./(?:managers|bus)\.js|\.\./api/topics/models\.js)$)`,
+          caseSensitive: true,
+          message: 'The models topic adapter may import only its host dependencies and topic types.',
+        }],
+        paths: ['../../managers.js', '../api/topics/models.js'].map((name) => ({
+          name,
+          allowTypeImports: true,
+          message: 'The models topic adapter must use a type-only import here.',
         })),
       }],
     },

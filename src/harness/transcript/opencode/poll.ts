@@ -1,10 +1,10 @@
 import { statSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { errorFirstLine } from '../../error-text.js';
-import { asNumber, asString } from './json.js';
-import { discoverDescendants, placeholders, query } from './opencode-db.js';
-import { withSource } from './render.js';
-import type { TranscriptPollResult } from './source.js';
+import { errorFirstLine } from '../../../error-text.js';
+import { asNumber, asString } from '../json.js';
+import { discoverDescendants, placeholders, query } from './db.js';
+import { withSource } from '../render.js';
+import type { TranscriptPollResult } from '../source.js';
 
 export type OpencodeLayout = {
   sessionTable: 'session' | 'session_v2';

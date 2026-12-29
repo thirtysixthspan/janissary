@@ -3,7 +3,7 @@ import { withholdRemotePaths } from '../protocol/database.js';
 import type { DatabaseGridQuery, DatabaseResultView } from '../protocol.js';
 import type { Managers } from '../managers.js';
 import type { RemoteSqlOperation } from '../remote/sql-frames.js';
-import type { RemoteDatabaseTarget, TabPluginTopicAction } from './api/topics.js';
+import type { RemoteDatabaseTarget, TabPluginTopicAction } from './api/topics/index.js';
 
 type DatabaseAction = Extract<TabPluginTopicAction, { topic: 'databases' }>;
 

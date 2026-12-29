@@ -6,7 +6,7 @@ import type { Tab } from '../../tab/types.js';
 import { createPluginCommands } from '../command-adapter.js';
 import { createPluginOpeners } from '../opener-adapter.js';
 import { TAB_PLUGIN_API_VERSION } from '../api/index.js';
-import { TabPluginHost } from '../host.js';
+import { TabPluginHost } from '../host/index.js';
 import { activate } from './activate.js';
 import { fixtureV2Manifest } from './manifest.js';
 import { isFixturePayload } from './shared.js';

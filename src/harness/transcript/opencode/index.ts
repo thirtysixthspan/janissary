@@ -1,12 +1,12 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { normalizeOpencodePart } from './normalize.js';
-import { asString } from './json.js';
-import { hasColumn, jsonRecord, partRecord, query } from './opencode-db.js';
-import { OpencodePoller, type OpencodeLayout } from './opencode-poll.js';
-import { opencodeV2Layout } from './opencode-v2.js';
-import type { TranscriptPollResult, TranscriptSource } from './source.js';
+import { normalizeOpencodePart } from '../normalize.js';
+import { asString } from '../json.js';
+import { hasColumn, jsonRecord, partRecord, query } from './db.js';
+import { OpencodePoller, type OpencodeLayout } from './poll.js';
+import { opencodeV2Layout } from './v2.js';
+import type { TranscriptPollResult, TranscriptSource } from '../source.js';
 
 // OpenCode stores sessions in SQLite. Content moved from flat columns into a JSON document before
 // 2.0 replaced the tables. The layout is selected only when the database can be opened.

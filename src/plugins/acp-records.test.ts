@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AcpOptions, PromptHandlers } from '../acp/types.js';
 import { createControllerTestProject } from '../controller/test-project.js';
 import { seedRootTab } from '../tab/root-tab-test-fixture.js';
-import { TabPluginHost } from './host.js';
+import { TabPluginHost } from './host/index.js';
 import { TAB_PLUGIN_API_VERSION } from './api/index.js';
 import type { TabPluginDeclaration } from './api/index.js';
 

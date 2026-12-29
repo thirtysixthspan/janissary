@@ -7,7 +7,7 @@ import {
   type TabPluginCapabilityName,
   type TabPluginDeclaration,
 } from './api/index.js';
-import { TabPluginHost } from './host.js';
+import { TabPluginHost } from './host/index.js';
 import { ownTabCapabilities } from './own-tab-capabilities.js';
 import { seedRootTab, seedTestTab } from '../tab/root-tab-test-fixture.js';
 import { tabRuntime } from '../tab/runtime.js';

@@ -3,12 +3,12 @@ import type {
   ConversationsView,
   DatabasesView,
   TabActivityEntry,
-} from './index.js';
-import type { DatabaseGridQuery, RemoteSessionView, RunscriptsView } from '../../protocol.js';
-import type { ConversationHarness } from '../../shared/conversation-harnesses.js';
-import type { CommandsTopicAction, CommandsTopicNotification } from './topics-commands.js';
-import type { ConnectionsTopicAction, ConnectionsTopicNotification } from './topics-connections.js';
-import type { ModelsTopicAction, ModelsTopicNotification } from './topics-models.js';
+} from '../index.js';
+import type { DatabaseGridQuery, RemoteSessionView, RunscriptsView } from '../../../protocol.js';
+import type { ConversationHarness } from '../../../shared/conversation-harnesses.js';
+import type { CommandsTopicAction, CommandsTopicNotification } from './commands.js';
+import type { ConnectionsTopicAction, ConnectionsTopicNotification } from './connections.js';
+import type { ModelsTopicAction, ModelsTopicNotification } from './models.js';
 
 // The topic half of the v1 tab plugin contract: the host topics a plugin may declare an interest in,
 // the shape of one delivery, and the actions it may ask the host to perform on them. Split out of
