@@ -1,8 +1,8 @@
 import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
-import { clearRemoteFileCacheForWorkspace, type RemoteFileCacheOwner } from '../file-navigator/remote/file-cache.js';
-import { ENDED_REASON } from '../file-navigator/remote/port/requests.js';
+import { clearRemoteFileCacheForWorkspace, type RemoteFileCacheOwner } from '../file/navigator/remote/file-cache.js';
+import { ENDED_REASON } from '../file/navigator/remote/port/requests.js';
 import type { RemoteFileToolPort } from '../mcp/remote-file-port.js';
 import type { RemoteChannel } from './channel/index.js';
 import type { RemoteProcessState } from './protocol-frames.js';

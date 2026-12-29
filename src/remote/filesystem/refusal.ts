@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { containedPath } from '../../path-containment.js';
-import { OUTSIDE_ROOT_REASON } from '../../file-navigator/file-operation-result.js';
+import { OUTSIDE_ROOT_REASON } from '../../file/navigator/file-operation-result.js';
 import { operationDescriptor } from './operations.js';
 import { filesystemPaths, filesystemRefusal } from './operation-dispatch.js';
 import type { ClientFrame, RemoteFilesystemOperation, RemoteFilesystemOperationRequestFor } from '../protocol-frames.js';

@@ -17,7 +17,7 @@ import type { CommandManager } from './command/manager.js';
 import type { WorkspaceManager } from './workspace/manager.js';
 import type { GitSync } from './git/sync.js';
 import type { MonitorManager } from './monitor/manager.js';
-import type { FileNavigatorManager } from './file-navigator/manager.js';
+import type { FileNavigatorManager } from './file/navigator/manager.js';
 import type { EditorWatchManager } from './editor/watch-manager.js';
 import type { Questions } from './questions.js';
 import type { McpManager } from './mcp/manager.js';

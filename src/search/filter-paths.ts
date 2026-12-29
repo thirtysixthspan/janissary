@@ -1,4 +1,4 @@
-import { createGlobMatcher, type GlobMatcher } from '../file-glob/match.js';
+import { createGlobMatcher, type GlobMatcher } from '../file/glob/match.js';
 
 // Comma-separated glob patterns, the syntax VS Code documents for its include and exclude fields:
 // patterns are trimmed, and an empty field means no constraint. A pattern that does not compile is

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type * as nodeOs from 'node:os';
-import type * as Glob from '../file-glob/glob.js';
+import type * as Glob from '../file/glob/glob.js';
 import type { CommandInvocationContext } from '../commands/types.js';
 import type { Managers } from '../managers.js';
 import { AgentRun } from '../agent/run.js';
@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => ({ globWorkspaceCommand: vi.fn(), homedir: vi.fn(
 vi.mock('node:os', async (importOriginal) => ({
   ...await importOriginal<typeof nodeOs>(), homedir: mocks.homedir,
 }));
-vi.mock('../file-glob/glob.js', async (importOriginal) => {
+vi.mock('../file/glob/glob.js', async (importOriginal) => {
   const actual = await importOriginal<typeof Glob>();
   mocks.globWorkspaceCommand.mockImplementation(actual.globWorkspaceCommand);
   return { ...actual, globWorkspaceCommand: mocks.globWorkspaceCommand };

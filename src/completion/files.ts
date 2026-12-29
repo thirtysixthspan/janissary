@@ -1,5 +1,5 @@
 import { isFullyQuoted, readToken, skipSpaces } from '../command/quoted-token.js';
-import { VIEW_KEYWORDS } from '../file-navigator/view-args.js';
+import { VIEW_KEYWORDS } from '../file/navigator/view-args.js';
 import { combineCandidates, pathCandidates, quotedName, unchanged, type Candidate } from './candidates.js';
 import { completeWord } from './helpers.js';
 import type { CompletionCursor, CompletionResult } from './types.js';

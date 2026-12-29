@@ -98,7 +98,7 @@ A missing pattern, a second pattern, an unknown or repeated flag, a `--path` wit
 
 **Searching contents**
 
-`file grep <pattern>` prints one line per matching line, `<path>:<line>: <preview>`, such as `src/file-read/command.ts:9: export const FILE_READ_USAGE = …`. It searches the same root as `file read`: the tab's workspace, or the project directory when the tab has none. A remote tab searches only its remote workspace on the remote machine, never the local disk.
+`file grep <pattern>` prints one line per matching line, `<path>:<line>: <preview>`, such as `src/file/read/command.ts:9: export const FILE_READ_USAGE = …`. It searches the same root as `file read`: the tab's workspace, or the project directory when the tab has none. A remote tab searches only its remote workspace on the remote machine, never the local disk.
 
 Flags come first, in any order. `--include` and `--exclude` may each appear more than once; every other flag may appear once. The first token that is not one of these flags starts the pattern, and the rest of the line, including internal spaces, is the pattern. A `--` ends the flags, so `file grep --literal -- --limit` searches for `--limit`. Without `--`, an unknown flag before the pattern prints the usage line. Flag values are single tokens with no whitespace.
 

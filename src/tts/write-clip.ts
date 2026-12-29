@@ -1,9 +1,9 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { atomicWriteFile } from '../atomic-write.js';
-import { runFileOperation } from '../file-navigator/file-operation-result.js';
-import { createRequestedTargetCheck } from '../file-read/policy.js';
-import { mutationFailureLine } from '../file-write/outcome.js';
+import { runFileOperation } from '../file/navigator/file-operation-result.js';
+import { createRequestedTargetCheck } from '../file/read/policy.js';
+import { mutationFailureLine } from '../file/write/outcome.js';
 import type { TtsCommand } from './command.js';
 import type { TtsFormat } from './format.js';
 import { defaultTtsOutput, resolveTtsOutput } from './output-path.js';

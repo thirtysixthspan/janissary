@@ -1,6 +1,6 @@
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { createRealTargetCheck, isSecretPath } from '../file-read/policy.js';
+import { createRealTargetCheck, isSecretPath } from '../file/read/policy.js';
 import { containedStrictly } from '../path-containment.js';
 import type { Matcher } from './compile-matcher.js';
 import {

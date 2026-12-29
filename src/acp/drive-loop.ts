@@ -7,7 +7,7 @@ import { runAcpToolLoop } from './loop.js';
 import { DISABLED_HARNESS_TOOLS_LINE, NO_BUILTIN_TOOLS_LINE, NO_TOOLS_LINE } from './internal-tools.js';
 import { MARKDOWN_INSTRUCTION } from './launch.js';
 import { NATIVE_ACP_COMMANDS } from '../plugins/roles/shared.js';
-import { describeLoopCommand } from '../file-write/command.js';
+import { describeLoopCommand } from '../file/write/command.js';
 import { commandProtocolPrimer } from './command/protocol.js';
 
 const TELL_INSTRUCTION = 'The user is instructing you to carry out a task. Gather all the input you need from your commands and execute all the tasks before providing a final summary message. The final summary must be a summary of the work that was done.';

@@ -1,4 +1,4 @@
-import { failureReasons, failureResult } from '../../file-navigator/file-operation-result.js';
+import { failureReasons, failureResult } from '../../file/navigator/file-operation-result.js';
 import type { RemoteFilesystemArgumentsByOperation } from '../protocol-frames.js';
 
 // How a refusal is shaped for an operation whose result type can carry a reason. Each operation's

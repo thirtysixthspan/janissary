@@ -1,4 +1,4 @@
-import { readWorkspaceText } from '../file-read/read.js';
+import { readWorkspaceText } from '../file/read/read.js';
 import type { TtsCommand } from './command.js';
 
 export type TtsTextResult = { text: string } | { error: string };

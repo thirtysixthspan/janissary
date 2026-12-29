@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { LocalFileSystemPort } from '../../file-navigator/filesystem-port.js';
+import { LocalFileSystemPort } from '../../file/navigator/filesystem-port.js';
 import { getProjectTokens, type ProjectTokens } from '../../project/tokens.js';
 import { setGitIdentity, type GitIdentity } from '../../git/identity.js';
 import { sandboxNotice } from '../../sandbox/index.js';

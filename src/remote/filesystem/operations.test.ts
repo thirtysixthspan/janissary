@@ -4,8 +4,8 @@ import {
   operationDescriptor, type RemoteFilesystemOperationResult,
 } from './operations.js';
 import type { RemoteFilesystemArgumentsByOperation, RemoteFilesystemOperation } from '../protocol-frames.js';
-import { FILE_READ_MAX_LIMIT } from '../../file-read/command.js';
-import { FILE_GLOB_MAX_LIMIT } from '../../file-glob/command.js';
+import { FILE_READ_MAX_LIMIT } from '../../file/read/command.js';
+import { FILE_GLOB_MAX_LIMIT } from '../../file/glob/command.js';
 import { SEARCH_MAX_RESULTS } from '../../search/types.js';
 import {
   WEB_SEARCH_MAX_CHARS, WEB_SEARCH_MAX_RESULTS, WEB_SEARCH_MIN_CHARS, WEB_SEARCH_MIN_RESULTS,

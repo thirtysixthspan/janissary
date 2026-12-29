@@ -12,7 +12,7 @@ import { DISABLED_HARNESS_TOOLS_LINE, NO_BUILTIN_TOOLS_LINE, NO_TOOLS_LINE } fro
 import { MARKDOWN_INSTRUCTION } from './launch.js';
 import { BROWSER_PRIMER } from '../browser/command.js';
 import { DB_PRIMER } from '../database/primer.js';
-import { globWorkspaceCommand } from '../file-glob/glob.js';
+import { globWorkspaceCommand } from '../file/glob/glob.js';
 import { DEFAULT_ROLES } from '../plugins/roles/default-roles.js';
 
 const TELL_INSTRUCTION = 'The user is instructing you to carry out a task. Gather all the input you need from your commands and execute all the tasks before providing a final summary message. The final summary must be a summary of the work that was done.';

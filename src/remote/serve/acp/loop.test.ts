@@ -17,13 +17,13 @@ import type { WebFetchCommand } from '../../../web/fetch/command.js';
 import type { WebFetchDeps } from '../../../web/fetch/fetch.js';
 import type { ProjectTokens } from '../../../project/tokens.js';
 import { deferred } from '../../../deferred.js';
-import type * as Glob from '../../../file-glob/glob.js';
-import type * as Grep from '../../../file-grep/grep.js';
+import type * as Glob from '../../../file/glob/glob.js';
+import type * as Grep from '../../../file/grep/grep.js';
 import type * as WorkspaceRunner from '../../../acp/workspace-runner.js';
-import { FILE_GREP_USAGE } from '../../../file-grep/command.js';
-import * as fileGrepCandidates from '../../../file-grep/candidates.js';
-import * as fileGrepScan from '../../../file-grep/scan.js';
-import * as fileRead from '../../../file-read/read.js';
+import { FILE_GREP_USAGE } from '../../../file/grep/command.js';
+import * as fileGrepCandidates from '../../../file/grep/candidates.js';
+import * as fileGrepScan from '../../../file/grep/scan.js';
+import * as fileRead from '../../../file/read/read.js';
 import type { ServerFrame } from '../../protocol-frames.js';
 
 const mocks = vi.hoisted(() => ({
@@ -36,7 +36,7 @@ vi.mock('node:os', async (importOriginal) => ({
   homedir: vi.fn(() => home.dir),
 }));
 
-vi.mock('../../../file-glob/glob.js', async (importOriginal) => {
+vi.mock('../../../file/glob/glob.js', async (importOriginal) => {
   const actual = await importOriginal<typeof Glob>();
   mocks.globWorkspaceCommand.mockImplementation(actual.globWorkspaceCommand);
   return { ...actual, globWorkspaceCommand: mocks.globWorkspaceCommand };
@@ -49,7 +49,7 @@ vi.mock('../../../acp/drive-loop.js', async (importOriginal) => {
   return { ...actual, driveToolLoop: mocks.driveToolLoop };
 });
 
-vi.mock('../../../file-grep/grep.js', async (importOriginal) => {
+vi.mock('../../../file/grep/grep.js', async (importOriginal) => {
   const actual = await importOriginal<typeof Grep>();
   mocks.grepWorkspaceCommand.mockImplementation(actual.grepWorkspaceCommand);
   return { ...actual, grepWorkspaceCommand: mocks.grepWorkspaceCommand };

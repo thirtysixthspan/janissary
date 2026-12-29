@@ -12,10 +12,10 @@ import type { Managers } from '../../managers.js';
 import type { ConnectionView, PendingQuestionView, ScheduleView } from '../../protocol.js';
 import type { PendingBatchView } from '../../protocol/tab.js';
 import type { Tab } from '../types.js';
-import type { FileSystemPort } from '../../file-navigator/filesystem-port.js';
+import type { FileSystemPort } from '../../file/navigator/filesystem-port.js';
 import {
   clearRemoteFileCache, forgetRemoteFilesOf, initRemoteFileCache, materializeRemoteFile,
-} from '../../file-navigator/remote/file-cache.js';
+} from '../../file/navigator/remote/file-cache.js';
 
 const defaultContext: BuildTabViewContext = {
   busy: false,

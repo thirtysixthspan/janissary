@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { canonicalPath } from '../file-read/canonical.js';
+import { canonicalPath } from '../file/read/canonical.js';
 import {
   TTS_OUTPUT_DIRECTORY,
   defaultTtsOutput,

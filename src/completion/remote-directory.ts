@@ -1,5 +1,5 @@
 import type { Managers } from '../managers.js';
-import { openRemoteTabPort } from '../file-read/remote-tab-port.js';
+import { openRemoteTabPort } from '../file/read/remote-tab-port.js';
 import type { DirectoryListing } from './fs.js';
 
 export async function readRemoteDirectory(

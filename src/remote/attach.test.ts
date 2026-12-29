@@ -5,8 +5,8 @@ import { encodeFrame, encodeHandshake } from './protocol.js';
 import { makeTab } from '../tab/index.js';
 import { messageBus } from '../bus.js';
 import { notify } from '../notifications/index.js';
-import { clearRemoteFileCacheForWorkspace } from '../file-navigator/remote/file-cache.js';
-import { ENDED_REASON } from '../file-navigator/remote/port/requests.js';
+import { clearRemoteFileCacheForWorkspace } from '../file/navigator/remote/file-cache.js';
+import { ENDED_REASON } from '../file/navigator/remote/port/requests.js';
 import { tabIncarnation, tabRuntime } from '../tab/runtime.js';
 import { repairSelections as repairSelectionsOp, type TabSelectionPort } from '../tab/selection-operations.js';
 import { placeBranchUnderCaller } from '../tab/branch-placement.js';
@@ -19,7 +19,7 @@ import { reportKeepAliveState } from '../harness/keep/alive/state.js';
 import { remoteFileToolPort } from '../mcp/remote-file-port.js';
 
 vi.mock('../notifications/index.js', () => ({ notify: vi.fn() }));
-vi.mock('../file-navigator/remote/file-cache.js', () => ({ clearRemoteFileCacheForWorkspace: vi.fn() }));
+vi.mock('../file/navigator/remote/file-cache.js', () => ({ clearRemoteFileCacheForWorkspace: vi.fn() }));
 vi.mock('../harness/observers.js', () => ({ harnessRuntime: vi.fn(() => ({ dispose: vi.fn() })) }));
 
 const sessionId = '12345678-1234-1234-1234-123456789abc';

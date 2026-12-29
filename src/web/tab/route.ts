@@ -1,7 +1,7 @@
 import type { Managers } from '../../managers.js';
-import type { RemoteFileSystemPort } from '../../file-navigator/remote/port/index.js';
-import { localReadRoot } from '../../file-read/tab-read.js';
-import { withRemoteTabPort } from '../../file-read/remote-tab-port.js';
+import type { RemoteFileSystemPort } from '../../file/navigator/remote/port/index.js';
+import { localReadRoot } from '../../file/read/tab-read.js';
+import { withRemoteTabPort } from '../../file/read/remote-tab-port.js';
 import type { ProjectTokens } from '../../project/tokens.js';
 import { getProjectTokens } from '../../project/tokens.js';
 import { reportProviderDisabled } from '../disabled-notice.js';

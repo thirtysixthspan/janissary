@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { Managers } from '../../managers.js';
 import type { Tab } from '../../tab/types.js';
-import { isRemoteCacheFile, remoteFileFor } from '../../file-navigator/remote/file-cache.js';
+import { isRemoteCacheFile, remoteFileFor } from '../../file/navigator/remote/file-cache.js';
 import type { OriginWorkspaceAnswer } from './workspace.js';
 import {
   channelWorkspace, cloneWorkspace, goneWorkspace, localCloneOf, ridingTabFor,

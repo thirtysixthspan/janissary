@@ -3,7 +3,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { fileExistsInTab } from '../../file-exists/tab-exists.js';
+import { fileExistsInTab } from '../../file/exists/tab-exists.js';
 import type { TestWorkspace } from './descriptor-test-workspace.js';
 import { createWorkspace } from './descriptor-test-workspace.js';
 import { pathExistsOperation } from './path-exists-operation.js';

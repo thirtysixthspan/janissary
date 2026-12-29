@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FileGrepArgs } from '../../file-grep/command.js';
+import type { FileGrepArgs } from '../../file/grep/command.js';
 import { decodeFileGrepArgs, validFileGrepArgs } from './grep-files-arguments.js';
 
 const INVALID_ARGUMENTS = 'Invalid remote filesystem operation arguments.';

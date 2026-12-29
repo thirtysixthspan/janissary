@@ -4,7 +4,7 @@ import { acpLaunchFor, MARKDOWN_INSTRUCTION } from '../acp/launch.js';
 import { createConfinementReporter, openAgentSession } from './session.js';
 import type { RemoteChannel } from '../remote/channel/index.js';
 import { runToolLoop } from '../acp/drive-loop.js';
-import { readWorkspaceCommand } from '../file-read/read.js';
+import { readWorkspaceCommand } from '../file/read/read.js';
 import { selectedModel } from './model.js';
 import { guardAcpHandlers, guardAcpSession } from '../acp/guard-handlers.js';
 import type { CommandInvocationContext } from '../commands/types.js';

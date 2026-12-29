@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { mutationFailureLine } from '../file-write/outcome.js';
-import { resolveMutationTarget } from '../file-write/target.js';
+import { mutationFailureLine } from '../file/write/outcome.js';
+import { resolveMutationTarget } from '../file/write/target.js';
 import type { TtsCommand } from './command.js';
 import type { TtsFormat } from './format.js';
 

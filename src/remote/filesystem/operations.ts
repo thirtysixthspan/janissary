@@ -10,7 +10,7 @@ import {
 } from './refusal-shapes.js';
 import type { RemoteFilesystemOperation } from '../protocol-frames.js';
 import { descriptorFor, type AnyOperationDescriptor, type OperationContext } from './operation-types.js';
-import type { HistoryStep } from '../../file-navigator/moves.js';
+import type { HistoryStep } from '../../file/navigator/moves.js';
 import { resultDecoders } from './result-decoders.js';
 import { writeFileOperation } from './write-file-operation.js';
 import { editFileOperation } from './edit-file-operation.js';

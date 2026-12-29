@@ -1,9 +1,9 @@
 import { descriptorFor } from './operation-types.js';
 import { resultDecoders } from './result-decoders.js';
 import { decodeFileGrepArgs, validFileGrepArgs } from './grep-files-arguments.js';
-import { grepWorkspace } from '../../file-grep/grep.js';
-import type { FileGrepArgs } from '../../file-grep/command.js';
-import { GREP_TIMEOUT_MS } from '../../file-grep/scan.js';
+import { grepWorkspace } from '../../file/grep/grep.js';
+import type { FileGrepArgs } from '../../file/grep/command.js';
+import { GREP_TIMEOUT_MS } from '../../file/grep/scan.js';
 
 export const grepFilesOperation = descriptorFor<'grep-files'>()({
   valid: validFileGrepArgs,

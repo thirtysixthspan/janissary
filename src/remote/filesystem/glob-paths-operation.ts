@@ -1,9 +1,9 @@
 import { requireBoolean, requireString, stringValue } from './argument-checks.js';
 import { descriptorFor } from './operation-types.js';
 import { resultDecoders } from './result-decoders.js';
-import { globWorkspace, GLOB_TIMEOUT_MS } from '../../file-glob/glob.js';
-import { FILE_GLOB_DEFAULT_LIMIT, FILE_GLOB_MAX_LIMIT } from '../../file-glob/command.js';
-import { isGlobPatternTooComplex } from '../../file-glob/pattern-limits.js';
+import { globWorkspace, GLOB_TIMEOUT_MS } from '../../file/glob/glob.js';
+import { FILE_GLOB_DEFAULT_LIMIT, FILE_GLOB_MAX_LIMIT } from '../../file/glob/command.js';
+import { isGlobPatternTooComplex } from '../../file/glob/pattern-limits.js';
 
 const INVALID_ARGUMENTS = 'Invalid remote filesystem operation arguments.';
 

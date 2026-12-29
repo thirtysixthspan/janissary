@@ -5,15 +5,15 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { RemoteFileNavigators } from './file-navigator.js';
-import type { FileSystemPort, WatchHandle } from '../../file-navigator/filesystem-port.js';
+import type { FileSystemPort, WatchHandle } from '../../file/navigator/filesystem-port.js';
 import type { ClientFrame, RemoteFilesystemArgumentsByOperation, ServerFrame } from '../protocol-frames.js';
 import { contentHash, SAVE_CONFLICT_ERROR } from '../../editor/save-conflict.js';
-import { readWorkspaceLines } from '../../file-read/read.js';
-import { FILE_READ_MAX_LIMIT } from '../../file-read/command.js';
+import { readWorkspaceLines } from '../../file/read/read.js';
+import { FILE_READ_MAX_LIMIT } from '../../file/read/command.js';
 import { operationDescriptor } from '../filesystem/operations.js';
-import type * as grepModule from '../../file-grep/grep.js';
-import { grepWorkspace } from '../../file-grep/grep.js';
-import { OUTSIDE_ROOT_REASON } from '../../file-navigator/file-operation-result.js';
+import type * as grepModule from '../../file/grep/grep.js';
+import { grepWorkspace } from '../../file/grep/grep.js';
+import { OUTSIDE_ROOT_REASON } from '../../file/navigator/file-operation-result.js';
 import { webSearch } from '../../web/search/search.js';
 import { webFetch } from '../../web/fetch/fetch.js';
 import { runTts } from '../../tts/run.js';
@@ -23,7 +23,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return { ...actual, readFile: vi.fn(actual.readFile) };
 });
 
-vi.mock('../../file-grep/grep.js', async (importOriginal) => {
+vi.mock('../../file/grep/grep.js', async (importOriginal) => {
   const actual = await importOriginal<typeof grepModule>();
   return { ...actual, grepWorkspace: vi.fn(actual.grepWorkspace) };
 });

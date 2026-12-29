@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { FileGrepArgs } from '../../file-grep/command.js';
-import { GREP_TIMEOUT_MS } from '../../file-grep/scan.js';
+import type { FileGrepArgs } from '../../file/grep/command.js';
+import { GREP_TIMEOUT_MS } from '../../file/grep/scan.js';
 import type { OperationContext } from './operation-types.js';
 import { grepFilesOperation } from './grep-files-operation.js';
 
@@ -8,7 +8,7 @@ const workspace = vi.hoisted(() => ({
   grepWorkspace: vi.fn<(root: string, args: FileGrepArgs, deadline: number) => Promise<string>>(),
 }));
 
-vi.mock('../../file-grep/grep.js', () => ({ grepWorkspace: workspace.grepWorkspace }));
+vi.mock('../../file/grep/grep.js', () => ({ grepWorkspace: workspace.grepWorkspace }));
 
 const ARGS = {
   pattern: 'TODO', include: 'src/**', exclude: '**/*.test.ts',

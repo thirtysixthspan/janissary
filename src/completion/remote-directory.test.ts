@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
-import { openRemoteTabPort } from '../file-read/remote-tab-port.js';
+import { openRemoteTabPort } from '../file/read/remote-tab-port.js';
 import { readRemoteDirectory } from './remote-directory.js';
 
-vi.mock('../file-read/remote-tab-port.js', () => ({ openRemoteTabPort: vi.fn() }));
+vi.mock('../file/read/remote-tab-port.js', () => ({ openRemoteTabPort: vi.fn() }));
 
 const managers = {} as Managers;
 

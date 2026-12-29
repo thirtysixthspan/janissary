@@ -7,7 +7,7 @@ import { listPersonas } from '../personas.js';
 import { catalogRunscripts } from '../schedule/system/runscript/files.js';
 import { byLabelOrAlias } from '../tab/lookup.js';
 import type { FilesCompletions } from '../completion/files.js';
-import { localReadRoot } from '../file-read/tab-read.js';
+import { localReadRoot } from '../file/read/tab-read.js';
 import { readHostsFile } from '../plugins/hosts/hosts-file.js';
 import type { DirectoryReader } from '../completion/fs.js';
 import { readCompletionCursor } from '../completion/cursor.js';

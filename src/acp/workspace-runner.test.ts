@@ -3,15 +3,15 @@ import type * as nodeOs from 'node:os';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FILE_GREP_USAGE } from '../file-grep/command.js';
-import { FILE_GLOB_USAGE } from '../file-glob/command.js';
-import { FILE_READ_USAGE } from '../file-read/command.js';
-import { FILE_WRITE_USAGE } from '../file-write/command.js';
-import { FILE_LIST_USAGE } from '../file-list/command.js';
-import { FILE_EXISTS_USAGE } from '../file-exists/command.js';
-import { FILE_HEAD_USAGE } from '../file-head-tail/command.js';
-import type * as Glob from '../file-glob/glob.js';
-import type * as Grep from '../file-grep/grep.js';
+import { FILE_GREP_USAGE } from '../file/grep/command.js';
+import { FILE_GLOB_USAGE } from '../file/glob/command.js';
+import { FILE_READ_USAGE } from '../file/read/command.js';
+import { FILE_WRITE_USAGE } from '../file/write/command.js';
+import { FILE_LIST_USAGE } from '../file/list/command.js';
+import { FILE_EXISTS_USAGE } from '../file/exists/command.js';
+import { FILE_HEAD_USAGE } from '../file/head-tail/command.js';
+import type * as Glob from '../file/glob/glob.js';
+import type * as Grep from '../file/grep/grep.js';
 import * as projectTokens from '../project/tokens.js';
 import { WEB_USAGE } from '../web/command-line.js';
 import { parseWebFetch, WEB_FETCH_USAGE } from '../web/fetch/command.js';
@@ -28,13 +28,13 @@ vi.mock('node:os', async (importOriginal) => ({
   homedir: vi.fn(() => home.dir),
 }));
 
-vi.mock('../file-glob/glob.js', async (importOriginal) => {
+vi.mock('../file/glob/glob.js', async (importOriginal) => {
   const actual = await importOriginal<typeof Glob>();
   mocks.globWorkspaceCommand.mockImplementation(actual.globWorkspaceCommand);
   return { ...actual, globWorkspaceCommand: mocks.globWorkspaceCommand };
 });
 
-vi.mock('../file-grep/grep.js', async (importOriginal) => {
+vi.mock('../file/grep/grep.js', async (importOriginal) => {
   const actual = await importOriginal<typeof Grep>();
   mocks.grepWorkspaceCommand.mockImplementation(actual.grepWorkspaceCommand);
   return { ...actual, grepWorkspaceCommand: mocks.grepWorkspaceCommand };

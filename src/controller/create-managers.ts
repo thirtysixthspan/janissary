@@ -15,7 +15,7 @@ import { ScheduleManager } from '../schedule/manager.js';
 import { ProfileManager } from '../profile/manager.js';
 import { ConnectionManager } from '../connection/manager.js';
 import { OpenFileManager } from '../open/file-manager.js';
-import { FileNavigatorManager } from '../file-navigator/manager.js';
+import { FileNavigatorManager } from '../file/navigator/manager.js';
 import { EditorWatchManager } from '../editor/watch-manager.js';
 import { BrowserManager } from '../browser/tab.js';
 import { CommandManager } from '../command/manager.js';

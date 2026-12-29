@@ -4,7 +4,7 @@ import type { Opener, OpenContext } from './types.js';
 import { humanSize } from './size.js';
 import { openInDefaultViewer } from './external-viewer.js';
 import { currentBranchSync } from '../git/status.js';
-import { readBoundedEditorFile } from '../file-write/bounded-read.js';
+import { readBoundedEditorFile } from '../file/write/bounded-read.js';
 
 // Refuse to open files above this size: the editor holds the whole buffer in memory and a
 // multi-megabyte file is almost certainly not something to hand-edit in-app.

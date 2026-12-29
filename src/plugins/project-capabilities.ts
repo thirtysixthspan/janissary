@@ -3,7 +3,7 @@ import type { Managers } from '../managers.js';
 import type { TabPluginDeclaration } from './api/index.js';
 import type { TabPluginProjectCapabilities } from './api/project.js';
 import type { PluginFailureOrigin } from './failure.js';
-import { listProjectFiles } from '../file-navigator/search.js';
+import { listProjectFiles } from '../file/navigator/search.js';
 import { projectFilesFor } from '../project/files.js';
 import { isInsideRoot } from './files.js';
 import { withRunAllocation, withRunAllocationAsync } from './run-allocation.js';

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { statFileInTab } from '../../file-stat/tab-stat.js';
+import { statFileInTab } from '../../file/stat/tab-stat.js';
 import type { TestWorkspace } from './descriptor-test-workspace.js';
 import { createWorkspace } from './descriptor-test-workspace.js';
 import { statPathOperation } from './stat-path-operation.js';

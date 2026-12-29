@@ -1,6 +1,6 @@
 import type { Command } from './types.js';
 import { appendCommandOutput } from '../command/append.js';
-import { runFileCommandInTab } from '../file-commands/in-tab.js';
+import { runFileCommandInTab } from '../file/commands/in-tab.js';
 
 export const command: Command = {
   name: 'file',

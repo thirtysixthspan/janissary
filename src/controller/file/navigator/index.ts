@@ -1,5 +1,5 @@
 // File navigator RPCs delegate to FileNavigatorManager by tab label.
-import { reportOperationFailure } from '../../../file-navigator/operation-report.js';
+import { reportOperationFailure } from '../../../file/navigator/operation-report.js';
 import type { Managers } from '../../../managers.js';
 import type { BatchResult, BulkConflictPolicy, BulkMoveResult, FileNavigatorDetail, FileOpenerChoice, FileOpenerResolution, RenameFileNavigatorResult, UndoRedoResult } from '../../../protocol.js';
 import { mapMaybe, type MaybePromise } from '../../../maybe-promise.js';

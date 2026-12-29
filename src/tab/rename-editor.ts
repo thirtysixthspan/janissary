@@ -5,8 +5,8 @@ import {
   INVALID_NAME_REASON,
   LIVE_SHELL_TRANSCRIPT_REASON,
   NAME_TAKEN_REASON,
-} from '../file-navigator/file-operation-result.js';
-import { checkProtectedPath, createRequestedTargetCheck } from '../file-read/policy.js';
+} from '../file/navigator/file-operation-result.js';
+import { checkProtectedPath, createRequestedTargetCheck } from '../file/read/policy.js';
 
 function lstatOrUndefined(filePath: string): { dev: number; ino: number } | undefined {
   try {

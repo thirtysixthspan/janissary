@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { atomicWriteFile } from '../atomic-write.js';
-import type { FileSystemPort, WatchHandle } from '../file-navigator/filesystem-port.js';
-import { remoteFileFor, type RemoteFileRecord } from '../file-navigator/remote/file-cache.js';
+import type { FileSystemPort, WatchHandle } from '../file/navigator/filesystem-port.js';
+import { remoteFileFor, type RemoteFileRecord } from '../file/navigator/remote/file-cache.js';
 import { editorSizeRefusal } from '../openers/editor.js';
 
 const DEBOUNCE_MS = 100;
