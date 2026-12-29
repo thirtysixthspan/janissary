@@ -13,7 +13,7 @@ import { errorText } from '../../error-text.js';
 import type { ModelCatalog } from '../../models/catalog-file.js';
 import type { ServerFrame } from '../protocol-frames.js';
 import { RemoteProcesses } from './processes.js';
-import { RemoteAcp } from './acp.js';
+import { RemoteAcp } from './acp/index.js';
 import { RemoteFileNavigators } from './file-navigator.js';
 import { githubTokenNotice, workspaceReadyNotice } from './notice.js';
 import type { DetachedPeer } from './detach.js';

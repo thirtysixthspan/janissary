@@ -2,12 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
-import { dispatchAcpFrame } from './acp-frames.js';
-import { decodeFrame, encodeFrame } from '../protocol.js';
-import type { RemoteFrame, ServerFrame } from '../protocol-frames.js';
-import type { ProvisionedWorkspace } from './provision.js';
-import { RemoteRunClones } from './run-clones.js';
-import type { WorkspaceManager } from '../../workspace/manager.js';
+import { dispatchAcpFrame } from './frames.js';
+import { decodeFrame, encodeFrame } from '../../protocol.js';
+import type { RemoteFrame, ServerFrame } from '../../protocol-frames.js';
+import type { ProvisionedWorkspace } from '../provision.js';
+import { RemoteRunClones } from '../run-clones.js';
+import type { WorkspaceManager } from '../../../workspace/manager.js';
 
 // Only the frame routing is under test here: `RemoteAcp` itself is exercised in its own tests, and
 // the resolver against a real workspace is exercised in `agent-resolution.test.ts`. These

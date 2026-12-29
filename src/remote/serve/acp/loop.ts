@@ -1,9 +1,9 @@
-import { driveToolLoop } from '../../acp/drive-loop.js';
-import type { AcpLoopHandlers, AcpLoopSession, AcpSession, AcpToolHost } from '../../acp/types.js';
-import { runWorkspaceCommandIn } from '../../acp/workspace-runner.js';
-import { deferred, type Deferred } from '../../deferred.js';
-import type { ProjectTokens } from '../../project/tokens.js';
-import type { ClientFrame, ServerFrame } from '../protocol-frames.js';
+import { driveToolLoop } from '../../../acp/drive-loop.js';
+import type { AcpLoopHandlers, AcpLoopSession, AcpSession, AcpToolHost } from '../../../acp/types.js';
+import { runWorkspaceCommandIn } from '../../../acp/workspace-runner.js';
+import { deferred, type Deferred } from '../../../deferred.js';
+import type { ProjectTokens } from '../../../project/tokens.js';
+import type { ClientFrame, ServerFrame } from '../../protocol-frames.js';
 
 type AcpRunFrame = Extract<ClientFrame, { type: 'acp-run' }>;
 type AcpToolResultFrame = Extract<ClientFrame, { type: 'acp-tool-result' }>;

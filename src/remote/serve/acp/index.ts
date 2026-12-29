@@ -1,13 +1,13 @@
-import { connectAcp } from '../../acp/index.js';
-import { acpActivity } from '../../acp/activity.js';
-import type { AcpSession } from '../../acp/types.js';
-import type { ProjectTokens } from '../../project/tokens.js';
-import type { ClientFrame, ServerFrame } from '../protocol-frames.js';
-import { startRemoteLoop, type RemoteLoopHandle } from './acp-loop.js';
-import { sandboxWillConfine } from '../../sandbox/confinement.js';
-import { errorText } from '../../error-text.js';
-import { stopSession } from './acp-shutdown.js';
-import type { RemoteRunClones } from './run-clones.js';
+import { connectAcp } from '../../../acp/index.js';
+import { acpActivity } from '../../../acp/activity.js';
+import type { AcpSession } from '../../../acp/types.js';
+import type { ProjectTokens } from '../../../project/tokens.js';
+import type { ClientFrame, ServerFrame } from '../../protocol-frames.js';
+import { startRemoteLoop, type RemoteLoopHandle } from './loop.js';
+import { sandboxWillConfine } from '../../../sandbox/confinement.js';
+import { errorText } from '../../../error-text.js';
+import { stopSession } from './shutdown.js';
+import type { RemoteRunClones } from '../run-clones.js';
 
 type RemoteAcpRecord =
   | { state: 'live'; session: AcpSession; readonly workspaceDir: string; runOnly: boolean; run?: RemoteLoopHandle }

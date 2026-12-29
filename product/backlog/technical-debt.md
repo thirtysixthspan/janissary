@@ -4,13 +4,6 @@
 
 ## ready
 
-* Move the `src/remote/serve/acp-*` files into `src/remote/serve/acp/`.
-Complexity: 4/10, Risk: 2/10
-Move `acp-frames.test.ts`, `acp-frames.ts`, `acp-loop.test.ts`, `acp-loop.ts`, `acp-shutdown.ts`, `acp.test.ts`, and `acp.ts` from `src/remote/serve/`. The group has 3 prefixed sources and 3 colocated tests. Rename the bare `acp.ts` to `index.ts` and its test to `index.test.ts`. The target directory is new. About 4 outside files need import path changes. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/serve/acp-*` prefix.
-The remote server routes ACP frames, runs the agent loop and shuts down sessions. The flat listing scatters those steps among other remote services and requires each new session helper to repeat `acp-`.
-A stale import in `src/remote/serve/provision.ts` could keep remote ACP sessions from starting. Type checking and the frame and loop tests cover the affected module links.
-
-
 * Move the `src/remote/serve/delegation-*` files into `src/remote/serve/delegation/`.
 Complexity: 4/10, Risk: 2/10
 Move `delegation-attach.ts`, `delegation-launch.ts`, `delegation-role-token.ts`, `delegation-role-walk.ts`, `delegation-roles.test.ts`, `delegation-roles.ts`, `delegation-terminal.ts`, and `delegation.ts` from `src/remote/serve/`. The group has 6 prefixed sources and 1 colocated test. Rename the bare `delegation.ts` to `index.ts`. The target directory is new. About 3 outside files need import path changes. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/serve/delegation-*` prefix.

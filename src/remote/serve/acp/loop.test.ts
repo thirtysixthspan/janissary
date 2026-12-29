@@ -3,28 +3,28 @@ import type * as nodeOs from 'node:os';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getConfig } from '../../config.js';
-import { NO_TOOLS_LINE } from '../../acp/internal-tools.js';
-import { MARKDOWN_INSTRUCTION } from '../../acp/launch.js';
-import type { AcpRunSnapshot, AcpRunSnapshotRow, AcpSession, AcpToolHost, PromptHandlers } from '../../acp/types.js';
-import type * as DriveLoop from '../../acp/drive-loop.js';
-import { parseWebSearch, WEB_SEARCH_USAGE } from '../../web/search/command.js';
-import type { WebSearchCommand } from '../../web/search/command.js';
-import type { WebSearchDeps } from '../../web/search/search.js';
-import { WEB_USAGE } from '../../web/command-line.js';
-import { parseWebFetch, WEB_FETCH_USAGE } from '../../web/fetch/command.js';
-import type { WebFetchCommand } from '../../web/fetch/command.js';
-import type { WebFetchDeps } from '../../web/fetch/fetch.js';
-import type { ProjectTokens } from '../../project/tokens.js';
-import { deferred } from '../../deferred.js';
-import type * as Glob from '../../file-glob/glob.js';
-import type * as Grep from '../../file-grep/grep.js';
-import type * as WorkspaceRunner from '../../acp/workspace-runner.js';
-import { FILE_GREP_USAGE } from '../../file-grep/command.js';
-import * as fileGrepCandidates from '../../file-grep/candidates.js';
-import * as fileGrepScan from '../../file-grep/scan.js';
-import * as fileRead from '../../file-read/read.js';
-import type { ServerFrame } from '../protocol-frames.js';
+import { getConfig } from '../../../config.js';
+import { NO_TOOLS_LINE } from '../../../acp/internal-tools.js';
+import { MARKDOWN_INSTRUCTION } from '../../../acp/launch.js';
+import type { AcpRunSnapshot, AcpRunSnapshotRow, AcpSession, AcpToolHost, PromptHandlers } from '../../../acp/types.js';
+import type * as DriveLoop from '../../../acp/drive-loop.js';
+import { parseWebSearch, WEB_SEARCH_USAGE } from '../../../web/search/command.js';
+import type { WebSearchCommand } from '../../../web/search/command.js';
+import type { WebSearchDeps } from '../../../web/search/search.js';
+import { WEB_USAGE } from '../../../web/command-line.js';
+import { parseWebFetch, WEB_FETCH_USAGE } from '../../../web/fetch/command.js';
+import type { WebFetchCommand } from '../../../web/fetch/command.js';
+import type { WebFetchDeps } from '../../../web/fetch/fetch.js';
+import type { ProjectTokens } from '../../../project/tokens.js';
+import { deferred } from '../../../deferred.js';
+import type * as Glob from '../../../file-glob/glob.js';
+import type * as Grep from '../../../file-grep/grep.js';
+import type * as WorkspaceRunner from '../../../acp/workspace-runner.js';
+import { FILE_GREP_USAGE } from '../../../file-grep/command.js';
+import * as fileGrepCandidates from '../../../file-grep/candidates.js';
+import * as fileGrepScan from '../../../file-grep/scan.js';
+import * as fileRead from '../../../file-read/read.js';
+import type { ServerFrame } from '../../protocol-frames.js';
 
 const mocks = vi.hoisted(() => ({
   globWorkspaceCommand: vi.fn(), grepWorkspaceCommand: vi.fn(), webSearch: vi.fn(), webFetch: vi.fn(), driveToolLoop: vi.fn(), runWorkspaceCommandIn: vi.fn(),
@@ -36,32 +36,32 @@ vi.mock('node:os', async (importOriginal) => ({
   homedir: vi.fn(() => home.dir),
 }));
 
-vi.mock('../../file-glob/glob.js', async (importOriginal) => {
+vi.mock('../../../file-glob/glob.js', async (importOriginal) => {
   const actual = await importOriginal<typeof Glob>();
   mocks.globWorkspaceCommand.mockImplementation(actual.globWorkspaceCommand);
   return { ...actual, globWorkspaceCommand: mocks.globWorkspaceCommand };
 });
-vi.mock('../../web/search/search.js', () => ({ webSearch: mocks.webSearch }));
-vi.mock('../../web/fetch/fetch.js', () => ({ webFetch: mocks.webFetch }));
-vi.mock('../../acp/drive-loop.js', async (importOriginal) => {
+vi.mock('../../../web/search/search.js', () => ({ webSearch: mocks.webSearch }));
+vi.mock('../../../web/fetch/fetch.js', () => ({ webFetch: mocks.webFetch }));
+vi.mock('../../../acp/drive-loop.js', async (importOriginal) => {
   const actual = await importOriginal<typeof DriveLoop>();
   mocks.driveToolLoop.mockImplementation(actual.driveToolLoop);
   return { ...actual, driveToolLoop: mocks.driveToolLoop };
 });
 
-vi.mock('../../file-grep/grep.js', async (importOriginal) => {
+vi.mock('../../../file-grep/grep.js', async (importOriginal) => {
   const actual = await importOriginal<typeof Grep>();
   mocks.grepWorkspaceCommand.mockImplementation(actual.grepWorkspaceCommand);
   return { ...actual, grepWorkspaceCommand: mocks.grepWorkspaceCommand };
 });
 
-vi.mock('../../acp/workspace-runner.js', async (importOriginal) => {
+vi.mock('../../../acp/workspace-runner.js', async (importOriginal) => {
   const actual = await importOriginal<typeof WorkspaceRunner>();
   mocks.runWorkspaceCommandIn.mockImplementation(actual.runWorkspaceCommandIn);
   return { ...actual, runWorkspaceCommandIn: mocks.runWorkspaceCommandIn };
 });
 
-import { startRemoteLoop } from './acp-loop.js';
+import { startRemoteLoop } from './loop.js';
 
 const RUN_ID = 'run-1';
 const QUERY = 'db sqlite query movies SELECT 1';

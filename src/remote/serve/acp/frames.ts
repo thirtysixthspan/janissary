@@ -1,8 +1,8 @@
-import { errorText } from '../../error-text.js';
-import type { ProvisionedWorkspace } from './provision.js';
-import type { RemoteFrame, ServerFrame } from '../protocol-frames.js';
-import type { RemoteRunCloneResult } from './run-clones.js';
-import { resolveRemoteAgentRequest } from './agent-resolution.js';
+import { errorText } from '../../../error-text.js';
+import type { ProvisionedWorkspace } from '../provision.js';
+import type { RemoteFrame, ServerFrame } from '../../protocol-frames.js';
+import type { RemoteRunCloneResult } from '../run-clones.js';
+import { resolveRemoteAgentRequest } from '../agent-resolution.js';
 
 // The ACP, agent-resolution and run-clone half of RemoteServer's frame switch, split out the way
 // `detach-query.ts` was. It consumes the frames a client may send to a provisioned workspace

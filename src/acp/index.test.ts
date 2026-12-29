@@ -15,7 +15,7 @@ import { TabManager } from '../tab/manager.js';
 import { makeTab } from '../tab/index.js';
 import type { Managers } from '../managers.js';
 import { RemoteChannel } from '../remote/channel/index.js';
-import { RemoteAcp } from '../remote/serve/acp.js';
+import { RemoteAcp } from '../remote/serve/acp/index.js';
 import { createRemoteAcpSession } from '../remote/acp-session.js';
 import { decodeFrame, encodeFrame, encodeHandshake } from '../remote/protocol.js';
 

@@ -2,13 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { AcpOptions, AcpRunSnapshot, AcpRunSnapshotRow, PromptHandlers } from '../../acp/types.js';
-import type * as ServeAcpLoop from './acp-loop.js';
-import type { ServerFrame } from '../protocol-frames.js';
-import * as confinement from '../../sandbox/confinement.js';
-import { initWorkspaceDir } from '../../workspace/index.js';
-import type { WorkspaceManager } from '../../workspace/manager.js';
-import { RemoteRunClones } from './run-clones.js';
+import type { AcpOptions, AcpRunSnapshot, AcpRunSnapshotRow, PromptHandlers } from '../../../acp/types.js';
+import type * as ServeAcpLoop from './loop.js';
+import type { ServerFrame } from '../../protocol-frames.js';
+import * as confinement from '../../../sandbox/confinement.js';
+import { initWorkspaceDir } from '../../../workspace/index.js';
+import type { WorkspaceManager } from '../../../workspace/manager.js';
+import { RemoteRunClones } from '../run-clones.js';
 
 // `connectAcp` is faked at the module boundary: what this class owns is the frame translation, not
 // the ACP client itself (that is exercised end to end in `src/acp/index.test.ts`).
@@ -19,7 +19,7 @@ const acpMock = vi.hoisted(() => ({
   shutdown: vi.fn(),
   cancel: vi.fn(),
 }));
-vi.mock('../../acp/index.js', () => ({
+vi.mock('../../../acp/index.js', () => ({
   connectAcp: vi.fn((options: AcpOptions) => {
     acpMock.options.push(options);
     return { prompt: acpMock.prompt, kill: acpMock.kill, shutdown: acpMock.shutdown, cancel: acpMock.cancel };
@@ -29,13 +29,13 @@ vi.mock('../../acp/index.js', () => ({
 // The far-side loop is spied through so a case can read what `run` handed it while the real loop
 // keeps driving every other case.
 const loopMock = vi.hoisted(() => ({ startRemoteLoop: vi.fn() }));
-vi.mock('./acp-loop.js', async (importOriginal) => {
+vi.mock('./loop.js', async (importOriginal) => {
   const actual = await importOriginal<typeof ServeAcpLoop>();
   loopMock.startRemoteLoop.mockImplementation(actual.startRemoteLoop);
   return { ...actual, startRemoteLoop: loopMock.startRemoteLoop };
 });
 
-import { RemoteAcp } from './acp.js';
+import { RemoteAcp } from './index.js';
 
 const block = (command: string): string => '```janissary\n' + command + '\n```';
 const WORKSPACE = '/srv/proj/.janissary/workspace/bekir';
