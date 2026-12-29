@@ -4,8 +4,6 @@
 
 ## ready
 
-## development
-
 * Move the `src/harness/keep/alive-*` files into `src/harness/keep/alive/`.
 Complexity: 5/10, Risk: 3/10
 Move `alive-keys.ts`, `alive-setting.test.ts`, `alive-setting.ts`, `alive-state.test.ts`, `alive-state.ts`, `alive-unobserved.ts`, `alive.test.ts`, and `alive.ts` from `src/harness/keep/`. The group has 4 prefixed sources and 3 colocated tests. Rename the bare `alive.ts` to `index.ts` and its test to `index.test.ts`. The target directory is new. About 32 outside files need import path changes. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/keep/alive-*` prefix.
@@ -54,6 +52,7 @@ Move `root-lock.test.ts`, `root-lock.ts`, `root-offer.test.ts`, `root-offer.ts`,
 The remote server resolves the project root, locks a clone target, offers the clone and settles the workspace. The flat layout makes those steps harder to trace and requires each new provisioning helper to repeat `root-`.
 A stale `root-settle.ts` import in `src/remote/serve/index.ts` could stop remote provisioning. Type checking and the lock, offer and settlement tests cover the links between the helpers.
 
+## development
 
 ## deferred
 
