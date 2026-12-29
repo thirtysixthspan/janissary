@@ -70,6 +70,19 @@ describe('agent command tools', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
+  it.each([
+    'file list docs', 'file ls .', 'file stat a.md', 'file exists a.md', 'file head a.md', '  /FILE TAIL a.md  ',
+  ])('refuses a caller request for %s before dispatch with or without a file grant', async (command) => {
+    const dispatch = vi.fn();
+    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+
+    for (const grants of [['file'], []]) {
+      await expect(runGrantedAgentCommand(command, { ...snapshot, grants }, managers, invocation('file')))
+        .resolves.toBe(`Agent: command not permitted: ${command}.`);
+    }
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
   it('refuses file glob lines with or without the file grant, before dispatch', async () => {
     const dispatch = vi.fn(async () => ({ dispatched: true, output: 'read' }));
     const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;

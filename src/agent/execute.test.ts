@@ -398,14 +398,14 @@ describe('agent shared driver host', () => {
   it.each([
     ['with a granting skill', [{ name: 'subagent-skill', path: '/skill.md', instructions: 'subagent' }], ['subagent']],
     ['without a granting skill', [], []],
-  ])('refuses a local subagent command through the real delegate %s', async (_label, skills, grants) => {
+  ])('refuses a local subagent command at the gate %s', async (_label, skills, grants) => {
     run.setSnapshot({ ...run.snapshot, skills, grants });
     const dispatch = vi.fn();
     const managers = { ...modelManagers(), command: { dispatchLineInInvocation: dispatch } };
     const execution = start(false, managers);
     const command = 'subagent --role research --task task.md';
     const refusal = `Agent: command not permitted: ${command}.`;
-    await expect(dependencies.runCommand(command)).resolves.toBe(refusal);
+    expect(dependencies.runCommand(command)).toBe(refusal);
     expect(dispatch).not.toHaveBeenCalled();
     finish();
     await execution;

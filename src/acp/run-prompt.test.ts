@@ -1001,6 +1001,17 @@ describe('runCorePrompt file mutations', () => {
     expect(readFileSync(path.join(dir, 'a.txt'), 'utf8')).toBe('alpha\n');
   });
 
+  it('matches a slash-prefixed glob and passes its original input and signal to the tab runner', async () => {
+    const { start, managers } = harness({ tab: { workspaceDir: dir } });
+    const { host, request } = start('tell', GRANTS);
+    const line = '  /file glob *.txt  ';
+    mocks.globFilesInTab.mockResolvedValueOnce('a.txt');
+
+    await expect(host.runWorkspace(line)).resolves.toBe('a.txt');
+    expect(mocks.globFilesInTab).toHaveBeenCalledExactlyOnceWith(managers, 'shell', line, request.abort.signal);
+    expect(mocks.readFileInTab).not.toHaveBeenCalled();
+  });
+
   it('still sends a read to readFileInTab', async () => {
     const { start } = harness({ tab: { workspaceDir: dir } });
     const { deps } = start('tell', GRANTS);
