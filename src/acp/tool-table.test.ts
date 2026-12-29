@@ -24,6 +24,7 @@ import { FILE_LIST_PRIMER, FILE_STAT_PRIMER, FILE_EXISTS_PRIMER, FILE_HEAD_PRIME
 import { WEB_SEARCH_PRIMER } from '../web/search/command.js';
 import { WEB_FETCH_PRIMER } from '../web/fetch/command.js';
 import { SUBAGENT_PRIMER } from '../subagent/primer.js';
+import { ROLES_PRIMER } from '../commands/roles-primer.js';
 import { TAB_PRIMER } from '../commands/tab-primer.js';
 import { NOTIFY_PRIMER } from '../notifications/primer.js';
 import { MEMORY_PRIMER, memoryPrimer } from '../memory/command.js';
@@ -46,6 +47,7 @@ describe('createAcpToolTable', () => {
       `${FILE_READ_PRIMER}\n\n${FILE_GLOB_PRIMER}\n\n${FILE_GREP_PRIMER}\n\n${FILE_MUTATION_PRIMER}\n\n${FILE_PATCH_PRIMER}\n\n${FILE_LIST_PRIMER}\n\n${FILE_STAT_PRIMER}\n\n${FILE_EXISTS_PRIMER}\n\n${FILE_HEAD_PRIMER}\n\n${FILE_TAIL_PRIMER}`,
       `${WEB_SEARCH_PRIMER}\n\n${WEB_FETCH_PRIMER}`,
       ttsPrimer(NATIVE_ACP_COMMANDS),
+      ROLES_PRIMER,
       SUBAGENT_PRIMER,
       TAB_PRIMER,
       NOTIFY_PRIMER,
@@ -152,7 +154,7 @@ describe('createAcpToolTable', () => {
 
   it('runs the file, web, and tts entries on the workspace and the others on the caller side', () => {
     const { tools } = setup();
-    expect(tools.map((tool) => tool.runsOn)).toEqual(['caller', 'caller', 'workspace', 'workspace', 'workspace', 'caller', 'caller', 'caller', 'caller', 'caller']);
+    expect(tools.map((tool) => tool.runsOn)).toEqual(['caller', 'caller', 'workspace', 'workspace', 'workspace', 'caller', 'caller', 'caller', 'caller', 'caller', 'caller']);
   });
 
   it('keeps the database entry last when it is included', () => {
@@ -195,6 +197,38 @@ describe('createAcpToolTable', () => {
     const tools = createAcpToolTable(['tab']);
     expect(toolExtractor(tools)(block('tab focus notes'))).toMatchObject({ kind: 'batch', commands: [{ command: 'tab focus notes' }] });
     expect(toolExtractor(tools)('tabs focus notes')).toEqual({ kind: 'absent' });
+  });
+
+  it('builds one caller-side roles tool from a roles list grant', () => {
+    const tools = createAcpToolTable(['roles list']);
+    expect(tools).toHaveLength(1);
+    expect(tools[0].runsOn).toBe('caller');
+    expect(toolPrimer(tools, ['roles list'])).toBe(
+      `${ROLES_PRIMER}\n\nOnly these commands are allowed: roles list.`,
+    );
+  });
+
+  it('leaves the roles primer out when a role grants only question commands', () => {
+    const tools = createAcpToolTable(['question ask']);
+    expect(tools.map((tool) => tool.primer)).toEqual(['question primer text']);
+    expect(toolExtractor(tools)(block('roles list'))).toEqual({ kind: 'mistake', commands: 1 });
+  });
+
+  it.each(['roles list', 'ROLES  LIST', 'roles list extra'])('extracts %s as one command', (line) => {
+    const tools = createAcpToolTable(['roles list']);
+    expect(toolExtractor(tools)(block(line))).toMatchObject({ kind: 'batch', commands: [{ command: line }] });
+  });
+
+  it.each(['roles', 'roles listing', 'roles left'])('treats %s as a mistake rather than a command', (line) => {
+    const tools = createAcpToolTable(NATIVE_ACP_COMMANDS);
+    expect(toolExtractor(tools)(block(line))).toEqual({ kind: 'mistake', commands: 0 });
+  });
+
+  it.each(NATIVE_ACP_COMMANDS)('extracts %s when it is granted alone and when every command is', (command) => {
+    for (const grants of [[command], NATIVE_ACP_COMMANDS]) {
+      expect(toolExtractor(createAcpToolTable(grants))(block(command)))
+        .toMatchObject({ kind: 'batch', commands: [{ command }] });
+    }
   });
 });
 
@@ -317,6 +351,19 @@ describe('gateCommand', () => {
     const rows = [{ name: 'tab', effectiveEnabled: false, effectiveAgentAccess: true }];
     expect(gateCommand(core({ grants: ['tab'], rows }), tools, 'tab focus notes')).toStrictEqual({
       refusal: 'Command is disabled: tab.', refused: 'disabled',
+    });
+  });
+
+  it('gates roles list on the caller side when granted and refuses it when ungranted or disabled', () => {
+    const tools = createAcpToolTable(['roles list']);
+    const grants = ['roles list'];
+    const rows = [{ name: 'roles list', effectiveEnabled: false, effectiveAgentAccess: true }];
+    expect(gateCommand(core({ grants }), tools, 'roles list')).toStrictEqual({ runsOn: 'caller' });
+    expect(gateCommand(core({ grants: [], roleName: 'researcher' }), tools, 'roles list')).toStrictEqual({
+      refusal: 'Command not allowed for role "researcher": roles list.',
+    });
+    expect(gateCommand(core({ grants, rows }), tools, 'roles list')).toStrictEqual({
+      refusal: 'Command is disabled: roles list.', refused: 'disabled',
     });
   });
 

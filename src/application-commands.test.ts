@@ -82,6 +82,12 @@ describe('application command inventory', () => {
     expect(resolveApplicationCommand('file ls notes.md')?.name).toBe('file list');
   });
 
+  it('gives roles list one native row owned by the roles tool', () => {
+    expect(rows.filter((row) => row.name === 'roles list')).toEqual([{
+      name: 'roles list', kind: 'native', aliases: [], forms: ['roles list'], parent: 'roles', nativeTool: 'roles',
+    }]);
+  });
+
   it('gives each agent memory form its own native row under the memory parent', () => {
     const names = ['memory record', 'memory search', 'memory export', 'memory get', 'memory update', 'memory remove', 'memory list'];
     for (const name of names) {

@@ -7,13 +7,7 @@ import { NATIVE_ACP_COMMANDS } from '../plugins/roles/shared.js';
 import { nativeCommandName, nativeCommandTool, type NativeCommandTool } from './native-commands.js';
 import type { AcpRunSnapshot } from './types.js';
 import { isFileReadCommandLine } from '../file-read/command.js';
-import { isFileMutationCommandLine } from '../file-write/command.js';
-import { isFileGlobCommandLine } from '../file-glob/command.js';
-import { isFileGrepCommandLine } from '../file-grep/command.js';
-import { isFileListCommandLine } from '../file-list/command.js';
-import { isFileStatCommandLine } from '../file-stat/command.js';
-import { isFileExistsCommandLine } from '../file-exists/command.js';
-import { isFileHeadTailCommandLine } from '../file-head-tail/command.js';
+import { isFileCommandLine } from './file-command-line.js';
 import { filePrimer } from './file-primer.js';
 import { isWebCommandLine } from '../web/command-line.js';
 import { isWebSearchReplyLine } from '../web/search/command.js';
@@ -21,6 +15,7 @@ import { isWebFetchReplyLine } from '../web/fetch/command.js';
 import { isTtsReplyLine } from '../tts/command.js';
 import { ttsPrimer, webPrimer } from './tool-primers.js';
 import { SUBAGENT_PRIMER, isSubagentCommandLine } from '../subagent/primer.js';
+import { ROLES_PRIMER } from '../commands/roles-primer.js';
 import { TAB_PRIMER, isTabCommandLine } from '../commands/tab-primer.js';
 import { NOTIFY_PRIMER, isNotifyCommandLine } from '../notifications/primer.js';
 
@@ -41,21 +36,6 @@ export type AcpTool = {
   // Which side runs an emitted command: the caller's machine or the workspace.
   runsOn: 'caller' | 'workspace';
 };
-
-const WORKSPACE_FILE_PREDICATES: ReadonlyArray<(line: string) => boolean> = [
-  isFileReadCommandLine,
-  isFileGlobCommandLine,
-  isFileGrepCommandLine,
-  isFileMutationCommandLine,
-  isFileListCommandLine,
-  isFileStatCommandLine,
-  isFileExistsCommandLine,
-  isFileHeadTailCommandLine,
-];
-
-function workspaceFileCommand(line: string): boolean {
-  return WORKSPACE_FILE_PREDICATES.some((matches) => matches(line));
-}
 
 // Resolution strategy for running: **first match over an ordered array**, the same rule
 // `src/commands/index.ts` uses. The gate stops at the first entry whose `match` claims the command,
@@ -89,7 +69,7 @@ export function createAcpToolTable(grants: readonly string[]): AcpTool[] {
       tool: {
         primer: filePrimer(allowed),
         match: (command) => nativeCommandTool(command) === 'file',
-        isCommandLine: workspaceFileCommand,
+        isCommandLine: isFileCommandLine,
         runsOn: 'workspace',
       },
     },
@@ -109,6 +89,15 @@ export function createAcpToolTable(grants: readonly string[]): AcpTool[] {
         match: (command) => nativeCommandTool(command) === 'tts',
         isCommandLine: isTtsReplyLine,
         runsOn: 'workspace',
+      },
+    },
+    {
+      owner: 'roles',
+      tool: {
+        primer: ROLES_PRIMER,
+        match: (command) => nativeCommandTool(command) === 'roles',
+        isCommandLine: (line) => nativeCommandTool(line) === 'roles',
+        runsOn: 'caller',
       },
     },
     {
@@ -206,7 +195,7 @@ function gateAgentCommand(
   snapshot: Extract<AcpRunSnapshot, { kind: 'agent' }>, command: string,
 ): AcpGateDecision {
   const input = command.trim().replace(/^\//, '');
-  if (!workspaceFileCommand(input) && !isWebCommandLine(input)) return { runsOn: 'caller' };
+  if (!isFileCommandLine(input) && !isWebCommandLine(input)) return { runsOn: 'caller' };
   if (isFileReadCommandLine(input) && snapshot.grants.includes('file')) {
     return { runsOn: 'workspace' };
   }

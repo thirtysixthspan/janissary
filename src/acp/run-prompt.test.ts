@@ -397,6 +397,20 @@ describe('runCorePrompt role primer', () => {
 describe('runCorePrompt tool runner', () => {
   beforeEach(() => { vi.clearAllMocks(); });
 
+  it('runs roles list for a role that grants only that command and returns its output', async () => {
+    await withRealLoop(async () => {
+      const { start, dispatchNativeLine, providerPrompt } = harness({ settings: settingsWith({}) });
+      start('ask', ['roles list'], 'planning');
+      reply(providerPrompt, block('roles list'));
+      await vi.waitFor(() => expect(providerPrompt).toHaveBeenCalledTimes(2));
+
+      expect(dispatchNativeLine).toHaveBeenCalledExactlyOnceWith(
+        'shell', 'roles list', expect.objectContaining({ acpTool: true, acpRole: 'ask' }),
+      );
+      expect(providerPrompt.mock.calls[1]?.[0]).toContain('Output of `roles list`:\ndispatched output');
+    });
+  });
+
   it.each(['ask', 'tell'] as const)(
     'dispatches a granted caller-side command with the %s role and prompt signal',
     async (role) => {
