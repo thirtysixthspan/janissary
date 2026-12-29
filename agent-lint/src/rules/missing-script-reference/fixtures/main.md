@@ -31,3 +31,10 @@ Run ./scripts/run.mjs check-dif in plain text.
 `bash missing/first.sh && ./scripts/run.mjs check-dif && bash missing/last.sh` mixes both kinds.
 `$root/scripts/run.mjs check-dif` and `$root/scripts/run.mjs e2e/other.mjs` have an unknown runner.
 `./scripts/run.mjs E2E` matches only a directory in another case.
+`bash "$dir"/missing/x.sh`, `bash $dir"/missing/x.sh"`, `bash $(pwd)/missing/x.sh`, `bash "$(pwd)/missing/x.sh"`, and `bash "$(dirname "$0")"/missing/x.sh` are filled in by the shell.
+`--log="missing/x.sh"` and `--log='missing/x.sh'` are quoted option values.
+`"$dir"/scripts/run.mjs check-dif` and `$(pwd)/scripts/run.mjs check-dif` have an unknown runner.
+`bash "$dir" "missing/x.sh"` quotes a separate path.
+`x=$(node "missing/x.mjs")` quotes a path inside a substitution.
+`{"cwd":"$dir","command":"missing/x.mjs"}` quotes a JSON value.
+`bash -x missing/x.sh` and `node a.mjs --log missing/x.sh` name a path after an option.

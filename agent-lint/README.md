@@ -203,10 +203,11 @@ It does not report:
 
 - A path containing a `<`, `>`, `*`, `?`, `{`, or `}` placeholder or glob character. Write an illustrative script path with a `<name>` placeholder, such as `scripts/<name>.mjs`, so it isn't taken for a real one.
 - A path containing `$` anywhere but in a leading `$janissary/`, or containing `~`, `=`, or `:`, such as `$root/scripts/x.mjs`, `~/x.sh`, `--log=logs/x.sh`, or `origin/master:scripts/x.mjs`.
+- A path joined, within one shell word, to a quoted part or a `$(...)` substitution when the text before it in that word contains `$` or `=`, such as `"$dir"/x.sh`, `$(pwd)/x.sh`, or `--log="logs/x.sh"`. A path after an option and a space, such as `--log logs/x.sh`, is still checked, because it can't be told from a script that follows a flag. Write an output path there with a `<name>` placeholder or the `=` form.
 - A bare file name with no `/`, a URL, or a link destination.
 - A path or name when git ignores any of the candidate paths it's tried at, as for `missing-task-reference`. So a relative path in a file that is itself in an ignored directory is not reported.
 - A word after the runner in plain text, because names are read only in code.
-- A runner command with no literal name: a bare runner, a trailing `# comment`, a flag, a quoted name, or a name that is or runs into a placeholder or `$`. A name after a runner whose own path isn't literal, such as `$root/scripts/run.mjs`, is not reported either.
+- A runner command with no literal name: a bare runner, a trailing `# comment`, a flag, a quoted name, or a name that is or runs into a placeholder or `$`. A name after a runner whose own path isn't literal, such as `$root/scripts/run.mjs` or `"$dir"/scripts/run.mjs`, is not reported either.
 - A runner name shaped like a path, such as `e2e/session.mjs`, as a path. It is checked only as a runner name.
 
 ### `missing-package-script`

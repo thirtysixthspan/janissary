@@ -4,6 +4,7 @@ export interface RunnerName {
   name: string;
   offset: number;
   runner: string;
+  runnerOffset: number;
 }
 
 const RUNNER = 'scripts/run.mjs';
@@ -21,7 +22,7 @@ function runStart(text: string, index: number): number {
   return start;
 }
 
-function nameAfter(text: string, runnerEnd: number): Omit<RunnerName, 'runner'> | null {
+function nameAfter(text: string, runnerEnd: number): Pick<RunnerName, 'name' | 'offset'> | null {
   let offset = runnerEnd;
   while (isSpaceOrTab(text[offset] ?? '')) {
     offset += 1;
@@ -48,7 +49,7 @@ export function runnerNames(text: string): RunnerName[] {
     const end = at + RUNNER.length;
     const found = nameAfter(text, end);
     if (found !== null) {
-      names.push({ ...found, runner: text.slice(start, end) });
+      names.push({ ...found, runner: text.slice(start, end), runnerOffset: start });
     }
   }
   return names;

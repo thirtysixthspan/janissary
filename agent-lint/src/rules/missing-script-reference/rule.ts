@@ -3,12 +3,14 @@ import type { FileReference } from '../../fs/missing-references.js';
 import { maskCode } from '../../markdown/mask-code.js';
 import { hasPlaceholder, referencedPaths } from '../../markdown/referenced-paths.js';
 import type { Rule, RuleOptions } from '../../rule.js';
+import { joinedPrefix } from './joined-prefix.js';
 import { runnerNames } from './runner-names.js';
 import type { RunnerName } from './runner-names.js';
 
 const DEFAULT_EXTENSIONS = ['.mjs', '.sh'];
 const RUNNER_FILE = 'run.mjs';
 const SHELL_CHARS = /[$~=:]/;
+const JOINED_SHELL_CHARS = /[$=]/;
 
 function extensionList(value: unknown): string[] | undefined {
   if (!Array.isArray(value) || value.length === 0) {
@@ -36,6 +38,10 @@ function isLiteral(token: string): boolean {
   return !SHELL_CHARS.test(rest) && !hasPlaceholder(rest);
 }
 
+function isLiteralAt(text: string, token: string, offset: number): boolean {
+  return isLiteral(token) && !JOINED_SHELL_CHARS.test(joinedPrefix(text, offset));
+}
+
 function nameReference({ name, offset, runner }: RunnerName): FileReference {
   const directory = runner.slice(0, -RUNNER_FILE.length);
   return {
@@ -50,11 +56,12 @@ function scriptReferences(text: string, extensions: string[]): FileReference[] {
   const names = runnerNames(text).filter(({ offset }) => masked[offset] === ' ');
   const nameOffsets = new Set(names.map(({ offset }) => offset));
   const paths = referencedPaths(text, extensions)
-    .filter(({ token, offset }) => isLiteral(token) && !nameOffsets.has(offset))
+    .filter(({ token, offset }) => isLiteralAt(text, token, offset) && !nameOffsets.has(offset))
     .map(({ token, offset }) => ({ written: token, offset, candidates: [token] }));
-  return [...paths, ...names.filter(({ runner }) => isLiteral(runner)).map(nameReference)].sort(
-    (a, b) => a.offset - b.offset,
-  );
+  const runnerScripts = names
+    .filter(({ runner, runnerOffset }) => isLiteralAt(text, runner, runnerOffset))
+    .map(nameReference);
+  return [...paths, ...runnerScripts].sort((a, b) => a.offset - b.offset);
 }
 
 export const missingScriptReference: Rule = {

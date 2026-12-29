@@ -212,6 +212,33 @@ describe('missing-script-reference rule', () => {
     expect(atLines('main.md', 32)).toEqual([]);
   });
 
+  it('does not report a path joined to a quoted variable or a command substitution', () => {
+    expect(atLines('main.md', 34)).toEqual([]);
+  });
+
+  it('does not report a quoted option value joined with an equals sign', () => {
+    expect(atLines('main.md', 35)).toEqual([]);
+  });
+
+  it('does not report a name after a runner joined to a shell value', () => {
+    expect(atLines('main.md', 36)).toEqual([]);
+  });
+
+  it('reports a quoted path that is not joined to a shell value on its line', () => {
+    expect(atLines('main.md', 37, 39)).toEqual([
+      violation('main.md', 37, 15, 'Script not found: missing/x.sh'),
+      violation('main.md', 38, 12, 'Script not found: missing/x.mjs'),
+      violation('main.md', 39, 27, 'Script not found: missing/x.mjs'),
+    ]);
+  });
+
+  it('reports a path after an option and a space', () => {
+    expect(atLines('main.md', 40)).toEqual([
+      violation('main.md', 40, 10, 'Script not found: missing/x.sh'),
+      violation('main.md', 40, 46, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
   it('checks .mjs and .sh paths by default', () => {
     expect(run(['--file', 'extensions.md']).violations).toEqual([
       violation('extensions.md', 1, 18, 'Script not found: missing/b.mjs'),
