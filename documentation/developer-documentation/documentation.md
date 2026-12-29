@@ -23,3 +23,22 @@ A run starts one janissary against a scratch copy of the fixtures and drives eve
 The run drives whichever browser it can reach. On a host that is a Chromium it launches itself, which is what `playwright:install-chromium` provides. Inside a sandboxed workspace it is the browser janissary attached to the tab, named by `JANISSARY_BROWSER_WS_ENDPOINT` and `JANISSARY_PLAYWRIGHT` — a tab launched without `-b` has neither, and there capture still fails on the missing Chromium, because the sandbox denies reading Playwright's browser cache.
 
 When a UI change alters what a screenshot shows, regenerate and commit the PNGs in the same PR — same rule as any other doc change. Shots that need a harness binary (e.g. `claude`) are skipped with a warning when it isn't on `PATH`.
+
+## Videos
+
+Demo videos play from YouTube, so no video file lives in this repository. `documentation/.vitepress/videos.ts` lists every video the site can show. Put a listed video on any page by name:
+
+```md
+<DocVideo name="work-an-issue" />
+```
+
+To add a video:
+
+1. Upload it to YouTube with embedding allowed.
+2. Commit its captions to the `janissary-demos` repository as `<name>/captions.vtt`.
+3. Save a still image at 16:10 to `documentation/public/videos/<name>.jpg`. In Janissary, run `video snapshot <video path> at <time> <destination path>`. Elsewhere, `ffmpeg` can write the same frame.
+4. Add an entry to `videos.ts` under the same name, with the title, YouTube ID, still image path and the full `janissary-demos` commit SHA.
+
+To publish a new take, change the YouTube ID, the commit and the still image together. If they don't match, the captions drift from the narration. The new take goes live with the next release's docs deploy.
+
+The docs build downloads the captions from GitHub, so it needs a network connection. It fails on an unknown video name or missing captions. Pull request checks don't build the docs, so run `npm run docs:build` yourself before merging a change to the list.

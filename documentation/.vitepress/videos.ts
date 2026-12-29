@@ -1,0 +1,21 @@
+export interface Video {
+  title: string;
+  youtubeId: string;
+  still: string;
+  /** The `janissary-demos` commit whose `<name>/captions.vtt` matches the YouTube take. */
+  commit: string;
+}
+
+export const videos: Record<string, Video> = {
+  "work-an-issue": {
+    title: "From Backlog Item to Pull Request with a Coding Agent",
+    youtubeId: "aIdVwNr4Yaw",
+    still: "/videos/work-an-issue.jpg",
+    commit: "cadb47d5d50acbc1dd01a116241dcc892112b4e6",
+  },
+};
+
+export function findVideo(name: string): Video {
+  if (!Object.hasOwn(videos, name)) throw new Error(`No video named "${name}".`);
+  return videos[name];
+}

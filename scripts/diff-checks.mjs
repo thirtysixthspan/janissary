@@ -40,6 +40,14 @@ function testCheck(name, diffScript, projectScript, base, quiet) {
   return makeCheck(name, 'npm', args, display);
 }
 
+// For a test that reads its subject as text, which `--changed` can't connect to the changed file.
+function namedTestCheck(name, file, quiet) {
+  const args = ['run', 'test:server', '--', file];
+  const display = `npm run test:server -- ${file}`;
+  if (quiet) args.push('--reporter=minimal');
+  return makeCheck(name, 'npm', args, display);
+}
+
 export function selectChecks(files, base, quiet = false) {
   const hasLintable = files.some((f) => {
     const name = f.split('/').pop() ?? f;
@@ -47,9 +55,12 @@ export function selectChecks(files, base, quiet = false) {
   });
   const touchesSrc = files.some((f) => f.startsWith('src/'));
   const touchesWeb = files.some((f) => f.startsWith('web/'));
-  // The server project also carries the tests for scripts/ and for the scripts in task modules (see
-  // vitest.config.ts), which have no TypeScript project of their own to typecheck.
-  const touchesScripts = files.some((f) => f.startsWith('scripts/') || (f.startsWith('ai/') && f.endsWith('.mjs')));
+  // The server project also carries the tests for scripts/, for the scripts in task modules and for
+  // the documentation site's code (see vitest.config.ts), which have no TypeScript project of their
+  // own to typecheck.
+  const touchesDocsSite = files.some((f) => f.startsWith('documentation/.vitepress/'));
+  const touchesScripts = touchesDocsSite || files.some((f) => f.startsWith('scripts/')
+    || (f.startsWith('ai/') && f.endsWith('.mjs')));
 
   // `display` is the command a user would type to rerun a check by hand.
   const checks = [];
@@ -57,10 +68,7 @@ export function selectChecks(files, base, quiet = false) {
   if (touchesSrc || touchesWeb) checks.push(makeCheck('tsc', 'npm', ['run', 'typecheck:diff']));
   if (touchesSrc || touchesScripts) checks.push(testCheck('test:server', 'test:diff:server', 'test:server', base, quiet));
   if (touchesWeb) checks.push(testCheck('test:web', 'test:diff:web', 'test:client', base, quiet));
-  if (hasHelpMarkdownChanges(files)) {
-    const args = ['run', 'test:server', '--', 'src/commands.test.ts'];
-    if (quiet) args.push('--reporter=minimal');
-    checks.push(makeCheck('test:help', 'npm', args, 'npm run test:server -- src/commands.test.ts'));
-  }
+  if (touchesDocsSite) checks.push(namedTestCheck('test:docs', 'scripts/docs-landing-page.test.mjs', quiet));
+  if (hasHelpMarkdownChanges(files)) checks.push(namedTestCheck('test:help', 'src/commands.test.ts', quiet));
   return checks;
 }
