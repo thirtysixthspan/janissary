@@ -1,12 +1,12 @@
-import type { Managers } from '../managers.js';
-import type { Subscription } from '../bus.js';
-import type { TabPluginDeclaration } from './api/index.js';
-import type { PluginFailureOrigin } from './failure.js';
-import type { BackgroundDeliveryPort } from './background-delivery.js';
-import { subscribeTabPluginNotifications } from './notifications.js';
-import { subscribeTabPluginHostState } from './host-state.js';
-import type { PluginRecord } from './status.js';
-import { subscribeRunscriptRefresh } from '../schedule/system/runscript/refresh.js';
+import type { Managers } from '../../managers.js';
+import type { Subscription } from '../../bus.js';
+import type { TabPluginDeclaration } from '../api/index.js';
+import type { PluginFailureOrigin } from '../failure.js';
+import type { BackgroundDeliveryPort } from '../background-delivery.js';
+import { subscribeTabPluginNotifications } from '../notifications.js';
+import { subscribeTabPluginHostState } from './state.js';
+import type { PluginRecord } from '../status.js';
+import { subscribeRunscriptRefresh } from '../../schedule/system/runscript/refresh.js';
 
 const asksForRunscripts = (declaration: TabPluginDeclaration): boolean =>
   (declaration.notifications ?? []).includes('runscripts');

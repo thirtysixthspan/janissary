@@ -23,7 +23,7 @@ import { messageBus } from '../bus.js';
 import { pluginTabByInstanceKey } from '../tab/lookup.js';
 import { setPageSnapshot, setPluginBusy } from '../tab/operations.js';
 import type { Tab } from '../tab/types.js';
-import { TabPluginHost } from './host.js';
+import { TabPluginHost } from './host/index.js';
 import { MANAGER_TAB_RELEASE } from '../managers.js';
 
 const { armEscalation, cancelEscalation } = vi.hoisted(() => ({
@@ -856,7 +856,7 @@ describe('remote workspace capabilities', () => {
   });
 
   const capabilitiesFor = async (managers: Managers) => {
-    const { TabPluginHost: FreshTabPluginHost } = await import('./host.js');
+    const { TabPluginHost: FreshTabPluginHost } = await import('./host/index.js');
     let capabilities: TabPluginServerCapabilities | undefined;
     const activation = activationFor();
     activation.opener.inline = (_request, context) => { capabilities = context; };

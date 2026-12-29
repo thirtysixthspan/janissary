@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
 import { TabManager } from '../tab/manager.js';
 import { TAB_PLUGIN_API_VERSION, type TabPluginDeclaration } from '../plugins/api/index.js';
-import { TabPluginHost } from '../plugins/host.js';
+import { TabPluginHost } from '../plugins/host/index.js';
 import { createPluginControllerAdapter } from './plugin-adapter.js';
 import { NotificationQueue } from '../notifications/queue.js';
 import { seedRootTab, seedTestTab } from '../tab/root-tab-test-fixture.js';

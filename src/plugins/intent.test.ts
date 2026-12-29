@@ -4,7 +4,7 @@ import { fakeNotificationsHost } from '../notifications/tab-test-fixture.js';
 import { NotificationQueue } from '../notifications/queue.js';
 import type { TabPluginActivation, TabPluginDeclaration } from './api/index.js';
 import { TAB_PLUGIN_API_VERSION } from './api/index.js';
-import { TabPluginHost } from './host.js';
+import { TabPluginHost } from './host/index.js';
 
 const declaration: TabPluginDeclaration = {
   id: 'fixture', version: '1.0.0', apiVersion: TAB_PLUGIN_API_VERSION,

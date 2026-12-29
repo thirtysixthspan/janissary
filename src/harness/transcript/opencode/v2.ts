@@ -1,9 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { asArray, asRecord, asString } from './json.js';
-import { hasColumn, jsonRecord, query } from './opencode-db.js';
-import type { OpencodeLayout } from './opencode-poll.js';
-import { normalizeOpencodePart } from './normalize.js';
-import { contentText, speech } from './render.js';
+import { asArray, asRecord, asString } from '../json.js';
+import { hasColumn, jsonRecord, query } from './db.js';
+import type { OpencodeLayout } from './poll.js';
+import { normalizeOpencodePart } from '../normalize.js';
+import { contentText, speech } from '../render.js';
 
 export function opencodeV2Layout(database: DatabaseSync): OpencodeLayout {
   const hasParts = hasColumn(database, 'session_part', 'message_id');

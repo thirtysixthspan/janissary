@@ -23,7 +23,7 @@ import { emptyTopicData, readTopicData, runTopicAction } from './topics.js';
 import { declaredResources } from './declared-resources.js';
 import { lineCapabilities } from './line-capabilities.js';
 import { acpCapabilities } from './acp-capabilities.js';
-import { launchCapabilities, type DeferredPluginCall } from './launch/tab.js';
+import { launchCapabilities, type DeferredPluginCall } from './launch/tab/index.js';
 import { remoteCapabilities } from './remote/capabilities.js';
 import { remoteJoinCapabilities } from './remote/join-capabilities.js';
 import { PluginRemoteResources } from './remote/resources.js';

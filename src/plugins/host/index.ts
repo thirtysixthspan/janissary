@@ -1,32 +1,32 @@
-import type { Managers } from '../managers.js';
+import type { Managers } from '../../managers.js';
 import {
   type TabPluginActivation, type TabPluginDeclaration, type TabPluginLoaders,
   type TabPluginPresentation, type TabPluginServerCapabilities,
   type TabPluginReattachRecord,
-} from './api/index.js';
-import { disposePluginHost } from './host-dispose.js';
-import { tabPluginCatalog } from './catalog.js';
-import { reportPluginFailure, type PluginFailureOrigin } from './failure.js';
-import { invokePlugin, type PluginCallOutcome } from './invoke.js';
-import { openerPresentation } from './presentation.js';
-import { tabPluginLoaders } from './loaders.js';
-import { TAB_PLUGIN_NOTIFY_TIMEOUT_MS } from './notifications.js';
-import { TAB_PLUGIN_HOST_STATE_TIMEOUT_MS } from './host-state.js';
-import { subscribeHostChannels } from './host-channels.js';
-import { runPluginDefaultMenuAction } from './default-menu.js';
-import { closedTabReason, reportClientFailure, runPluginIntent, type PluginRequestPort } from './requests.js';
-import type { Subscription } from '../bus.js';
-import { runPluginSelectionAction } from './selection.js';
-import { recordStatus, type PluginRecord, type TabPluginStatus } from './status.js';
-import { startPluginActivation } from './start-activation.js';
-import { buildPluginRecords } from './host-records.js';
-import { disablePluginRecord } from './teardown.js';
-import { noteInOriginTab } from './transcript-note.js';
-import { openPluginSibling, runPluginCommand } from './sibling.js';
-import { reattachPlugin } from './reattach.js';
-import { authorizeRestartIntent } from './restart-intent-authorization.js';
-import { PluginRemoteResources } from './remote/resources.js';
-import { deliverTabClosed } from './tab-closed.js';
+} from '../api/index.js';
+import { disposePluginHost } from './dispose.js';
+import { tabPluginCatalog } from '../catalog.js';
+import { reportPluginFailure, type PluginFailureOrigin } from '../failure.js';
+import { invokePlugin, type PluginCallOutcome } from '../invoke.js';
+import { openerPresentation } from '../presentation.js';
+import { tabPluginLoaders } from '../loaders.js';
+import { TAB_PLUGIN_NOTIFY_TIMEOUT_MS } from '../notifications.js';
+import { TAB_PLUGIN_HOST_STATE_TIMEOUT_MS } from './state.js';
+import { subscribeHostChannels } from './channels.js';
+import { runPluginDefaultMenuAction } from '../default-menu.js';
+import { closedTabReason, reportClientFailure, runPluginIntent, type PluginRequestPort } from '../requests.js';
+import type { Subscription } from '../../bus.js';
+import { runPluginSelectionAction } from '../selection.js';
+import { recordStatus, type PluginRecord, type TabPluginStatus } from '../status.js';
+import { startPluginActivation } from '../start-activation.js';
+import { buildPluginRecords } from './records.js';
+import { disablePluginRecord } from '../teardown.js';
+import { noteInOriginTab } from '../transcript-note.js';
+import { openPluginSibling, runPluginCommand } from '../sibling.js';
+import { reattachPlugin } from '../reattach.js';
+import { authorizeRestartIntent } from '../restart-intent-authorization.js';
+import { PluginRemoteResources } from '../remote/resources.js';
+import { deliverTabClosed } from '../tab-closed.js';
 
 export type TabPluginHostOptions = {
   activationTimeoutMs?: number;

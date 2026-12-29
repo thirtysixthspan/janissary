@@ -1,12 +1,12 @@
-import type { Managers } from '../managers.js';
-import { settleInBackground } from '../background.js';
-import { messageBus, type Subscription } from '../bus.js';
-import type { ConnectionView, ScheduleView } from '../protocol.js';
-import { tabRuntime } from '../tab/runtime.js';
+import type { Managers } from '../../managers.js';
+import { settleInBackground } from '../../background.js';
+import { messageBus, type Subscription } from '../../bus.js';
+import type { ConnectionView, ScheduleView } from '../../protocol.js';
+import { tabRuntime } from '../../tab/runtime.js';
 import type {
   TabPluginDeclaration, TabPluginHostState,
-} from './api/index.js';
-import { deliverBackground, type BackgroundDeliveryPort } from './background-delivery.js';
+} from '../api/index.js';
+import { deliverBackground, type BackgroundDeliveryPort } from '../background-delivery.js';
 
 export const TAB_PLUGIN_HOST_STATE_TIMEOUT_MS = 1000;
 

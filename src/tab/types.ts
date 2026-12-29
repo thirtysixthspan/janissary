@@ -290,7 +290,7 @@ export type TabRuntime = HarnessTabRuntimeState & {
   // entry rewrites in place, and an append to a log already at its cap drops the oldest to make
   // room. In-memory only, beside `lastActivity` for the same reason.
   transcriptRevision?: number;
-  // A plugin tab's last host-state delivery, fingerprinted, owned by `src/plugins/host-state.ts`.
+  // A plugin tab's last host-state delivery, fingerprinted, owned by `src/plugins/host/state.ts`.
   hostStatePushed?: string;
   // This tab's scheduled commands and the hooks registered for them through
   // `ScheduleManager.add`, keyed by entry id. Held on the tab rather than in a manager-side

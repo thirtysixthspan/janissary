@@ -1,5 +1,5 @@
-import type { ConnectionsTopicData } from '../../protocol/connections.js';
-import type { ConnectionKind } from '../../connection/types.js';
+import type { ConnectionsTopicData } from '../../../protocol/connections.js';
+import type { ConnectionKind } from '../../../connection/types.js';
 
 export type ConnectionsTopicNotification = {
   topic: 'connections';

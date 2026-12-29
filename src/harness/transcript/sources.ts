@@ -1,6 +1,6 @@
 import { ClaudeTranscriptSource } from './claude.js';
 import { CodexTranscriptSource } from './codex.js';
-import { OpencodeTranscriptSource } from './opencode.js';
+import { OpencodeTranscriptSource } from './opencode/index.js';
 import type { TranscriptSource } from './source.js';
 import { workspaceOpencodeDataHome } from '../../sandbox/opencode-data.js';
 

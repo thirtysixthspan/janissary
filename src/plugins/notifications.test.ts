@@ -10,7 +10,7 @@ import {
   type TabPluginNotification,
   type TabPluginNotificationTopic,
 } from './api/index.js';
-import { TabPluginHost } from './host.js';
+import { TabPluginHost } from './host/index.js';
 import { ConversationResponder } from '../conversations/responder.js';
 import type { ConversationSessions } from '../conversations/sessions.js';
 import type { ConversationStore } from '../conversations/store.js';

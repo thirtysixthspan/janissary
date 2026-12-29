@@ -1,4 +1,4 @@
-import type { CommandSettingsSnapshot } from '../../native-commands/settings-types.js';
+import type { CommandSettingsSnapshot } from '../../../native-commands/settings-types.js';
 
 export type CommandsTopicNotification = {
   topic: 'commands';

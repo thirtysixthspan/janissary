@@ -18,7 +18,7 @@ import { hostDirectories, serverPluginBoundaries } from './eslint.server-plugin-
 // `registry.tsx` are deliberately untouched by the rules below. That is the whole point — those two
 // maps are the only sanctioned way in, and everything else is closed.
 const hostPluginImports = {
-  regex: String.raw`^\./(?!(?:api|${hostDirectories.join('|')})/)[^/]+/(?!manifest\.js$)|^\.\./(?:[^/]+/activate|commands/topic|connections/topic(?:-actions|-rows)?)\.js$`,
+  regex: String.raw`^\./(?!(?:api|${hostDirectories.join('|')})/)[^/]+/(?!manifest\.js$)|^\.\./(?:[^/]+/activate|(?:commands|models)/topic|connections/topic(?:-actions|-rows)?)\.js$`,
   message: 'Host plugin infrastructure may statically import only a plugin manifest; behavior loads through src/plugins/loaders.ts.',
 };
 
@@ -46,10 +46,22 @@ export const pluginBoundaries = [
   // The API directory and `hostDirectories` belong to the host. Of the concrete plugin modules, only a
   // manifest may be reached directly. The API sits one level deeper than the rest of the host.
   {
-    files: ['src/plugins/*.ts', 'src/plugins/api/*.ts'],
+    files: ['src/plugins/*.ts'],
     ignores: ['**/*.test.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [hostPluginImports] }],
+    },
+  },
+  {
+    files: ['src/plugins/api/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          ...hostPluginImports,
+          regex: String.raw`^(?!\./topics/)(?:${hostPluginImports.regex})`,
+        }],
+      }],
     },
   },
   {
@@ -58,7 +70,7 @@ export const pluginBoundaries = [
       'no-restricted-imports': ['error', {
         patterns: [{
           ...hostPluginImports,
-          regex: String.raw`^(?!\./(?:commands|connections)/topic\.js$)(?:${hostPluginImports.regex})`,
+          regex: String.raw`^(?!\./(?:commands|connections|models)/topic\.js$)(?:${hostPluginImports.regex})`,
         }],
       }],
     },

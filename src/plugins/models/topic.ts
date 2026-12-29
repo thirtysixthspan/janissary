@@ -1,6 +1,6 @@
-import type { Managers } from '../managers.js';
-import { messageBus, type Subscription } from '../bus.js';
-import type { ModelsTopicAction, ModelsTopicNotification } from './api/topics-models.js';
+import type { Managers } from '../../managers.js';
+import { messageBus, type Subscription } from '../../bus.js';
+import type { ModelsTopicAction, ModelsTopicNotification } from '../api/topics/models.js';
 
 export function readModelsTopic(managers: Managers): ModelsTopicNotification['data'] {
   return managers.models.view();

@@ -8,7 +8,7 @@ import { commands } from '../commands/index.js';
 import type { Managers } from '../managers.js';
 import { NativeCommandSettingsManager } from '../native-commands/manager.js';
 import { TAB_PLUGIN_API_VERSION, type TabPluginDeclaration } from '../plugins/api/index.js';
-import { TabPluginHost } from '../plugins/host.js';
+import { TabPluginHost } from '../plugins/host/index.js';
 import { queueCapabilities } from '../plugins/queue-capabilities.js';
 import { TabManager } from '../tab/manager.js';
 import { makeTab } from '../tab/index.js';

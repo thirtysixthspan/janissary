@@ -1,6 +1,6 @@
 import type { Managers } from '../../managers.js';
 import type { ConnectionsTopicData } from '../../protocol/connections.js';
-import type { ConnectionsTopicAction } from '../api/topics-connections.js';
+import type { ConnectionsTopicAction } from '../api/topics/connections.js';
 import { ACP_RECORD_WINDOW_SIZE } from '../../acp-records/model.js';
 import { listLines } from '../../connection/list.js';
 import { composeConnectionsTopicData } from './topic-rows.js';

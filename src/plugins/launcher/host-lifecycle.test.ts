@@ -3,7 +3,7 @@ import type { Managers } from '../../managers.js';
 import { NotificationQueue } from '../../notifications/queue.js';
 import { TabManager } from '../../tab/manager.js';
 import { seedRootTab } from '../../tab/root-tab-test-fixture.js';
-import { TabPluginHost } from '../host.js';
+import { TabPluginHost } from '../host/index.js';
 import { launcherManifest } from './manifest.js';
 import { activate } from './activate.js';
 import { isLauncherPayload } from './shared.js';

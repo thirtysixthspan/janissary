@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { OpenFileManager } from './file-manager.js';
 import type { Managers } from '../managers.js';
-import { TabPluginHost } from '../plugins/host.js';
+import { TabPluginHost } from '../plugins/host/index.js';
 import { openerForExtension } from '../openers/index.js';
 import type { OpenContext } from '../openers/types.js';
 import { EDITOR_MAX_BYTES } from '../openers/editor.js';

@@ -1,6 +1,6 @@
 import type {
   TabPluginNotification, TabPluginNotificationTopic,
-} from './topics.js';
+} from './topics/index.js';
 import type { TabPluginTopicActionCapability } from './topic-action-capability.js';
 import type { TabPluginCapabilityName } from './capabilities.js';
 import type { TabActivityEntry } from '../activity.js';
@@ -38,10 +38,10 @@ export type { AcpPromptResult } from '../../acp/types.js';
 export {
   isTabPluginNotificationTopic,
   type TabPluginNotification, type TabPluginNotificationTopic, type TabPluginTopicAction,
-} from './topics.js';
-export type { CommandsTopicAction, CommandsTopicNotification, CommandsTopicSetAction } from './topics-commands.js';
-export type { ConnectionsTopicAction, ConnectionsTopicNotification } from './topics-connections.js';
-export type { ModelsTopicAction, ModelsTopicDeleteAction, ModelsTopicNotification } from './topics-models.js';
+} from './topics/index.js';
+export type { CommandsTopicAction, CommandsTopicNotification, CommandsTopicSetAction } from './topics/commands.js';
+export type { ConnectionsTopicAction, ConnectionsTopicNotification } from './topics/connections.js';
+export type { ModelsTopicAction, ModelsTopicDeleteAction, ModelsTopicNotification } from './topics/models.js';
 export type {
   TabPluginLaunchFactory, TabPluginLaunchReady, TabPluginLaunchReadyHandler, TabPluginLaunchRequest,
   TabPluginLaunchResult, TabPluginLaunchStart,
@@ -77,7 +77,7 @@ export type TabPluginDeclaration = {
   //   launch still draws a free pool name first and only then the prefix.
   // - `false`: an unnamed launch is labelled from `tabLabelPrefix` alone — `<prefix>`, `<prefix>-2`, … —
   //   whether it opens locally, joins a remote workspace or opens on a remote address, never from the pool.
-  // `launchLabelCandidates` in `launch/tab-label.ts` is the one home of the launch label rule.
+  // `launchLabelCandidates` in `launch/tab/label.ts` is the one home of the launch label rule.
   agentNamedTabs?: boolean;
   // Asks for the `spawnTerminal` resource: the right to start a process from a payload factory, in
   // any directory the plugin names. A flag rather than a capability entry because the terminal cannot

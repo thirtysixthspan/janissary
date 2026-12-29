@@ -3,7 +3,7 @@ import type { Managers } from '../managers.js';
 import { TabManager } from '../tab/manager.js';
 import type { TabPluginActivation, TabPluginDeclaration } from './api/index.js';
 import { TAB_PLUGIN_API_VERSION } from './api/index.js';
-import { TabPluginHost } from './host.js';
+import { TabPluginHost } from './host/index.js';
 import { NotificationQueue } from '../notifications/queue.js';
 import { seedRootTab } from '../tab/root-tab-test-fixture.js';
 import { messageBus } from '../bus.js';

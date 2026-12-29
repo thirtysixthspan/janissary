@@ -1,20 +1,20 @@
-import type { Managers } from '../../managers.js';
-import { notify } from '../../notifications/index.js';
-import { abbreviateWorkspaceDir } from '../../paths.js';
-import { unconfinedAgentCwd } from '../../profile/inherited-cwd.js';
-import { sandboxNotice } from '../../sandbox/index.js';
-import { SHELL_CLONE_DEPTH, workspaceCloneOptions } from '../../workspace/clone-depth.js';
-import { NO_REPO, type ProvisioningWorkspace } from '../../workspace/manager.js';
-import { PROVISION_FAILURE_CLOSE_DELAY_MS, wireProvisioning } from '../../workspace/provision-wire.js';
+import type { Managers } from '../../../managers.js';
+import { notify } from '../../../notifications/index.js';
+import { abbreviateWorkspaceDir } from '../../../paths.js';
+import { unconfinedAgentCwd } from '../../../profile/inherited-cwd.js';
+import { sandboxNotice } from '../../../sandbox/index.js';
+import { SHELL_CLONE_DEPTH, workspaceCloneOptions } from '../../../workspace/clone-depth.js';
+import { NO_REPO, type ProvisioningWorkspace } from '../../../workspace/manager.js';
+import { PROVISION_FAILURE_CLOSE_DELAY_MS, wireProvisioning } from '../../../workspace/provision-wire.js';
 import type {
   TabPluginDeclaration, TabPluginLaunchFactory, TabPluginLaunchReadyHandler, TabPluginLaunchRequest,
   TabPluginLaunchResult, TabPluginPayload, TabPluginServerCapabilities,
-} from '../api/index.js';
-import { declaredResources } from '../declared-resources.js';
-import type { PluginFailureOrigin } from '../failure.js';
-import { resolveLaunchLabel } from './tab-label.js';
-import { launchRemotePluginTab } from './tab-remote.js';
-import { type RegisterRunTab, withRunAllocation } from '../run-allocation.js';
+} from '../../api/index.js';
+import { declaredResources } from '../../declared-resources.js';
+import type { PluginFailureOrigin } from '../../failure.js';
+import { resolveLaunchLabel } from './label.js';
+import { launchRemotePluginTab } from './remote.js';
+import { type RegisterRunTab, withRunAllocation } from '../../run-allocation.js';
 
 // The `launchTab` capability: the host names a plugin tab, starts its workspace clone when one was
 // asked for, places it at once, and runs the plugin's ready handler once the clone lands. Workspace

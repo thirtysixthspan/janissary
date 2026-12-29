@@ -7,7 +7,7 @@ import { MANAGER_TAB_RELEASE, type Managers } from '../../managers.js';
 import { NotificationQueue } from '../../notifications/queue.js';
 import { TabManager } from '../../tab/manager.js';
 import { seedRootTab } from '../../tab/root-tab-test-fixture.js';
-import { TabPluginHost } from '../host.js';
+import { TabPluginHost } from '../host/index.js';
 import { activate } from './activate.js';
 import { serveManifest } from './manifest.js';
 import { isServePayload } from './shared.js';

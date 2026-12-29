@@ -13,7 +13,7 @@ import { fakeRequest, fakeResponse, loopbackReachable } from './http-test-fixtur
 import type { ServerEvent } from './protocol.js';
 import { messageBus } from './bus.js';
 import { ControllerCore } from './controller.js';
-import { TabPluginHost } from './plugins/host.js';
+import { TabPluginHost } from './plugins/host/index.js';
 import { SystemShellManager } from './system-shell.js';
 import { SystemScheduleManager } from './schedule/system/manager.js';
 import { ScheduleManager } from './schedule/manager.js';

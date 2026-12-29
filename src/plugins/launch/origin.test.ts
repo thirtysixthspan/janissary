@@ -8,7 +8,7 @@ import {
 } from '../api/index.js';
 import { createPluginContext } from '../context.js';
 import { TabManager } from '../../tab/manager.js';
-import { resolveLaunchLabel } from './tab-label.js';
+import { resolveLaunchLabel } from './tab/label.js';
 
 // The launch origin is how the application opens its launch shell before any tab exists: an origin
 // whose label names the tab to open rather than a tab to open it from.

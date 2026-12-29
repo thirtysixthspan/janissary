@@ -8,7 +8,7 @@ import {
 import { createPluginContext, type PluginInvocationOptions } from './context.js';
 import type { PluginFailureOrigin } from './failure.js';
 import { guardPluginCall } from './guard.js';
-import type { DeferredPluginCall } from './launch/tab.js';
+import type { DeferredPluginCall } from './launch/tab/index.js';
 import { withRunAllocationAsync } from './run-allocation.js';
 import type { PluginRemoteResources } from './remote/resources.js';
 

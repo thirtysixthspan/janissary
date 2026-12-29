@@ -26,7 +26,7 @@ import { Questions } from '../questions.js';
 import { McpManager } from '../mcp/manager.js';
 import { messageBus } from '../bus.js';
 import { notify } from '../notifications/index.js';
-import { TabPluginHost } from '../plugins/host.js';
+import { TabPluginHost } from '../plugins/host/index.js';
 import { ConversationsManager } from '../conversations/manager.js';
 import { ModelCatalogManager } from '../models/manager.js';
 import { SessionsManager } from '../sessions/manager.js';
