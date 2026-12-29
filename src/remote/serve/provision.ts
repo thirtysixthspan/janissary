@@ -12,15 +12,15 @@ import { invalidNameRefusal } from '../../launch-name/messages.js';
 import { errorText } from '../../error-text.js';
 import type { ModelCatalog } from '../../models/catalog-file.js';
 import type { ServerFrame } from '../protocol-frames.js';
-import { RemoteProcesses } from './processes.js';
+import { RemoteProcesses } from './processes/index.js';
 import { RemoteAcp } from './acp/index.js';
 import { RemoteFileNavigators } from './file-navigator.js';
 import { githubTokenNotice, workspaceReadyNotice } from './notice.js';
-import type { DetachedPeer } from './detach.js';
+import type { DetachedPeer } from './detach/index.js';
 import { RemoteRunClones } from './run-clones.js';
-import { RemoteDelegation } from './delegation.js';
+import { RemoteDelegation } from './delegation/index.js';
 
-// `RemoteServer.provision`, split out the way `detach-query.ts` was, to keep `index.ts` under
+// `RemoteServer.provision`, split out the way `detach/query.ts` was, to keep `index.ts` under
 // the size limit: everything a `provision` frame sets in motion, from the label check through the
 // clone to the workspace's process, navigator, and ACP hosts.
 

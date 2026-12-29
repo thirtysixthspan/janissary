@@ -29,9 +29,9 @@ import type * as SearchModule from '../../web/search/search.js';
 import { decodeFrame, encodeFrame } from '../protocol.js';
 import type { ClientFrame, ServerFrame } from '../protocol-frames.js';
 import { FarSideMcp } from './mcp.js';
-import { RemoteProcesses } from './processes.js';
-import type { HarnessDetection } from './processes-detect.js';
-import { RemoteDelegation } from './delegation.js';
+import { RemoteProcesses } from './processes/index.js';
+import type { HarnessDetection } from './processes/detect.js';
+import { RemoteDelegation } from './delegation/index.js';
 
 // The far side's endpoint is exercised through the executor the real handler factory is handed.
 // Only the HTTP listener and the PTY are faked: guard, token minting, the relay and the pending map

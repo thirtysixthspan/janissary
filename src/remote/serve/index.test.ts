@@ -16,7 +16,7 @@ import { RemoteChannel } from '../channel/index.js';
 import { encodeFrame, decodeFrame, encodeHandshake, parseHandshake, REMOTE_PROTOCOL_VERSION } from '../protocol.js';
 import type { ClientFrame, ServerFrame } from '../protocol-frames.js';
 import type { PromptHandlers } from '../../acp/types.js';
-import { DetachedPeer, relayPeer, REMOTE_DETACH_TIMEOUT_MS } from './detach.js';
+import { DetachedPeer, relayPeer, REMOTE_DETACH_TIMEOUT_MS } from './detach/index.js';
 import { provisionRemoteWorkspace, type ProvisionedWorkspace } from './provision.js';
 import type * as ProvisionModule from './provision.js';
 import type * as ServeSqlModule from './sql.js';

@@ -2,13 +2,13 @@ import type { WorkspaceManager } from '../../workspace/manager.js';
 import { decodeFrame, encodeHandshake } from '../protocol.js';
 import type { ClientFrame, ServerFrame } from '../protocol-frames.js';
 import { drainFrames } from '../frame/lines.js';
-import type { RootOfferRun } from './root-offer.js';
-import { rootForProvision, rootForRelay, settleRoot, startPeer, type SettledRoot } from './root-settle.js';
+import type { RootOfferRun } from './root/offer.js';
+import { rootForProvision, rootForRelay, settleRoot, startPeer, type SettledRoot } from './root/settle.js';
 import { provisionRemoteWorkspace, type ProvisionedWorkspace } from './provision.js';
 import { randomUUID } from 'node:crypto';
 import type { Socket } from 'node:net';
-import { relayPeer, type DetachedPeer } from './detach.js';
-import { answerCaptureRequest } from './detach-query.js';
+import { relayPeer, type DetachedPeer } from './detach/index.js';
+import { answerCaptureRequest } from './detach/query.js';
 import { RemoteTranscriptFollow } from './transcript.js';
 import { dispatchAcpFrame } from './acp/frames.js';
 import { writeFrame } from './write.js';
@@ -166,7 +166,7 @@ export class RemoteServer {
     }, frame.restore, frame.terminate);
   }
 
-  // Settle the root if this is the first provision (see `root-settle.ts`), then check the
+  // Settle the root if this is the first provision (see `root/settle.ts`), then check the
   // label and clone the root's `origin` under it (see `provision.ts`).
   private async provision(frame: ProvisionFrame): Promise<void> {
     let cloned: SettledRoot['cloned'];

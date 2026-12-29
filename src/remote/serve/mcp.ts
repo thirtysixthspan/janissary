@@ -17,7 +17,7 @@ import { makeToken } from '../../security.js';
 import type { ProjectTokens } from '../../project/tokens.js';
 import type { ClientFrame, ServerFrame } from '../protocol-frames.js';
 import { createFarSideExecutor } from './mcp-executor.js';
-import type { FarSideDelegation } from './processes-types.js';
+import type { FarSideDelegation } from './processes/types.js';
 
 const NOT_CONNECTED = 'Janissary is not connected.';
 const FILE_UNAUTHORIZED = 'Unauthorized';

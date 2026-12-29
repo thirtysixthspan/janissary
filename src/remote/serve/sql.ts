@@ -5,7 +5,7 @@ import { DatabaseBrowser } from '../../database/browser.js';
 import { isMemoryStoreId, memoryStorePath } from '../../memory/directory.js';
 import type { ServerFrame } from '../protocol-frames.js';
 import { installStoreAuthorizer } from './sql-authorizer.js';
-import type { RemoteProcesses } from './processes.js';
+import type { RemoteProcesses } from './processes/index.js';
 import type { RemoteSqlRequestFrame } from '../sql-frames.js';
 import { emitSqlResult } from './sql-artifacts.js';
 

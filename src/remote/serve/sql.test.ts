@@ -8,7 +8,7 @@ import { initMemoryDirectory, memoryStorePath } from '../../memory/directory.js'
 import { withMemoryStore } from '../../memory/with-store.js';
 import { spawnPty } from '../../pty.js';
 import type { ServerFrame } from '../protocol-frames.js';
-import { RemoteProcesses } from './processes.js';
+import { RemoteProcesses } from './processes/index.js';
 import { answerSqlRequest, releaseAllSqlStores, releaseSqlStore, settleSqlRequests } from './sql.js';
 import type { RemoteSqlOperation } from '../sql-frames.js';
 

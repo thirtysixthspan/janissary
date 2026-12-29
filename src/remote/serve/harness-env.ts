@@ -2,7 +2,7 @@ import { harnessSpawnEnv, type HarnessSpawnEnv } from '../../harness/scratch-dir
 import { withoutHarnessIdentity } from '../../harness/identity-env.js';
 import { withoutMcpEnvironment } from '../../mcp/environment.js';
 import type { McpLaunch } from '../../mcp/manager.js';
-import type { SpawnFrame } from './processes-types.js';
+import type { SpawnFrame } from './processes/types.js';
 
 export type FarHarnessEnv = {
   spawnEnv: HarnessSpawnEnv;
