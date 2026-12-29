@@ -1,5 +1,5 @@
 import type { Managers } from '../managers.js';
-import type { AcpLoopSession, AcpRunSnapshot, AcpRunSnapshotRow, AcpSession, AcpToolHost } from './types.js';
+import type { AcpLoopSession, AcpRunSnapshot, AcpSession, AcpToolHost } from './types.js';
 import type { RemoteAcpSession } from '../remote/acp-session.js';
 import type { AcpPendingPrompt } from './prompt-state.js';
 import type { AcpRole } from './role.js';
@@ -18,19 +18,10 @@ import { runTtsInTab } from '../tts/tab-tts.js';
 import { coreActivity, promptCoreRecord, replyCoreRecord } from './record-feed.js';
 import type { AcpSessionRecords } from '../acp-records/manager.js';
 import { acpRoleRuntime } from './role-state.js';
-import { NATIVE_ACP_COMMANDS } from '../plugins/roles/shared.js';
-import { effectiveCommandSetting } from '../native-commands/policy.js';
+import { coreSnapshotRows } from './snapshot-rows.js';
 import type { CommandSettingsSnapshot } from '../native-commands/settings-types.js';
 import { corePrimer, runToolLoop } from './drive-loop.js';
 import { createAcpToolTable } from './tool-table.js';
-
-export function coreSnapshotRows(settings: CommandSettingsSnapshot | undefined): AcpRunSnapshotRow[] {
-  if (settings === undefined) return [];
-  return NATIVE_ACP_COMMANDS.map((name) => {
-    const setting = effectiveCommandSetting(settings, name);
-    return { name, effectiveEnabled: setting.effectiveEnabled, effectiveAgentAccess: setting.effectiveAgentAccess };
-  });
-}
 
 function coreSnapshot(
   runtime: TabRuntime, request: AcpPendingPrompt, settings: CommandSettingsSnapshot | undefined,

@@ -13,3 +13,7 @@ A published library may expose one deliberate entry point via `exports` or `main
 - `src/plugins/fixture-v1/activate.ts` is frozen for compatibility. Leave it unchanged.
 
 ESLint rejects `export … from` and `export *` in other TypeScript files under `src/`.
+
+## Runtime import cycles
+
+Keep static relative imports and re-exports acyclic. The server test in `scripts/import-cycles.test.mjs` checks both source trees and reports each group of mutually dependent modules. Run `npm run test:server -- scripts/import-cycles.test.mjs` to check a change. Type-only references, dynamic imports and aliases fall outside this check.

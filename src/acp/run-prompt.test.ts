@@ -112,7 +112,8 @@ vi.mock('./drive-loop.js', async (importOriginal) => {
   return { ...actual, runToolLoop: mocks.runToolLoop };
 });
 
-import { corePromptPrimer, coreSnapshotRows, runCorePrompt } from './run-prompt.js';
+import { corePromptPrimer, runCorePrompt } from './run-prompt.js';
+import { coreSnapshotRows } from './snapshot-rows.js';
 
 const homeRoots: string[] = [];
 const launchRoots: string[] = [];

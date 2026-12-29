@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { commands } from '../../commands/index.js';
+import { CommandManager } from '../../command/manager.js';
 import type { Managers } from '../../managers.js';
 import type { CommandInvocationContext } from '../../commands/types.js';
 import type { AgentSnapshot } from '../types.js';
@@ -8,6 +8,13 @@ import { agentPrimer, runGrantedAgentCommand } from './tools.js';
 const snapshot: AgentSnapshot = Object.freeze({
   taskPath: '/task.md', taskText: 'task', skills: [{ name: 'ask-user', path: '/skill.md', instructions: 'ask' }], grants: Object.freeze(['question']),
 });
+
+function withDispatch(dispatch: CommandManager['dispatchLineInInvocation']): Managers {
+  const managers = {} as Managers;
+  managers.command = new CommandManager(managers);
+  managers.command.dispatchLineInInvocation = dispatch;
+  return managers;
+}
 
 function invocation(id: string): CommandInvocationContext {
   return {
@@ -35,7 +42,7 @@ describe('agentPrimer', () => {
 describe('agent command tools', () => {
   it('denies ungranted commands before invoking the canonical dispatcher', async () => {
     const dispatch = vi.fn();
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     await expect(runGrantedAgentCommand('browser goto https://example.com', snapshot, managers, invocation('one')))
       .resolves.toBe('Agent: command not permitted: browser goto https://example.com.');
@@ -44,7 +51,7 @@ describe('agent command tools', () => {
 
   it('refuses file write and edit forms even with the file grant, before dispatch', async () => {
     const dispatch = vi.fn(async () => ({ dispatched: true, output: 'read' }));
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
     const fileSnapshot: AgentSnapshot = { ...snapshot, grants: ['file'] };
 
     for (const command of ['file write {"path":"a.md"}', 'file edit {"path":"a.md"}', '/file write {"path":"a.md"}', 'file edit {']) {
@@ -61,7 +68,7 @@ describe('agent command tools', () => {
     ['ungranted', []],
   ])('refuses file patch forms with or without the file grant when %s', async (_label, grants) => {
     const dispatch = vi.fn();
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     for (const command of ['file patch {"patchText":"x"}', 'file patch', 'FILE PATCH {', '/file patch {}']) {
       await expect(runGrantedAgentCommand(command, { ...snapshot, grants }, managers, invocation('patch')))
@@ -74,7 +81,7 @@ describe('agent command tools', () => {
     'file list docs', 'file ls .', 'file stat a.md', 'file exists a.md', 'file head a.md', '  /FILE TAIL a.md  ',
   ])('refuses a caller request for %s before dispatch with or without a file grant', async (command) => {
     const dispatch = vi.fn();
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     for (const grants of [['file'], []]) {
       await expect(runGrantedAgentCommand(command, { ...snapshot, grants }, managers, invocation('file')))
@@ -85,7 +92,7 @@ describe('agent command tools', () => {
 
   it('refuses file glob lines with or without the file grant, before dispatch', async () => {
     const dispatch = vi.fn(async () => ({ dispatched: true, output: 'read' }));
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     for (const grants of [['file'], []]) {
       for (const command of ['file glob **/*', 'file glob', '/file glob x']) {
@@ -115,7 +122,7 @@ describe('agent command tools', () => {
     ['ungranted', []],
   ])('refuses file grep lines with or without the file grant when %s', async (_label, grants) => {
     const dispatch = vi.fn();
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     for (const command of GREP_FORMS) {
       await expect(runGrantedAgentCommand(command, { ...snapshot, grants }, managers, invocation('grep')))
@@ -126,7 +133,7 @@ describe('agent command tools', () => {
 
   it('refuses web lines with or without the web grant, before dispatch', async () => {
     const dispatch = vi.fn(async () => ({ dispatched: true, output: 'read' }));
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     for (const grants of [['web'], []]) {
       for (const command of ['web search x', 'web', '/web search x', 'web fetch https://x', '/web fetch https://x']) {
@@ -139,7 +146,7 @@ describe('agent command tools', () => {
 
   it('refuses tts lines with or without the tts grant, before dispatch', async () => {
     const dispatch = vi.fn(async () => ({ dispatched: true, output: 'spoke' }));
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     for (const grants of [['tts'], []]) {
       for (const command of ['tts text hi', 'tts file a.txt', 'tts', '/tts text hi', 'TTS text hi']) {
@@ -155,7 +162,7 @@ describe('agent command tools', () => {
     ['ungranted', [], []],
   ])('leaves file greps and file grep-x to the ordinary grant check when %s', async (_label, grants, dispatched) => {
     const dispatch = vi.fn(async (_label: string, input: string) => ({ dispatched: true, output: `ran ${input}` }));
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     for (const command of ['file greps x', 'file grep-x x']) {
       const result = await runGrantedAgentCommand(command, { ...snapshot, grants }, managers, invocation('neighbor'));
@@ -174,7 +181,7 @@ describe('agent command tools', () => {
       dispatched: true,
       output: 'read',
     }));
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     await expect(runGrantedAgentCommand('/FILE READ a.md', { ...snapshot, grants }, managers, invocation('read')))
       .resolves.toBe(expected);
@@ -183,7 +190,7 @@ describe('agent command tools', () => {
 
   it('does not treat file globs as a glob line, leaving it to the grant check', async () => {
     const dispatch = vi.fn(async () => ({ dispatched: true, output: 'not a glob' }));
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     await expect(runGrantedAgentCommand('file globs x', { ...snapshot, grants: ['file'] }, managers, invocation('s')))
       .resolves.toBe('not a glob');
@@ -195,7 +202,7 @@ describe('agent command tools', () => {
       dispatched: true,
       output: `${context.runId}:${input}`,
     }));
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
     const answers = await Promise.all([
       runGrantedAgentCommand('question ask "first"', snapshot, managers, invocation('first')),
       runGrantedAgentCommand('question ask "second"', snapshot, managers, invocation('second')),
@@ -209,7 +216,7 @@ describe('agent command tools', () => {
   it('returns only the output of a core-response command, never the JSON of its result', async () => {
     const receipt = { replyId: 'reply-1', role: 'ask', name: 'acp:ask:janus' };
     const dispatch = vi.fn(async () => ({ dispatched: true, output: '', coreResponse: true, result: receipt }));
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     await expect(runGrantedAgentCommand('ask hello', { ...snapshot, grants: ['ask'] }, managers, invocation('core')))
       .resolves.toBe('');
@@ -220,7 +227,7 @@ describe('agent command tools', () => {
     const dispatch = vi.fn()
       .mockResolvedValueOnce({ dispatched: true, output: 'ignored', result: 'plain text' })
       .mockResolvedValueOnce({ dispatched: true, output: 'ignored', result: { id: 'one', count: 2 } });
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     await expect(runGrantedAgentCommand('question ask "first"', snapshot, managers, invocation('string')))
       .resolves.toBe('plain text');
@@ -231,7 +238,7 @@ describe('agent command tools', () => {
   it('requires the selected ask-user skill as well as the question grant', async () => {
     const dispatch = vi.fn();
     const noSkill = { ...snapshot, skills: [] };
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     await expect(runGrantedAgentCommand('question ask "need help"', noSkill, managers, invocation('one')))
       .resolves.toContain('command not permitted');
@@ -240,7 +247,7 @@ describe('agent command tools', () => {
 
   it('returns the dispatch refusal for a granted command disabled by settings', async () => {
     const dispatch = vi.fn(async () => ({ dispatched: true, output: 'Command is disabled: question.' }));
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
 
     await expect(runGrantedAgentCommand('question ask "first"', snapshot, managers, invocation('disabled')))
       .resolves.toBe('Command is disabled: question.');
@@ -262,9 +269,9 @@ describe('agent command tools — subagent whole-command refusal', () => {
     ['with a granting skill', granting],
     ['without skills or grants', none],
   ])('refuses every subagent form before the registry or dispatch when %s', async (_label, selected) => {
-    const find = vi.spyOn(commands, 'find');
     const dispatch = vi.fn();
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
+    const find = vi.spyOn(managers.command, 'matchCommand');
     const forms = [
       'subagent',
       'subagent --role research --task task.md',
@@ -284,14 +291,14 @@ describe('agent command tools — subagent whole-command refusal', () => {
   });
 
   it('leaves a lookalike first token on the ordinary grant path', async () => {
-    const find = vi.spyOn(commands, 'find');
     const dispatch = vi.fn(async () => ({ dispatched: true, output: 'ran' }));
-    const managers = { command: { dispatchLineInInvocation: dispatch } } as unknown as Managers;
+    const managers = withDispatch(dispatch);
+    const find = vi.spyOn(managers.command, 'matchCommand');
     const command = 'subagents --role research';
 
     await expect(runGrantedAgentCommand(command, granting, managers, invocation('look')))
       .resolves.toBe(`Agent: command not permitted: ${command}.`);
-    expect(find).toHaveBeenCalledOnce();
+    expect(find).toHaveBeenCalledWith(command);
     expect(dispatch).not.toHaveBeenCalled();
   });
 });

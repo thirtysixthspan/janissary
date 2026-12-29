@@ -17,7 +17,8 @@ import {
   notifyBrowserGone, notifyBrowserStarted, reportRemoteRefusal, reportRemoteWorkspaceReady, reportTruncatedReplay,
 } from './manager-reports.js';
 import type { RemoteLaunchHandlers } from './manager.js';
-import { answerSessionState, handleAttachResult, type RemoteResume } from './resume.js';
+import { handleAttachResult, type RemoteResume } from './resume.js';
+import { answerSessionState } from './session-state.js';
 import { createMcpRelay } from './mcp-relay.js';
 import { createCatalogSink } from './catalog-push.js';
 import { createRemoteTranscriptSource } from './transcript-source.js';

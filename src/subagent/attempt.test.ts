@@ -10,7 +10,7 @@ import { AgentRun } from '../agent/run.js';
 import type { AgentRecordFeed } from '../agent/record-feed.js';
 import { corePrimer } from '../acp/drive-loop.js';
 import { createAcpToolTable } from '../acp/tool-table.js';
-import { coreSnapshotRows } from '../acp/run-prompt.js';
+import { coreSnapshotRows } from '../acp/snapshot-rows.js';
 import { subagentTaskPrompt } from './primer.js';
 import type { SubagentAttemptOptions } from './attempt.js';
 

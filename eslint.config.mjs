@@ -135,10 +135,6 @@ export default ts.config(
     },
     rules: {
       'import-x/extensions': ['error', 'ignorePackages', { ts: 'never', tsx: 'never', js: 'always', json: 'always' }],
-      // NOTE: import-x@4's graph traversal did not fire in this eslint@10 setup (verified against a
-      // deliberate cycle), so this currently provides little live enforcement. Until that is sorted,
-      // verify out-of-band with `npx madge --circular --extensions ts,tsx src` (which does work).
-      'import-x/no-cycle': 'error',
     },
   },
   // Direct imports only (`ai/guidelines/imports-and-barrel-files.md`): a server module never

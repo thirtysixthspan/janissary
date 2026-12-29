@@ -10,7 +10,7 @@ import { acpLaunchForEntry } from '../acp/launch.js';
 import { corePrimer, runToolLoop } from '../acp/drive-loop.js';
 import { createAcpToolTable } from '../acp/tool-table.js';
 import { guardAcpHandlers, guardAcpSession } from '../acp/guard-handlers.js';
-import { coreSnapshotRows } from '../acp/run-prompt.js';
+import { coreSnapshotRows } from '../acp/snapshot-rows.js';
 import { subagentTaskPrompt } from './primer.js';
 import { extractFinalResult } from './final-result.js';
 import { errorText } from '../error-text.js';

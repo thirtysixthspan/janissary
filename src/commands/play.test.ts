@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Managers } from '../managers.js';
 import type { Tab } from '../tab/types.js';
-import { command, parsePlay, PLAY_USAGE } from './play.js';
+import { command } from './play.js';
+import { parsePlay, PLAY_USAGE } from '../play/parse.js';
 
 const tabs = [{ label: 'janus' }] as unknown as Tab[];
 
