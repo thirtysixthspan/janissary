@@ -2,11 +2,11 @@ import type { CommandInvocationContext } from '../commands/types.js';
 import type { Managers } from '../managers.js';
 import type { AgentRun } from '../agent/run.js';
 import type { AgentOutcome } from '../agent/outcome.js';
+import { createConfinementReporter } from '../agent/session.js';
 import { attemptOrder, exhaustedError, fallbackNotice, type AcpRoleSettings, type AttemptFailure } from '../acp/ask-role.js';
 import type { CommandSettingsSnapshot } from '../native-commands/settings-types.js';
 import type { RoleEntry } from '../plugins/roles/shared.js';
-import { runSubagentEntry, type SubagentAttemptResult } from './attempt.js';
-import type { SubagentAttemptRemote } from './attempt-session.js';
+import { runSubagentEntry, type SubagentAttemptRemote, type SubagentAttemptResult } from './attempt.js';
 import { createSubagentSessionSlot, type SubagentSessionSlot } from './execute-session.js';
 
 export type SubagentExecutionOptions = Readonly<{
@@ -86,6 +86,7 @@ export async function executeSubagentRun(options: SubagentExecutionOptions): Pro
   const { settings, order, nativeSettings } = captured;
 
   const slot = createSubagentSessionSlot(run);
+  const onConfinement = createConfinementReporter(managers, run);
   const warnings: string[] = [];
   const failures: AttemptFailure[] = [];
   let latestSessionId: string | null = null;
@@ -109,6 +110,7 @@ export async function executeSubagentRun(options: SubagentExecutionOptions): Pro
     const execution = runSubagentEntry({
       run, invocation, managers, settings, entry, executionDir, context, offline, nativeSettings, remote,
       adoptSession: slot.adoptSession,
+      onConfinement,
       onSessionStarted: (id) => observe(token, id),
     });
     if (previous !== undefined && !ended(run, slot)) {

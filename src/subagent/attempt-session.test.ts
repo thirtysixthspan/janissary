@@ -12,7 +12,7 @@ import { acpLaunchForEntry } from '../acp/launch.js';
 import { AgentRun } from '../agent/run.js';
 import { deferred } from '../deferred.js';
 import type { SubagentAttemptOptions } from './attempt.js';
-import type { SubagentAttemptSessionOptions } from './attempt-session.js';
+import type { AgentSessionOptions } from '../agent/session.js';
 
 const mocks = vi.hoisted(() => ({ connectAcp: vi.fn(), createRemoteAcpSession: vi.fn(), runToolLoop: vi.fn() }));
 vi.mock('../acp/index.js', () => ({ connectAcp: mocks.connectAcp }));
@@ -22,7 +22,7 @@ vi.mock('../acp/drive-loop.js', async (importOriginal) => {
   return { ...actual, runToolLoop: mocks.runToolLoop };
 });
 
-const { openSubagentAttemptSession } = await import('./attempt-session.js');
+const { openAgentSession } = await import('../agent/session.js');
 const { runSubagentEntry } = await import('./attempt.js');
 
 const ENTRY: RoleEntry = { harness: 'opencode', model: 'model-a' };
@@ -36,19 +36,19 @@ type ConnectOptions = {
   onError: (message: string) => void; onSessionStarted?: (id: string) => void; onActivity?: (update: unknown) => void;
 };
 
-function openHelper(overrides: Partial<SubagentAttemptSessionOptions> = {}) {
+function openHelper(overrides: Partial<AgentSessionOptions> = {}) {
   const calls = {
     onError: vi.fn(), onSessionStarted: vi.fn(), onActivity: vi.fn(),
-    onRemoteActivity: vi.fn(), onTerminated: vi.fn(),
+    onTransportLost: vi.fn(), onTerminated: vi.fn(), onConfinement: vi.fn(),
   };
   let disposeFn: () => Promise<void> = async () => {};
-  const base: SubagentAttemptSessionOptions = {
-    launch: acpLaunchForEntry(ENTRY)!, executionDir: '/clone', runId: 'run-1', offline: true,
+  const base: AgentSessionOptions = {
+    launch: acpLaunchForEntry(ENTRY)!, executionDir: '/clone', offline: true,
     onDispose: (dispose) => { disposeFn = dispose; },
     ...calls,
     active: () => true,
   };
-  const lease = openSubagentAttemptSession({ ...base, ...overrides });
+  const lease = openAgentSession({ ...base, ...overrides });
   return { lease, calls, get dispose() { return disposeFn; } };
 }
 
@@ -63,21 +63,19 @@ function localSession(shutdown: AcpSession['shutdown'] = vi.fn(async () => {})) 
 type FakeRemote = {
   remote: true;
   ready: Promise<boolean>;
-  release: () => Promise<boolean>;
   shutdown: () => Promise<void>;
   cancel: () => Promise<void>;
   kill: () => void;
   run: (text: string, snapshot: unknown, runCaller: unknown, events: AcpLoopHandlers) => void;
 };
 
-function remoteSession(overrides: { answer?: string; ready?: Promise<boolean>; release?: () => Promise<boolean> } = {}) {
+function remoteSession(overrides: { answer?: string; ready?: Promise<boolean>; shutdown?: () => Promise<void> } = {}) {
   let hooks: RemoteAcpHooks | undefined;
   let captured: { text: string; snapshot: unknown; events: AcpLoopHandlers } | undefined;
   const session: FakeRemote = {
     remote: true,
     ready: overrides.ready ?? Promise.resolve(true),
-    release: overrides.release ?? vi.fn(async () => true),
-    shutdown: vi.fn(async () => {}),
+    shutdown: overrides.shutdown ?? vi.fn(async () => {}),
     cancel: vi.fn(async () => {}),
     kill: vi.fn(),
     run: (text, snapshot, _runCaller, events) => {
@@ -112,7 +110,7 @@ function driverSetup(overrides: Partial<SubagentAttemptOptions> = {}) {
   const channel = {} as RemoteChannel;
   const options: SubagentAttemptOptions = {
     run, invocation, managers, settings: SETTINGS, entry: ENTRY, executionDir: '/clone',
-    nativeSettings: undefined, ...overrides,
+    nativeSettings: undefined, onConfinement: vi.fn(), ...overrides,
   };
   return { run, record, options, channel, managers };
 }
@@ -141,7 +139,7 @@ afterEach(async () => {
   for (const run of runs) if (run.outcome === undefined) await run.finish('completed');
 });
 
-describe('openSubagentAttemptSession', () => {
+describe('openAgentSession', () => {
   it.each([
     { harness: 'opencode', model: 'm', effort: 'medium' },
     { harness: 'opencode', model: 'm' },
@@ -210,18 +208,18 @@ describe('openSubagentAttemptSession', () => {
       expect(open.id).toContain(run.id);
       expect(remote.captured.text).toContain('TASK');
       expect(await execution).toMatchObject({ status: 'completed', response: 'remote answer' });
+      expect(await runSubagentEntry(options)).toMatchObject({ status: 'completed', response: 'remote answer' });
     });
     const first = (mocks.createRemoteAcpSession.mock.calls[0][1] as { id: string }).id;
-    openHelper({ remote: { channel: {} as RemoteChannel, host: 'build-box', workspace: 'clone-label' } });
     const second = (mocks.createRemoteAcpSession.mock.calls[1][1] as { id: string }).id;
     expect(second).not.toBe(first);
-    expect(second).toMatch(/^subagent-run-1-/);
+    expect(second).toContain(run.id);
   });
 
   it('retains an early provider id through a later effort failure while ready is pending', () => {
     const pending = new Promise<boolean>(() => {});
     remoteSession({ ready: pending });
-    const { calls } = openHelper({ remote: { channel: {} as RemoteChannel, host: 'box', workspace: 'w' } });
+    const { calls } = openHelper({ remote: { channel: {} as RemoteChannel, id: 'remote-1', workspace: 'w' } });
     const hooks = mocks.createRemoteAcpSession.mock.calls[0][2] as RemoteAcpHooks;
     hooks.onSessionStarted?.('provider-77');
     hooks.onError?.('effort rejected', false);
@@ -269,14 +267,13 @@ describe('openSubagentAttemptSession', () => {
     const { calls } = openHelper({ active: () => live, onError });
     expect(onError).toHaveBeenCalledWith('first failure');
     expect(calls.onSessionStarted).not.toHaveBeenCalled();
-    expect(calls.onRemoteActivity).not.toHaveBeenCalled();
     expect(calls.onActivity).not.toHaveBeenCalled();
   });
 
   it('replays id-only observations when the constructor throws and reports the throw', () => {
     const calls = {
       onError: vi.fn(), onSessionStarted: vi.fn(), onActivity: vi.fn(),
-      onRemoteActivity: vi.fn(), onTerminated: vi.fn(),
+      onTransportLost: vi.fn(), onTerminated: vi.fn(),
     };
     mocks.connectAcp.mockImplementation((options: ConnectOptions) => {
       options.onSessionStarted?.('provider-before-throw');
@@ -350,8 +347,8 @@ describe('openSubagentAttemptSession', () => {
   });
 
   it('preserves output and records cleanup warnings from release and shutdown failures', async () => {
-    const release = vi.fn(async () => false);
-    remoteSession({ release, answer: 'kept answer' });
+    const remoteShutdown = vi.fn().mockRejectedValue(new Error('Remote agent close was not acknowledged.'));
+    remoteSession({ shutdown: remoteShutdown, answer: 'kept answer' });
     const remoteRun = driverSetup({ remote: { channel: {} as RemoteChannel, host: 'box', workspace: 'w' } });
     await withRealLoop(async () => {
       const remoteResult = await runSubagentEntry(remoteRun.options);

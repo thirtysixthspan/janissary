@@ -220,7 +220,11 @@ describe('agent shared driver host', () => {
     sent = [];
     listener = undefined;
   });
-  afterEach(async () => { await run.finish('completed'); rmSync(root, { recursive: true, force: true }); vi.restoreAllMocks(); });
+  afterEach(async () => {
+    if (!run.outcome) await run.finish('completed');
+    rmSync(root, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
 
   function start(remote = false, managers = modelManagers()) {
     const execution = executeAgentRun(run, invocation, OPENCODE_MODELS[0], undefined, '', managers as never, remote ? { channel, host: 'build-box' } : undefined);
@@ -279,6 +283,9 @@ describe('agent shared driver host', () => {
   it('sends the agent snapshot to the far side and renders its workspace step', async () => {
     connectAcp.mockClear();
     const execution = start(true);
+    expect(sent).toEqual([expect.objectContaining({
+      type: 'acp-open', id: `agent-${run.id}`, autonomous: true, effort: { level: 'medium', model: OPENCODE_MODELS[0] },
+    })]);
     listener!.onReady(true);
     await vi.waitFor(() => expect(sent.some((frame) => frame.type === 'acp-run')).toBe(true));
     expect(sent.find((frame) => frame.type === 'acp-run')).toMatchObject({
@@ -303,6 +310,18 @@ describe('agent shared driver host', () => {
     listener!.onRunEnd('answered');
     await execution;
     run.record = undefined;
+  });
+
+  it('terminates the run when its remote transport is lost during execution', async () => {
+    const execution = start(true);
+    listener!.onReady(true);
+    await vi.waitFor(() => expect(sent.some((frame) => frame.type === 'acp-run')).toBe(true));
+    listener!.onTransportLost?.();
+    await expect(execution).resolves.toMatchObject({ status: 'terminated', response: 'Agent terminated.' });
+    expect(run.abortController.signal.aborted).toBe(true);
+    await expect(run.finish('terminated')).rejects.toMatchObject({
+      errors: [new Error('Remote agent close was not acknowledged.')],
+    });
   });
 
   it('runs a remote run\'s caller tool locally and writes its result back', async () => {
