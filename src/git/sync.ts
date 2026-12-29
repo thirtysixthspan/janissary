@@ -137,7 +137,7 @@ async function waitForAbort(promise: Promise<void>, signal: AbortSignal): Promis
 // processes, not the server's own direct git calls — git-sync's pull/push pass it explicitly so an
 // HTTPS origin authenticates through the project's credential helper.
 function githubEnv(): NodeJS.ProcessEnv {
-  return { ...process.env, GH_TOKEN: getProjectTokens().github };
+  return { GH_TOKEN: getProjectTokens().github };
 }
 
 // The branch the shared workspace syncs against: the remote's detected default branch, the same

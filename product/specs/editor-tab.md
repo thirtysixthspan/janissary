@@ -727,6 +727,8 @@ error. A sync error (for example a network problem, an authentication failure, o
 remote change) never blocks editing or shows a dialog; it only
 changes the status icon and is otherwise reported through the notifications tab.
 
+Git sync disables terminal credential prompts. If a pull or push needs a username or password that Git cannot obtain automatically, the sync reports an authentication error. The worktree's starting ref lookup, sparse checkout and removal each have a 60-second deadline.
+
 While the icon shows synced or error, clicking it manually pulls the latest sync branch from `origin` into
 the shared workspace again, or reprovisions the workspace if its initial clone failed. This is the
 same sync an open or a save-triggered cycle already runs, showing

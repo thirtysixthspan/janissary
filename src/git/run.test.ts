@@ -49,10 +49,11 @@ describe('runGit', () => {
     expect(GIT_READ_TIMEOUT_MS).toBe(60_000);
   });
 
-  it('uses a caller-supplied environment verbatim instead of merging the inherited one', async () => {
-    await runGit(['status'], '/repo', { env: { ONLY_THIS: '1' } });
+  it('merges caller overrides but keeps terminal prompts disabled', async () => {
+    const env = { PATH: '/custom/bin', GIT_TERMINAL_PROMPT: '1' };
+    await runGit(['status'], '/repo', { env });
 
-    expect(calls[0]?.options.env).toEqual({ ONLY_THIS: '1' });
+    expect(calls[0]?.options.env).toEqual({ ...process.env, PATH: '/custom/bin', GIT_TERMINAL_PROMPT: '0' });
   });
 
   it('forwards a cancellation signal and caller-supplied deadline', async () => {

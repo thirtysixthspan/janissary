@@ -37,12 +37,12 @@ describe('SyncCommandRunner', () => {
     expect(calls[0]?.options.signal).toBe(runner.signal);
   });
 
-  it('uses a caller-supplied environment verbatim', async () => {
+  it('adds the supplied token to the inherited environment with prompts disabled', async () => {
     const runner = new SyncCommandRunner();
 
     await runner.run(['pull'], '/repo', { GH_TOKEN: 'test-token' });
 
-    expect(calls[0]?.options.env).toEqual({ GH_TOKEN: 'test-token' });
+    expect(calls[0]?.options.env).toEqual({ ...process.env, GH_TOKEN: 'test-token', GIT_TERMINAL_PROMPT: '0' });
   });
 
   it('forwards a caller-supplied signal and deadline unchanged', async () => {

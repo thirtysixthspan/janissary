@@ -270,14 +270,14 @@ describe('GitSync', () => {
     expect(pushCall?.args).toEqual(['push', '--no-verify', 'origin', 'HEAD:master']);
   });
 
-  it('passes GH_TOKEN in the environment of the pull and push execFile calls', async () => {
+  it('passes GH_TOKEN and disables terminal prompts for both pull and push', async () => {
     failPatterns = [['diff', '--cached', '--quiet']];
     const sync = new GitSync(makeWorkspace());
     await sync.saveSync('bugs.md');
     const pullCall = calls.find((c) => c.args[0] === 'pull');
     const pushCall = calls.find((c) => c.args[0] === 'push');
-    expect(pullCall?.options.env?.GH_TOKEN).toBe('test-token');
-    expect(pushCall?.options.env?.GH_TOKEN).toBe('test-token');
+    expect(pullCall?.options.env).toMatchObject({ GH_TOKEN: 'test-token', GIT_TERMINAL_PROMPT: '0' });
+    expect(pushCall?.options.env).toMatchObject({ GH_TOKEN: 'test-token', GIT_TERMINAL_PROMPT: '0' });
   });
 });
 

@@ -3,6 +3,7 @@ import { lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { atomicWriteFile } from '../../atomic-write.js';
 import { hasErrorCode } from '../../error-text.js';
+import { GIT_READ_TIMEOUT_MS } from '../../git/timeouts.js';
 
 const ensuredRoots = new Set<string>();
 
@@ -11,7 +12,12 @@ export function resetSystemScheduleExclusionCache(): void {
 }
 
 function git(root: string, args: string[]): string {
-  return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  return execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: GIT_READ_TIMEOUT_MS,
+  }).trim();
 }
 
 function relativeTarget(worktree: string, projectRoot: string, target: string): string {
@@ -24,7 +30,8 @@ function ignored(root: string, target: string): boolean {
   try {
     git(root, ['check-ignore', '--quiet', '--', target]);
     return true;
-  } catch {
+  } catch (error) {
+    if (hasErrorCode(error, 'ETIMEDOUT')) throw error;
     return false;
   }
 }
@@ -57,7 +64,8 @@ export function ensureSystemScheduleExcluded(projectRoot: string): void {
   let worktree: string;
   try {
     worktree = git(projectRoot, ['rev-parse', '--show-toplevel']);
-  } catch {
+  } catch (error) {
+    if (hasErrorCode(error, 'ETIMEDOUT')) throw error;
     ensuredRoots.add(root);
     return;
   }

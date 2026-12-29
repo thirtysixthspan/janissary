@@ -1,19 +1,19 @@
-import { spawn, execFile, execFileSync } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
-import { promisify } from 'node:util';
+import { runGit } from '../git/run.js';
+import { GIT_READ_TIMEOUT_MS } from '../git/timeouts.js';
 import {
   ensureWorkspaceDir, findRepoRoot, trustWorkspace, untrustWorkspace,
   workspaceClaudeConfigPath, workspacePath, type ProvisionHandle,
 } from './index.js';
 import { createWorkspaceScratch } from './scratch.js';
 
-const execFileAsync = promisify(execFile);
 const REMOTE_HEAD = 'refs/remotes/origin/HEAD';
 const SYNC_PATHS = ['product'];
 
 async function startRef(source: string): Promise<string> {
   try {
-    await execFileAsync('git', ['-C', source, 'rev-parse', '--verify', '--quiet', REMOTE_HEAD]);
+    await runGit(['rev-parse', '--verify', '--quiet', REMOTE_HEAD], source, { timeout: GIT_READ_TIMEOUT_MS });
     return REMOTE_HEAD;
   } catch {
     return 'HEAD';
@@ -52,7 +52,10 @@ function startAdd(source: string, target: string, ref: string): AddHandle {
 function removeWorktree(source: string | undefined, dir: string): void {
   if (source !== undefined) {
     try {
-      execFileSync('git', ['-C', source, 'worktree', 'remove', '--force', dir], { stdio: 'ignore' });
+      execFileSync('git', ['-C', source, 'worktree', 'remove', '--force', dir], {
+        stdio: 'ignore',
+        timeout: GIT_READ_TIMEOUT_MS,
+      });
     } catch { /* no registration, or the directory was already removed */ }
   }
   try { untrustWorkspace(dir, workspaceClaudeConfigPath()); } catch { /* ignore */ }
@@ -89,7 +92,7 @@ export function provisionSyncWorktree(name: string, projectDir: string): Provisi
     try {
       // In a linked worktree Git keeps sparse settings in that worktree's own config, so the main
       // checkout is never made sparse by this.
-      await execFileAsync('git', ['sparse-checkout', 'set', ...SYNC_PATHS], { cwd: target });
+      await runGit(['sparse-checkout', 'set', ...SYNC_PATHS], target, { timeout: GIT_READ_TIMEOUT_MS });
       trustWorkspace(target, workspaceClaudeConfigPath());
       oauthNotice = createWorkspaceScratch(target);
     } catch (error) {
