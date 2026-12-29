@@ -4,7 +4,9 @@
 
 ## ready
 
-update improve-namespacing.md to handle prefix-* directories as well as prefix-* files.
+* update improve-namespacing.md to handle prefix-* directories as well as prefix-* files.
+
+* update build-a-feature to removve complexity limits
 
 ## deferred
 
