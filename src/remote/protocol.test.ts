@@ -480,6 +480,17 @@ describe('child projection codec', () => {
     expect(roundTrip(frame)).toEqual(frame);
   });
 
+  it('keeps every child option including false flags and drops unrelated spawn fields', () => {
+    const frame = {
+      ...created, model: 'opus', effort: 'high', role: 'Planning', directory: '/remote/run-1',
+      keepAlive: { minutes: 5, limitMinutes: 20 },
+      autoApprove: false, autoResume: true, browser: false, mcp: true, memory: false,
+    };
+    const raw = { ...frame, command: 'opencode', cwd: '/other', mcpScope: 'private', label: 'local' };
+    expect(decodeFrame(JSON.stringify(raw))).toStrictEqual(frame);
+    expect(roundTrip(created)).toStrictEqual(created);
+  });
+
   it('carries only the projection fields, never progress, question, or answer text', () => {
     const keys = (frame: RemoteFrame) => Object.keys(JSON.parse(encodeFrame(frame)) as Record<string, unknown>).toSorted((a, b) => a.localeCompare(b));
     expect(keys(created)).toEqual(['caller', 'harness', 'id', 'runId', 'title', 'type']);

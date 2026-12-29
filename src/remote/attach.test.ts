@@ -957,6 +957,34 @@ describe('delegated child projection', () => {
     h.remote.dispose();
   });
 
+  it('keeps a waiting child\'s caller and directory but clears settings omitted by the next inventory', () => {
+    const h = setup();
+    const entry = h.remote.entryOf(h.tab.label)!;
+    delete entry.launchLabel;
+    h.frame({
+      ...created, caller: 'caller-pid', directory: '/remote/run-1',
+      model: 'opus', effort: 'high', role: 'Planning', keepAlive: { minutes: 5 },
+      autoApprove: true, autoResume: true, browser: true, mcp: true, memory: true,
+    });
+    h.frame({ type: 'session-state-result', processes: [
+      { id: 'child1', runId: 'run-1', program: 'opencode', mode: 'pty', harness: 'opencode', title: created.title },
+    ] });
+    expect(h.tabs).toHaveLength(1);
+    h.frame({ type: 'child-created', id: 'caller-pid', runId: 'run-caller', title: 'caller-tab', harness: 'claude', caller: 'r1' });
+    const caller = h.managers.tab.byLabel('caller-tab')!;
+    const child = h.managers.tab.byLabel(created.title)!;
+    expect(h.tabs).toHaveLength(3);
+    expect(child.parentIncarnation).toBe(tabIncarnation(caller));
+    expect(h.remote.projectedChildOf(created.title)?.directory).toBe('/remote/run-1');
+    expect(child).toMatchObject({ autoApprove: false, autoResume: false, browser: false, mcp: false });
+    expect(child).not.toHaveProperty('memory');
+    expect(child.harness?.name).toBe('opencode');
+    for (const key of ['model', 'effort', 'role', 'keepAlive']) {
+      expect(child.harness).not.toHaveProperty(key);
+    }
+    h.remote.dispose();
+  });
+
   it('opens no tab when a child-closed frame arrives before projection and an inventory later lists the run', () => {
     const h = setup();
     h.remote.entryOf(h.tab.label)!.launchLabel = 'gone';
