@@ -14,6 +14,7 @@ interface PlayerEvents {
   onReady(): void;
   onStateChange(event: { data: number }): void;
   onAutoplayBlocked(): void;
+  onError(): void;
   onApiChange(): void;
 }
 
@@ -37,7 +38,7 @@ export interface VideoOptions {
   muted: boolean;
   focus: boolean;
   onCaption(text: string): void;
-  /** The frame is gone, because the video ended or the browser refused to autoplay it. */
+  /** The frame is gone, because the video ended or an autoplay failed. */
   onOver(hadFocus: boolean): void;
 }
 
@@ -122,6 +123,11 @@ export function startVideo(options: VideoOptions): () => void {
     onOver(hadFocus);
   }
 
+  // After a click the frame stays, so the visitor can tap again or read YouTube's error there.
+  function handleFailedStart() {
+    if (muted) finish();
+  }
+
   function handleReady() {
     if (stopped) return;
     ready = true;
@@ -171,10 +177,8 @@ export function startVideo(options: VideoOptions): () => void {
         onReady: handleReady,
         onStateChange: (event) => handleState(event.data),
         onApiChange: turnOffYouTubeCaptions,
-        // After a click the frame stays, so a browser that wants a second tap gets it there.
-        onAutoplayBlocked: () => {
-          if (muted) finish();
-        },
+        onAutoplayBlocked: handleFailedStart,
+        onError: handleFailedStart,
       },
     });
   }

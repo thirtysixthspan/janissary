@@ -239,6 +239,27 @@ describe('the end of playback', () => {
     expect(frame()).not.toBeNull();
     expect(onOver).not.toHaveBeenCalled();
   });
+
+  it('comes at once when YouTube cannot play a video that started by itself', async () => {
+    const { onOver } = start({ muted: true });
+    scrollTo(1);
+    await scriptLoads();
+    players[0].events.onReady();
+    players[0].events.onError({ data: 150 });
+
+    expect(frame()).toBeNull();
+    expect(onOver.mock.calls).toEqual([[false]]);
+  });
+
+  it('does not come when YouTube cannot play a clicked video, so its reason stays in view', async () => {
+    const { onOver } = start();
+    await scriptLoads();
+    players[0].events.onReady();
+    players[0].events.onError({ data: 150 });
+
+    expect(frame()).not.toBeNull();
+    expect(onOver).not.toHaveBeenCalled();
+  });
 });
 
 describe('scrolling', () => {

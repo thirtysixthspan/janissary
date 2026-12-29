@@ -31,6 +31,7 @@ It stays on the still image, ready to be clicked, in these cases:
 - The visitor prefers reduced motion. YouTube isn't contacted until the click.
 - The visitor moves keyboard focus to the still image before the video has started. Clicking the image that early plays the video with sound instead.
 - The browser refuses to autoplay. The player is removed and the still image returns.
+- YouTube can't play the video, for example because it was removed, made private or can no longer be embedded. The player is removed and the still image returns.
 
 ### Playback
 
@@ -44,4 +45,6 @@ When a video ends, the player is removed, the still image returns and the captio
 
 If a browser blocks a clicked video from starting, the player stays, and a second tap on YouTube's own play button starts it.
 
-If YouTube's player script fails to load, the video still plays. It then has no captions, doesn't pause when scrolled away, and doesn't return to the still image at the end.
+If YouTube can't play a clicked video, the player stays and shows YouTube's own error message.
+
+If YouTube's player script fails to load, the video still plays. It then has no captions, doesn't pause when scrolled away, and doesn't return to the still image at the end or after an error.
