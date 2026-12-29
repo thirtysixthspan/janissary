@@ -4,50 +4,13 @@ import { tabIncarnation } from '../../tab/runtime.js';
 import type { Tab } from '../../tab/types.js';
 import type { RemoteEntry } from '../attach.js';
 import type { ChildCreatedFrame } from '../frame/decode/child.js';
-import type { KeepAliveSetting } from '../../harness/keep/alive/setting.js';
+import { childOptionFields, childOptionKeys, replaceChildOptions, type ChildDescriptor } from './descriptor.js';
 
-export type RetainedChild = {
+export type RetainedChild = ChildDescriptor & {
   runId: string;
   processId: string;
-  caller: string;
-  title: string;
-  harness: string;
-  model?: string;
-  effort?: string;
-  keepAlive?: KeepAliveSetting;
-  role?: string;
-  autoApprove?: boolean;
-  autoResume?: boolean;
-  browser?: boolean;
-  mcp?: boolean;
-  memory?: boolean;
-  directory?: string;
   label?: string;
 };
-
-const LAUNCH_FLAG_KEYS = ['autoApprove', 'autoResume', 'browser', 'mcp', 'memory'] as const;
-
-export type ChildLaunchFlags = Pick<RetainedChild, (typeof LAUNCH_FLAG_KEYS)[number]>;
-
-// The launch-flag fields a source carries, each present only when the source carries it: the one
-// shape the projection frame, the retained record, and the process-state description share.
-export function launchFlagFields(source: ChildLaunchFlags): ChildLaunchFlags {
-  const fields: ChildLaunchFlags = {};
-  for (const key of LAUNCH_FLAG_KEYS) {
-    const value = source[key];
-    if (value !== undefined) fields[key] = value;
-  }
-  return fields;
-}
-
-// Authoritatively merge one record's launch flags onto another: a flag the new record carries
-// replaces the old value, and a flag it does not carry is cleared.
-export function mergeLaunchFlags(target: ChildLaunchFlags, source: ChildLaunchFlags): void {
-  for (const key of LAUNCH_FLAG_KEYS) {
-    if (source[key] === undefined) delete target[key];
-    else target[key] = source[key];
-  }
-}
 
 export type VerifiedCaller = { tab: Tab; incarnation: string };
 
@@ -65,12 +28,7 @@ export function retainedChildOf(frame: ChildCreatedFrame, directory?: string, la
   return {
     runId: frame.runId, processId: frame.id, caller: frame.caller,
     title: frame.title, harness: frame.harness,
-    ...(frame.model !== undefined && { model: frame.model }),
-    ...(frame.effort !== undefined && { effort: frame.effort }),
-    ...(frame.keepAlive !== undefined && { keepAlive: frame.keepAlive }),
-    ...(frame.role !== undefined && { role: frame.role }),
-    ...launchFlagFields(frame),
-    ...(dir !== undefined && { directory: dir }),
+    ...childOptionFields({ ...frame, directory: dir }),
     ...(label !== undefined && { label }),
   };
 }
@@ -79,12 +37,7 @@ export function frameOfRetained(record: RetainedChild): ChildCreatedFrame {
   return {
     type: 'child-created', id: record.processId, runId: record.runId,
     title: record.title, harness: record.harness, caller: record.caller,
-    ...(record.model !== undefined && { model: record.model }),
-    ...(record.effort !== undefined && { effort: record.effort }),
-    ...(record.keepAlive !== undefined && { keepAlive: record.keepAlive }),
-    ...(record.role !== undefined && { role: record.role }),
-    ...(record.directory !== undefined && { directory: record.directory }),
-    ...launchFlagFields(record),
+    ...childOptionFields(record),
   };
 }
 
@@ -116,17 +69,8 @@ export class RemoteChildParentage {
     existing.processId = record.processId;
     existing.title = record.title;
     existing.harness = record.harness;
-    if (record.model === undefined) delete existing.model;
-    else existing.model = record.model;
-    if (record.effort === undefined) delete existing.effort;
-    else existing.effort = record.effort;
-    if (record.keepAlive === undefined) delete existing.keepAlive;
-    else existing.keepAlive = record.keepAlive;
-    if (record.role === undefined) delete existing.role;
-    else existing.role = record.role;
-    mergeLaunchFlags(existing, record);
+    replaceChildOptions(existing, { ...record, directory: record.directory ?? existing.directory }, childOptionKeys);
     if (record.caller !== '') existing.caller = record.caller;
-    if (record.directory !== undefined) existing.directory = record.directory;
     if (record.label !== undefined) existing.label = record.label;
     return existing;
   }

@@ -5,9 +5,10 @@ import { uniqueLabel } from '../../tab/utils.js';
 import type { RemoteEntry } from '../attach.js';
 import { placeBranchUnderCaller } from '../../tab/branch-placement.js';
 import {
-  RemoteChildParentage, frameOfRetained, launchFlagFields, mergeLaunchFlags, retainedChildOf, resolveVerifiedCaller,
+  RemoteChildParentage, frameOfRetained, retainedChildOf, resolveVerifiedCaller,
   type RetainedChild, type VerifiedCaller,
 } from './parentage.js';
+import { childOptionFields, harnessOptionKeys, launchFlagKeys, replaceChildOptions } from './descriptor.js';
 import { projectedChildOptions } from './tab-options.js';
 import type { ChildClosedFrame, ChildCreatedFrame, ChildStateFrame, RemoteChildFrame } from '../frame/decode/child.js';
 import type { RemoteProcessState } from '../protocol-frames.js';
@@ -50,11 +51,7 @@ export class RemoteChildTabs {
         title: process.title ?? process.agentName ?? process.id,
         harness: process.harness,
         caller: process.caller ?? entry.launchLabel ?? '',
-        ...(process.model !== undefined && { model: process.model }),
-        ...(process.effort !== undefined && { effort: process.effort }),
-        ...(process.keepAlive !== undefined && { keepAlive: process.keepAlive }),
-        ...(process.role !== undefined && { role: process.role }),
-        ...launchFlagFields(process),
+        ...childOptionFields(process),
       }, process.cwd);
     }
     for (const [runId, child] of children) if (!live.has(runId)) this.close(entry, runId, child);
@@ -118,7 +115,7 @@ export class RemoteChildTabs {
     });
     if (!this.managers.remote.attach(label, placement.label)) { children.delete(record.runId); return undefined; }
     this.managers.harness.attachRemote(
-      projectedChildOptions(this.managers, entry, frame, label, placement, record.directory, parentIncarnation),
+      projectedChildOptions(this.managers, entry, frame, label, placement, parentIncarnation),
     );
     // A replayed close claimed while the PTY registered above can close the tab before the session
     // is recorded: reap the session it left behind rather than clearing busy on a tab that is gone.
@@ -154,19 +151,14 @@ export class RemoteChildTabs {
     if (tab?.harness === undefined) return;
     tab.harness.name = frame.harness;
     tab.harness.status = 'running';
-    if (frame.model === undefined) delete tab.harness.model;
-    else tab.harness.model = frame.model;
-    if (frame.effort === undefined) delete tab.harness.effort;
-    else tab.harness.effort = frame.effort;
+    replaceChildOptions(tab.harness, frame, harnessOptionKeys);
     if (frame.keepAlive === undefined) delete tab.harness.keepAlive;
     else {
       const setting = { minutes: frame.keepAlive.minutes, ...(frame.keepAlive.limitMinutes !== undefined && { limitMinutes: frame.keepAlive.limitMinutes }) };
       if (tab.harness.keepAlive === undefined) tab.harness.keepAlive = { setting, state: 'waiting' };
       else tab.harness.keepAlive.setting = setting;
     }
-    if (frame.role === undefined) delete tab.harness.role;
-    else tab.harness.role = frame.role;
-    mergeLaunchFlags(tab, frame);
+    replaceChildOptions(tab, frame, launchFlagKeys);
     messageBus.emit('state', { type: 'dirty', tab: label });
   }
 

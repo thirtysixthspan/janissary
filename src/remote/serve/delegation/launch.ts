@@ -182,9 +182,9 @@ export class RemoteRunLaunch {
     }
     transitionRun(record, { status: 'running', now: this.now() });
     continuation.start();
-    this.attach.announce(record, processId, harness, label, launch.model, launch.effort, launch.keepAlive, record.roleWalk?.role, {
-      autoApprove: frame.autoApprove, autoResume: frame.autoResume, browser: frame.browser, mcp: frame.mcp, memory: frame.memory,
-    }, directory);
+    this.attach.announce(record, processId, {
+      ...frame, harness, title: label, caller: record.caller.label, role: record.roleWalk?.role, directory,
+    });
     this.startDeliveryAfterSelection(record, processId, launch, sessionId, token);
   }
 
