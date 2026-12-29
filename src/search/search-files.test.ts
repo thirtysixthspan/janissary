@@ -1,8 +1,65 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { compileMatcher } from './compile-matcher.js';
-import { fileMatches, matchFile, splitLines } from './search-files.js';
+import { fileMatches, matchFile, readCandidatesInOrder, splitLines } from './search-files.js';
 
 const todo = compileMatcher('todo', { regex: false, matchCase: false, wholeWord: false })!;
+
+describe('readCandidatesInOrder', () => {
+  const paths = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+
+  it('holds the ninth read until the consumer advances and yields paths in input order', async () => {
+    const first = Promise.withResolvers<string>();
+    const read = vi.fn(async (path: string) => path === 'a' ? first.promise : path.toUpperCase());
+    const files = readCandidatesInOrder(paths, read, new AbortController().signal);
+    const pending = files.next();
+    expect(read.mock.calls.map(([path]) => path)).toEqual(paths.slice(0, 8));
+    first.resolve('A');
+    expect(await pending).toEqual({ done: false, value: { relPath: 'a', text: 'A' } });
+    expect(read).toHaveBeenCalledTimes(8);
+    expect(await files.next()).toEqual({ done: false, value: { relPath: 'b', text: 'B' } });
+    expect(read).toHaveBeenLastCalledWith('i');
+    await files.return();
+  });
+
+  it('skips unreadable files and keeps empty text', async () => {
+    const read = async (path: string) => path === 'missing' ? null : '';
+    const files = readCandidatesInOrder(['missing', 'empty'], read, new AbortController().signal);
+    expect(await files.next()).toEqual({ done: false, value: { relPath: 'empty', text: '' } });
+    expect(await files.next()).toEqual({ done: true, value: undefined });
+  });
+
+  it('stops reading on cancellation even when the reader still returns text', async () => {
+    const controller = new AbortController();
+    const first = Promise.withResolvers<string>();
+    const read = vi.fn(async (path: string) => path === 'a' ? first.promise : path);
+    const files = readCandidatesInOrder(paths, read, controller.signal);
+    const pending = files.next();
+    controller.abort();
+    first.resolve('late text');
+    expect(await pending).toEqual({ done: true, value: undefined });
+    expect(read).toHaveBeenCalledTimes(8);
+  });
+
+  it('schedules nothing after the consumer stops, even when a later read fails', async () => {
+    const later = Promise.withResolvers<string>();
+    const read = vi.fn(async (path: string) => path === 'b' ? later.promise : path);
+    const files = readCandidatesInOrder(paths, read, new AbortController().signal);
+    expect(await files.next()).toEqual({ done: false, value: { relPath: 'a', text: 'a' } });
+    await files.return();
+    later.reject(new Error('late failure'));
+    expect(read).toHaveBeenCalledTimes(8);
+  });
+
+  it('surfaces a failed read at its turn after delivering the earlier file', async () => {
+    const failure = new Error('unreadable');
+    const files = readCandidatesInOrder(['a', 'b'], async (path) => {
+      if (path === 'b') throw failure;
+      return 'first';
+    }, new AbortController().signal);
+    expect(await files.next()).toEqual({ done: false, value: { relPath: 'a', text: 'first' } });
+    await expect(files.next()).rejects.toBe(failure);
+  });
+});
 
 describe('splitLines', () => {
   it('splits on newlines', () => {

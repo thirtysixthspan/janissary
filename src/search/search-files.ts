@@ -20,9 +20,7 @@ export function splitLines(text: string): string[] {
   return withoutFinalNewline === '' ? [''] : withoutFinalNewline.split('\n');
 }
 
-// Whether any line of a file matches. The cheap question the scan's first phase asks, and it must
-// agree exactly with `matchFile` finding at least one row — the two are the same test over the same
-// lines, so a file that answers yes here is a file `matchFile` will produce rows for.
+// The worker's detect request agrees with matchFile finding at least one row.
 export function fileMatches(lines: readonly string[], matcher: Matcher): boolean {
   return lines.some((line) => matcher.test(line));
 }
@@ -53,6 +51,28 @@ export function matchFile(relPath: string, text: string, matcher: Matcher): Sear
 // a caller refuses in one command is refused in all of them. `io` is injectable so a test can supply
 // file contents and metadata without a filesystem; production uses the real filesystem operations.
 export type CandidateReader = (relPath: string) => Promise<string | null>;
+
+const READ_CONCURRENCY = 8;
+
+export async function* readCandidatesInOrder(
+  paths: readonly string[], read: CandidateReader, signal: AbortSignal,
+): AsyncGenerator<{ relPath: string; text: string }, void> {
+  const pending: Promise<string | null>[] = [];
+  let next = 0;
+  for (const relPath of paths) {
+    while (next < paths.length && pending.length < READ_CONCURRENCY && !signal.aborted) {
+      const reading = read(paths[next++]);
+      // A later read can fail before its turn, or after the consumer has stopped.
+      void reading.catch(() => {});
+      pending.push(reading);
+    }
+    if (signal.aborted) return;
+    const text = await pending.shift();
+    if (signal.aborted) return;
+    if (text != null) yield { relPath, text };
+  }
+}
+
 export type CandidateIo = {
   lstat(target: string): Promise<{ isFile(): boolean; isDirectory(): boolean; size: number }>;
   realpath(target: string): Promise<string>;
