@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import { isTextEntryElement, useLineFind } from '../api';
 import type { LoadedPdf } from './pdf-document';
-import { pageLines, type PdfLine } from './pdf-find-lines';
+import type { PdfLine } from './pdf-find-lines';
+import { usePdfFindAnnouncement } from './usePdfFindAnnouncement';
+import { usePdfText } from './usePdfText';
 
 export type PdfFindOptions = {
   active: boolean;
@@ -27,23 +29,9 @@ export type PdfFindApi = Omit<ReturnType<typeof useLineFind>, 'open' | 'close'> 
   current: PdfFindCurrent | null;
 };
 
-function finalAnnouncement(query: string, count: number): string {
-  if (!query.trim()) return 'Document text is ready to search.';
-  if (count === 0) return 'No matching lines.';
-  if (count === 10) return '10 or more matching lines found.';
-  return `${count} matching ${count === 1 ? 'line' : 'lines'} found.`;
-}
-
 export function usePdfFind({ active, pdf, revealLine, inputRef }: PdfFindOptions): PdfFindApi {
-  const [lines, setLines] = useState<PdfLine[] | null>(null);
-  const [reading, setReading] = useState(false);
-  const [announcement, setAnnouncement] = useState('');
-  const started = useRef(false);
-  const mounted = useRef(true);
-  const readGeneration = useRef(0);
+  const { lines, reading, start: startReading } = usePdfText(pdf);
   const returnTo = useRef<HTMLElement | null>(null);
-  const announcedReading = useRef(false);
-  const announcedResults = useRef(false);
 
   const lineTexts = useMemo(() => lines?.map((line) => line.text) ?? null, [lines]);
   const find = useLineFind(lineTexts, active);
@@ -51,54 +39,9 @@ export function usePdfFind({ active, pdf, revealLine, inputRef }: PdfFindOptions
     findOpen, query, results, selected, open: openFind, close: closeFind, setSelected,
   } = find;
 
-  useEffect(() => {
-    if (!findOpen) {
-      announcedReading.current = false;
-      announcedResults.current = false;
-      setAnnouncement('');
-      return;
-    }
-    if (reading && !announcedReading.current) {
-      announcedReading.current = true;
-      setAnnouncement('Reading document text.');
-    }
-    if (reading && query.trim() && results.length > 0 && !announcedResults.current) {
-      announcedResults.current = true;
-      setAnnouncement('Matching results are available.');
-    }
-    if (!reading && announcedReading.current) {
-      announcedReading.current = false;
-      setAnnouncement(finalAnnouncement(query, results.length));
-    } else if (!reading && query.trim()) {
-      setAnnouncement(finalAnnouncement(query, results.length));
-    }
-  }, [findOpen, query, reading, results.length]);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
-
-  useLayoutEffect(() => {
-    if (pdf !== null) return;
-    readGeneration.current++;
-    setLines(null);
-    setReading(false);
-  }, [pdf]);
-
-  const read = useCallback(async (source: LoadedPdf, generation: number) => {
-    for (let index = 0; index < source.pageSizes.length; index++) {
-      if (!mounted.current || generation !== readGeneration.current) return;
-      try {
-        const items = await source.readPageText(index);
-        if (!mounted.current || generation !== readGeneration.current) return;
-        setLines((current) => [...(current ?? []), ...pageLines(index, items)]);
-      } catch {
-        if (!mounted.current || generation !== readGeneration.current) return;
-      }
-    }
-    if (mounted.current && generation === readGeneration.current) setReading(false);
-  }, []);
+  const announcement = usePdfFindAnnouncement({
+    findOpen, query, reading, resultCount: results.length,
+  });
 
   const open = useCallback(() => {
     if (findOpen) {
@@ -110,13 +53,8 @@ export function usePdfFind({ active, pdf, revealLine, inputRef }: PdfFindOptions
     const focused = document.activeElement;
     returnTo.current = focused instanceof HTMLElement ? focused : null;
     openFind('');
-    if (started.current) return;
-    started.current = true;
-    const generation = ++readGeneration.current;
-    setLines([]);
-    setReading(pdf.pageSizes.length > 0);
-    void read(pdf, generation);
-  }, [findOpen, inputRef, openFind, pdf, read]);
+    startReading(pdf);
+  }, [findOpen, inputRef, openFind, pdf, startReading]);
 
   const select = useCallback((index: number) => {
     if (index < 0) return;
