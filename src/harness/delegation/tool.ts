@@ -61,24 +61,30 @@ function roleLaunchConflict(args: Args): boolean {
   return args.harness !== undefined || args.model !== undefined || args.effort !== undefined;
 }
 
-function readLaunch(args: Args): HarnessRequest | ArgsRefusal {
-  const hasRole = args.role !== undefined;
-  const sourceInvalid = hasRole
-    ? roleLaunchConflict(args) || !nonblank(args.command)
-    : !nonblank(args.harness) || !nonblank(args.command);
-  if (sourceInvalid) return invalidArgs(HARNESS_ERROR.launch);
+// readLaunch() casts the launch fields on the strength of these checks, so the compiler won't notice
+// one that goes missing.
+function launchRefusalReason(args: Args): string | undefined {
+  const sourceInvalid = args.role === undefined ? !nonblank(args.harness) : roleLaunchConflict(args);
+  if (sourceInvalid || !nonblank(args.command)) return HARNESS_ERROR.launch;
   const strings = ['context', 'model', 'effort', 'memoryId', 'requestId', 'role'] as const;
   if (strings.some((field) => args[field] !== undefined && typeof args[field] !== 'string')) {
-    return invalidArgs(HARNESS_ERROR.launch);
+    return HARNESS_ERROR.launch;
   }
-  if (args.timeoutMs !== undefined && typeof args.timeoutMs !== 'number') return invalidArgs(HARNESS_ERROR.launch);
-  if (args.events !== undefined && typeof args.events !== 'boolean') return invalidArgs(HARNESS_ERROR.launch);
+  if (args.timeoutMs !== undefined && typeof args.timeoutMs !== 'number') return HARNESS_ERROR.launch;
+  if (args.events !== undefined && typeof args.events !== 'boolean') return HARNESS_ERROR.launch;
   if (args.keepAlive !== undefined && typeof args.keepAlive !== 'number') {
-    return invalidArgs('keepAlive must be a whole number of minutes, 1 or more.');
+    return 'keepAlive must be a whole number of minutes, 1 or more.';
   }
   if (args.keepAliveLimit !== undefined && typeof args.keepAliveLimit !== 'number') {
-    return invalidArgs('keepAliveLimit must be a whole number of minutes, 1 or more.');
+    return 'keepAliveLimit must be a whole number of minutes, 1 or more.';
   }
+  return undefined;
+}
+
+function readLaunch(args: Args): HarnessRequest | ArgsRefusal {
+  const reason = launchRefusalReason(args);
+  if (reason !== undefined) return invalidArgs(reason);
+  const hasRole = args.role !== undefined;
   return {
     action: 'launch',
     launch: {
@@ -88,11 +94,11 @@ function readLaunch(args: Args): HarnessRequest | ArgsRefusal {
       ...(args.model !== undefined && { model: args.model as string }),
       ...(args.effort !== undefined && { effort: args.effort as string }),
       ...(args.memoryId !== undefined && { memoryId: args.memoryId as string }),
-      ...(args.timeoutMs !== undefined && { timeoutMs: args.timeoutMs }),
+      ...(args.timeoutMs !== undefined && { timeoutMs: args.timeoutMs as number }),
       ...(args.requestId !== undefined && { requestId: args.requestId as string }),
-      ...(args.events !== undefined && { events: args.events }),
-      ...(args.keepAlive !== undefined && { keepAlive: args.keepAlive }),
-      ...(args.keepAliveLimit !== undefined && { keepAliveLimit: args.keepAliveLimit }),
+      ...(args.events !== undefined && { events: args.events as boolean }),
+      ...(args.keepAlive !== undefined && { keepAlive: args.keepAlive as number }),
+      ...(args.keepAliveLimit !== undefined && { keepAliveLimit: args.keepAliveLimit as number }),
     },
   };
 }
