@@ -93,6 +93,23 @@ describe('harnessTabIntents', () => {
     expect(send).toHaveBeenCalledWith({ method: 'openMemoryFor', params: { label: 'agent2' } });
   });
 
+  it('opens the diff for its own tab on a tab with a workspace', () => {
+    const { client, send } = fakeClient();
+    const intents = harnessTabIntents(client, 'agent2', 'openTranscriptFileFor', undefined, true);
+
+    intents.onOpenDiffHere?.();
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith({ method: 'openDiffFor', params: { label: 'agent2' } });
+  });
+
+  it('offers no diff action on a tab without a workspace', () => {
+    const { client } = fakeClient();
+    const intents = harnessTabIntents(client, 'agent2', 'openTranscriptFileFor', undefined, false);
+
+    expect(intents.onOpenDiffHere).toBeUndefined();
+  });
+
   it('does not send until an intent is invoked', () => {
     const { client, send } = fakeClient();
     harnessTabIntents(client, 'agent2', 'openTranscriptFileFor');
