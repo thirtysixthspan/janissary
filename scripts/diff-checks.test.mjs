@@ -43,6 +43,13 @@ describe('selectChecks', () => {
     });
   });
 
+  it("selects the server tests for the documentation site's own code, but not for its pages", () => {
+    expect(displays(selectChecks(['documentation/.vitepress/theme/DocVideo.vue']))).toEqual({
+      'test:server': 'npm run test:diff:server',
+    });
+    expect(selectChecks(['documentation/index.md'])).toEqual([]);
+  });
+
   it('keeps the original arguments in verbose mode', () => {
     expect(argSets(selectChecks(FILES))).toEqual({
       lint: [expect.stringContaining('lint-files.mjs')],

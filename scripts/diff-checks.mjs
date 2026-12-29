@@ -47,9 +47,12 @@ export function selectChecks(files, base, quiet = false) {
   });
   const touchesSrc = files.some((f) => f.startsWith('src/'));
   const touchesWeb = files.some((f) => f.startsWith('web/'));
-  // The server project also carries the tests for scripts/ and for the scripts in task modules (see
-  // vitest.config.ts), which have no TypeScript project of their own to typecheck.
-  const touchesScripts = files.some((f) => f.startsWith('scripts/') || (f.startsWith('ai/') && f.endsWith('.mjs')));
+  // The server project also carries the tests for scripts/, for the scripts in task modules and for
+  // the documentation site's code (see vitest.config.ts), which have no TypeScript project of their
+  // own to typecheck.
+  const touchesScripts = files.some((f) => f.startsWith('scripts/')
+    || f.startsWith('documentation/.vitepress/')
+    || (f.startsWith('ai/') && f.endsWith('.mjs')));
 
   // `display` is the command a user would type to rerun a check by hand.
   const checks = [];

@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
+import vue from '@vitejs/plugin-vue';
 import { defineConfig, configDefaults, coverageConfigDefaults } from 'vitest/config';
 
 export default defineConfig({
@@ -8,6 +9,8 @@ export default defineConfig({
 
     projects: [
       {
+        // For the documentation site's components, which are tested from scripts/.
+        plugins: [vue()],
         test: {
           name: 'server',
           environment: 'node',
