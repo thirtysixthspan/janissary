@@ -11,7 +11,7 @@ import { HarnessManager } from './manager.js';
 import { TerminalRuntimeManager } from '../terminal-runtime/manager.js';
 import { parseRemoteAddress } from '../remote/address.js';
 import { PseudoterminalManager } from '../pseudoterminal-manager.js';
-import { RemoteProcesses } from '../remote/serve/processes.js';
+import { RemoteProcesses } from '../remote/serve/processes/index.js';
 import type { HarnessLaunchOutcome, SpawnTabOptions } from './spawn-options.js';
 import { isMemoryStoreId } from '../memory/directory.js';
 import { memoryOn } from './tab-spawn.js';

@@ -17,7 +17,7 @@ function recordFileNames(dir: string): string[] {
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { REMOTE_DETACH_TIMEOUT_MS } from '../remote/serve/detach.js';
+import { REMOTE_DETACH_TIMEOUT_MS } from '../remote/serve/detach/index.js';
 import { STATE_DIRECTORY_ENTRIES } from '../state/dirs.js';
 import {
   initRemoteSessionStore,

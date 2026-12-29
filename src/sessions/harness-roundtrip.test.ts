@@ -12,7 +12,7 @@ import { RemoteManager } from '../remote/manager.js';
 import { REMOTE_SHUTDOWN_DRAIN_MS } from '../remote/shutdown-drain.js';
 import { decodeFrame, encodeFrame, encodeHandshake } from '../remote/protocol.js';
 import type { ClientFrame, ServerFrame } from '../remote/protocol-frames.js';
-import { RemoteProcesses } from '../remote/serve/processes.js';
+import { RemoteProcesses } from '../remote/serve/processes/index.js';
 import { TabManager } from '../tab/manager.js';
 import { PROVISION_FAILURE_CLOSE_DELAY_MS } from '../workspace/provision-wire.js';
 import { SessionsManager } from './manager.js';

@@ -5,7 +5,7 @@ import type { RemoteRunCloneResult } from '../run-clones.js';
 import { resolveRemoteAgentRequest } from '../agent-resolution.js';
 
 // The ACP, agent-resolution and run-clone half of RemoteServer's frame switch, split out the way
-// `detach-query.ts` was. It consumes the frames a client may send to a provisioned workspace
+// `detach/query.ts` was. It consumes the frames a client may send to a provisioned workspace
 // and leaves every server-only or otherwise unhandled frame to the caller's switch.
 
 function noWorkspace(emit: (frame: ServerFrame) => void): void {

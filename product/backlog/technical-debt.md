@@ -4,34 +4,6 @@
 
 ## ready
 
-* Move the `src/remote/serve/delegation-*` files into `src/remote/serve/delegation/`.
-Complexity: 4/10, Risk: 2/10
-Move `delegation-attach.ts`, `delegation-launch.ts`, `delegation-role-token.ts`, `delegation-role-walk.ts`, `delegation-roles.test.ts`, `delegation-roles.ts`, `delegation-terminal.ts`, and `delegation.ts` from `src/remote/serve/`. The group has 6 prefixed sources and 1 colocated test. Rename the bare `delegation.ts` to `index.ts`. The target directory is new. About 3 outside files need import path changes. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/serve/delegation-*` prefix.
-Remote delegation launches child runs, attaches to them, walks role choices and delivers terminal output. The flat tree makes the handoff between these stages harder to trace and repeats `delegation-` on every new helper.
-A missed path in `src/remote/serve/provision.ts` could prevent the server from wiring up child runs. The compiler can check that import and the links between the role driver and its terminal helpers.
-
-
-* Move the `src/remote/serve/detach-*` files into `src/remote/serve/detach/`.
-Complexity: 4/10, Risk: 2/10
-Move `detach-capture.ts`, `detach-query.test.ts`, `detach-query.ts`, `detach-terminate.ts`, and `detach.ts` from `src/remote/serve/`. The group has 3 prefixed sources and 1 colocated test. Rename the bare `detach.ts` to `index.ts`. The target directory is new. About 6 outside files need import path changes. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/serve/detach-*` prefix.
-Detached peers handle capture requests, relay queries and terminate sessions. Grouping these operations would make the peer lifecycle easier to follow and remove the need to repeat `detach-` on future helpers.
-A stale import in `src/sessions/store.ts` could interrupt parked session handling. The compiler checks the path and the query tests exercise the relay calls.
-
-
-* Move the `src/remote/serve/processes-*` files into `src/remote/serve/processes/`.
-Complexity: 5/10, Risk: 2/10
-Move `processes-browser-lazy.test.ts`, `processes-browser.test.ts`, `processes-cwd.ts`, `processes-delegating.ts`, `processes-detect.ts`, `processes-dispose.ts`, `processes-reads.ts`, `processes-store.ts`, `processes-types.ts`, `processes-writes.ts`, `processes.test.ts`, and `processes.ts` from `src/remote/serve/`. The group has 8 prefixed sources and 3 colocated tests. Rename the bare `processes.ts` to `index.ts` and its test to `index.test.ts`. The target directory is new. About 12 outside files need import path changes. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/serve/processes-*` prefix.
-The remote process table tracks working directories, harness activity, input, stored state and resource cleanup. A dedicated directory would make the read and write paths easier to find and remove `processes-` from every new table helper.
-Missing an import in `src/remote/serve/provision.ts` could prevent remote processes from starting. Check the browser mocks in both browser tests as well as the table imports, since an outdated mock can load a real dependency.
-
-
-* Move the `src/remote/serve/root-*` files into `src/remote/serve/root/`.
-Complexity: 4/10, Risk: 2/10
-Move `root-lock.test.ts`, `root-lock.ts`, `root-offer.test.ts`, `root-offer.ts`, `root-settle.test.ts`, `root-settle.ts`, `root.test.ts`, and `root.ts` from `src/remote/serve/`. The group has 3 prefixed sources and 4 colocated tests. Rename the bare `root.ts` to `index.ts` and its test to `index.test.ts`. The target directory is new. One outside file needs an import path change. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/serve/root-*` prefix.
-The remote server resolves the project root, locks a clone target, offers the clone and settles the workspace. The flat layout makes those steps harder to trace and requires each new provisioning helper to repeat `root-`.
-A stale `root-settle.ts` import in `src/remote/serve/index.ts` could stop remote provisioning. Type checking and the lock, offer and settlement tests cover the links between the helpers.
-
-
 * Move the `src/harness/transcript/opencode-*` files into `src/harness/transcript/opencode/`.
 Complexity: 4/10, Risk: 2/10
 Move `opencode-db.ts`, `opencode-poll.ts`, `opencode-v2.ts`, `opencode.test.ts`, and `opencode.ts` from `src/harness/transcript/`. The group has 3 prefixed sources and 1 colocated test. Rename the bare `opencode.ts` to `index.ts` and its test to `index.test.ts`. The target directory is new. One outside file needs an import path change. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/transcript/opencode-*` prefix.
