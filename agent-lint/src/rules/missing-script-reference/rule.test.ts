@@ -239,6 +239,31 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('does not check a path-shaped word after the runner in plain text', () => {
+    expect(atLines('main.md', 41)).toEqual([]);
+  });
+
+  it('does not check a quoted runner name as a path', () => {
+    expect(atLines('main.md', 42)).toEqual([]);
+  });
+
+  it('does not check a runner name that runs into a variable or placeholder as a path', () => {
+    expect(atLines('main.md', 43)).toEqual([]);
+  });
+
+  it('does not check a runner argument starting with ./ as a path', () => {
+    expect(atLines('main.md', 44)).toEqual([]);
+  });
+
+  it('reports a missing path near a runner that is not its first argument', () => {
+    expect(atLines('main.md', 45, 47)).toEqual([
+      violation('main.md', 45, 31, 'Script not found: missing/x.sh'),
+      violation('main.md', 45, 74, 'Script not found: missing/x.sh'),
+      violation('main.md', 46, 24, 'Script not found: missing/x.sh'),
+      violation('main.md', 47, 1, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
   it('checks .mjs and .sh paths by default', () => {
     expect(run(['--file', 'extensions.md']).violations).toEqual([
       violation('extensions.md', 1, 18, 'Script not found: missing/b.mjs'),

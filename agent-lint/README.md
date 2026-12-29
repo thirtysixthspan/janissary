@@ -208,7 +208,7 @@ It does not report:
 - A path or name when git ignores any of the candidate paths it's tried at, as for `missing-task-reference`. So a relative path in a file that is itself in an ignored directory is not reported.
 - A word after the runner in plain text, because names are read only in code.
 - A runner command with no literal name: a bare runner, a trailing `# comment`, a flag, a quoted name, or a name that is or runs into a placeholder or `$`. A name after a runner whose own path isn't literal, such as `$root/scripts/run.mjs` or `"$dir"/scripts/run.mjs`, is not reported either.
-- A runner name shaped like a path, such as `e2e/session.mjs`, as a path. It is checked only as a runner name.
+- The runner's first argument as a script path, even when it is shaped like one, as in `./scripts/run.mjs e2e/session.mjs`. The runner looks it up in its own directory, so it is checked only as a runner name, and not at all in plain text, in quotes, or in any other form where no name is read.
 
 ### `missing-package-script`
 

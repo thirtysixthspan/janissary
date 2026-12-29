@@ -4,7 +4,7 @@ import { maskCode } from '../../markdown/mask-code.js';
 import { hasPlaceholder, referencedPaths } from '../../markdown/referenced-paths.js';
 import type { Rule, RuleOptions } from '../../rule.js';
 import { joinedPrefix } from './joined-prefix.js';
-import { runnerNames } from './runner-names.js';
+import { runnerArgumentOffsets, runnerNames } from './runner-names.js';
 import type { RunnerName } from './runner-names.js';
 
 const DEFAULT_EXTENSIONS = ['.mjs', '.sh'];
@@ -54,9 +54,9 @@ function nameReference({ name, offset, runner }: RunnerName): FileReference {
 function scriptReferences(text: string, extensions: string[]): FileReference[] {
   const masked = maskCode(text);
   const names = runnerNames(text).filter(({ offset }) => masked[offset] === ' ');
-  const nameOffsets = new Set(names.map(({ offset }) => offset));
+  const argumentOffsets = runnerArgumentOffsets(text);
   const paths = referencedPaths(text, extensions)
-    .filter(({ token, offset }) => isLiteralAt(text, token, offset) && !nameOffsets.has(offset))
+    .filter(({ token, offset }) => isLiteralAt(text, token, offset) && !argumentOffsets.has(offset))
     .map(({ token, offset }) => ({ written: token, offset, candidates: [token] }));
   const runnerScripts = names
     .filter(({ runner, runnerOffset }) => isLiteralAt(text, runner, runnerOffset))
