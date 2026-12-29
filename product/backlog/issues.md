@@ -4,6 +4,8 @@
 
 ## ready
 
+update improve-namespacing.md to handle prefix-* directories as well as prefix-* files.
+
 ## deferred
 
 ## declined
