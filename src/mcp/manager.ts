@@ -4,6 +4,7 @@ import path from 'node:path';
 import { atomicWritePrivateFile, OWNER_ONLY_FILE_MODE } from '../atomic-write.js';
 import type { Subscription } from '../bus.js';
 import { getConfig } from '../config.js';
+import { errorText, hasErrorCode } from '../error-text.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { makeToken } from '../security.js';
@@ -23,10 +24,6 @@ export type McpStatus =
 export type McpLaunch = { url: string; token: string; memory?: string; scope?: string };
 
 type State = { port?: number; token: string };
-
-function reasonOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function isPort(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= 65_535;
@@ -57,10 +54,9 @@ function loadState(file: string): { state?: State; error?: string } {
     }
     return { state };
   } catch (error) {
-    const missing = error instanceof Error && 'code' in error && error.code === 'ENOENT';
-    if (descriptor === undefined && missing) return {};
+    if (descriptor === undefined && hasErrorCode(error, 'ENOENT')) return {};
     const failure = state ? 'could not secure' : 'unreadable';
-    return { error: `${failure} MCP state file ${file} (${reasonOf(error)}); ${STATE_REMEDY}` };
+    return { error: `${failure} MCP state file ${file} (${errorText(error)}); ${STATE_REMEDY}` };
   } finally {
     if (descriptor !== undefined) closeSync(descriptor);
   }
@@ -174,7 +170,7 @@ export class McpManager {
       this.launch = { url: mcpUrl(listener.port), token };
       this.catalogSubscription = forwardCatalogChanges(listener.handler.notify, listener.readCatalog);
     } catch (error) {
-      this.failure = reasonOf(error);
+      this.failure = errorText(error);
       this.recordFailure(managers);
     }
   }

@@ -1,7 +1,7 @@
-import { hasErrorCode } from '../error-text.js';
+import { errorText, hasErrorCode } from '../error-text.js';
 
 export function firstLine(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorText(error);
   const first = message.split(/\r?\n/u, 1)[0]?.trim().replace(/[.!?]+$/u, '');
   return first || 'provider request failed';
 }

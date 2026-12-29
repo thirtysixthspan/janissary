@@ -1,4 +1,5 @@
 import { readRolesListing } from '../commands/roles.js';
+import { errorText } from '../error-text.js';
 import type { Managers } from '../managers.js';
 import { createLocalExecutor, MCP_CHANNEL_CLOSED, type RestoredMcpTab } from '../mcp/executor.js';
 import { ROLES_RELAY } from '../mcp/roles-resource.js';
@@ -28,7 +29,7 @@ export function createMcpRelay(managers: Managers, send: (frame: ClientFrame) =>
         try {
           result = { text: readRolesListing(managers), isError: false };
         } catch (error: unknown) {
-          result = { text: error instanceof Error ? error.message : String(error), isError: true };
+          result = { text: errorText(error), isError: true };
         }
         settled.set(frame.call, result);
         answer(frame.call, result);
@@ -48,7 +49,7 @@ export function createMcpRelay(managers: Managers, send: (frame: ClientFrame) =>
         answer(frame.call, result);
       };
       void execute(frame.tool, call.args, controller.signal, call.identity).then(settle, (error: unknown) => {
-        settle({ text: error instanceof Error ? error.message : String(error), isError: true });
+        settle({ text: errorText(error), isError: true });
       });
     },
     cancel(frame: McpCancelFrame): void {
