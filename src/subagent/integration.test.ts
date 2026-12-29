@@ -16,6 +16,7 @@ import type { CommandInvocationContext } from '../commands/types.js';
 import type * as DriveLoop from '../acp/drive-loop.js';
 import type * as TaskResolution from '../agent/task-resolution.js';
 import { runSubagentCommand } from './command-policy.js';
+import * as confinement from '../sandbox/confinement.js';
 
 const block = (command: string): string => '```janissary\n' + command + '\n```';
 
@@ -206,6 +207,35 @@ async function useRealModule(moduleName: string, home: 'clone' | 'symlinked clon
 }
 
 describe('subagent integration — local command to human reply', () => {
+  it.each([
+    [false, false, 1],
+    [true, false, 1],
+    [true, true, 0],
+  ] as const)('local confinement %s then %s across fallback yields %i warning(s)', async (first, second, expected) => {
+    const check = vi.spyOn(confinement, 'sandboxWillConfine').mockReturnValueOnce(first).mockReturnValueOnce(second);
+    useRole(FALLBACK_ROLE);
+    await withRealLoop(async () => {
+      launch();
+      await drain();
+      const run = onlyRun();
+      fail(0, 'first entry failed');
+      await drain();
+      answer(1, 'recovered');
+      await drain();
+
+      expect(check).toHaveBeenCalledTimes(2);
+      expect(check).toHaveBeenCalledWith(connectCalls[0]!.cwd);
+      const notices = controller.managers.notifications.all.filter(({ message }) => message === 'Agent: sandboxing is disabled.');
+      expect(notices).toHaveLength(expected);
+      for (const notice of notices) {
+        expect(notice.tabLabel).toBe(caller.label);
+        expect(notice.entry.output).toBe('Agent: sandboxing is disabled.');
+      }
+      expect(humanReplies().map(({ output }) => output)).toEqual(['Subagent research completed.\n\nrecovered']);
+      expect(run.view().activity.map(({ text }) => text)).not.toContain('Agent: sandboxing is disabled.');
+    });
+  });
+
   it('publishes the durable record and receipt synchronously, before provisioning', async () => {
     await withRealLoop(async () => {
       const receipt = launch();

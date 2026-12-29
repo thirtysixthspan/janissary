@@ -13,6 +13,7 @@ import type { AcpLoopHandlers } from '../acp/types.js';
 import type { RemoteAcpHooks, RemoteAcpSession } from '../remote/acp-session.js';
 import type * as RemoteAcpModule from '../remote/acp-session.js';
 import { runSubagentCommand } from './command-policy.js';
+import * as confinement from '../sandbox/confinement.js';
 
 const mocks = vi.hoisted(() => ({
   createRemoteAcpSession: vi.fn(),
@@ -54,7 +55,9 @@ function controlledRemote(): ControlledRemote {
     release: vi.fn(() => releaseAck()),
     cancel: vi.fn(async () => {}),
     kill: vi.fn(),
-    shutdown: vi.fn(async () => {}),
+    shutdown: vi.fn(async () => {
+      if (!await releaseAck()) throw new Error('Remote agent close was not acknowledged.');
+    }),
   } as unknown as ControlledRemote;
 }
 
@@ -133,6 +136,26 @@ function answer(text: string): void {
 }
 
 describe('subagent remote integration — established channel clone lifecycle', () => {
+  it.each([false, true])('uses remote confinement %s across retries and ignores late reports', async (sandboxed) => {
+    const local = vi.spyOn(confinement, 'sandboxWillConfine').mockReturnValue(!sandboxed);
+    const role = { ...RESEARCH, entries: [...RESEARCH.entries, { harness: 'opencode', model: 'model-b' }] };
+    writeRolesFile(path.join(controller.managers.tab.launchDir, '.janissary', 'roles.json'), [role]);
+    launch();
+    await drain();
+    remoteHooks[0]!.onConnect(sandboxed);
+    remoteEvents[0]!.error('first entry failed');
+    await drain();
+    remoteHooks[1]!.onConnect(sandboxed);
+    answer('remote result');
+    await drain();
+    remoteHooks[1]!.onConnect(false);
+
+    expect(local).not.toHaveBeenCalled();
+    const notices = controller.managers.notifications.all.filter(({ message }) => message === 'Agent: sandboxing is disabled.');
+    expect(notices.map(({ entry }) => entry.output)).toEqual(sandboxed ? [] : ['Agent: sandboxing is disabled.']);
+    expect(caller.log?.map(({ output }) => output)).toEqual(['Subagent research completed.\n\nremote result']);
+  });
+
   it('creates a fresh remote clone, resolves and executes there, then releases clone before its lease', async () => {
     const receipt = launch()!;
     expect(receipt).toHaveProperty('recordId');
@@ -173,7 +196,7 @@ describe('subagent remote integration — established channel clone lifecycle', 
     launch();
     await drain();
     remoteHooks[0]!.onSessionStarted?.('provider-remote');
-    (mocks.createRemoteAcpSession.mock.results[0]!.value as ControlledRemote).release = vi.fn(async () => false);
+    releaseAck = vi.fn(async () => { throw new Error('close failed'); });
     answer('result despite warning');
     await drain();
 

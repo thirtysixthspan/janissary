@@ -28,6 +28,7 @@ vi.mock('./attempt.js', async (importOriginal) => {
   return { ...actual, runSubagentEntry: (options: Attempt.SubagentAttemptOptions) => mocks.runSubagentEntry(options) };
 });
 vi.mock('../acp/index.js', () => ({ connectAcp: mocks.connectAcp }));
+vi.mock('../sandbox/confinement.js', () => ({ sandboxWillConfine: () => true }));
 vi.mock('../acp/drive-loop.js', async (importOriginal) => {
   const actual = await importOriginal<typeof DriveLoop>();
   return { ...actual, runToolLoop: mocks.runToolLoop };

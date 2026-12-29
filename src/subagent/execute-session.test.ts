@@ -9,7 +9,8 @@ import type { AcpRoleSettings } from '../acp/ask-role.js';
 import type { CommandSettingsSnapshot } from '../native-commands/settings-types.js';
 import type { RoleEntry } from '../plugins/roles/shared.js';
 import type { RemoteChannel } from '../remote/channel/index.js';
-import type { SubagentAttemptLease } from './attempt-session.js';
+import type { RemoteAcpHooks } from '../remote/acp-session.js';
+import type { AgentSessionLease } from '../agent/session.js';
 import { AgentRun } from '../agent/run.js';
 import type { SubagentExecutionOptions } from './execute.js';
 
@@ -27,6 +28,7 @@ vi.mock('./attempt.js', async (importOriginal) => {
   return { ...actual, runSubagentEntry: (options: Attempt.SubagentAttemptOptions) => mocks.runSubagentEntry(options) };
 });
 vi.mock('../acp/index.js', () => ({ connectAcp: mocks.connectAcp }));
+vi.mock('../sandbox/confinement.js', () => ({ sandboxWillConfine: () => true }));
 vi.mock('../remote/acp-session.js', () => ({ createRemoteAcpSession: mocks.createRemoteAcpSession }));
 vi.mock('../acp/drive-loop.js', async (importOriginal) => {
   const actual = await importOriginal<typeof DriveLoop>();
@@ -89,7 +91,7 @@ function controlledLease() {
     closed ??= (async () => { physical(); await gate.promise; })();
     return closed;
   });
-  const lease: SubagentAttemptLease = { session: {} as AcpSession, dispose };
+  const lease: AgentSessionLease = { session: {} as AcpSession, dispose };
   return { lease, dispose, physical, resolve: () => gate.resolve() };
 }
 
@@ -269,20 +271,38 @@ describe('subagent session slot', () => {
     expect(session.shutdown).toHaveBeenCalledOnce();
   });
 
-  it('releases a remote session exactly once across the same overlap', async () => {
-    const release = vi.fn(async () => true);
+  it('tries the next entry after transport loss before a remote turn', async () => {
+    const { run, options } = setup({ remote: { channel: {} as RemoteChannel, host: 'box', workspace: 'clone-9' } });
+    const shutdown = vi.fn(async () => {});
+    mocks.createRemoteAcpSession.mockReturnValue({
+      remote: true, ready: Promise.resolve(true), shutdown, cancel: vi.fn(), kill: vi.fn(), run: vi.fn(),
+    });
+    const execution = executeSubagentRun(options);
+    const hooks = mocks.createRemoteAcpSession.mock.calls[0]![2] as RemoteAcpHooks;
+    hooks.onTransportLost?.();
+    await vi.waitFor(() => expect(mocks.runToolLoop).toHaveBeenCalledTimes(2));
+    const events = mocks.runToolLoop.mock.calls[1]![4] as AcpLoopHandlers;
+    events.endTurn('replacement answer');
+    events.finished('answered', 8);
+    expect(await execution).toMatchObject({ status: 'completed', response: 'replacement answer' });
+    expect(run.abortController.signal.aborted).toBe(false);
+    expect(shutdown).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes a remote session exactly once across the same overlap', async () => {
+    const shutdown = vi.fn(async () => {});
     const { run, options } = setup({ remote: { channel: {} as RemoteChannel, host: 'build-box', workspace: 'clone-9' } });
     useRealDriver();
     mocks.createRemoteAcpSession.mockReturnValue({
-      remote: true, ready: Promise.resolve(true), release,
-      shutdown: vi.fn(async () => {}), cancel: vi.fn(async () => {}), kill: vi.fn(), run: vi.fn(),
+      remote: true, ready: Promise.resolve(true), shutdown,
+      cancel: vi.fn(async () => {}), kill: vi.fn(), run: vi.fn(),
     });
     const execution = executeSubagentRun(options);
     await vi.waitFor(() => expect(mocks.runToolLoop).toHaveBeenCalledTimes(1));
     const finishing = run.finish('terminated');
     expect(await execution).toMatchObject({ status: 'terminated' });
     await finishing;
-    expect(release).toHaveBeenCalledOnce();
+    expect(shutdown).toHaveBeenCalledOnce();
   });
 
   it('keeps one local shutdown warning without repeating it at settlement', async () => {
@@ -305,8 +325,9 @@ describe('subagent session slot', () => {
     const { run, options } = setup({ remote: { channel: {} as RemoteChannel, host: 'build-box', workspace: 'clone-9' } });
     useRealDriver();
     mocks.createRemoteAcpSession.mockReturnValue({
-      remote: true, ready: Promise.resolve(true), release: vi.fn(async () => false),
-      shutdown: vi.fn(async () => {}), cancel: vi.fn(async () => {}), kill: vi.fn(), run: vi.fn(),
+      remote: true, ready: Promise.resolve(true),
+      shutdown: vi.fn().mockRejectedValue(new Error('Remote agent close was not acknowledged.')),
+      cancel: vi.fn(async () => {}), kill: vi.fn(), run: vi.fn(),
     });
     mocks.runToolLoop.mockImplementation((_session, _prompt, _snapshot, _host, events: AcpLoopHandlers) => {
       events.endTurn('remote selected');

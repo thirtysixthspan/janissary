@@ -137,10 +137,10 @@ function useRealExecute() {
     (mocks.realExecute as (input: ExecuteModule.SubagentExecutionOptions) => Promise<ExecuteModule.SubagentExecutionResult>)(options));
 }
 
-function fakeRemoteSession(release: () => Promise<boolean>): RemoteAcpSession {
+function fakeRemoteSession(shutdown: () => Promise<void>): RemoteAcpSession {
   return {
-    remote: true, run: vi.fn(), ready: Promise.resolve(true), release: vi.fn(release),
-    cancel: vi.fn(), kill: vi.fn(), shutdown: vi.fn(),
+    remote: true, run: vi.fn(), ready: Promise.resolve(true), release: vi.fn(),
+    cancel: vi.fn(), kill: vi.fn(), shutdown: vi.fn(shutdown),
   } as unknown as RemoteAcpSession;
 }
 
@@ -517,13 +517,13 @@ describe('launchSubagent — resolution and execution', () => {
     useRealExecute();
     const remote = realRemote();
     const rejection = 'remote subscriber threw\n  while replacement was active\nafter admission';
-    const release = deferred<boolean>();
+    const release = deferred<void>();
     const replacement = fakeRemoteSession(() => release.promise);
     const hooks: Array<{ onSessionStarted?: (id: string) => void }> = [];
     mocks.createRemoteAcpSession
       .mockImplementationOnce((_channel, _options, sessionHooks) => {
         hooks[0] = sessionHooks;
-        return fakeRemoteSession(async () => true);
+        return fakeRemoteSession(async () => {});
       })
       .mockImplementationOnce((_channel, _options, sessionHooks) => {
         hooks[1] = sessionHooks;
@@ -551,14 +551,14 @@ describe('launchSubagent — resolution and execution', () => {
     expect(run.abortController.signal.aborted).toBe(true);
     expect(humanReplies()).toHaveLength(1);
     expect(mocks.createRemoteAcpSession).toHaveBeenCalledTimes(2);
-    expect(replacement.release).toHaveBeenCalledOnce();
+    expect(replacement.shutdown).toHaveBeenCalledOnce();
 
-    release.resolve(true);
+    release.resolve();
     await vi.waitFor(() => expect(humanReplies()).toHaveLength(2));
     unsubscribe();
 
     expect(humanReplies()[1]!.output).toContain(rejection);
-    expect(replacement.release).toHaveBeenCalledOnce();
+    expect(replacement.shutdown).toHaveBeenCalledOnce();
     (mocks.runToolLoop.mock.calls[1]![4] as AcpLoopHandlers).endTurn('late answer');
     (mocks.runToolLoop.mock.calls[1]![4] as AcpLoopHandlers).finished('answered');
     expect(humanReplies()).toHaveLength(2);

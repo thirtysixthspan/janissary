@@ -60,7 +60,7 @@ function setup(overrides: Partial<SubagentAttemptOptions> = {}) {
   const settings = nativeSettings();
   const options: SubagentAttemptOptions = {
     run, invocation, managers, settings: SETTINGS, entry: ENTRY, executionDir: '/clone',
-    offline: true, nativeSettings: settings, context: CONTEXT, ...overrides,
+    offline: true, nativeSettings: settings, context: CONTEXT, onConfinement: vi.fn(), ...overrides,
   };
   return { run, record, invocation, managers, settings, options };
 }

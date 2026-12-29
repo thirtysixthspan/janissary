@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { CommandInvocationContext } from '../commands/types.js';
 import type { Managers } from '../managers.js';
 import type { AgentRun } from '../agent/run.js';
@@ -14,8 +15,15 @@ import { coreSnapshotRows } from '../acp/snapshot-rows.js';
 import { subagentTaskPrompt } from './primer.js';
 import { extractFinalResult } from './final-result.js';
 import { errorText } from '../error-text.js';
-import { openSubagentAttemptSession, type SubagentAttemptLease, type SubagentAttemptRemote } from './attempt-session.js';
+import { openAgentSession, type AgentSessionLease } from '../agent/session.js';
+import type { RemoteChannel } from '../remote/channel/index.js';
 import { createSubagentAttemptHost } from './attempt-host.js';
+
+export type SubagentAttemptRemote = Readonly<{
+  channel: RemoteChannel;
+  host: string;
+  workspace: string;
+}>;
 
 export type SubagentAttemptOptions = Readonly<{
   run: AgentRun;
@@ -28,8 +36,9 @@ export type SubagentAttemptOptions = Readonly<{
   offline?: boolean;
   nativeSettings: CommandSettingsSnapshot | undefined;
   remote?: SubagentAttemptRemote;
+  onConfinement: (sandboxed: boolean) => void;
   onSessionStarted?: (sessionId: string) => void;
-  adoptSession?: (lease: SubagentAttemptLease) => void;
+  adoptSession?: (lease: AgentSessionLease) => void;
 }>;
 
 export type SubagentAttemptResult = Readonly<{
@@ -146,13 +155,15 @@ export async function runSubagentEntry(options: SubagentAttemptOptions): Promise
       state.fail(`no ACP adapter for harness "${entry.harness}".`);
       return state.result();
     }
-    const lease = openSubagentAttemptSession({
-      launch, executionDir, runId: run.id, offline, remote,
+    const lease = openAgentSession({
+      launch, executionDir, offline,
+      remote: remote && { channel: remote.channel, workspace: remote.workspace, id: `subagent-${run.id}-${randomUUID()}` },
       onDispose: (dispose) => { disposeRequest = dispose; },
       onError: (message) => state.fail(message),
       onSessionStarted: (id) => state.provider(id),
-      onActivity: (activity) => state.activity(activity.kind, activity.text),
-      onRemoteActivity: (kind, text) => state.activity(kind, text),
+      onActivity: state.activity,
+      onConfinement: options.onConfinement,
+      onTransportLost: () => state.fail('Remote connection lost before agent readiness.'),
       onTerminated: () => state.terminate(),
       active: () => state.active(),
       adoptSession,

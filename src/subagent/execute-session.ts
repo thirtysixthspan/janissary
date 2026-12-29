@@ -1,15 +1,15 @@
 import type { AgentRun } from '../agent/run.js';
 import { settleInBackground } from '../background.js';
-import type { SubagentAttemptLease } from './attempt-session.js';
+import type { AgentSessionLease } from '../agent/session.js';
 
 export type SubagentSessionSlot = Readonly<{
-  adoptSession: (lease: SubagentAttemptLease) => void;
+  adoptSession: (lease: AgentSessionLease) => void;
   clearAfterResult: () => void;
   readonly closed: boolean;
 }>;
 
 export function createSubagentSessionSlot(run: AgentRun): SubagentSessionSlot {
-  let current: SubagentAttemptLease | undefined;
+  let current: AgentSessionLease | undefined;
   let closed = false;
 
   run.addResource(`acp:${run.id}`, async () => {
