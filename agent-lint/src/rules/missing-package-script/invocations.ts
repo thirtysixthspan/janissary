@@ -1,3 +1,5 @@
+import { isSpaceOrTab, skipSpacesAndTabs } from '../../markdown/spaces.js';
+
 export interface NpmInvocation {
   name: string;
   offset: number;
@@ -21,10 +23,6 @@ interface PrefixConsumption {
 }
 
 const SHORTHANDS: readonly string[] = ['test', 'start', 'stop', 'restart'];
-
-function isSpaceOrTab(char: string): boolean {
-  return char === ' ' || char === '\t';
-}
 
 function isLineBreak(char: string): boolean {
   return char === '\r' || char === '\n';
@@ -55,14 +53,6 @@ function isForbiddenBeforeNpm(char: string): boolean {
     char === '.' ||
     char === '/'
   );
-}
-
-function skipSpacesAndTabs(text: string, start: number): number {
-  let index = start;
-  while (index < text.length && isSpaceOrTab(text[index] ?? '')) {
-    index += 1;
-  }
-  return index;
 }
 
 function tokenEnd(text: string, start: number): number {

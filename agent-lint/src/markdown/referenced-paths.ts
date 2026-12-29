@@ -1,3 +1,5 @@
+import { isSpaceTabOrReturn } from './spaces.js';
+
 export interface ReferencedPath {
   token: string;
   offset: number;
@@ -66,18 +68,14 @@ export function hasPlaceholder(token: string): boolean {
   return false;
 }
 
-function isSpaceOrTab(char: string): boolean {
-  return char === ' ' || char === '\t' || char === '\r';
-}
-
 function isLinkDestination(text: string, start: number): boolean {
   let index = start;
-  while (index > 0 && isSpaceOrTab(text[index - 1] ?? '')) {
+  while (index > 0 && isSpaceTabOrReturn(text[index - 1] ?? '')) {
     index -= 1;
   }
   if (index > 0 && text[index - 1] === '\n') {
     index -= 1;
-    while (index > 0 && isSpaceOrTab(text[index - 1] ?? '')) {
+    while (index > 0 && isSpaceTabOrReturn(text[index - 1] ?? '')) {
       index -= 1;
     }
   }

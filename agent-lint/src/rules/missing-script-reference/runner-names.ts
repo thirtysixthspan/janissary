@@ -1,24 +1,22 @@
 import { hasPlaceholder, isDelimiter } from '../../markdown/referenced-paths.js';
+import { skipSpacesAndTabs } from '../../markdown/spaces.js';
 
 export interface RunnerName {
   name: string;
   offset: number;
-  runner: string;
+  directory: string;
   runnerOffset: number;
 }
 
 interface RunnerCommand {
-  runner: string;
+  directory: string;
   runnerOffset: number;
   argumentOffset: number;
 }
 
-const RUNNER = 'scripts/run.mjs';
+const RUNNER_DIRECTORY = 'scripts/';
+const RUNNER = `${RUNNER_DIRECTORY}run.mjs`;
 const NAME = /[A-Za-z0-9][A-Za-z0-9._/-]*/y;
-
-function isSpaceOrTab(char: string): boolean {
-  return char === ' ' || char === '\t';
-}
 
 function isQuote(char: string): boolean {
   return char === '"' || char === "'";
@@ -32,6 +30,11 @@ function runStart(text: string, index: number): number {
   return start;
 }
 
+function runnerEnd(text: string, start: number, pathEnd: number): number {
+  const before = text[start - 1] ?? '';
+  return isQuote(before) && text[pathEnd] === before ? pathEnd + 1 : pathEnd;
+}
+
 function runnerCommands(text: string): RunnerCommand[] {
   const commands: RunnerCommand[] = [];
   for (let at = text.indexOf(RUNNER); at !== -1; at = text.indexOf(RUNNER, at + RUNNER.length)) {
@@ -39,13 +42,11 @@ function runnerCommands(text: string): RunnerCommand[] {
     if (at !== start && text[at - 1] !== '/') {
       continue;
     }
-    const end = at + RUNNER.length;
-    let argumentOffset = end;
-    while (isSpaceOrTab(text[argumentOffset] ?? '')) {
-      argumentOffset += 1;
-    }
+    const end = runnerEnd(text, start, at + RUNNER.length);
+    const argumentOffset = skipSpacesAndTabs(text, end);
     if (argumentOffset > end) {
-      commands.push({ runner: text.slice(start, end), runnerOffset: start, argumentOffset });
+      const directory = text.slice(start, at + RUNNER_DIRECTORY.length);
+      commands.push({ directory, runnerOffset: start, argumentOffset });
     }
   }
   return commands;
@@ -61,12 +62,16 @@ function nameAt(text: string, offset: number): string | null {
   return next === '$' || hasPlaceholder(next) ? null : name.replace(/\.+$/, '');
 }
 
+export function runnerCandidates(name: string): string[] {
+  return [`${name}.mjs`, `${name}.sh`, name];
+}
+
 export function runnerNames(text: string): RunnerName[] {
   const names: RunnerName[] = [];
-  for (const { runner, runnerOffset, argumentOffset } of runnerCommands(text)) {
+  for (const { directory, runnerOffset, argumentOffset } of runnerCommands(text)) {
     const name = nameAt(text, argumentOffset);
     if (name !== null) {
-      names.push({ name, offset: argumentOffset, runner, runnerOffset });
+      names.push({ name, offset: argumentOffset, directory, runnerOffset });
     }
   }
   return names;

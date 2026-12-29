@@ -308,6 +308,38 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('reports a missing name after a quoted runner', () => {
+    expect(atLines('main.md', 62)).toEqual([
+      violation('main.md', 62, 31, 'Script not found: check-dif'),
+      violation('main.md', 62, 67, 'Script not found: check-dif'),
+    ]);
+  });
+
+  it('does not report a name after a quoted runner whose directory the shell fills in', () => {
+    expect(atLines('main.md', 63)).toEqual([]);
+  });
+
+  it('does not check the first argument after a quoted runner as a path', () => {
+    expect(atLines('main.md', 64)).toEqual([]);
+  });
+
+  it('does not report a path whose extension is followed by a second suffix', () => {
+    expect(atLines('main.md', 65)).toEqual([]);
+  });
+
+  it('reports a path that ends a sentence, with or without closing emphasis', () => {
+    expect(atLines('main.md', 66)).toEqual([
+      violation('main.md', 66, 5, 'Script not found: missing/x.sh'),
+      violation('main.md', 66, 29, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
+  it('looks up a path after a directory change as if the directory had not changed', () => {
+    expect(atLines('main.md', 67)).toEqual([
+      violation('main.md', 67, 21, 'Script not found: e2e/session.mjs'),
+    ]);
+  });
+
   it('checks .mjs and .sh paths by default', () => {
     expect(run(['--file', 'extensions.md']).violations).toEqual([
       violation('extensions.md', 1, 18, 'Script not found: missing/b.mjs'),
@@ -328,10 +360,17 @@ describe('missing-script-reference rule', () => {
     ['a value that is not a list', '.mjs'],
     ['an entry without a leading dot', ['.mjs', 'sh']],
     ['an entry that is not a string', ['.mjs', 1]],
+    ['an entry that is only a dot', ['.mjs', '.']],
+    ['an entry with a space in it', ['.mjs ']],
+    ['an entry that ends in a dot', ['.sh.']],
   ])('is a config error when extensions is or holds %s', (_, extensions) => {
     expect(runWithRuleSetting({ extensions })).toEqual(
-      configError('extensions must be a non-empty list of strings starting with "."'),
+      configError('extensions must be a non-empty list of file extensions such as ".mjs" or ".d.ts"'),
     );
+  });
+
+  it('accepts an extension of several parts', () => {
+    expect(runWithRuleSetting({ extensions: ['.d.ts'] })).toEqual({ code: 0, out: [], err: [] });
   });
 
   it('is a config error for an unknown option', () => {

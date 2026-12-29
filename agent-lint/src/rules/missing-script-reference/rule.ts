@@ -4,21 +4,28 @@ import { maskCode } from '../../markdown/mask-code.js';
 import { hasPlaceholder, referencedPaths } from '../../markdown/referenced-paths.js';
 import type { Rule, RuleOptions } from '../../rule.js';
 import { joinedPrefix } from './joined-prefix.js';
-import { runnerArgumentOffsets, runnerNames } from './runner-names.js';
+import { runnerArgumentOffsets, runnerCandidates, runnerNames } from './runner-names.js';
 import type { RunnerName } from './runner-names.js';
 
 const DEFAULT_EXTENSIONS = ['.mjs', '.sh'];
-const RUNNER_FILE = 'run.mjs';
 const SHELL_CHARS = /[$~=:]/;
 const JOINED_SHELL_CHARS = /[$=]/;
+const EXTENSION_PART = /^[A-Za-z0-9_-]+$/;
+const SECOND_SUFFIX = /^\.[A-Za-z0-9]/;
+
+function isExtension(entry: unknown): entry is string {
+  if (typeof entry !== 'string') {
+    return false;
+  }
+  const [beforeDot, ...parts] = entry.split('.');
+  return beforeDot === '' && parts.length > 0 && parts.every((part) => EXTENSION_PART.test(part));
+}
 
 function extensionList(value: unknown): string[] | undefined {
   if (!Array.isArray(value) || value.length === 0) {
     return undefined;
   }
-  const extensions = value.filter(
-    (entry): entry is string => typeof entry === 'string' && entry.startsWith('.'),
-  );
+  const extensions = value.filter((entry) => isExtension(entry));
   return extensions.length === value.length ? extensions : undefined;
 }
 
@@ -28,7 +35,7 @@ function validateScriptOptions(options: RuleOptions): string | undefined {
     return `unknown option "${unknown}"`;
   }
   if (options.extensions !== undefined && extensionList(options.extensions) === undefined) {
-    return 'extensions must be a non-empty list of strings starting with "."';
+    return 'extensions must be a non-empty list of file extensions such as ".mjs" or ".d.ts"';
   }
   return undefined;
 }
@@ -46,12 +53,15 @@ function isCheckedAt(text: string, token: string, offset: number): boolean {
   );
 }
 
-function nameReference({ name, offset, runner }: RunnerName): FileReference {
-  const directory = runner.slice(0, -RUNNER_FILE.length);
+function hasSecondSuffix(text: string, tokenEnd: number): boolean {
+  return SECOND_SUFFIX.test(text.slice(tokenEnd, tokenEnd + 2));
+}
+
+function nameReference({ name, offset, directory }: RunnerName): FileReference {
   return {
     written: name,
     offset,
-    candidates: [`${name}.mjs`, `${name}.sh`, name].map((file) => `${directory}${file}`),
+    candidates: runnerCandidates(name).map((file) => `${directory}${file}`),
   };
 }
 
@@ -61,9 +71,10 @@ function scriptReferences(text: string, extensions: string[]): FileReference[] {
   const argumentOffsets = runnerArgumentOffsets(text);
   const paths = referencedPaths(text, extensions)
     .filter(({ token, offset }) => isCheckedAt(text, token, offset) && !argumentOffsets.has(offset))
+    .filter(({ token, offset }) => !hasSecondSuffix(text, offset + token.length))
     .map(({ token, offset }) => ({ written: token, offset, candidates: [token] }));
   const runnerScripts = names
-    .filter(({ runner, runnerOffset }) => isCheckedAt(text, runner, runnerOffset))
+    .filter(({ directory, runnerOffset }) => isCheckedAt(text, directory, runnerOffset))
     .map(nameReference);
   return [...paths, ...runnerScripts].sort((a, b) => a.offset - b.offset);
 }

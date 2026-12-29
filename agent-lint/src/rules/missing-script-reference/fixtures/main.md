@@ -59,3 +59,9 @@ bash /tmp/install.sh && node "/opt/missing/x.mjs" && bash missing/x.sh
 `<checkout>/scripts/run.mjs check-dif missing/x.sh` has a placeholder in the runner's path.
 `./scripts/run.mjs Pr-Commit` differs only in case from a `.sh` script.
 `./scripts/run.mjs Plain` differs only in case from a script with no extension.
+`"$janissary/scripts/run.mjs" check-dif` and `'./scripts/run.mjs' check-dif` quote the runner.
+`"$root/scripts/run.mjs" check-dif` quotes a runner in an unknown directory.
+`"$janissary/scripts/run.mjs" e2e/session.mjs` exists, and "./scripts/run.mjs" e2e/gone.mjs is in plain text.
+`config/setup.sh.template` and `lib/index.mjs.map` have a second suffix.
+Run missing/x.sh. _Then run missing/x.sh._
+`cd scripts && node e2e/session.mjs` changes directory first.

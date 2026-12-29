@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { statSync } from 'node:fs';
 import path from 'node:path';
 import { positionAt } from '../markdown/position.js';
 import type { LintFile, Report } from '../rule.js';
 import { checkExactPath } from './exact-path.js';
+import { isRegularFile } from './regular-file.js';
 import {
   onDiskDestination,
   relativeSegments,
@@ -110,14 +110,6 @@ function gitIgnoredPaths(configDir: string, candidates: string[]): Set<string> {
     return new Set();
   }
   return new Set(result.stdout.split('\0').filter((candidate) => candidate.length > 0));
-}
-
-function isRegularFile(absolutePath: string): boolean {
-  try {
-    return statSync(absolutePath).isFile();
-  } catch {
-    return false;
-  }
 }
 
 function trialBase(check: MissingReferenceCheck, token: string, base: TokenBase): TrialOutcome {

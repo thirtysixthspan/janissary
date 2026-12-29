@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runnableScriptNames, runnerCandidates } from './script-listing.mjs';
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const name = process.argv[2];
@@ -14,14 +15,12 @@ const args = process.argv.slice(3);
 
 if (!name) {
   const { readdirSync } = await import('node:fs');
-  const { runnableScriptNames } = await import('./script-listing.mjs');
   const scripts = runnableScriptNames(readdirSync(scriptsDir, { withFileTypes: true }));
   console.log('Available scripts:\n' + scripts.map((s) => `  ${s}`).join('\n'));
   process.exit(0);
 }
 
-const candidates = [`${name}.mjs`, `${name}.sh`, name];
-const found = candidates.map((c) => path.resolve(scriptsDir, c)).find(existsSync);
+const found = runnerCandidates(name).map((c) => path.resolve(scriptsDir, c)).find(existsSync);
 
 if (!found) {
   console.error(`run: script not found: ${name}`);

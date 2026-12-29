@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { runnableScriptNames } from './script-listing.mjs';
+import { runnerCandidates as checkedCandidates } from '../agent-lint/src/rules/missing-script-reference/runner-names.ts';
+import { runnableScriptNames, runnerCandidates } from './script-listing.mjs';
 
 const file = (name) => ({ name, isFile: () => true });
 const directory = (name) => ({ name, isFile: () => false });
@@ -34,6 +35,14 @@ describe('runnableScriptNames', () => {
   it('returns names without extensions, sorted', () => {
     const entries = [file('pr-merge.sh'), file('check-diff.mjs'), file('lint-files.mjs')];
     expect(runnableScriptNames(entries)).toEqual(['check-diff', 'lint-files', 'pr-merge']);
+  });
+});
+
+describe('runnerCandidates', () => {
+  it('tries .mjs, then .sh, then the exact name, as the missing-script-reference lint rule does', () => {
+    const order = ['publish.mjs', 'publish.sh', 'publish'];
+    expect(runnerCandidates('publish')).toEqual(order);
+    expect(checkedCandidates('publish')).toEqual(order);
   });
 });
 

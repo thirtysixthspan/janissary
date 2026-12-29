@@ -1,14 +1,7 @@
-import { globSync, statSync } from 'node:fs';
+import { globSync } from 'node:fs';
 import path from 'node:path';
 import { ConfigError } from './config.js';
-
-function isRegularFile(file: string): boolean {
-  try {
-    return statSync(file).isFile();
-  } catch {
-    return false;
-  }
-}
+import { isRegularFile } from './fs/regular-file.js';
 
 function expandPattern(pattern: string, configDir: string): string[] {
   let matches: string[];
