@@ -149,6 +149,9 @@ each matching file's rows appear as soon as that file and all earlier paths reso
 wait for every file in its current read group. A remote search returns its capped matching rows
 together when the remote scan completes.
 
+Local and remote searches read up to eight files at once. A slow read can delay later results,
+but the order of the results always follows the paths.
+
 **A search stops at 250 matches.** Once it has found that many, in the order the results are
 listed, it stops scheduling files and settles as finished; reads already in flight may finish in the
 background. There is no tally: the header shows no count of matches or files, and the window shows
@@ -161,7 +164,8 @@ any rows already found remain visible, and a later query can run normally.
 
 When matching itself fails, the search ends with the reason it failed, even when the failure comes
 before any file has been matched. A search is never reported as cancelled unless it actually was:
-a search the user replaces or closes settles silently.
+a search the user replaces or closes settles silently. Cancelling a local scan stops new reads
+and discards any rows still being matched.
 
 The search tab and `file grep` work from any launch directory, even when Janissary runs from a source checkout and the project has its own TypeScript tools. Both work from source on every Node.js release Janissary supports.
 

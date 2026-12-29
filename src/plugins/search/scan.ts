@@ -3,18 +3,15 @@ import path from 'node:path';
 import { patternError } from '../../search/compile-matcher.js';
 import { filterPaths } from '../../search/filter-paths.js';
 import {
-  createCandidateReader, splitLines, type CandidateIo, type CandidateReader,
+  createCandidateReader, readCandidatesInOrder, type CandidateIo, type CandidateReader,
 } from '../../search/search-files.js';
 import { createMatcherWorker } from '../../search/matching-worker.js';
 import { SEARCH_MAX_RESULTS } from '../../search/types.js';
 import type { MatcherWorker } from '../../search/matcher-worker-protocol.js';
 import type { SearchMatch } from './shared.js';
 
-// How many files one detection batch covers, and how many of them are read at once inside a batch.
-// Both bound how much of the repository a single `updateTab` represents and how many reads are open
-// at a time; both are literals because neither has a stated reason to be configurable.
+// Finish each group of paths before starting reads for the next group.
 const BATCH_SIZE = 64;
-const READ_CONCURRENCY = 8;
 
 // How many rows one search delivers before it settles. Enforced here rather than in the session,
 // because the scan is what reads the disk: a cap applied to the rows as they arrive would hide the
@@ -53,15 +50,12 @@ export type ScanHandle = { cancel(): void };
 
 type SizeLookup = (absPath: string) => Promise<number | null>;
 
-// One candidate file, carrying both forms so nothing downstream has to rejoin them.
-type Candidate = { relPath: string; absPath: string };
-
 // The shared reader's filesystem seam for a test that supplies file contents and sizes instead of a
 // filesystem. Candidate paths are the files; every other path it stats is an ancestor directory.
 // `realpath` is the identity because injected contents have no links; real symlink and real-target
 // checks are the job of the default IO, which production uses.
-function injectedIo(runtime: Runtime, candidates: readonly Candidate[]): CandidateIo {
-  const files = new Set(candidates.map((candidate) => candidate.absPath));
+function injectedIo(runtime: Runtime, root: string, candidates: readonly string[]): CandidateIo {
+  const files = new Set(candidates.map((relPath) => path.join(root, relPath)));
   return {
     lstat: async (target) => {
       if (!files.has(target)) return { isFile: () => false, isDirectory: () => true, size: 0 };
@@ -72,12 +66,6 @@ function injectedIo(runtime: Runtime, candidates: readonly Candidate[]): Candida
     realpath: async (target) => target,
     readFile: async (target) => Buffer.from(await runtime.read(target)),
   };
-}
-
-// A file the scan cannot or will not read is returned as null by the shared policy reader, which
-// applies the size, binary, secret-path and real-target refusals for every search pipeline alike.
-async function readableText(candidate: Candidate, runtime: Runtime): Promise<string | null> {
-  return runtime.reader(candidate.relPath);
 }
 
 function chunk<T>(items: readonly T[], size: number): T[][] {
@@ -101,38 +89,20 @@ type Runtime = {
 
 // Check a batch with bounded read concurrency, but consume outcomes in path order. This lets a
 // resolved early match publish without waiting for every other file in the batch.
-async function scanBatch(batch: readonly Candidate[], matcher: MatcherWorker, runtime: Runtime): Promise<void> {
+async function scanBatch(batch: readonly string[], matcher: MatcherWorker, runtime: Runtime): Promise<void> {
   const { options, signal } = runtime;
-  const reads = new Map<number, Promise<string | null>>();
-  let next = 0;
-  const schedule = () => {
-    while (next < batch.length && reads.size < READ_CONCURRENCY) {
-      const index = next++;
-      const candidate = batch[index];
-      if (candidate !== undefined) reads.set(index, readableText(candidate, runtime));
-    }
-  };
-
-  schedule();
-  for (const [index, candidate] of batch.entries()) {
-    if (signal.aborted || runtime.remaining === 0) return;
-    const read = reads.get(index);
-    if (read === undefined) continue;
-    reads.delete(index);
-    schedule();
-    const text = await read;
+  for await (const { relPath, text } of readCandidatesInOrder(batch, runtime.reader, signal)) {
     if (signal.aborted) return;
-    if (text === null || !await matcher.detect(splitLines(text))) continue;
-    const matchedRows = await matcher.rows(candidate.relPath, text);
+    const matchedRows = await matcher.rows(relPath, text);
+    if (signal.aborted) return;
     const rows = matchedRows.slice(0, runtime.remaining);
     runtime.remaining -= rows.length;
     if (rows.length > 0) options.onBatch({ rows, done: false });
+    if (runtime.remaining === 0) return;
   }
 }
 
-// The scan proper: list the project, then alternate between detecting which files in the next batch
-// match at all and resolving the files already known to match. Resolving always runs first, which is
-// the whole of the prioritisation.
+// Local searches stream rows in path order. Remote searches return their rows together.
 async function run(runtime: Runtime): Promise<void> {
   const { options, request, signal } = runtime;
   if (request.query === '' || patternError(request.query, request) !== null) {
@@ -154,10 +124,9 @@ async function run(runtime: Runtime): Promise<void> {
   try {
     const listed = await options.listFiles();
     if (signal.aborted) return;
-    const candidates: Candidate[] = filterPaths(listed.paths, request.include, request.exclude)
-      .map((relPath) => ({ relPath, absPath: path.join(listed.root, relPath) }));
+    const candidates = filterPaths(listed.paths, request.include, request.exclude);
     runtime.reader = await createCandidateReader(
-      listed.root, signal, options.readFile === undefined ? undefined : injectedIo(runtime, candidates),
+      listed.root, signal, options.readFile === undefined ? undefined : injectedIo(runtime, listed.root, candidates),
     );
     for (const batch of chunk(candidates, BATCH_SIZE)) {
       if (signal.aborted) return;
@@ -171,18 +140,8 @@ async function run(runtime: Runtime): Promise<void> {
   }
 }
 
-// Run one search over the project, streaming rows to `onBatch` as they are found.
-//
-// Two phases, and the second is prioritised over the first. Phase one asks each file only whether it
-// matches at all; phase two turns the files that answered yes into rows. A file already known to
-// match is always resolved before an unscanned file is detected, so the first rows appear as soon as
-// any file resolves rather than only once the scan has worked through the repository in path order.
-// Zed measured this design at 16.8 seconds of first-result latency on the Linux kernel before
-// prioritising and effectively none after, with throughput unchanged — the cost was the ordering,
-// not the scanning.
-//
-// Cancelling the returned handle aborts the scan. A batch whose signal is already aborted delivers
-// nothing, and a read in flight when the abort lands stops feeding rows when it returns.
+// Read ahead while matching each local file once. Cancelling stops new reads and suppresses
+// results from unfinished work.
 export function startScan(options: ScanOptions, request: ScanQuery): ScanHandle {
   const read = options.readFile ?? ((absPath) => readFile(absPath, 'utf8'));
   const sizeOf: SizeLookup = options.fileSize ?? (async (absPath) => {

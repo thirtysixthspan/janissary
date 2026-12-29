@@ -230,11 +230,63 @@ describe('startScan', () => {
     expect(() => done.cancel()).not.toThrow();
   });
 
-  it('resolves a file known to match before detecting the next batch', async () => {
-    // The property the two-phase design exists for: a file detected in an early batch has its rows
-    // delivered before the scan reads the next batch at all, rather than only after the whole
-    // repository has been walked in path order. More files than one batch holds, so there is a next
-    // batch to be ahead of.
+  it('stops at eight pending reads and never starts the ninth after cancellation', async () => {
+    const held = Promise.withResolvers<string>();
+    const readFile = vi.fn(() => held.promise);
+    const batches: ScanBatch[] = [];
+    const scan = startScan({
+      listFiles: async () => ({ root: '/repo', paths: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] }),
+      readFile, fileSize: async () => 4,
+      onBatch: (batch) => { batches.push(batch); },
+    }, query);
+    await settle();
+    scan.cancel();
+    held.resolve('todo');
+    await settle();
+    expect(readFile).toHaveBeenCalledTimes(8);
+    expect(batches).toEqual([]);
+  });
+
+  it('discards rows that finish matching after cancellation', async () => {
+    const pending = Promise.withResolvers<void>();
+    const matcher = inlineMatcher(query);
+    const rows = vi.fn(async (relPath: string, text: string) => {
+      await pending.promise;
+      return matcher.rows(relPath, text);
+    });
+    const batches: ScanBatch[] = [];
+    const scan = startScan({
+      listFiles: async () => ({ root: '/repo', paths: ['a.ts'] }),
+      readFile: async () => 'todo', fileSize: async () => 4,
+      createMatcher: () => ({ ...matcher, rows }),
+      onBatch: (batch) => { batches.push(batch); },
+    }, query);
+    await settle();
+    scan.cancel();
+    pending.resolve();
+    await settle();
+    expect(rows).toHaveBeenCalledExactlyOnceWith('a.ts', 'todo');
+    expect(batches).toEqual([]);
+  });
+
+  it('requests rows once per readable file without a separate detection pass', async () => {
+    const matcher = inlineMatcher(query);
+    const detect = vi.fn(matcher.detect);
+    const rows = vi.fn(matcher.rows);
+    const batches: ScanBatch[] = [];
+    startScan({
+      listFiles: async () => ({ root: '/repo', paths: ['a.ts', 'b.ts'] }),
+      readFile: async (path) => files[relOf(path)], fileSize: async () => 20,
+      createMatcher: () => ({ ...matcher, detect, rows }),
+      onBatch: (batch) => { batches.push(batch); },
+    }, query);
+    await settle();
+    expect(detect).not.toHaveBeenCalled();
+    expect(rows.mock.calls).toEqual([['a.ts', 'nothing here'], ['b.ts', 'one\ntodo two\nthree']]);
+    expect(rowsOf(batches).map((row) => row.path)).toEqual(['b.ts']);
+  });
+
+  it('publishes an early match before reading the next batch', async () => {
     const contents: Record<string, string> = { 'a-first.ts': 'todo' };
     for (let index = 0; index < 200; index++) contents[`z-late-${String(index).padStart(3, '0')}.ts`] = 'x';
     const delivered: string[] = [];
@@ -253,8 +305,7 @@ describe('startScan', () => {
     }, query);
     await settle();
     expect(delivered).toEqual(['a-first.ts']);
-    // The only match resolved after its own batch of 64, well before all 201 files were read.
-    expect(readCountWhenDelivered).toBeLessThan(201);
+    expect(readCountWhenDelivered).toBeLessThanOrEqual(64);
     expect(reads).toBeGreaterThan(readCountWhenDelivered);
   });
 
@@ -417,8 +468,7 @@ describe('startScan result cap', () => {
   });
 
   it('reads no file past the batch that filled the cap', async () => {
-    // Batches of 64: the fourth batch (files 192 to 255) fills the cap, so nothing from 256 on is
-    // ever read, in either phase.
+    // The fourth batch (files 192 to 255) fills the cap, so nothing from 256 on is read.
     const { readFile } = scanWith(matchingFiles(400));
     await settle();
     const read = new Set(readFile.mock.calls.map(([absPath]) => relOf(absPath)));
