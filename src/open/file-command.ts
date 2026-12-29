@@ -39,6 +39,28 @@ function runSequential(
   return pending;
 }
 
+// The web branch resolves ahead of the opener registry, so a pinned command has to be refused here
+// rather than in `openOne` — which a web target never reaches. Both the `https://` scheme and a
+// bare `page` keyword land here, so without this `video page notes.txt` would open a browser tab.
+// The target is handed to the claiming plugin verbatim: recognizing a web address is the host's
+// job, deciding what one means is the plugin's.
+function openWebTarget(
+  parsed: { external: boolean }, target: string, cwd: string, context: OpenContext,
+  requireOpener?: string,
+): void | Promise<void> {
+  if (requireOpener !== undefined) {
+    context.note(pinnedOpenerRefusal(requireOpener, target));
+    return;
+  }
+  if (!webClaimPluginId) {
+    context.note('open: no viewer for web addresses');
+    return;
+  }
+  const page = resolvePageTarget(target, cwd);
+  if ('error' in page) { context.note(page.error); return; }
+  return context.runPluginOpener(webClaimPluginId, parsed.external ? 'external' : 'inline', page.target);
+}
+
 export function runOpenCommand(
   managers: Managers, parsedCommand: string, displayCommand: string, label: string,
   buildContext: (command: string, label: string) => OpenContext,
@@ -54,24 +76,7 @@ export function runOpenCommand(
   const cwd = managers.tab.workingDirOf(label);
   const target = expandUserPath(parsed.target, { root: managers.tab.launchDir });
 
-  // The web branch resolves ahead of the opener registry, so a pinned command has to be refused here
-  // rather than in `openOne` — which a web target never reaches. Both the `https://` scheme and a
-  // bare `page` keyword land here, so without this `video page notes.txt` would open a browser tab.
-  // The target is handed to the claiming plugin verbatim: recognizing a web address is the host's
-  // job, deciding what one means is the plugin's.
-  if (parsed.web) {
-    if (requireOpener !== undefined) {
-      context.note(pinnedOpenerRefusal(requireOpener, target));
-      return;
-    }
-    if (!webClaimPluginId) {
-      context.note('open: no viewer for web addresses');
-      return;
-    }
-    const page = resolvePageTarget(target, cwd);
-    if ('error' in page) { context.note(page.error); return; }
-    return context.runPluginOpener(webClaimPluginId, parsed.external ? 'external' : 'inline', page.target);
-  }
+  if (parsed.web) return openWebTarget(parsed, target, cwd, context, requireOpener);
 
   if (isGlobPattern(target)) {
     const matches = expandGlob(target, cwd);
