@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { AGENT_CLONE_DEPTH, workspaceCloneOptions } from '../workspace/clone-depth.js';
 import type { WorkspaceManager } from '../workspace/manager.js';
-import type { AgentCaller, AgentRun } from './run.js';
+import type { AgentRun } from './run.js';
 import type { AgentSnapshot } from './types.js';
 import type { Managers } from '../managers.js';
 import { prepareFreshAgentWorkspace } from './fresh-workspace.js';
-import type { AgentWorkspace, LocalAgentRunOptions, LocalAgentRunStart } from './workspace-types.js';
+import type { AgentWorkspace, LocalAgentLaunch, LocalAgentRunStart } from './workspace-types.js';
 
 export function prepareAgentWorkspace(workspace: WorkspaceManager, callerDir: string, workspaceName?: string): AgentWorkspace {
   if (workspaceName !== undefined) {
@@ -33,18 +33,10 @@ export function prepareAgentWorkspace(workspace: WorkspaceManager, callerDir: st
   };
 }
 
-function createLocalAgentRun(
-  managers: Managers,
-  caller: AgentCaller,
-  command: string,
-  task: string,
-  model: string | undefined,
-  effort: string | undefined,
-  workspace: AgentWorkspace,
-  options: LocalAgentRunOptions,
-): AgentRun {
+function createLocalAgentRun(managers: Managers, launch: LocalAgentLaunch, workspace: AgentWorkspace): AgentRun {
+  const { caller, command, task, model, effort, inlineTask, subagentRole, acpCaller } = launch;
   const placeholder: AgentSnapshot = {
-    ...(options.inlineTask === true && { inlineTask: true }),
+    ...(inlineTask === true && { inlineTask: true }),
     taskPath: task, taskText: '', skills: [], grants: [],
   };
   return managers.agent.create({
@@ -56,23 +48,18 @@ function createLocalAgentRun(
     command,
     model,
     effort,
-    ...(options.subagentRole !== undefined && { subagentRole: options.subagentRole }),
-    ...(options.acpCaller !== undefined && { acpCaller: options.acpCaller }),
+    ...(subagentRole !== undefined && { subagentRole }),
+    ...(acpCaller !== undefined && { acpCaller }),
   });
 }
 
-async function startOrdinaryLocalAgentRun(
+export async function startOrdinaryLocalAgentRun(
   managers: Managers,
-  caller: AgentCaller,
-  command: string,
-  task: string,
-  model: string | undefined,
-  effort: string | undefined,
-  options: LocalAgentRunOptions,
+  launch: LocalAgentLaunch,
 ): Promise<LocalAgentRunStart> {
-  const workspace = prepareAgentWorkspace(managers.workspace, caller.cwd, options.workspaceName);
+  const workspace = prepareAgentWorkspace(managers.workspace, launch.caller.cwd, launch.workspaceName);
   try {
-    const run = createLocalAgentRun(managers, caller, command, task, model, effort, workspace, options);
+    const run = createLocalAgentRun(managers, launch, workspace);
     run.addResource('workspace-provision', async () => {
       workspace.cancel();
       try { await workspace.ready; } catch { /* provisioning errors are returned as the run result */ }
@@ -86,53 +73,15 @@ async function startOrdinaryLocalAgentRun(
   }
 }
 
-export function startLocalAgentRun(
-  managers: Managers,
-  caller: AgentCaller,
-  command: string,
-  task: string,
-  model: string | undefined,
-  effort: string | undefined,
-  options: LocalAgentRunOptions & { fresh: true },
-): LocalAgentRunStart;
-export function startLocalAgentRun(
-  managers: Managers,
-  caller: AgentCaller,
-  command: string,
-  task: string,
-  model: string | undefined,
-  effort: string | undefined,
-  options?: LocalAgentRunOptions & { fresh?: false },
-): Promise<LocalAgentRunStart>;
-export function startLocalAgentRun(
-  managers: Managers,
-  caller: AgentCaller,
-  command: string,
-  task: string,
-  model: string | undefined,
-  effort: string | undefined,
-  options: LocalAgentRunOptions,
-): LocalAgentRunStart | Promise<LocalAgentRunStart>;
-export function startLocalAgentRun(
-  managers: Managers,
-  caller: AgentCaller,
-  command: string,
-  task: string,
-  model: string | undefined,
-  effort: string | undefined,
-  options: LocalAgentRunOptions = {},
-): LocalAgentRunStart | Promise<LocalAgentRunStart> {
-  if (options.fresh === true) {
-    const workspace = prepareFreshAgentWorkspace(managers.workspace);
-    let run: AgentRun;
-    try {
-      run = createLocalAgentRun(managers, caller, command, task, model, effort, workspace, options);
-    } catch (error) {
-      workspace.cancel();
-      throw error;
-    }
-    workspace.start(run);
-    return { run, workspace };
+export function startFreshLocalAgentRun(managers: Managers, launch: LocalAgentLaunch): LocalAgentRunStart {
+  const workspace = prepareFreshAgentWorkspace(managers.workspace);
+  let run: AgentRun;
+  try {
+    run = createLocalAgentRun(managers, launch, workspace);
+  } catch (error) {
+    workspace.cancel();
+    throw error;
   }
-  return startOrdinaryLocalAgentRun(managers, caller, command, task, model, effort, options);
+  workspace.start(run);
+  return { run, workspace };
 }

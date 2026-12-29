@@ -5,7 +5,7 @@ import type { CommandInvocationContext, CommandManagers } from '../commands/type
 import { resolveAgentSnapshot } from './task-resolution.js';
 import { janissaryRoot } from '../janissary-root.js';
 import { agentFailure, executeAgentRun, type AgentResult } from './execute.js';
-import { startLocalAgentRun } from './workspace-execution.js';
+import { startOrdinaryLocalAgentRun } from './workspace-execution.js';
 import type { AgentLaunch, AgentSnapshot } from './types.js';
 import { applyNestedAgentPolicy } from './nested-policy.js';
 import { createRunCompletion, trackChildRun, trustedParentRun } from './nested-run.js';
@@ -76,8 +76,13 @@ async function executeAgentRunSafely(
   offline: boolean | undefined,
 ): Promise<AgentResult> {
   try {
-    return await executeAgentRun(run, invocation, run.view().model, launch.effort, launch.parameters, managers,
-      remoteTarget ? { channel: remoteTarget.channel, host: remoteTarget.host, offline } : undefined);
+    return await executeAgentRun(
+      run,
+      invocation,
+      { model: run.view().model, effort: launch.effort, parameters: launch.parameters },
+      managers,
+      remoteTarget ? { channel: remoteTarget.channel, host: remoteTarget.host, offline } : undefined,
+    );
   } catch (error) {
     return agentFailure(error);
   }
@@ -131,10 +136,14 @@ export async function launchAgent(
       abortRun = linkRunToCaller(run, parent, caller.signal, managers, completion.promise);
       snapshot = await remoteTarget.channel.resolveAgentSnapshot(launch.task, [...launch.skills]);
     } else {
-      const local = await startLocalAgentRun(
-        managers, capturedCaller, commandText, launch.task, launch.model, launch.effort,
-        { workspaceName: target.workspaceName },
-      );
+      const local = await startOrdinaryLocalAgentRun(managers, {
+        caller: capturedCaller,
+        command: commandText,
+        task: launch.task,
+        model: launch.model,
+        effort: launch.effort,
+        workspaceName: target.workspaceName,
+      });
       run = local.run;
       abortRun = linkRunToCaller(run, parent, caller.signal, managers, completion.promise);
       executionDir = local.workspace.dir;

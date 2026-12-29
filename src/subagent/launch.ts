@@ -11,7 +11,7 @@ import type { AgentWorkspace } from '../agent/workspace-types.js';
 import type { RemoteChannel } from '../remote/channel/index.js';
 import { invocationFor } from '../agent/command/invocation.js';
 import { tabRuntime } from '../tab/runtime.js';
-import { startLocalAgentRun } from '../agent/workspace-execution.js';
+import { startFreshLocalAgentRun } from '../agent/workspace-execution.js';
 import { resolveAgentSnapshot } from '../agent/task-resolution.js';
 import { janissaryRoot } from '../janissary-root.js';
 import { executeSubagentRun, type SubagentExecutionResult } from './execute.js';
@@ -141,8 +141,15 @@ export function launchSubagent(options: SubagentLaunchOptions, managers: Manager
         ...(acpCaller && { acpCaller }),
       });
     } else {
-      const local = startLocalAgentRun(managers, caller, line, task ?? INLINE_TASK_TITLE, first.model, first.effort ?? 'default', {
-        fresh: true, subagentRole: settings.name, ...inlineTask, ...(acpCaller && { acpCaller }),
+      const local = startFreshLocalAgentRun(managers, {
+        caller,
+        command: line,
+        task: task ?? INLINE_TASK_TITLE,
+        model: first.model,
+        effort: first.effort ?? 'default',
+        subagentRole: settings.name,
+        ...inlineTask,
+        ...(acpCaller && { acpCaller }),
       });
       run = local.run;
       workspace = local.workspace;

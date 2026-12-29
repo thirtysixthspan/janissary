@@ -235,7 +235,7 @@ describe('createManagers durable ACP records', () => {
     });
     const execution = executeAgentRun(run, {
       runId: run.id, invocationId: 'shutdown', caller: run.caller, signal: run.abortController.signal,
-    }, run.view().model, undefined, '', first.managers);
+    }, { model: run.view().model, parameters: '' }, first.managers);
     run.reportActivity('thought', 'partial thought');
     for (const cleanup of cleanups) run.addResource('broken', cleanup);
     const originalDispose = first.managers.acpRecords.dispose.bind(first.managers.acpRecords);

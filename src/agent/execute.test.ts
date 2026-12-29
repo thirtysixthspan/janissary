@@ -41,7 +41,7 @@ describe('agent execution record capture', () => {
   afterEach(() => { records.dispose(); rmSync(root, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
   // Starts a run with its provider, tool loop and remote channel held open, for a test to drive.
-  function startRun(host?: string) {
+  function startRun({ host, effort }: { host?: string; effort?: string } = {}) {
     const model = OPENCODE_MODELS[0];
     const caller = { label: 'janus', incarnation: 'one', cwd: root, context: [] };
     const run = new AgentRun(caller, {
@@ -72,7 +72,13 @@ describe('agent execution record capture', () => {
       handlers = h;
       session.prompt(prompt, { onChunk: vi.fn(), onEnd: vi.fn(), onError: vi.fn() });
     });
-    const execution = executeAgentRun(run, invocation, model, undefined, 'Parameters\nverbatim ', modelManagers() as never, host === undefined ? undefined : { channel, host });
+    const execution = executeAgentRun(
+      run,
+      invocation,
+      { model, effort, parameters: 'Parameters\nverbatim ' },
+      modelManagers() as never,
+      host === undefined ? undefined : { channel, host },
+    );
     vi.spyOn(commandTools, 'runGrantedAgentCommand').mockResolvedValue('host result');
     return { run, model, execution, sent, options: options!, listener: listener!, dependencies: dependencies!, handlers: handlers! };
   }
@@ -96,6 +102,15 @@ describe('agent execution record capture', () => {
     expect(run.view().activity).toEqual([{ id: 1, kind: 'tool', text: 'native tool' }]);
   }
 
+  it('sends the explicit effort and model to the session and records the parameter tail verbatim', async () => {
+    const { run, model, execution, options, handlers } = startRun({ effort: 'high' });
+    expect(options.effort).toEqual({ level: 'high', model });
+    expectPromptRecorded(run);
+    handlers.endTurn('Finished.');
+    handlers.finished('answered', Infinity);
+    await finishRun(run, execution);
+  });
+
   it('captures exact task/skills/parameters, native and host activity (remote: false)', async () => {
     const { run, model, execution, options, dependencies, handlers } = startRun();
     expectPromptRecorded(run);
@@ -115,7 +130,7 @@ describe('agent execution record capture', () => {
   });
 
   it('captures exact task/skills/parameters, native and host activity (remote: true)', async () => {
-    const { run, execution, sent, listener } = startRun('build-box');
+    const { run, execution, sent, listener } = startRun({ host: 'build-box' });
     expectPromptRecorded(run);
     expect(runAcpToolLoop).not.toHaveBeenCalled();
     listener.onReady(true);
@@ -155,7 +170,7 @@ describe('agent execution record capture', () => {
     let handlers: AcpLoopHandlers | undefined;
     runAcpToolLoop.mockImplementation((_session, _prompt, _deps, h) => { handlers = h; });
 
-    const execution = executeAgentRun(run, invocation, model, undefined, '', modelManagers() as never);
+    const execution = executeAgentRun(run, invocation, { model, parameters: '' }, modelManagers() as never);
     handlers!.endTurn('early reply');
     handlers!.endTurn('');
     handlers!.endTurn('final reply');
@@ -227,7 +242,7 @@ describe('agent shared driver host', () => {
   });
 
   function start(remote = false, managers = modelManagers()) {
-    const execution = executeAgentRun(run, invocation, OPENCODE_MODELS[0], undefined, '', managers as never, remote ? { channel, host: 'build-box' } : undefined);
+    const execution = executeAgentRun(run, invocation, { model: OPENCODE_MODELS[0], parameters: '' }, managers as never, remote ? { channel, host: 'build-box' } : undefined);
     return execution;
   }
 
@@ -471,7 +486,7 @@ describe('executeAgentRun', () => {
       runId: run.id, invocationId: 'invocation-1', caller, signal: run.abortController.signal,
     };
 
-    await expect(executeAgentRun(run, invocation, model, undefined, '', managers as never)).resolves.toMatchObject({
+    await expect(executeAgentRun(run, invocation, { model, parameters: '' }, managers as never)).resolves.toMatchObject({
       status: 'completed', response: 'Finished.',
     });
     await run.finish('completed');
@@ -506,7 +521,7 @@ describe('executeAgentRun', () => {
     const invocation: CommandInvocationContext = {
       runId: run.id, invocationId: 'invocation-1', caller, signal: run.abortController.signal,
     };
-    const execution = executeAgentRun(run, invocation, model, undefined, '', managers as never, { channel, host: 'build-box' });
+    const execution = executeAgentRun(run, invocation, { model, parameters: '' }, managers as never, { channel, host: 'build-box' });
 
     await vi.waitFor(() => expect(listener).toBeDefined());
     listener?.onReady(sandboxed);
@@ -543,7 +558,7 @@ describe('executeAgentRun', () => {
       runId: run.id, invocationId: 'invocation-1', caller, signal: run.abortController.signal,
     };
 
-    await expect(executeAgentRun(run, invocation, model, undefined, '', modelManagers() as never)).resolves.toMatchObject({
+    await expect(executeAgentRun(run, invocation, { model, parameters: '' }, modelManagers() as never)).resolves.toMatchObject({
       status: 'completed', response: 'Finished.',
     });
     expect(connectAcp).toHaveBeenCalledWith(expect.objectContaining({
@@ -580,7 +595,7 @@ describe('executeAgentRun', () => {
       runId: run.id, invocationId: 'invocation-1', caller, signal: run.abortController.signal,
     };
 
-    await executeAgentRun(run, invocation, model, undefined, '', modelManagers() as never);
+    await executeAgentRun(run, invocation, { model, parameters: '' }, modelManagers() as never);
 
     expect(connectAcp).toHaveBeenCalledWith(expect.objectContaining({
       installedSkillDirs: [path.dirname(skillFile)],
@@ -612,7 +627,7 @@ describe('executeAgentRun', () => {
     const invocation: CommandInvocationContext = {
       runId: run.id, invocationId: 'invocation-1', caller, signal: run.abortController.signal,
     };
-    await executeAgentRun(run, invocation, model, undefined, '', modelManagers() as never);
+    await executeAgentRun(run, invocation, { model, parameters: '' }, modelManagers() as never);
 
     const finishing = run.finish('completed');
     await shutdownStarted.promise;
@@ -674,7 +689,7 @@ describe('executeAgentRun failure paths', () => {
     vi.useFakeTimers();
     try {
       const { run, invocation } = newRun();
-      const execution = executeAgentRun(run, invocation, openCodeModel(), undefined, '', modelManagers() as never, { channel: silentChannel(), host: 'build-box' });
+      const execution = executeAgentRun(run, invocation, { model: openCodeModel(), parameters: '' }, modelManagers() as never, { channel: silentChannel(), host: 'build-box' });
       await Promise.all([
         expect(execution).rejects.toThrow('Agent: remote agent readiness timed out.'),
         vi.advanceTimersByTimeAsync(15_000),
@@ -687,7 +702,7 @@ describe('executeAgentRun failure paths', () => {
 
   it('ends a remote run terminated while its agent is still getting ready', async () => {
     const { run, invocation } = newRun();
-    const execution = executeAgentRun(run, invocation, openCodeModel(), undefined, '', modelManagers() as never, { channel: silentChannel(), host: 'build-box' });
+    const execution = executeAgentRun(run, invocation, { model: openCodeModel(), parameters: '' }, modelManagers() as never, { channel: silentChannel(), host: 'build-box' });
     run.abortController.abort();
     await expect(execution).rejects.toThrow('Agent terminated.');
     expect(runAcpToolLoop).not.toHaveBeenCalled();
@@ -699,7 +714,7 @@ describe('executeAgentRun failure paths', () => {
       return { prompt: vi.fn(), kill: vi.fn(), shutdown: vi.fn(async () => {}) };
     });
     const { run, invocation } = newRun();
-    await expect(executeAgentRun(run, invocation, openCodeModel(), undefined, '', modelManagers() as never))
+    await expect(executeAgentRun(run, invocation, { model: openCodeModel(), parameters: '' }, modelManagers() as never))
       .rejects.toThrow('Agent: agent failed to start');
     expect(runAcpToolLoop).not.toHaveBeenCalled();
   });
@@ -708,7 +723,7 @@ describe('executeAgentRun failure paths', () => {
     const session = capturedSession();
     runAcpToolLoop.mockImplementation(() => { session.options().onError('agent exited'); });
     const { run, invocation } = newRun();
-    await expect(executeAgentRun(run, invocation, openCodeModel(), undefined, '', modelManagers() as never))
+    await expect(executeAgentRun(run, invocation, { model: openCodeModel(), parameters: '' }, modelManagers() as never))
       .rejects.toThrow('Agent: agent exited');
   });
 
@@ -719,7 +734,7 @@ describe('executeAgentRun failure paths', () => {
       handlers.finished('answered', Infinity);
     });
     const { run, invocation } = newRun();
-    await expect(executeAgentRun(run, invocation, openCodeModel(), undefined, '', modelManagers() as never))
+    await expect(executeAgentRun(run, invocation, { model: openCodeModel(), parameters: '' }, modelManagers() as never))
       .rejects.toThrow('Agent: task returned an empty response.');
   });
 
@@ -734,7 +749,7 @@ describe('executeAgentRun failure paths', () => {
       handlers.finished('answered', Infinity);
     });
     const { run, invocation } = newRun();
-    await executeAgentRun(run, invocation, openCodeModel(), undefined, '', modelManagers() as never);
+    await executeAgentRun(run, invocation, { model: openCodeModel(), parameters: '' }, modelManagers() as never);
     expect(run.view().activity).toEqual([{ id: 1, kind: 'thought', text: 'Planning.' }]);
     await run.finish('completed');
   });
