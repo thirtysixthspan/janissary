@@ -5,7 +5,7 @@ import type { DeliveryDeps } from '../../harness/delegation/delivery.js';
 import { runOpenCodeApi, type OpenCodeApiRunner } from '../../harness/delegation/opencode-api.js';
 import { openCodeSessionFor, selectOpenCodeSession, type OpenCodeSessionHost } from '../../harness/delegation/opencode-session.js';
 import type { RunRecord } from '../../harness/delegation/run/record.js';
-import type { KeepAliveSetting } from '../../harness/keep/alive-setting.js';
+import type { KeepAliveSetting } from '../../harness/keep/alive/setting.js';
 import type { WorkspaceRequest } from '../../harness/delegation/run/lifecycle.js';
 import type { ServerFrame } from '../protocol-frames.js';
 import { startRemoteDelivery } from './delegation-terminal.js';

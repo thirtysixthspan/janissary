@@ -1,4 +1,4 @@
-import type { KeepAliveSetting } from '../harness/keep/alive-setting.js';
+import type { KeepAliveSetting } from '../harness/keep/alive/setting.js';
 
 // The `spawn` client frame: one process the far side starts, whether a tab's harness, a PTY
 // takeover, an inline terminal card, or a shell tab's persistent shell.

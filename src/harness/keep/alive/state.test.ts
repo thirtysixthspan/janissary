@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { messageBus, type Subscription } from '../../bus.js';
-import type { Managers } from '../../managers.js';
-import type { Tab } from '../../tab/types.js';
-import { reportKeepAliveState } from './alive-state.js';
+import { messageBus, type Subscription } from '../../../bus.js';
+import type { Managers } from '../../../managers.js';
+import type { Tab } from '../../../tab/types.js';
+import { reportKeepAliveState } from './state.js';
 
 function setup(withKeepAlive = true): { tab: Tab; managers: Managers } {
   const tab = {

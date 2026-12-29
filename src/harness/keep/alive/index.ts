@@ -1,8 +1,8 @@
-import { messageBus } from '../../bus.js';
-import { typeIntoHarness, type HarnessPty } from '../input.js';
-import { advanceKeepAliveDraft, type KeepAliveDraftState } from './alive-keys.js';
-import { createUnobservedTurnTracker } from './alive-unobserved.js';
-import type { KeepAliveSetting, KeepAliveState } from './alive-setting.js';
+import { messageBus } from '../../../bus.js';
+import { typeIntoHarness, type HarnessPty } from '../../input.js';
+import { advanceKeepAliveDraft, type KeepAliveDraftState } from './keys.js';
+import { createUnobservedTurnTracker } from './unobserved.js';
+import type { KeepAliveSetting, KeepAliveState } from './setting.js';
 
 export const KEEP_ALIVE_PROMPT = 'Keep-alive ping. Do no work and use no tools. Reply with exactly: OK';
 

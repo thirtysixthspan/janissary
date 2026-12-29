@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { messageBus } from '../../bus.js';
-import { advanceKeepAliveDraft, type KeepAliveDraftState } from './alive-keys.js';
+import { messageBus } from '../../../bus.js';
+import { advanceKeepAliveDraft, type KeepAliveDraftState } from './keys.js';
 import {
   createKeepAlive, KEEP_ALIVE_PROMPT, type KeepAliveCaptureFacts, type KeepAliveHandle,
-} from './alive.js';
-import type { KeepAliveState } from './alive-setting.js';
-import type { WriteBoundary, WriteLease } from '../write-boundary.js';
+} from './index.js';
+import type { KeepAliveState } from './setting.js';
+import type { WriteBoundary, WriteLease } from '../../write-boundary.js';
 
 const NO_FACTS: KeepAliveCaptureFacts = { gate: false, parked: false, usageLimit: false };
 const GATE: KeepAliveCaptureFacts = { gate: true, parked: false, usageLimit: false };

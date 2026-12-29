@@ -1,6 +1,6 @@
-import { messageBus } from '../../bus.js';
-import type { Managers } from '../../managers.js';
-import type { KeepAliveState } from './alive-setting.js';
+import { messageBus } from '../../../bus.js';
+import type { Managers } from '../../../managers.js';
+import type { KeepAliveState } from './setting.js';
 
 // The only writer of a harness tab's keep-alive state after creation, modeled on
 // `reportAutoResumeScheduled` in `auto-resume-state.ts`, with one adaptation: a tab carrying no

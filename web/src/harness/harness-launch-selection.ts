@@ -1,5 +1,5 @@
 import type { HarnessLaunchView } from '@shared/protocol';
-import { checkKeepAliveSetting, readKeepAliveMinutes } from '@shared/harness/keep/alive-setting';
+import { checkKeepAliveSetting, readKeepAliveMinutes } from '@shared/harness/keep/alive/setting';
 import type { HarnessLaunchFields } from './harness-launch-command';
 
 // Whether `name` accepts auto-approve (`-y`), read from the catalog the server delivers so the

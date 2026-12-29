@@ -8,7 +8,7 @@ import { BINARY_FIELDS } from './base64-fields.js';
 import type { ClientFrame, RemoteFrame } from './protocol-frames.js';
 import { CLIENT_FRAME_TYPES, SERVER_FRAME_TYPES } from './frame/type-tables.js';
 import { SQL_ARTIFACT_CHUNK_BYTES, SQL_ARTIFACT_MAX_BYTES } from './sql-frames.js';
-import { KEEP_ALIVE_STATES } from '../harness/keep/alive-setting.js';
+import { KEEP_ALIVE_STATES } from '../harness/keep/alive/setting.js';
 
 function roundTrip(frame: RemoteFrame): RemoteFrame | { error: string } {
   return decodeFrame(encodeFrame(frame));
