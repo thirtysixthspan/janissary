@@ -193,6 +193,19 @@ describe('before the component has mounted', () => {
     expect(still().getAttribute('href')).toBe('https://www.youtube.com/watch?v=aIdVwNr4Yaw');
   });
 
+  it('hands focus on that link to the play button, and does not start by itself', async () => {
+    page.innerHTML = await renderToString(createSSRApp(DocVideo, { name: 'work-an-issue', autoplay: true }));
+    still().focus();
+    app = createSSRApp(DocVideo, { name: 'work-an-issue', autoplay: true });
+    app.mount(page);
+    await nextTick();
+    scrollTo(1);
+
+    expect(still().tagName).toBe('BUTTON');
+    expect(document.activeElement).toBe(still());
+    expect(contactsYouTube()).toBe(false);
+  });
+
   it('leaves a click to that link', async () => {
     const onError = vi.fn();
     const clickEarly = { beforeMount: (element) => element.querySelector('.still').click() };

@@ -4,6 +4,10 @@
 
 ## ready
 
+* Tell contributors that the documentation site reads only the caption format the demo recorder writes.
+Complexity: 1/10
+In the "Videos" section of `documentation/developer-documentation/documentation.md`, say beside step 2 of adding a video that `<name>/captions.vtt` must be in the format `buildCaptions` writes: a `WEBVTT` header, then blocks of one `HH:MM:SS.mmm --> HH:MM:SS.mmm` line and one or more lines of text, separated by blank lines. Cue numbers, cue settings, notes and times without hours aren't read. In the section's last paragraph, add that such a block fails the docs build with an error naming the video, the address and the block's first line, beside the unknown name and missing captions already listed. `product/specs/docs-videos.md` has the exact message.
+
 ## development
 
 ## deferred

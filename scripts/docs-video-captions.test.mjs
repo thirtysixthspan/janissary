@@ -5,7 +5,8 @@ import { fetchCaptions, findCue, parseCaptions } from '../documentation/.vitepre
 import { findVideo, videos } from '../documentation/.vitepress/videos.ts';
 
 const ADDRESS = 'https://raw.githubusercontent.com/thirtysixthspan/janissary-demos/abc123/demo/captions.vtt';
-const VTT = 'WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nHello.\n';
+const CUE = '00:00:01.000 --> 00:00:02.500\nHello.\n';
+const VTT = `WEBVTT\n\n${CUE}`;
 
 describe('findVideo', () => {
   it('returns the entry of a listed video', () => {
@@ -38,9 +39,18 @@ describe('parseCaptions', () => {
   it.each([
     ['an empty file', ''],
     ['a header alone', buildCaptions([])],
-    ['a file without the header', VTT.replace('WEBVTT\n\n', '')],
+    ['a file without the header', `${CUE}\n${CUE}`],
   ])('finds no captions in %s', (_title, source) => {
     expect(() => parseCaptions(source)).toThrow('no captions found');
+  });
+
+  it.each([
+    ['a cue number', '2\n00:00:03.000 --> 00:00:04.000\nBye.', '2'],
+    ['a cue setting', '00:00:03.000 --> 00:00:04.000 align:start\nBye.', '00:00:03.000 --> 00:00:04.000 align:start'],
+    ['a time without hours', '00:03.000 --> 00:04.000\nBye.', '00:03.000 --> 00:04.000'],
+    ['no text', '00:00:03.000 --> 00:00:04.000', '00:00:03.000 --> 00:00:04.000'],
+  ])('refuses a file where one block has %s', (_title, block, firstLine) => {
+    expect(() => parseCaptions(`${VTT}\n${block}\n`)).toThrow(`unreadable caption block starting "${firstLine}"`);
   });
 });
 
@@ -102,6 +112,11 @@ describe('the captions loader', () => {
   const failures = [
     ['a failed download', () => ({ ok: false, status: 503 }), 'HTTP 503'],
     ['a file without captions', () => ({ ok: true, status: 200, text: async () => 'WEBVTT\n' }), 'no captions found'],
+    [
+      'a file with an unreadable block',
+      () => ({ ok: true, status: 200, text: async () => `${VTT}\nNOTE\n` }),
+      'unreadable caption block starting "NOTE"',
+    ],
   ];
   const message = (reason) => `Captions for video "demo" failed to load from ${ADDRESS}: ${reason}`;
   let originalVideos;

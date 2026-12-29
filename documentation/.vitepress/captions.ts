@@ -13,7 +13,7 @@ function toSeconds(hours: string, minutes: string, seconds: string): number {
   return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
 }
 
-/** Reads only the format `buildCaptions` writes: no cue settings, styling or markup. */
+/** Reads only the format `buildCaptions` writes, and throws on a block in any other. */
 export function parseCaptions(source: string): Cue[] {
   const [header, ...blocks] = source.replaceAll("\r\n", "\n").trim().split(/\n{2,}/);
   const cues: Cue[] = [];
@@ -21,7 +21,7 @@ export function parseCaptions(source: string): Cue[] {
     for (const block of blocks) {
       const [timing, ...lines] = block.split("\n");
       const match = TIMING.exec(timing);
-      if (!match || lines.length === 0) continue;
+      if (!match || lines.length === 0) throw new Error(`unreadable caption block starting "${timing}"`);
       cues.push({
         start: toSeconds(match[1], match[2], match[3]),
         end: toSeconds(match[4], match[5], match[6]),

@@ -147,15 +147,18 @@ describe('captions', () => {
     expect(onCaption.mock.calls).toEqual([['Hello.'], [''], ['Bye.']]);
   });
 
-  it('keep the current caption while paused', async () => {
+  it('keep the current caption while paused, until the visitor seeks', async () => {
     const { player, onCaption } = await startPlaying();
     player.time = 1;
     vi.advanceTimersByTime(250);
     player.change(PAUSED);
-    player.time = 2.5;
     vi.advanceTimersByTime(1000);
-
     expect(onCaption.mock.calls).toEqual([['Hello.']]);
+
+    // YouTube reports no state change for a seek while paused.
+    player.time = 3;
+    vi.advanceTimersByTime(250);
+    expect(onCaption.mock.calls).toEqual([['Hello.'], ['Bye.']]);
   });
 
   it('start for a video that was already playing when the player became ready', async () => {
@@ -301,6 +304,39 @@ describe('scrolling', () => {
   });
 });
 
+describe('two videos on one page', () => {
+  async function startSecond() {
+    const second = document.createElement('div');
+    document.body.append(second);
+    start({ element: second });
+    await vi.advanceTimersByTimeAsync(0);
+    players[1].events.onReady();
+    players[1].change(PLAYING);
+    return players[1];
+  }
+
+  it('never play together, whichever one plays last', async () => {
+    const { player: first } = await startPlaying();
+    const second = await startSecond();
+    expect(first.pauseVideo).toHaveBeenCalledTimes(1);
+    expect(second.pauseVideo).not.toHaveBeenCalled();
+
+    first.change(PLAYING);
+    expect(second.pauseVideo).toHaveBeenCalledTimes(1);
+    expect(first.pauseVideo).toHaveBeenCalledTimes(1);
+  });
+
+  it('leave the first paused when it returns to view after the second took over', async () => {
+    const { player: first } = await startPlaying();
+    scrollTo(0);
+    first.playVideo.mockClear();
+    await startSecond();
+    scrollTo(1);
+
+    expect(first.playVideo).not.toHaveBeenCalled();
+  });
+});
+
 describe('when the player script fails to load', () => {
   it('leaves the frame playing', async () => {
     const { onOver } = start();
@@ -309,6 +345,18 @@ describe('when the player script fails to load', () => {
 
     expect(frame()).not.toBeNull();
     expect(onOver).not.toHaveBeenCalled();
+  });
+
+  it('loads it again for the next video', async () => {
+    const { stop } = start();
+    document.querySelector(SCRIPT).dispatchEvent(new Event('error'));
+    await vi.advanceTimersByTimeAsync(0);
+    stop();
+    start();
+    expect(document.querySelectorAll(SCRIPT)).toHaveLength(2);
+
+    await scriptLoads();
+    expect(players.map((player) => player.frame)).toEqual([frame()]);
   });
 });
 

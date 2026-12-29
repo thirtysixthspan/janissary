@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { withBase } from "vitepress";
 import { data as captions } from "../captions.data.ts";
 import { startVideo } from "../video-player.ts";
@@ -40,8 +40,15 @@ function play() {
   if (mounted.value) start(false);
 }
 
-onMounted(() => {
+onMounted(async () => {
+  const hadFocus = document.activeElement === still.value;
   mounted.value = true;
+  if (hadFocus) {
+    // The button replaces the focused link, so focus moves to it, which rules out autoplay as well.
+    await nextTick();
+    still.value?.focus({ preventScroll: true });
+    return;
+  }
   if (props.autoplay && !matchMedia("(prefers-reduced-motion: reduce)").matches) start(true);
 });
 onBeforeUnmount(() => stop());

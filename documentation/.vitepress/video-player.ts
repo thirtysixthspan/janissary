@@ -51,14 +51,20 @@ const VISIBLE_RATIO = 0.5;
 const CAPTIONS_OFF_WINDOW_MS = 2000;
 
 let apiLoad: Promise<YouTubeApi> | undefined;
+/** Pauses the video that played last, so that two never play over each other. */
+let pauseLastPlayed: (() => void) | undefined;
 
-// The script announces itself through one global callback, so it is loaded once per page load.
+// The script announces itself through one global callback, so it is loaded once per page load. A
+// failed load is forgotten, so the next video tries again.
 function loadApi(): Promise<YouTubeApi> {
   apiLoad ??= new Promise((resolve, reject) => {
     window.onYouTubeIframeAPIReady = () => resolve(window.YT!);
     const script = document.createElement("script");
     script.src = "https://www.youtube.com/iframe_api";
-    script.addEventListener("error", () => reject(new Error("YouTube's player script failed to load")));
+    script.addEventListener("error", () => {
+      apiLoad = undefined;
+      reject(new Error("YouTube's player script failed to load"));
+    });
     document.head.append(script);
   });
   return apiLoad;
@@ -108,9 +114,15 @@ export function startVideo(options: VideoOptions): () => void {
     player!.pauseVideo();
   }
 
+  function pauseForAnotherVideo() {
+    pausedByScroll = false;
+    player!.pauseVideo();
+  }
+
   function stop() {
     if (stopped) return;
     stopped = true;
+    if (pauseLastPlayed === pauseForAnotherVideo) pauseLastPlayed = undefined;
     clearInterval(timer);
     observer.disconnect();
     player?.destroy();
@@ -134,10 +146,11 @@ export function startVideo(options: VideoOptions): () => void {
     ready = true;
     readyAt = Date.now();
     // Nothing here has touched the player yet, so a pause is the visitor's own.
-    if (player!.getPlayerState() === PAUSED) return;
-    // Desktop Safari can ignore the autoplay parameter on a frame created by a click.
-    if (outOfView) pauseForScroll();
-    else player!.playVideo();
+    if (player!.getPlayerState() !== PAUSED) {
+      // Desktop Safari can ignore the autoplay parameter on a frame created by a click.
+      if (outOfView) pauseForScroll();
+      else player!.playVideo();
+    }
     // The frame may have been playing since before the script arrived.
     handleState(player!.getPlayerState());
   }
@@ -147,12 +160,19 @@ export function startVideo(options: VideoOptions): () => void {
     clearInterval(timer);
     if (state === ENDED) {
       finish();
-    } else if (state === PLAYING) {
+      return;
+    }
+    if (state === PLAYING) {
       if (outOfView) {
         pauseForScroll();
         return;
       }
       pausedByScroll = false;
+      if (pauseLastPlayed !== pauseForAnotherVideo) pauseLastPlayed?.();
+      pauseLastPlayed = pauseForAnotherVideo;
+    }
+    // YouTube reports no state change for a seek while paused, so the time is read then too.
+    if (state === PLAYING || state === PAUSED) {
       updateCaption();
       timer = setInterval(updateCaption, CAPTION_INTERVAL_MS);
     }
