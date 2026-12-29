@@ -1,7 +1,7 @@
-import { firstLine } from '../../models/providers/result.js';
+import { firstLine } from '../../provider-attempts/error-text.js';
 import { isRecord } from '../../value-guards.js';
-import { attemptSignal, classifyRequestError } from '../../web/providers/http.js';
-import { ProviderRequestError, type WebSearchCapability } from '../../web/providers/contract.js';
+import { attemptSignal, classifyRequestError } from '../../provider-attempts/http.js';
+import { ProviderRequestError, type ProviderCapability } from '../../provider-attempts/contract.js';
 import { TTS_PROVIDER_TIMEOUT_MS } from './contract.js';
 
 // The one place the ElevenLabs host, its `xi-api-key` header, the per-request timeout, and the
@@ -19,7 +19,7 @@ export function elevenlabsFailureReason(status: number, statusText: string, body
 }
 
 export async function elevenlabsRequest(
-  capability: WebSearchCapability,
+  capability: ProviderCapability,
   url: string | URL,
   init: Omit<RequestInit, 'signal' | 'redirect'>,
 ): Promise<Response> {
@@ -42,7 +42,7 @@ export async function elevenlabsRequest(
 }
 
 export async function readBody<T>(
-  capability: WebSearchCapability,
+  capability: ProviderCapability,
   response: Response,
   read: (response: Response) => Promise<T>,
 ): Promise<T> {

@@ -3,7 +3,7 @@ import { IncomingMessage as Message } from 'node:http';
 import { Socket } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
 import type { BrowserProfile } from '../../../user-agent.js';
-import { ProviderRequestError } from '../../providers/contract.js';
+import { ProviderRequestError } from '../../../provider-attempts/contract.js';
 import { LOCAL_MAX_BODY_BYTES, readCappedBody } from '../../providers/local-body.js';
 import { createLocalProvider } from '../../providers/local.js';
 import { acceptedContentType, decodeBody } from '../../providers/local-rules.js';

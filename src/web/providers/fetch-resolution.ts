@@ -1,8 +1,9 @@
 import type { ProjectTokens } from '../../project/tokens.js';
 import { fetchesWeb, isConfigured, servesFetchFormat } from './capabilities.js';
 import type { WebFetchFormat, WebSearchProviderManifest } from './contract.js';
-import { WEB_FETCH_FAILURE_HEADINGS } from './failure-lines.js';
-import type { AttemptResolution, DisabledReason } from './resolution.js';
+import { WEB_FETCH_FAILURE_HEADINGS } from './failure-headings.js';
+import type { AttemptResolution } from './resolution.js';
+import type { DisabledReason } from '../../provider-attempts/attempt-guards.js';
 import { resolveDisabledAttempt, resolveEnabledAttempts } from './resolution.js';
 
 function unknownProvider(

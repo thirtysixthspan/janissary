@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { WebFetchRequest, WebSearchCapability, WebSearchRequest } from './contract.js';
+import type { WebFetchRequest, WebSearchRequest } from './contract.js';
+import type { ProviderCapability } from '../../provider-attempts/contract.js';
 import { provider } from './tinyfish.js';
 
 const REQUEST: WebSearchRequest = { query: 'node.js', numResults: 5, depth: 'basic' };
@@ -11,7 +12,7 @@ const FETCH_REQUEST: WebFetchRequest = {
 
 type Call = { url: URL; init: RequestInit | undefined };
 
-function capability(fetcher: typeof fetch, signal?: AbortSignal): WebSearchCapability {
+function capability(fetcher: typeof fetch, signal?: AbortSignal): ProviderCapability {
   return signal
     ? { apiKey: 'test-key', fetch: fetcher, signal }
     : { apiKey: 'test-key', fetch: fetcher };

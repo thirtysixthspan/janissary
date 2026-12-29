@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { tavilyManifest } from '../../web/providers/catalog.js';
 import { WEB_PROVIDER_API_VERSION } from '../../web/providers/contract.js';
-import type { WebSearchCapability, WebSearchProviderManifest } from '../../web/providers/contract.js';
+import type { ProviderCapability } from '../../provider-attempts/contract.js';
+import type { WebSearchProviderManifest } from '../../web/providers/contract.js';
 import { webProviderRegistry } from '../../web/providers/default-registry.js';
 import { elevenlabsManifest } from './catalog.js';
 import { TTS_PROVIDER_API_VERSION } from './contract.js';
 import type { TtsProviderManifest } from './contract.js';
 import { ttsProviderRegistry } from './default-registry.js';
 
-function capability(): WebSearchCapability {
+function capability(): ProviderCapability {
   return { apiKey: 'k', fetch: async () => Response.json({}) };
 }
 

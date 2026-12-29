@@ -1,4 +1,4 @@
-import { firstLine } from '../models/providers/result.js';
+import { firstLine } from '../provider-attempts/error-text.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import { webProviderRegistry } from '../web/providers/default-registry.js';
 import type { ProviderRegistry } from '../web/providers/registry.js';

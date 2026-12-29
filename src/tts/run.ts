@@ -1,8 +1,7 @@
 import type { ProjectTokens } from '../project/tokens.js';
-import type { ReportDisabled } from '../web/providers/attempt-guards.js';
-import type { WebSearchCapability } from '../web/providers/contract.js';
-import { formatFailures } from '../web/providers/failure-lines.js';
-import type { ProviderFailure } from '../web/providers/failure-lines.js';
+import type { ReportDisabled } from '../provider-attempts/attempt-guards.js';
+import type { ProviderCapability } from '../provider-attempts/contract.js';
+import { formatFailures, type ProviderFailure } from '../provider-attempts/failure-lines.js';
 import type { TtsCommand } from './command.js';
 import { audioDurationSeconds } from './duration.js';
 import type { TtsFormat } from './format.js';
@@ -73,7 +72,7 @@ async function synthesize(
   const failures: ProviderFailure[] = [];
   for (const manifest of prepared.manifests) {
     deps.signal?.throwIfAborted();
-    const capability: WebSearchCapability = {
+    const capability: ProviderCapability = {
       apiKey: ttsProviderApiKey(manifest, deps.tokens),
       fetch: deps.fetch,
       signal: deps.signal,

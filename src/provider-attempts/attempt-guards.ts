@@ -1,6 +1,8 @@
-import { errorFirstLine } from '../../error-text.js';
+import { errorFirstLine } from '../error-text.js';
 import { ProviderRequestError } from './contract.js';
-import type { WebSearchCapability, WebSearchProviderManifest } from './contract.js';
+import type { ProviderCapability } from './contract.js';
+
+export type DisabledReason = (id: string) => string | undefined;
 
 export type ReportDisabled = (name: string, reason: string) => void;
 
@@ -11,27 +13,27 @@ export type AttemptFailure =
 
 export type AttemptGuards = {
   disable: (
-    manifest: Pick<WebSearchProviderManifest, 'id'>,
+    manifest: { id: string },
     reason: string,
     reportDisabled?: ReportDisabled,
   ) => AttemptFailure;
   classifyActivationFailure: (
-    manifest: Pick<WebSearchProviderManifest, 'id'>,
+    manifest: { id: string },
     error: unknown,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
   ) => AttemptFailure;
   classifyCallFailure: (
-    manifest: Pick<WebSearchProviderManifest, 'id'>,
+    manifest: { id: string },
     error: unknown,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
   ) => AttemptFailure;
 };
 
 export function createAttemptGuards(disabled: Map<string, string>): AttemptGuards {
   function disable(
-    manifest: Pick<WebSearchProviderManifest, 'id'>,
+    manifest: { id: string },
     reason: string,
     reportDisabled?: ReportDisabled,
   ): AttemptFailure {
@@ -43,9 +45,9 @@ export function createAttemptGuards(disabled: Map<string, string>): AttemptGuard
   }
 
   function classifyActivationFailure(
-    manifest: Pick<WebSearchProviderManifest, 'id'>,
+    manifest: { id: string },
     error: unknown,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
   ): AttemptFailure {
     if (capability.signal?.aborted === true) return { kind: 'aborted', error };
@@ -53,9 +55,9 @@ export function createAttemptGuards(disabled: Map<string, string>): AttemptGuard
   }
 
   function classifyCallFailure(
-    manifest: Pick<WebSearchProviderManifest, 'id'>,
+    manifest: { id: string },
     error: unknown,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
   ): AttemptFailure {
     if (capability.signal?.aborted === true) return { kind: 'aborted', error };

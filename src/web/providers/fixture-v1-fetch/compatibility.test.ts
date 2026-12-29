@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { WEB_PROVIDER_API_VERSION } from '../contract.js';
-import type { WebFetchRequest, WebSearchCapability } from '../contract.js';
+import type { WebFetchRequest } from '../contract.js';
+import type { ProviderCapability } from '../../../provider-attempts/contract.js';
 import { createProviderRegistry } from '../registry.js';
 import { fixtureV1FetchManifest } from './manifest.js';
 
@@ -8,7 +9,7 @@ const PAGE_URL = 'https://fixture-v1-fetch.invalid/page';
 const REDIRECT_URL = 'https://fixture-v1-fetch.invalid/redirect';
 const PAGE_REQUEST: WebFetchRequest = { url: PAGE_URL, format: 'markdown', timeoutMs: 30_000 };
 const REDIRECT_REQUEST: WebFetchRequest = { url: REDIRECT_URL, format: 'text', timeoutMs: 10_000 };
-const CAPABILITY: WebSearchCapability = { apiKey: '', fetch: vi.fn<typeof fetch>() };
+const CAPABILITY: ProviderCapability = { apiKey: '', fetch: vi.fn<typeof fetch>() };
 
 describe('web fetch provider API v1 compatibility', () => {
   it('registers the frozen fetch fixture manifest', () => {

@@ -1,7 +1,7 @@
 import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ProviderRequestError, type WebSearchCapability } from '../../web/providers/contract.js';
+import { ProviderRequestError, type ProviderCapability } from '../../provider-attempts/contract.js';
 import { TTS_PROVIDER_TIMEOUT_MS } from './contract.js';
 import { elevenlabsFailureReason, elevenlabsRequest, readBody } from './elevenlabs-request.js';
 
@@ -12,7 +12,7 @@ const REQUEST = {
   body: '{"text":"hello"}',
 };
 
-function capability(fetcher: typeof fetch, signal?: AbortSignal): WebSearchCapability {
+function capability(fetcher: typeof fetch, signal?: AbortSignal): ProviderCapability {
   return signal
     ? { apiKey: 'test-key', fetch: fetcher, signal }
     : { apiKey: 'test-key', fetch: fetcher };

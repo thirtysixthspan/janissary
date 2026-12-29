@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectTokens } from '../../project/tokens.js';
 import type { WebFetchCommand } from './command.js';
-import { ProviderRequestError, WEB_PROVIDER_API_VERSION } from '../providers/contract.js';
+import { ProviderRequestError } from '../../provider-attempts/contract.js';
+import { WEB_PROVIDER_API_VERSION } from '../providers/contract.js';
 import type {
   WebFetchFormat,
   WebFetchRequest,
   WebFetchResult,
-  WebSearchCapability,
   WebSearchProviderManifest,
   WebSearchProviderModule,
 } from '../providers/contract.js';
+import type { ProviderCapability } from '../../provider-attempts/contract.js';
 import { localManifest, webProviderCatalog } from '../providers/catalog.js';
 import { createProviderRegistry } from '../providers/registry.js';
 import type { ProviderRegistry } from '../providers/registry.js';
@@ -23,7 +24,7 @@ const TOKENS: ProjectTokens = { tavily: 'tavily-key', tinyfish: 'tinyfish-key' }
 
 type FetchFn = (
   request: WebFetchRequest,
-  capability: WebSearchCapability,
+  capability: ProviderCapability,
 ) => Promise<WebFetchResult>;
 
 type ProviderId = 'tavily' | 'tinyfish' | 'local';

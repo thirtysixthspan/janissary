@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { WebSearchCapability } from '../../../web/providers/contract.js';
+import type { ProviderCapability } from '../../../provider-attempts/contract.js';
 import { TTS_PROVIDER_API_VERSION } from '../contract.js';
 import type { TtsProviderManifest, TtsProviderModule, TtsSynthesisRequest } from '../contract.js';
 import { createTtsProviderRegistry } from '../registry.js';
@@ -9,7 +9,7 @@ const REQUEST: TtsSynthesisRequest = { text: 'hello', format: 'wav' };
 
 const TOKENS = { elevenlabs: 'k' };
 
-function capability(): WebSearchCapability {
+function capability(): ProviderCapability {
   return { apiKey: 'k', fetch: async () => Response.json({}) };
 }
 
@@ -38,7 +38,7 @@ describe('TTS provider API v1 compatibility', () => {
       receivedInit = init;
       return Response.json({ ignored: true });
     });
-    const given: WebSearchCapability = { apiKey: 'k', fetch: fetcher, signal: controller.signal };
+    const given: ProviderCapability = { apiKey: 'k', fetch: fetcher, signal: controller.signal };
     const registry = createTtsProviderRegistry([fixtureV1Manifest]);
 
     const outcome = await registry.runAttempt(fixtureV1Manifest, REQUEST, given);

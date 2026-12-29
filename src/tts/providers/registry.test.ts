@@ -1,7 +1,6 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { ProjectTokens } from '../../project/tokens.js';
-import { ProviderRequestError } from '../../web/providers/contract.js';
-import type { WebSearchCapability } from '../../web/providers/contract.js';
+import { ProviderRequestError, type ProviderCapability } from '../../provider-attempts/contract.js';
 import { TTS_PROVIDER_API_VERSION } from './contract.js';
 import type {
   TtsProvider,
@@ -17,7 +16,7 @@ const REQUEST: TtsSynthesisRequest = { text: 'hello', format: 'wav' };
 
 const TOKENS: ProjectTokens = { elevenlabs: 'eleven-key', tavily: 'second-key' };
 
-function capability(signal?: AbortSignal): WebSearchCapability {
+function capability(signal?: AbortSignal): ProviderCapability {
   const fetchStub: typeof fetch = async () => Response.json({});
   return signal
     ? { apiKey: 'test-key', fetch: fetchStub, signal }

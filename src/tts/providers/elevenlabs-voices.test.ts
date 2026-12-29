@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ProviderRequestError, type WebSearchCapability } from '../../web/providers/contract.js';
+import { ProviderRequestError, type ProviderCapability } from '../../provider-attempts/contract.js';
 import { resolveVoiceId } from './elevenlabs-voices.js';
 
 type Voice = Record<string, unknown>;
 
-function capability(fetcher: typeof fetch): WebSearchCapability {
+function capability(fetcher: typeof fetch): ProviderCapability {
   return { apiKey: 'test-key', fetch: fetcher };
 }
 

@@ -4,7 +4,7 @@ Janissary's web-search provider API is for trusted providers bundled in this rep
 
 This is a separate family from [tab plugins](./tab-plugins.md), [editor plugins](./editor-plugins.md), and [overlay plugins](./overlay-plugins.md). Providers run on the server inside the Janissary process and share no catalog or API version with those families.
 
-The authoritative types are `src/web/providers/contract.ts`. The frozen `fixture-v1` and `fixture-v1-fetch` providers and their compatibility tests pin API version 1, so a change that breaks them is a breaking change by definition.
+The web requests, results and manifests are defined in `src/web/providers/contract.ts`. Import `ProviderCapability` and `ProviderRequestError` from `src/provider-attempts/contract.ts`. The frozen `fixture-v1` and `fixture-v1-fetch` providers and their compatibility tests pin API version 1, so a change that breaks them is a breaking change by definition.
 
 ## Smallest working example
 
@@ -145,11 +145,11 @@ type WebFetchRedirect = {
 type WebSearchProvider = {
   search?(
     request: WebSearchRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
   ): Promise<WebSearchResult[]>;
   fetch?(
     request: WebFetchRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
   ): Promise<WebFetchPage | WebFetchRedirect>;
 };
 ```
@@ -188,7 +188,7 @@ The lines a provider author will see from resolution are:
 - `Web search failed (<id>): <reason>.`, for an explicit `--provider` naming a disabled provider, and for `auto` when its one configured provider is disabled. `<reason>` is the stored reason from the failure that disabled it.
 - `Web search: every provider failed.` followed by one `- <id>: <reason>` line for each provider, in catalog order, when `auto` has two or more configured providers and all of them are disabled.
 
-Both disabled-provider forms come from `formatFailures` in `src/web/providers/failure-lines.ts`, the one function every web search and web fetch failure line goes through, so a disabled provider and one that just failed read identically. It takes the command's headings, which is how the same function prints `Web search failed ...` and `Web fetch failed ...` lines. `resolveSearchAttempts` in `src/web/providers/search-resolution.ts` decides which line a search starts with; read it for the exact conditions.
+Both disabled-provider forms come from `formatFailures` in `src/provider-attempts/failure-lines.ts`, the one function every web search and web fetch failure line goes through, so a disabled provider and one that just failed read identically. It takes the command's headings, which is how the same function prints `Web search failed ...` and `Web fetch failed ...` lines. `resolveSearchAttempts` in `src/web/providers/search-resolution.ts` decides which line a search starts with; read it for the exact conditions.
 
 Fetch resolution walks the same kind of ordering over a smaller set. Only providers with a non-empty `fetchFormats` take part, so a search-only provider is never attempted, even when named explicitly or already disabled. An explicit `web fetch --provider <name>` selects that one fetch-capable provider with no fallback, checked in the order unknown, then disabled, then not configured, then unsupported format. `--provider auto` walks the fetch-capable providers in catalog order and skips any that names a token with no token file, any that does not list the requested `--format`, and any already disabled. When nothing is eligible under `auto`, the line is `Web fetch: no provider configured.`; when every eligible provider is disabled, their stored reasons print through `formatFailures` with `WEB_FETCH_FAILURE_HEADINGS` as one `Web fetch failed (<id>): <reason>.` line or a `Web fetch: every attempt failed.` block with one `- <id>: <reason>` line each in catalog order. An explicit `--provider` prints one of these lines: `Web fetch: unknown provider "<name>" (available: auto, tavily, tinyfish, local).`, `Web fetch failed (<id>): <reason>.`, `Web fetch: provider "<id>" is not configured.`, or `Web fetch: provider "<id>" does not support --format <format>.`. As with the search lines, the unknown line prints the name as typed, the other three print the manifest id, the disabled line prints the stored reason, and `<format>` is the lowercased `--format` value. `resolveFetchAttempts` in `src/web/providers/fetch-resolution.ts` has the exact conditions.
 

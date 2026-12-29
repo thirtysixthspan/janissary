@@ -1,5 +1,6 @@
 import { PROVIDER_TIMEOUT_MS } from '../../models/providers/result.js';
-import type { WebSearchCapability, WebSearchProvider } from './contract.js';
+import type { ProviderCapability } from '../../provider-attempts/contract.js';
+import type { WebSearchProvider } from './contract.js';
 import { decodeTavilyPage } from './decode-fetch.js';
 import { decodeResults } from './decode.js';
 import { requestJson } from './http.js';
@@ -40,7 +41,7 @@ export const provider = {
 } satisfies WebSearchProvider;
 
 async function postJson(
-  capability: WebSearchCapability,
+  capability: ProviderCapability,
   url: string,
   payload: Record<string, unknown>,
   timeoutMs: number,

@@ -1,10 +1,11 @@
 import type { ProjectTokens } from '../../project/tokens.js';
-import { createAttemptGuards } from '../../web/providers/attempt-guards.js';
-import type { AttemptFailure, ReportDisabled } from '../../web/providers/attempt-guards.js';
-import type { WebSearchCapability } from '../../web/providers/contract.js';
+import { activate } from '../../provider-attempts/activation.js';
+import { createAttemptGuards } from '../../provider-attempts/attempt-guards.js';
+import type { AttemptFailure, ReportDisabled } from '../../provider-attempts/attempt-guards.js';
+import type { ProviderCapability } from '../../provider-attempts/contract.js';
 import type { TtsFormat } from '../format.js';
 import { TTS_PROVIDER_API_VERSION } from './contract.js';
-import type { TtsProvider, TtsProviderManifest, TtsSynthesisRequest } from './contract.js';
+import type { TtsProviderManifest, TtsSynthesisRequest } from './contract.js';
 import { resolveTtsAttempts } from './resolution.js';
 import type { TtsAttemptResolution } from './resolution.js';
 
@@ -18,26 +19,10 @@ export type TtsProviderRegistry = {
   runAttempt: (
     manifest: TtsProviderManifest,
     request: TtsSynthesisRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
   ) => Promise<TtsAttemptOutcome>;
 };
-
-type SynthesizingProvider = TtsProvider & Required<Pick<TtsProvider, 'synthesize'>>;
-
-type Loaded = AttemptFailure | { kind: 'loaded'; provider: SynthesizingProvider };
-
-function synthesizes(provider: TtsProvider | undefined): provider is SynthesizingProvider {
-  return typeof provider?.synthesize === 'function';
-}
-
-async function loadProvider(
-  manifest: TtsProviderManifest,
-): Promise<SynthesizingProvider | undefined> {
-  const module = await manifest.activate();
-  const { provider } = module;
-  return synthesizes(provider) ? provider : undefined;
-}
 
 export function createTtsProviderRegistry(
   manifests: readonly TtsProviderManifest[],
@@ -57,37 +42,25 @@ export function createTtsProviderRegistry(
     return resolveTtsAttempts(manifests, (id) => disabled.get(id), tokens, name, format);
   }
 
-  async function activateTtsProvider(
+  function activateTtsProvider(
     manifest: TtsProviderManifest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
-  ): Promise<Loaded> {
-    if (manifest.apiVersion !== TTS_PROVIDER_API_VERSION) {
-      return guards.disable(
-        manifest,
-        `requires provider API ${String(manifest.apiVersion)}`,
-        reportDisabled,
-      );
-    }
-    let provider: SynthesizingProvider | undefined;
-    try {
-      provider = await loadProvider(manifest);
-    } catch (error) {
-      return guards.classifyActivationFailure(manifest, error, capability, reportDisabled);
-    }
-    if (provider === undefined) {
-      if (capability.signal?.aborted === true) {
-        return { kind: 'aborted', error: capability.signal.reason };
-      }
-      return guards.disable(manifest, 'provider failed: module has no synthesize', reportDisabled);
-    }
-    return { kind: 'loaded', provider };
+  ) {
+    return activate(manifest, {
+      apiVersion: TTS_PROVIDER_API_VERSION,
+      operation: 'synthesize',
+      missingReason: 'provider failed: module has no synthesize',
+      guards,
+      capability,
+      reportDisabled,
+    });
   }
 
   async function runAttempt(
     manifest: TtsProviderManifest,
     request: TtsSynthesisRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
   ): Promise<TtsAttemptOutcome> {
     const activated = await activateTtsProvider(manifest, capability, reportDisabled);

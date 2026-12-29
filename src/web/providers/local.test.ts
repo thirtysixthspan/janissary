@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BrowserProfile } from '../../user-agent.js';
-import { ProviderRequestError, type WebFetchRequest, type WebSearchCapability } from './contract.js';
+import { ProviderRequestError, type ProviderCapability } from '../../provider-attempts/contract.js';
+import type { WebFetchRequest } from './contract.js';
 import { LOCAL_MAX_BODY_BYTES } from './local-body.js';
 import { createLocalProvider, provider } from './local.js';
 
@@ -25,7 +26,7 @@ const http = (value: string) => `http:${value}`;
 
 type Recorded = { url: string; init: RequestInit | undefined };
 
-function capability(fetcher: typeof fetch, signal?: AbortSignal): WebSearchCapability {
+function capability(fetcher: typeof fetch, signal?: AbortSignal): ProviderCapability {
   return signal ? { apiKey: '', fetch: fetcher, signal } : { apiKey: '', fetch: fetcher };
 }
 

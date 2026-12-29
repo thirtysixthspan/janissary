@@ -5,10 +5,10 @@ import { WEB_PROVIDER_API_VERSION } from '../../providers/contract.js';
 import type {
   WebFetchRequest,
   WebFetchResult,
-  WebSearchCapability,
   WebSearchProviderManifest,
   WebSearchProviderModule,
 } from '../../providers/contract.js';
+import type { ProviderCapability } from '../../../provider-attempts/contract.js';
 import { createProviderRegistry } from '../../providers/registry.js';
 import type { ProviderRegistry } from '../../providers/registry.js';
 import { createFetchCache, fetchCacheKey } from '../cache.js';
@@ -27,7 +27,7 @@ const FETCH_REQUEST: WebFetchRequest = {
 
 type FetchFn = (
   request: WebFetchRequest,
-  capability: WebSearchCapability,
+  capability: ProviderCapability,
 ) => Promise<WebFetchResult>;
 
 function fakeManifest(

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { ProjectTokenName, ProjectTokens } from '../../project/tokens.js';
-import { formatFailures } from '../../web/providers/failure-lines.js';
-import type { DisabledReason } from '../../web/providers/resolution.js';
+import { formatFailures } from '../../provider-attempts/failure-lines.js';
+import type { DisabledReason } from '../../provider-attempts/attempt-guards.js';
 import type { TtsFormat } from '../format.js';
 import type { TtsProviderManifest, TtsProviderModule } from './contract.js';
 import { TTS_PROVIDER_API_VERSION } from './contract.js';

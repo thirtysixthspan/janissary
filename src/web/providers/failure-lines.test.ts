@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  formatFailures,
-  WEB_FETCH_FAILURE_HEADINGS,
-  WEB_SEARCH_FAILURE_HEADINGS,
-} from './failure-lines.js';
+import { formatFailures } from '../../provider-attempts/failure-lines.js';
+import { WEB_FETCH_FAILURE_HEADINGS, WEB_SEARCH_FAILURE_HEADINGS } from './failure-headings.js';
 
 describe('formatFailures', () => {
   it('prints one failure as a single line', () => {

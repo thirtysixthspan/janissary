@@ -1,7 +1,7 @@
 import type { ProjectTokens } from '../../project/tokens.js';
-import type { FailureHeadings, ProviderFailure } from '../../web/providers/failure-lines.js';
-import { formatFailures } from '../../web/providers/failure-lines.js';
-import type { DisabledReason } from '../../web/providers/resolution.js';
+import type { FailureHeadings, ProviderFailure } from '../../provider-attempts/failure-lines.js';
+import { formatFailures } from '../../provider-attempts/failure-lines.js';
+import type { DisabledReason } from '../../provider-attempts/attempt-guards.js';
 import type { TtsFormat } from '../format.js';
 import { ttsProviderConfigured } from './configured.js';
 import type { TtsProviderManifest } from './contract.js';

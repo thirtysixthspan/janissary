@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ProviderRequestError } from './contract.js';
+import { ProviderRequestError } from '../../provider-attempts/contract.js';
 import { acceptedContentType, decodeBody, upgradedUrl } from './local-rules.js';
 
 const http = (value: string) => `http:${value}`;

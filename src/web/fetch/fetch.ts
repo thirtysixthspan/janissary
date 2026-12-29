@@ -1,9 +1,10 @@
 import type { ProjectTokens } from '../../project/tokens.js';
 import { providerApiKey } from '../providers/capabilities.js';
-import type { WebFetchRequest, WebSearchCapability } from '../providers/contract.js';
+import type { WebFetchRequest } from '../providers/contract.js';
+import type { ProviderCapability } from '../../provider-attempts/contract.js';
 import { webProviderRegistry } from '../providers/default-registry.js';
-import { formatFailures, WEB_FETCH_FAILURE_HEADINGS } from '../providers/failure-lines.js';
-import type { ProviderFailure } from '../providers/failure-lines.js';
+import { formatFailures, type ProviderFailure } from '../../provider-attempts/failure-lines.js';
+import { WEB_FETCH_FAILURE_HEADINGS } from '../providers/failure-headings.js';
 import type { ProviderRegistry } from '../providers/registry.js';
 import { createFetchCache, fetchCacheKey } from './cache.js';
 import type { FetchCache } from './cache.js';
@@ -62,7 +63,7 @@ export async function runWebFetch(
       format: request.format,
       timeoutMs: request.timeoutSeconds * 1000,
     };
-    const capability: WebSearchCapability = {
+    const capability: ProviderCapability = {
       apiKey: providerApiKey(manifest, deps.tokens),
       fetch: deps.fetch,
       signal: deps.signal,

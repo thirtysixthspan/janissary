@@ -1,4 +1,4 @@
-import { ProviderRequestError } from './contract.js';
+import { ProviderRequestError } from '../../provider-attempts/contract.js';
 
 export const LOCAL_MAX_BODY_BYTES = 50 * 1024 * 1024;
 

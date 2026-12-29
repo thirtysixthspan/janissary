@@ -32,6 +32,8 @@ The same `.janissary/tavily-token` and `.janissary/tinyfish-token` files `web se
 
 ### Disabled providers
 
+A provider that fails to load or lacks a fetch function is disabled. An HTTP error during a fetch leaves the provider available for the next request.
+
 One disabled set per process, shared with `web search`: a provider broken by a fetch is disabled for search too, and the reverse, until the server restarts, and `local` can be disabled like any other. `auto` skips a disabled provider; an explicit one prints its stored `Web fetch failed (<name>): <reason>.` line; `auto` with every eligible provider disabled prints their stored lines. A local-side fetch that disables a provider posts one notification, `Web provider "<name>" disabled: <reason>.`, attributed to the tab ([[notifications]]); a remote fetch posts none.
 
 ### The local provider

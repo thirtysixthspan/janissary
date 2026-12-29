@@ -8,7 +8,7 @@ import {
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { Readable } from 'node:stream';
-import { ProviderRequestError } from '../../providers/contract.js';
+import { ProviderRequestError } from '../../../provider-attempts/contract.js';
 import { isExcludedAddress } from './addresses.js';
 import {
   isPublicFetchDestination,
