@@ -195,7 +195,7 @@ This rule implements the "Missing referenced script file" catalogue entry in `pr
 
 It reports:
 
-- A path ending in one of the `extensions` (default `.mjs` and `.sh`; see Configuration) that names no existing regular file, in prose, in an inline code span, or inside a fenced code block. A path that names a directory is reported. Each missing occurrence is reported once, in text order, at the path's first character, with the message `Script not found: <path as written>`. The path must contain at least one `/`, and it resolves as `missing-task-reference` resolves one, including `./` and `$janissary/`.
+- A path ending in one of the `extensions` (default `.mjs` and `.sh`; see Configuration) that names no existing regular file, in prose, in an inline code span, or inside a fenced code block. A path that names a directory is reported. Each missing occurrence is reported once, in text order, at the path's first character, with the message `Script not found: <path as written>`. The path must contain at least one `/`, and a relative path resolves as `missing-task-reference` resolves one, including `./` and `$janissary/`.
 - A name passed to `scripts/run.mjs` that names no script, in an inline code span or a fenced code block, at the name's first character, with the message `Script not found: <name as written>`. Periods at the end of a name are left out, so a sentence can end with a runner command. The name resolves inside the runner's own directory as `<name>.mjs`, then `<name>.sh`, then the exact name. A name that matches only a directory is reported. Names are checked whatever `extensions` lists.
 - A path or name that exists only in different letter case, with ` (case differs from <on-disk path>)` appended. For the name `Check-Diff` after `./scripts/run.mjs`, the on-disk path is `./scripts/check-diff.mjs`.
 
@@ -204,10 +204,11 @@ It does not report:
 - A path containing a `<`, `>`, `*`, `?`, `{`, or `}` placeholder or glob character. Write an illustrative script path with a `<name>` placeholder, such as `scripts/<name>.mjs`, so it isn't taken for a real one.
 - A path containing `$` anywhere but in a leading `$janissary/`, or containing `~`, `=`, or `:`, such as `$root/scripts/x.mjs`, `~/x.sh`, `--log=logs/x.sh`, or `origin/master:scripts/x.mjs`.
 - A path joined, within one shell word, to a quoted part or a `$(...)` substitution when the text before it in that word contains `$` or `=`, such as `"$dir"/x.sh`, `$(pwd)/x.sh`, or `--log="logs/x.sh"`. A path after an option and a space, such as `--log logs/x.sh`, is still checked, because it can't be told from a script that follows a flag. Write an output path there with a `<name>` placeholder or the `=` form.
+- A path starting with `/`, such as `/tmp/install.sh`. In a command it means the root of the machine's filesystem, so whether it exists depends on the machine. `missing-task-reference` differs: it resolves a leading `/` from the config file's directory.
 - A bare file name with no `/`, a URL, or a link destination.
 - A path or name when git ignores any of the candidate paths it's tried at, as for `missing-task-reference`. So a relative path in a file that is itself in an ignored directory is not reported.
 - A word after the runner in plain text, because names are read only in code.
-- A runner command with no literal name: a bare runner, a trailing `# comment`, a flag, a quoted name, or a name that is or runs into a placeholder or `$`. A name after a runner whose own path isn't literal, such as `$root/scripts/run.mjs` or `"$dir"/scripts/run.mjs`, is not reported either.
+- A runner command with no literal name: a bare runner, a trailing `# comment`, a flag, a quoted name, or a name that is or runs into a placeholder or `$`. A name after a runner whose own path isn't literal, such as `$root/scripts/run.mjs` or `"$dir"/scripts/run.mjs`, or starts with `/`, such as `/opt/tool/scripts/run.mjs`, is not reported either.
 - The runner's first argument as a script path, even when it is shaped like one, as in `./scripts/run.mjs e2e/session.mjs`. The runner looks it up in its own directory, so it is checked only as a runner name, and not at all in plain text, in quotes, or in any other form where no name is read.
 
 ### `missing-package-script`

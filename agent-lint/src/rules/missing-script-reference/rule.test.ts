@@ -270,6 +270,26 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('does not report an absolute path, and reports a relative one beside it', () => {
+    expect(atLines('main.md', 52, 55)).toEqual([
+      violation('main.md', 53, 59, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
+  it('does not report a name after an absolute runner path, and reports a later relative path', () => {
+    expect(atLines('main.md', 56)).toEqual([
+      violation('main.md', 56, 71, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
+  it('does not report a relative path joined to a shell value', () => {
+    expect(atLines('main.md', 57)).toEqual([]);
+  });
+
+  it('does not report a name after a relative runner path joined to a shell value', () => {
+    expect(atLines('main.md', 58)).toEqual([]);
+  });
+
   it('checks .mjs and .sh paths by default', () => {
     expect(run(['--file', 'extensions.md']).violations).toEqual([
       violation('extensions.md', 1, 18, 'Script not found: missing/b.mjs'),
