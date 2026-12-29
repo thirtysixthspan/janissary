@@ -1,6 +1,6 @@
 // The versioned provider contract for `tts`. One provider is one plugin: a static manifest the
 // registry reads without importing anything, and a lazily activated module whose `provider`
-// implements `synthesize`. A provider sees only the request and the narrow `WebSearchCapability`
+// implements `synthesize`. A provider sees only the request and the narrow `ProviderCapability`
 // shared with the web providers: its own API key (empty for a tokenless provider), a `fetch`, and
 // the abort signal. It never reads token files, `Managers`, or any other host state.
 //
@@ -16,7 +16,7 @@
 // - Returning a value: the resolved bytes are the whole audio file. The core, not the provider,
 //   validates and measures them; bytes that are not a well-formed file of the requested format fail
 //   the attempt with `invalid response`.
-// - Errors: a thrown `ProviderRequestError` from `src/web/providers/contract.ts` is an expected
+// - Errors: a thrown `ProviderRequestError` from `src/provider-attempts/contract.ts` is an expected
 //   failure (HTTP status, timeout, network error, decoded API error) and carries the reason to print.
 //   Providers import it from there; this contract does not redeclare it. Any other throw is a plugin
 //   failure: the provider is disabled and the attempt moves on.
@@ -26,7 +26,7 @@
 // module being imported.
 
 import type { ProjectTokenName } from '../../project/tokens.js';
-import type { WebSearchCapability } from '../../web/providers/contract.js';
+import type { ProviderCapability } from '../../provider-attempts/contract.js';
 import type { TtsFormat } from '../format.js';
 
 export const TTS_PROVIDER_API_VERSION = 1;
@@ -48,7 +48,7 @@ export type TtsSynthesisRequest = {
 export type TtsProvider = {
   synthesize?: (
     request: TtsSynthesisRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
   ) => Promise<Uint8Array>;
 };
 

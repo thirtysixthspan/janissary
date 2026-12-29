@@ -1,4 +1,4 @@
-import { ProviderRequestError, type WebSearchCapability } from '../../web/providers/contract.js';
+import { ProviderRequestError, type ProviderCapability } from '../../provider-attempts/contract.js';
 import type { TtsFormat } from '../format.js';
 import type { TtsProvider, TtsSynthesisRequest, TtsVoice } from './contract.js';
 import { ELEVENLABS_API_ORIGIN, elevenlabsRequest, readBody } from './elevenlabs-request.js';
@@ -16,7 +16,7 @@ const OUTPUT_FORMATS: Record<TtsFormat, string> = {
 const NOT_ONE_SEGMENT: ReadonlySet<string> = new Set(['', '.', '..']);
 
 export const provider = {
-  async synthesize(request: TtsSynthesisRequest, capability: WebSearchCapability): Promise<Uint8Array> {
+  async synthesize(request: TtsSynthesisRequest, capability: ProviderCapability): Promise<Uint8Array> {
     const segment = voicePathSegment(await pickVoiceId(request.voice, capability));
     const url = new URL(`/v1/text-to-speech/${segment}`, ELEVENLABS_API_ORIGIN);
     url.searchParams.set('output_format', OUTPUT_FORMATS[request.format]);
@@ -33,7 +33,7 @@ export const provider = {
   },
 } satisfies TtsProvider;
 
-async function pickVoiceId(voice: TtsVoice | undefined, capability: WebSearchCapability): Promise<string> {
+async function pickVoiceId(voice: TtsVoice | undefined, capability: ProviderCapability): Promise<string> {
   if (voice === undefined) return ELEVENLABS_DEFAULT_VOICE_ID;
   if ('id' in voice) return voice.id;
   return resolveVoiceId(voice.name, capability);

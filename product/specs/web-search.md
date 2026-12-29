@@ -42,6 +42,8 @@ When the first provider of an `auto` search fails, the search falls back to the 
 
 ### Failures
 
+A provider that fails to load is disabled. A missing search function reports `provider failed: module has no provider`. A search that returns something other than a list reports `provider failed: search did not return an array`. An HTTP error during a search leaves the provider available for the next request.
+
 A provider failure reason is `HTTP <status> <status text>` (just `HTTP <status>` when the text is empty), `timed out after 30 s`, `invalid response`, or the first line of a network error. A provider plugin that breaks reports `provider failed: <first line>`, and one written for a different provider API reports `requires provider API <n>`.
 
 When exactly one provider was tried and failed, the output is `Web search failed (<name>): <reason>.`. When more than one was tried and all failed, it is `Web search: every provider failed.` followed by one `- <name>: <reason>` line per attempt, in order.

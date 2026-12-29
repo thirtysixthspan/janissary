@@ -1,6 +1,7 @@
-import { firstLine } from '../../models/providers/result.js';
+import { firstLine } from '../../provider-attempts/error-text.js';
 import { isRecord } from '../../value-guards.js';
-import { ProviderRequestError, type WebFetchPage } from './contract.js';
+import { ProviderRequestError } from '../../provider-attempts/contract.js';
+import type { WebFetchPage } from './contract.js';
 
 export function decodeTavilyPage(body: unknown, requestedUrl: string): WebFetchPage {
   const results = isRecord(body) ? body.results : undefined;

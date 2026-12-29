@@ -1,12 +1,11 @@
+import type { DisabledReason } from '../../provider-attempts/attempt-guards.js';
 import type { WebSearchProviderManifest } from './contract.js';
-import type { FailureHeadings } from './failure-lines.js';
-import { formatFailures } from './failure-lines.js';
+import type { FailureHeadings } from '../../provider-attempts/failure-lines.js';
+import { formatFailures } from '../../provider-attempts/failure-lines.js';
 
 export type AttemptResolution =
   | { kind: 'attempts'; manifests: WebSearchProviderManifest[] }
   | { kind: 'line'; line: string };
-
-export type DisabledReason = (id: string) => string | undefined;
 
 export function resolveEnabledAttempts(
   eligible: readonly WebSearchProviderManifest[],

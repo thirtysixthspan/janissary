@@ -13,8 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectTokens } from '../project/tokens.js';
-import type { WebSearchCapability } from '../web/providers/contract.js';
-import { ProviderRequestError } from '../web/providers/contract.js';
+import { ProviderRequestError, type ProviderCapability } from '../provider-attempts/contract.js';
 import { buildMp3Frames, buildWav } from './audio.test.fixture.js';
 import type { TtsCommand } from './command.js';
 import type { TtsFormat } from './format.js';
@@ -43,7 +42,7 @@ const DEFAULT_NAME = 'tts-20261221-143005.wav';
 
 const WAV = buildWav();
 
-type Synthesize = (request: TtsSynthesisRequest, capability: WebSearchCapability) => Promise<Uint8Array>;
+type Synthesize = (request: TtsSynthesisRequest, capability: ProviderCapability) => Promise<Uint8Array>;
 
 type ManifestOptions = { token?: 'elevenlabs'; formats?: readonly TtsFormat[] };
 

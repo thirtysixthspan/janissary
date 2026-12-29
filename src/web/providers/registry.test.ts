@@ -1,16 +1,17 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { ProjectTokenName, ProjectTokens } from '../../project/tokens.js';
-import { ProviderRequestError, WEB_PROVIDER_API_VERSION } from './contract.js';
+import { ProviderRequestError } from '../../provider-attempts/contract.js';
+import { WEB_PROVIDER_API_VERSION } from './contract.js';
 import type {
   WebFetchFormat,
   WebFetchRequest,
   WebFetchResult,
-  WebSearchCapability,
   WebSearchProviderManifest,
   WebSearchProviderModule,
   WebSearchRequest,
   WebSearchResult,
 } from './contract.js';
+import type { ProviderCapability } from '../../provider-attempts/contract.js';
 import { localManifest, webProviderCatalog } from './catalog.js';
 import { createProviderRegistry } from './registry.js';
 import type { AttemptOutcome, FetchAttemptOutcome } from './registry.js';
@@ -26,7 +27,7 @@ const FETCH_REQUEST: WebFetchRequest = {
 
 const TOKENS: ProjectTokens = { tavily: 'tavily-key', tinyfish: 'tinyfish-key' };
 
-function capability(signal?: AbortSignal): WebSearchCapability {
+function capability(signal?: AbortSignal): ProviderCapability {
   const fetchStub: typeof fetch = async () => Response.json({});
   return signal
     ? { apiKey: 'test-key', fetch: fetchStub, signal }

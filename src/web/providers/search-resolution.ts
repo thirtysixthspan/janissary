@@ -1,8 +1,9 @@
 import type { ProjectTokens } from '../../project/tokens.js';
 import { isConfigured, searchesWeb } from './capabilities.js';
 import type { WebSearchProviderManifest } from './contract.js';
-import { WEB_SEARCH_FAILURE_HEADINGS } from './failure-lines.js';
-import type { AttemptResolution, DisabledReason } from './resolution.js';
+import { WEB_SEARCH_FAILURE_HEADINGS } from './failure-headings.js';
+import type { AttemptResolution } from './resolution.js';
+import type { DisabledReason } from '../../provider-attempts/attempt-guards.js';
 import { resolveDisabledAttempt, resolveEnabledAttempts } from './resolution.js';
 
 function explicitAttempts(

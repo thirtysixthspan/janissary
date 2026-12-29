@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ProviderRequestError, type WebSearchCapability } from '../../web/providers/contract.js';
+import { ProviderRequestError, type ProviderCapability } from '../../provider-attempts/contract.js';
 import type { TtsSynthesisRequest } from './contract.js';
 import { ELEVENLABS_DEFAULT_MODEL, ELEVENLABS_DEFAULT_VOICE_ID, provider } from './elevenlabs.js';
 
@@ -7,7 +7,7 @@ type Call = { url: URL; init: RequestInit | undefined };
 
 const AUDIO = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0x00, 0xff]);
 
-function capability(fetcher: typeof fetch): WebSearchCapability {
+function capability(fetcher: typeof fetch): ProviderCapability {
   return { apiKey: 'test-key', fetch: fetcher };
 }
 

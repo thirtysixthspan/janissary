@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { hasErrorCode } from '../../error-text.js';
+import { firstLine, isTimeout } from '../../provider-attempts/error-text.js';
 import { locateUserCommand } from '../../shell/user-path.js';
 
 export const PROVIDER_TIMEOUT_MS = 30_000;
@@ -42,26 +43,5 @@ export function commandFailure(error: unknown, binary: string): ProviderOutcome 
   if (hasErrorCode(error, 'ENOENT')) return { status: 'skipped', reason: `${binary} is not installed` };
   if (isTimeout(error)) return { status: 'failed', reason: 'timed out after 30 s' };
   return { status: 'failed', reason: firstLine(error) };
-}
-
-export function firstLine(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  const first = message.split(/\r?\n/u, 1)[0]?.trim().replace(/[.!?]+$/u, '');
-  return first || 'provider request failed';
-}
-
-export function isTimeout(error: unknown): boolean {
-  if (!(error instanceof Error) || isAbortError(error)) return false;
-  return error.name === 'TimeoutError'
-    || hasErrorCode(error, 'ETIMEDOUT')
-    || isKilledChildProcess(error);
-}
-
-function isAbortError(error: Error): boolean {
-  return error.name === 'AbortError' || hasErrorCode(error, 'ABORT_ERR');
-}
-
-function isKilledChildProcess(error: Error): boolean {
-  return 'killed' in error && error.killed === true;
 }
 

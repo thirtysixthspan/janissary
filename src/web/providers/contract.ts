@@ -1,7 +1,7 @@
 // The versioned provider contract for `web search` and `web fetch`. One provider is one plugin: a
 // static manifest the registry reads without importing anything, and a lazily activated module
 // whose `provider` implements `search`, `fetch`, or both, matching its declaration. A provider sees
-// only the request and the narrow `WebSearchCapability`: its own API key (empty for a tokenless
+// only the request and the narrow `ProviderCapability`: its own API key (empty for a tokenless
 // provider), a `fetch`, and the abort signal. It never reads token files, `Managers`, or any other
 // host state.
 //
@@ -31,6 +31,7 @@
 // checked before `activate` runs, so a provider written against another version is refused without
 // its module being imported.
 
+import type { ProviderCapability } from '../../provider-attempts/contract.js';
 import type { ProjectTokenName } from '../../project/tokens.js';
 import type { WebSearchDepth } from '../search/command.js';
 
@@ -67,20 +68,14 @@ export type WebFetchRedirect = {
 
 export type WebFetchResult = WebFetchPage | WebFetchRedirect;
 
-export type WebSearchCapability = {
-  apiKey: string;
-  fetch: typeof fetch;
-  signal?: AbortSignal;
-};
-
 export type WebSearchProvider = {
   search?: (
     request: WebSearchRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
   ) => Promise<WebSearchResult[]>;
   fetch?: (
     request: WebFetchRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
   ) => Promise<WebFetchResult>;
 };
 
@@ -96,13 +91,3 @@ export type WebSearchProviderManifest = {
   fetchFormats?: readonly WebFetchFormat[];
   activate: () => Promise<WebSearchProviderModule>;
 };
-
-// Thrown by a provider for one expected failure. The reason is the line the core prints unchanged,
-// such as `HTTP 429 Too Many Requests`, `timed out after 30 s`, `invalid response`, or a network
-// error's first line. A throw of any other type means the plugin itself failed.
-export class ProviderRequestError extends Error {
-  constructor(reason: string) {
-    super(reason);
-    this.name = 'ProviderRequestError';
-  }
-}

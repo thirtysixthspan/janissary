@@ -1,5 +1,5 @@
 import { isRecord } from '../../value-guards.js';
-import { ProviderRequestError, type WebSearchCapability } from '../../web/providers/contract.js';
+import { ProviderRequestError, type ProviderCapability } from '../../provider-attempts/contract.js';
 import { ELEVENLABS_API_ORIGIN, elevenlabsRequest, readBody } from './elevenlabs-request.js';
 
 // Resolves `--voice-name` to a voice ID. The voices search is fuzzy, so each page is filtered to
@@ -11,7 +11,7 @@ type VoicesPage = { matches: string[]; nextToken: string | undefined };
 
 const MAX_VOICE_PAGES = 50;
 
-export async function resolveVoiceId(name: string, capability: WebSearchCapability): Promise<string> {
+export async function resolveVoiceId(name: string, capability: ProviderCapability): Promise<string> {
   const requested = name.toLowerCase();
   const matches = new Set<string>();
   const sent = new Set<string>();
@@ -35,7 +35,7 @@ async function fetchPage(
   name: string,
   requested: string,
   token: string | undefined,
-  capability: WebSearchCapability,
+  capability: ProviderCapability,
 ): Promise<VoicesPage> {
   const url = new URL('/v2/voices', ELEVENLABS_API_ORIGIN);
   url.searchParams.set('search', name);

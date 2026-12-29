@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PROVIDER_TIMEOUT_MS } from '../../models/providers/result.js';
-import { ProviderRequestError, type WebSearchCapability } from './contract.js';
+import { ProviderRequestError, type ProviderCapability } from '../../provider-attempts/contract.js';
 import { requestJson } from './http.js';
 
 const SEARCH_URL = 'https://api.example.com/search';
@@ -10,7 +10,7 @@ const REQUEST = {
   body: '{"q":"node"}',
 };
 
-function capability(fetcher: typeof fetch, signal?: AbortSignal): WebSearchCapability {
+function capability(fetcher: typeof fetch, signal?: AbortSignal): ProviderCapability {
   return signal
     ? { apiKey: 'test-key', fetch: fetcher, signal }
     : { apiKey: 'test-key', fetch: fetcher };

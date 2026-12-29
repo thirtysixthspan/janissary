@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { WEB_PROVIDER_API_VERSION } from './contract.js';
 import type { WebSearchProviderManifest, WebSearchProviderModule } from './contract.js';
-import { WEB_FETCH_FAILURE_HEADINGS, WEB_SEARCH_FAILURE_HEADINGS } from './failure-lines.js';
+import { WEB_FETCH_FAILURE_HEADINGS, WEB_SEARCH_FAILURE_HEADINGS } from './failure-headings.js';
 import { resolveDisabledAttempt, resolveEnabledAttempts } from './resolution.js';
-import type { AttemptResolution, DisabledReason } from './resolution.js';
+import type { AttemptResolution } from './resolution.js';
+import type { DisabledReason } from '../../provider-attempts/attempt-guards.js';
 
 function manifest(id: string): WebSearchProviderManifest {
   return {

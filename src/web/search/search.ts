@@ -1,9 +1,10 @@
 import type { ProjectTokens } from '../../project/tokens.js';
 import type { WebSearchCommand } from './command.js';
-import type { WebSearchCapability, WebSearchRequest, WebSearchResult } from '../providers/contract.js';
+import type { ProviderCapability } from '../../provider-attempts/contract.js';
+import type { WebSearchRequest, WebSearchResult } from '../providers/contract.js';
 import { providerApiKey } from '../providers/capabilities.js';
-import { formatFailures, WEB_SEARCH_FAILURE_HEADINGS } from '../providers/failure-lines.js';
-import type { ProviderFailure } from '../providers/failure-lines.js';
+import { formatFailures, type ProviderFailure } from '../../provider-attempts/failure-lines.js';
+import { WEB_SEARCH_FAILURE_HEADINGS } from '../providers/failure-headings.js';
 import { webProviderRegistry } from '../providers/default-registry.js';
 import type { ProviderRegistry } from '../providers/registry.js';
 import { dedupeResults, normalizeResults, renderResults } from './render.js';
@@ -46,7 +47,7 @@ export async function runWebSearch(
       numResults: request.numResults,
       depth: request.depth,
     };
-    const capability: WebSearchCapability = {
+    const capability: ProviderCapability = {
       apiKey: providerApiKey(manifest, deps.tokens),
       fetch: deps.fetch,
       signal: deps.signal,

@@ -1,5 +1,5 @@
 import { BlockList, isIP } from 'node:net';
-import { ProviderRequestError } from './contract.js';
+import { ProviderRequestError } from '../../provider-attempts/contract.js';
 
 const PRIVATE_IPS = new BlockList();
 PRIVATE_IPS.addSubnet('127.0.0.0', 8, 'ipv4');

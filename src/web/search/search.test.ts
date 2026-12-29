@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectTokens } from '../../project/tokens.js';
 import type { WebSearchCommand } from './command.js';
-import { ProviderRequestError, WEB_PROVIDER_API_VERSION } from '../providers/contract.js';
+import { ProviderRequestError, type ProviderCapability } from '../../provider-attempts/contract.js';
+import { WEB_PROVIDER_API_VERSION } from '../providers/contract.js';
 import type {
-  WebSearchCapability,
   WebSearchProviderManifest,
   WebSearchProviderModule,
   WebSearchRequest,
@@ -20,7 +20,7 @@ const TOKENS: ProjectTokens = { tavily: 'tavily-key', tinyfish: 'tinyfish-key' }
 
 type Search = (
   request: WebSearchRequest,
-  capability: WebSearchCapability,
+  capability: ProviderCapability,
 ) => Promise<WebSearchResult[]>;
 
 function command(overrides: Partial<WebSearchCommand> = {}): WebSearchCommand {

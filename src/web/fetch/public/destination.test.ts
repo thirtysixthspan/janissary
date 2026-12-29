@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { formatFailures, WEB_FETCH_FAILURE_HEADINGS } from '../../providers/failure-lines.js';
+import { formatFailures } from '../../../provider-attempts/failure-lines.js';
+import { WEB_FETCH_FAILURE_HEADINGS } from '../../providers/failure-headings.js';
 import {
   isPublicFetchDestination,
   isPublicFetchRefusal,

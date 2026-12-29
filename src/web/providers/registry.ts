@@ -1,13 +1,13 @@
 import type { ProjectTokens } from '../../project/tokens.js';
-import { createAttemptGuards } from './attempt-guards.js';
-import type { AttemptFailure, ReportDisabled } from './attempt-guards.js';
+import { activate } from '../../provider-attempts/activation.js';
+import { createAttemptGuards } from '../../provider-attempts/attempt-guards.js';
+import type { AttemptFailure, ReportDisabled } from '../../provider-attempts/attempt-guards.js';
+import type { ProviderCapability } from '../../provider-attempts/contract.js';
 import { fetchesWeb, searchesWeb } from './capabilities.js';
 import { WEB_PROVIDER_API_VERSION } from './contract.js';
 import type {
   WebFetchFormat,
   WebFetchRequest,
-  WebSearchCapability,
-  WebSearchProvider,
   WebSearchProviderManifest,
   WebSearchRequest,
   WebSearchResult,
@@ -36,52 +36,23 @@ export type ProviderRegistry = {
   runAttempt: (
     manifest: WebSearchProviderManifest,
     request: WebSearchRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
   ) => Promise<AttemptOutcome>;
   runFetchAttempt: (
     manifest: WebSearchProviderManifest,
     request: WebFetchRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
   ) => Promise<FetchAttemptOutcome>;
 };
 
 type ProviderOperation = 'search' | 'fetch';
 
-type SearchingProvider = WebSearchProvider & Required<Pick<WebSearchProvider, 'search'>>;
-
-type FetchingProvider = WebSearchProvider & Required<Pick<WebSearchProvider, 'fetch'>>;
-
-type ProviderForOperation = {
-  search: SearchingProvider;
-  fetch: FetchingProvider;
-};
-
-type Loaded<Operation extends ProviderOperation> =
-  | AttemptFailure
-  | { kind: 'loaded'; provider: ProviderForOperation[Operation] };
-
 const MISSING_FUNCTION_REASONS: Record<ProviderOperation, string> = {
   search: 'provider failed: module has no provider',
   fetch: 'provider failed: module has no fetch',
 };
-
-function hasOperation<Operation extends ProviderOperation>(
-  provider: WebSearchProvider | undefined,
-  operation: Operation,
-): provider is ProviderForOperation[Operation] {
-  return typeof provider?.[operation] === 'function';
-}
-
-async function loadProvider<Operation extends ProviderOperation>(
-  manifest: WebSearchProviderManifest,
-  operation: Operation,
-): Promise<ProviderForOperation[Operation] | undefined> {
-  const module = await manifest.activate();
-  const { provider } = module;
-  return hasOperation(provider, operation) ? provider : undefined;
-}
 
 export function createProviderRegistry(
   manifests: readonly WebSearchProviderManifest[],
@@ -113,38 +84,26 @@ export function createProviderRegistry(
     return resolveFetchAttempts(manifests, (id) => disabled.get(id), tokens, name, format);
   }
 
-  async function activateProvider<Operation extends ProviderOperation>(
+  function activateProvider<Operation extends ProviderOperation>(
     manifest: WebSearchProviderManifest,
     operation: Operation,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
-  ): Promise<Loaded<Operation>> {
-    if (manifest.apiVersion !== WEB_PROVIDER_API_VERSION) {
-      return guards.disable(
-        manifest,
-        `requires provider API ${String(manifest.apiVersion)}`,
-        reportDisabled,
-      );
-    }
-    let provider: ProviderForOperation[Operation] | undefined;
-    try {
-      provider = await loadProvider(manifest, operation);
-    } catch (error) {
-      return guards.classifyActivationFailure(manifest, error, capability, reportDisabled);
-    }
-    if (provider === undefined) {
-      if (capability.signal?.aborted === true) {
-        return { kind: 'aborted', error: capability.signal.reason };
-      }
-      return guards.disable(manifest, MISSING_FUNCTION_REASONS[operation], reportDisabled);
-    }
-    return { kind: 'loaded', provider };
+  ) {
+    return activate(manifest, {
+      apiVersion: WEB_PROVIDER_API_VERSION,
+      operation,
+      missingReason: MISSING_FUNCTION_REASONS[operation],
+      guards,
+      capability,
+      reportDisabled,
+    });
   }
 
   async function runAttempt(
     manifest: WebSearchProviderManifest,
     request: WebSearchRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
   ): Promise<AttemptOutcome> {
     const activated = await activateProvider(manifest, 'search', capability, reportDisabled);
@@ -167,7 +126,7 @@ export function createProviderRegistry(
   async function runFetchAttempt(
     manifest: WebSearchProviderManifest,
     request: WebFetchRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
   ): Promise<FetchAttemptOutcome> {
     const activated = await activateProvider(manifest, 'fetch', capability, reportDisabled);

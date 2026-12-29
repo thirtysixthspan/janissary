@@ -1,13 +1,13 @@
-import { firstLine } from '../../../models/providers/result.js';
+import { firstLine } from '../../../provider-attempts/error-text.js';
 import type { ProjectTokens } from '../../../project/tokens.js';
-import type { ReportDisabled } from '../../providers/attempt-guards.js';
+import type { ReportDisabled } from '../../../provider-attempts/attempt-guards.js';
 import type {
   WebFetchFormat,
   WebFetchRequest,
-  WebSearchCapability,
   WebSearchProviderManifest,
   WebSearchRequest,
 } from '../../providers/contract.js';
+import type { ProviderCapability } from '../../../provider-attempts/contract.js';
 import type { AttemptOutcome, FetchAttemptOutcome, ProviderRegistry } from '../../providers/registry.js';
 import type { AttemptResolution } from '../../providers/resolution.js';
 import {
@@ -33,7 +33,7 @@ export function createPublicFetchRegistry(
   async function runFetchAttempt(
     manifest: WebSearchProviderManifest,
     request: WebFetchRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
   ): Promise<FetchAttemptOutcome> {
     const guarded = manifest.id === 'local' ? { ...capability, fetch: guardedFetch } : capability;
@@ -62,7 +62,7 @@ export function createPublicFetchRegistry(
   function runAttempt(
     manifest: WebSearchProviderManifest,
     request: WebSearchRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
     reportDisabled?: ReportDisabled,
   ): Promise<AttemptOutcome> {
     return registry.runAttempt(manifest, request, capability, reportDisabled);

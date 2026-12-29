@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ProviderRequestError, WEB_PROVIDER_API_VERSION } from './contract.js';
+import { ProviderRequestError, type ProviderCapability } from '../../provider-attempts/contract.js';
+import { WEB_PROVIDER_API_VERSION } from './contract.js';
 import type {
-  WebSearchCapability,
   WebSearchProvider,
   WebSearchProviderManifest,
   WebSearchProviderModule,
@@ -12,7 +12,7 @@ import type {
 const provider: WebSearchProvider = {
   async search(
     request: WebSearchRequest,
-    capability: WebSearchCapability,
+    capability: ProviderCapability,
   ): Promise<WebSearchResult[]> {
     const url = new URL('https://example.test/search');
     url.searchParams.set('q', request.query);

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { WEB_PROVIDER_API_VERSION } from '../contract.js';
-import type { WebSearchCapability, WebSearchRequest, WebSearchResult } from '../contract.js';
+import type { ProviderCapability } from '../../../provider-attempts/contract.js';
+import type { WebSearchRequest, WebSearchResult } from '../contract.js';
 import { createProviderRegistry } from '../registry.js';
 import { fixtureV1Manifest } from './manifest.js';
 
@@ -40,7 +41,7 @@ describe('web search provider API v1 compatibility', () => {
       receivedInit = init;
       return Response.json({ ignored: true });
     });
-    const capability: WebSearchCapability = {
+    const capability: ProviderCapability = {
       apiKey: 'k',
       fetch: fetcher,
       signal: controller.signal,

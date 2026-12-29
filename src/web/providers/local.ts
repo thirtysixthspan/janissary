@@ -1,13 +1,12 @@
 import { acceptLanguage, DEFAULT_CHROME_MAJOR, randomBrowserProfile, type BrowserProfile } from '../../user-agent.js';
-import {
-  ProviderRequestError,
-  type WebFetchPage,
-  type WebFetchRequest,
-  type WebFetchResult,
-  type WebSearchCapability,
-  type WebSearchProvider,
+import { ProviderRequestError, type ProviderCapability } from '../../provider-attempts/contract.js';
+import type {
+  WebFetchPage,
+  WebFetchRequest,
+  WebFetchResult,
+  WebSearchProvider,
 } from './contract.js';
-import { attemptSignal, classifyRequestError } from './http.js';
+import { attemptSignal, classifyRequestError } from '../../provider-attempts/http.js';
 import { LOCAL_MAX_BODY_BYTES, readCappedBody } from './local-body.js';
 import { acceptedContentType, decodeBody, upgradedUrl } from './local-rules.js';
 
@@ -17,7 +16,7 @@ const MAX_REDIRECTS = 5;
 
 export function createLocalProvider({ profile }: { profile: () => BrowserProfile }) {
   return {
-    async fetch(request: WebFetchRequest, capability: WebSearchCapability): Promise<WebFetchResult> {
+    async fetch(request: WebFetchRequest, capability: ProviderCapability): Promise<WebFetchResult> {
       const signal = attemptSignal(capability, request.timeoutMs);
       const headers = browserHeaders(profile());
       let url = upgradedUrl(new URL(request.url));
@@ -60,7 +59,7 @@ async function requestPage(
   url: URL,
   headers: Record<string, string>,
   signal: AbortSignal,
-  capability: WebSearchCapability,
+  capability: ProviderCapability,
   timeoutMs: number,
 ): Promise<Response> {
   try {
@@ -78,7 +77,7 @@ async function requestPage(
 async function finalResponse(
   url: URL,
   response: Response,
-  capability: WebSearchCapability,
+  capability: ProviderCapability,
   timeoutMs: number,
 ): Promise<WebFetchPage> {
   if (!response.ok) {

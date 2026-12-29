@@ -1,7 +1,8 @@
 import { getProjectTokens } from '../../project/tokens.js';
 import { isRecord } from '../../value-guards.js';
 import type { ModelRecord } from '../catalog-file.js';
-import { firstLine, isTimeout, PROVIDER_TIMEOUT_MS, type ProviderOutcome } from './result.js';
+import { firstLine, isTimeout } from '../../provider-attempts/error-text.js';
+import { PROVIDER_TIMEOUT_MS, type ProviderOutcome } from './result.js';
 
 const API_URL = 'https://api.anthropic.com/v1/models';
 const API_VERSION = '2023-06-01';
