@@ -208,13 +208,7 @@ export class HarnessTabSpawn {
     }
     this.registerScope(options, label, mcp);
     if (remote) this.managers.tab.setCwd(label, cwd);
-    const notice = remote ? remoteNotice : (workspaceDir ? sandboxNotice() : undefined);
-    if (notice) this.managers.tab.append(label, { input: '', output: notice });
-    // Reported as a notification rather than a line in the tab: a harness tab renders its PTY, so
-    // anything appended to its transcript is never seen. A remote tab's workspace is the far host's,
-    // so there is nothing to warn about locally.
-    const warning = remote || workspaceDir ? undefined : autoApproveWithoutWorkspaceWarning(autoApprove);
-    if (warning) notify(this.managers, 'auto-approve-no-workspace', label, warning);
+    this.reportIsolation(options, remoteNotice);
     messageBus.emit('state', { type: 'dirty' });
     this.reportStarted(options, label, spawnedId);
   }
@@ -223,6 +217,17 @@ export class HarnessTabSpawn {
   private registerScope(options: SpawnTabOptions, label: string, mcp: McpDecision): void {
     if (options.projection !== undefined || mcp.launch?.scope === undefined) return;
     this.managers.mcp?.registerScope(label, mcp.launch.scope);
+  }
+
+  private reportIsolation(options: SpawnTabOptions, remoteNotice: string | undefined): void {
+    const { label, workspaceDir, autoApprove, remote } = options;
+    const notice = remote ? remoteNotice : (workspaceDir ? sandboxNotice() : undefined);
+    if (notice) this.managers.tab.append(label, { input: '', output: notice });
+    // Reported as a notification rather than a line in the tab: a harness tab renders its PTY, so
+    // anything appended to its transcript is never seen. A remote tab's workspace is the far host's,
+    // so there is nothing to warn about locally.
+    const warning = remote || workspaceDir ? undefined : autoApproveWithoutWorkspaceWarning(autoApprove);
+    if (warning) notify(this.managers, 'auto-approve-no-workspace', label, warning);
   }
 
   // Point the live tab at the PTY it just got. Inside `finishSpawn`'s ownership block, so a tab is
