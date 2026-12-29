@@ -1,4 +1,4 @@
-import type { AgentAcpCaller, AgentRun } from './run.js';
+import type { AgentAcpCaller, AgentCaller, AgentRun } from './run.js';
 
 export type AgentWorkspace = Readonly<{
   dir: string;
@@ -7,9 +7,13 @@ export type AgentWorkspace = Readonly<{
   release(): Promise<void>;
 }>;
 
-export type LocalAgentRunOptions = Readonly<{
+export type LocalAgentLaunch = Readonly<{
+  caller: AgentCaller;
+  command: string;
+  task: string;
+  model?: string;
+  effort?: string;
   workspaceName?: string;
-  fresh?: boolean;
   subagentRole?: string;
   inlineTask?: true;
   acpCaller?: AgentAcpCaller;

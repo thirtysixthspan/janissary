@@ -6,7 +6,8 @@ import { initWorkspaceDir, workspacePath } from '../workspace/index.js';
 import { createControllerTestProject } from '../controller/test-project.js';
 import { seedRootTab } from '../tab/root-tab-test-fixture.js';
 import type { AgentAcpCaller, AgentCaller } from './run.js';
-import { startLocalAgentRun } from './workspace-execution.js';
+import { startFreshLocalAgentRun, startOrdinaryLocalAgentRun } from './workspace-execution.js';
+import type { LocalAgentLaunch } from './workspace-types.js';
 
 const project = createControllerTestProject();
 let scratch: string;
@@ -35,14 +36,15 @@ afterEach(async () => {
 
 const acpCaller: AgentAcpCaller = { role: 'tell', sessionIdentity: 'identity-1', callerId: 'provider-1' };
 
-function fresh(options: { workspaceName?: string; subagentRole?: string; acpCaller?: AgentAcpCaller } = {}) {
-  return startLocalAgentRun(
-    controller.managers, captured, 'agent execute task.md', 'task.md', undefined, undefined,
-    { fresh: true, ...options },
-  );
+function launchDetails(): LocalAgentLaunch {
+  return { caller: captured, command: 'agent execute task.md', task: 'task.md' };
 }
 
-describe('startLocalAgentRun fresh mode', () => {
+function fresh(options: Pick<LocalAgentLaunch, 'workspaceName' | 'subagentRole' | 'acpCaller'> = {}) {
+  return startFreshLocalAgentRun(controller.managers, { ...launchDetails(), ...options });
+}
+
+describe('startFreshLocalAgentRun', () => {
   it('returns the run and its durable record synchronously', () => {
     const result = fresh({ subagentRole: 'Research' });
     expect(result).not.toBeInstanceOf(Promise);
@@ -120,12 +122,27 @@ describe('startLocalAgentRun fresh mode', () => {
   });
 });
 
-describe('startLocalAgentRun ordinary mode', () => {
+describe('startOrdinaryLocalAgentRun', () => {
+  it('shows the supplied command, task, model and effort in the run view', async () => {
+    vi.spyOn(controller.managers.workspace, 'acquireAgentLease').mockReturnValue(vi.fn(async () => {}));
+    const { run } = await startOrdinaryLocalAgentRun(controller.managers, {
+      caller: captured,
+      command: 'agent using model provider/review with effort high execute inspect.md',
+      task: 'inspect.md',
+      model: 'provider/review',
+      effort: 'high',
+    });
+    expect(run.view()).toMatchObject({
+      command: 'agent using model provider/review with effort high execute inspect.md',
+      task: 'inspect.md',
+      model: 'provider/review',
+      effort: 'high',
+    });
+  });
+
   it('returns a Promise and omits subagent role metadata', async () => {
     vi.spyOn(controller.managers.workspace, 'acquireAgentLease').mockReturnValue(vi.fn(async () => {}));
-    const result = startLocalAgentRun(
-      controller.managers, captured, 'agent execute task.md', 'task.md', undefined, undefined, {},
-    );
+    const result = startOrdinaryLocalAgentRun(controller.managers, launchDetails());
     expect(result).toBeInstanceOf(Promise);
     const { run } = await result;
     const row = controller.managers.acpRecords.window(run.recordId!)!;
@@ -136,9 +153,7 @@ describe('startLocalAgentRun ordinary mode', () => {
   it('forwards acpCaller into manager.create on the ordinary branch', async () => {
     vi.spyOn(controller.managers.workspace, 'acquireAgentLease').mockReturnValue(vi.fn(async () => {}));
     const createRun = vi.spyOn(controller.managers.agent, 'create');
-    const { run } = await startLocalAgentRun(
-      controller.managers, captured, 'agent execute task.md', 'task.md', undefined, undefined, { acpCaller },
-    );
+    const { run } = await startOrdinaryLocalAgentRun(controller.managers, { ...launchDetails(), acpCaller });
     expect(createRun).toHaveBeenCalledWith(expect.objectContaining({ acpCaller }));
     expect(run.acpCaller).toEqual(acpCaller);
   });
@@ -146,9 +161,7 @@ describe('startLocalAgentRun ordinary mode', () => {
   it('omits acpCaller on an ordinary run when none was supplied', async () => {
     vi.spyOn(controller.managers.workspace, 'acquireAgentLease').mockReturnValue(vi.fn(async () => {}));
     const createRun = vi.spyOn(controller.managers.agent, 'create');
-    const { run } = await startLocalAgentRun(
-      controller.managers, captured, 'agent execute task.md', 'task.md', undefined, undefined, {},
-    );
+    const { run } = await startOrdinaryLocalAgentRun(controller.managers, launchDetails());
     expect(createRun.mock.calls[0]?.[0]).not.toHaveProperty('acpCaller');
     expect(run.acpCaller).toBeUndefined();
   });

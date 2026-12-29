@@ -15,6 +15,7 @@ import { containedStrictly } from '../path-containment.js';
 import { agentPrimer, runGrantedAgentCommand } from './command/tools.js';
 import { awaitReady } from './readiness.js';
 import type { AgentRun } from './run.js';
+import type { AgentLaunch } from './types.js';
 
 export type AgentResult = Readonly<{
   status: 'completed' | 'failed' | 'terminated';
@@ -22,7 +23,7 @@ export type AgentResult = Readonly<{
   cleanupWarnings: readonly string[];
 }>;
 
-export type RemoteAgentTarget = Readonly<{ channel: RemoteChannel; host: string; offline?: boolean }>;
+export type AgentSessionHost = Readonly<{ channel: RemoteChannel; host: string; offline?: boolean }>;
 
 function taskPrompt(task: string, parameters: string): string {
   return [task, parameters].filter(Boolean).join('\n');
@@ -41,11 +42,9 @@ function selectedInstalledSkillDirs(run: AgentRun): string[] {
 export async function executeAgentRun(
   run: AgentRun,
   invocation: CommandInvocationContext,
-  model: string | undefined,
-  effort: string | undefined,
-  parameters: string,
+  { model, effort, parameters }: Pick<AgentLaunch, 'model' | 'effort' | 'parameters'>,
   managers: Managers,
-  remote?: RemoteAgentTarget,
+  remote?: AgentSessionHost,
 ): Promise<AgentResult> {
   if (run.outcome || run.abortController.signal.aborted) return { status: 'terminated', response: 'Agent terminated.', cleanupWarnings: [] };
   const prompt = taskPrompt(agentPrimer(run.snapshot), parameters);

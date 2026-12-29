@@ -207,7 +207,7 @@ describe('agent command', () => {
     catalog.mockReturnValue(['provider/second']);
     ready.resolve();
     await pending;
-    expect(execute.mock.calls[0][2]).toBe('provider/first');
+    expect(execute.mock.calls[0][2]).toMatchObject({ model: 'provider/first' });
     expect(managers.acpRecords.rows()[0].model).toBe('provider/first');
   });
 
@@ -787,7 +787,7 @@ describe('agent command', () => {
 
     expect(channel.resolveAgentSnapshot).toHaveBeenCalledWith('task.md', []);
     expect(execute.mock.calls[0]?.[0]).toMatchObject({ snapshot });
-    expect(execute.mock.calls[0]?.[6]).toEqual({ channel, host: 'devbox', offline: undefined });
+    expect(execute.mock.calls[0]?.[4]).toEqual({ channel, host: 'devbox', offline: undefined });
     expect(release).toHaveBeenCalledOnce();
   });
 
