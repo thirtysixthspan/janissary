@@ -34,6 +34,8 @@ It stays on the still image, ready to be clicked, in these cases:
 
 ### Playback
 
+YouTube's own captions start turned off, because they would repeat the line below the player. The visitor can turn them on with YouTube's CC button, for example in fullscreen, and they stay on for that playback. YouTube decides whether they show if its player script fails to load, or if its captions load more than two seconds after the player is ready.
+
 The player is YouTube's own, at 16:10 and never less than 200 pixels high. Nothing is drawn on top of it, and its large view is YouTube's fullscreen.
 
 A playing video pauses when no part of it is visible and continues when at least half of it is visible again. This holds on every page, muted or not. A video the visitor paused stays paused.

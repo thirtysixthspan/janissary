@@ -5,6 +5,8 @@ interface Player {
   pauseVideo(): void;
   getCurrentTime(): number;
   getPlayerState(): number;
+  getOptions(): string[];
+  setOption(module: string, option: string, value: object): void;
   destroy(): void;
 }
 
@@ -12,6 +14,7 @@ interface PlayerEvents {
   onReady(): void;
   onStateChange(event: { data: number }): void;
   onAutoplayBlocked(): void;
+  onApiChange(): void;
 }
 
 interface YouTubeApi {
@@ -43,6 +46,7 @@ const PLAYING = 1;
 const BUFFERING = 3;
 const CAPTION_INTERVAL_MS = 250;
 const VISIBLE_RATIO = 0.5;
+const CAPTIONS_OFF_WINDOW_MS = 2000;
 
 let apiLoad: Promise<YouTubeApi> | undefined;
 
@@ -83,6 +87,8 @@ export function startVideo(options: VideoOptions): () => void {
   let player: Player | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   let ready = false;
+  let readyAt = 0;
+  let captionsHandled = false;
   let stopped = false;
   let outOfView = false;
   let pausedByScroll = false;
@@ -119,6 +125,7 @@ export function startVideo(options: VideoOptions): () => void {
   function handleReady() {
     if (stopped) return;
     ready = true;
+    readyAt = Date.now();
     // Desktop Safari can ignore the autoplay parameter on a frame created by a click.
     if (outOfView) pauseForScroll();
     else player!.playVideo();
@@ -142,6 +149,15 @@ export function startVideo(options: VideoOptions): () => void {
     }
   }
 
+  // YouTube shows its own captions over a muted video, repeating the line below the player. Its
+  // captions module announces itself just after the player is ready. A later announcement means the
+  // visitor turned captions on, so it is left alone.
+  function turnOffYouTubeCaptions() {
+    if (stopped || !ready || captionsHandled || !player!.getOptions().includes("captions")) return;
+    captionsHandled = true;
+    if (Date.now() - readyAt <= CAPTIONS_OFF_WINDOW_MS) player!.setOption("captions", "track", {});
+  }
+
   async function attachPlayer(target: HTMLIFrameElement) {
     let api: YouTubeApi;
     try {
@@ -154,6 +170,7 @@ export function startVideo(options: VideoOptions): () => void {
       events: {
         onReady: handleReady,
         onStateChange: (event) => handleState(event.data),
+        onApiChange: turnOffYouTubeCaptions,
         // After a click the frame stays, so a browser that wants a second tap gets it there.
         onAutoplayBlocked: () => {
           if (muted) finish();

@@ -30,6 +30,8 @@ class FakePlayer {
   playVideo = vi.fn();
   pauseVideo = vi.fn(() => this.change(PAUSED));
   destroy = vi.fn();
+  getOptions = vi.fn(() => ['captions']);
+  setOption = vi.fn();
   constructor(frame, { events }) {
     this.frame = frame;
     this.events = events;
@@ -178,6 +180,35 @@ describe('captions', () => {
     players[0].events.onReady();
 
     expect(onCaption.mock.calls).toEqual([['Hello.']]);
+  });
+});
+
+describe("YouTube's own captions", () => {
+  it('are turned off once when they load with the player', async () => {
+    const { player } = await startPlaying();
+    vi.advanceTimersByTime(2000);
+    player.events.onApiChange();
+    player.events.onApiChange();
+
+    expect(player.setOption.mock.calls).toEqual([['captions', 'track', {}]]);
+  });
+
+  it('are left on when the visitor turns them on later', async () => {
+    const { player } = await startPlaying();
+    vi.advanceTimersByTime(2001);
+    player.events.onApiChange();
+
+    expect(player.setOption).not.toHaveBeenCalled();
+  });
+
+  it('are still turned off when another module loads first', async () => {
+    const { player } = await startPlaying();
+    player.getOptions.mockReturnValueOnce([]);
+    player.events.onApiChange();
+    expect(player.setOption).not.toHaveBeenCalled();
+
+    player.events.onApiChange();
+    expect(player.setOption).toHaveBeenCalledTimes(1);
   });
 });
 
