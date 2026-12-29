@@ -31,9 +31,9 @@ Run ./scripts/run.mjs check-dif in plain text.
 `bash missing/first.sh && ./scripts/run.mjs check-dif && bash missing/last.sh` mixes both kinds.
 `$root/scripts/run.mjs check-dif` and `$root/scripts/run.mjs e2e/other.mjs` have an unknown runner.
 `./scripts/run.mjs E2E` matches only a directory in another case.
-`bash "$dir"/missing/x.sh`, `bash $dir"/missing/x.sh"`, `bash $(pwd)/missing/x.sh`, `bash "$(pwd)/missing/x.sh"`, and `bash "$(dirname "$0")"/missing/x.sh` are filled in by the shell.
+`bash missing/x.sh$SUFFIX`, `bash missing/x.sh.$ENV`, `bash missing/x.sh"$suffix"`, `bash missing/x.sh"-$env"`, and `bash "missing/x.sh"$suffix` run into a variable.
 `--log="missing/x.sh"` and `--log='missing/x.sh'` are quoted option values.
-`"$dir"/scripts/run.mjs check-dif` and `$(pwd)/scripts/run.mjs check-dif` have an unknown runner.
+`./scripts/run.mjs check-"$kind"` runs into a quoted variable.
 `bash "$dir" "missing/x.sh"` quotes a separate path.
 `x=$(node "missing/x.mjs")` quotes a path inside a substitution.
 `{"cwd":"$dir","command":"missing/x.mjs"}` quotes a JSON value.
@@ -97,3 +97,12 @@ node --input-type=module -p "run(); import './missing/x.mjs'"
 node --eval 'require("./missing/x.mjs")'
 ```
 In plain text, import './missing/x.mjs' is checked.
+`missing/x.sh.<env>` and `missing/x.sh<env>` run into a placeholder, and so does missing/x.sh.<env> in plain text.
+`missing/x.sh{,.bak}`, `missing/x.sh*`, and `missing/x.sh?` run into a brace or a glob character.
+**Run missing/x.sh** is in bold. Is it missing/x.sh? It is missing/x.sh<br>on two lines.
+`bash missing/x.sh>out.log` and `bash missing/x.sh<in.txt` redirect, and `/* missing/x.sh*/` closes a comment.
+`config/setup.sh.1` has a numbered suffix.
+`grep '"' "$f" "missing/x.sh"` and `cut -d'"' -f1 "$f" "missing/x.sh"` hold a double quote in single quotes.
+Don't set "$dir" or 'missing/x.sh' and don't quote $dir or "missing/x.sh" in plain text.
+`bash "$dir/my files/"missing/x.sh` joins a path to a quoted directory with a space.
+`echo "$dir` opens a quote, and `node "missing/x.mjs"` is another span.

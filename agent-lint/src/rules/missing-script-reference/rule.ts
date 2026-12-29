@@ -4,6 +4,7 @@ import { maskCode } from '../../markdown/mask-code.js';
 import { hasPlaceholder, referencedPaths } from '../../markdown/referenced-paths.js';
 import type { Rule, RuleOptions } from '../../rule.js';
 import { joinedPrefix } from './joined-prefix.js';
+import { runsIntoValue } from './joined-suffix.js';
 import { isModuleImport } from './module-import.js';
 import { runnerArgumentOffsets, runnerCandidates, runnerNames } from './runner-names.js';
 import type { RunnerName } from './runner-names.js';
@@ -74,6 +75,7 @@ function scriptReferences(text: string, extensions: string[]): FileReference[] {
   const paths = referencedPaths(text, extensions)
     .filter(({ token, offset }) => isCheckedAt(text, token, offset) && !argumentOffsets.has(offset))
     .filter(({ token, offset }) => !hasSecondSuffix(text, offset + token.length))
+    .filter(({ token, offset }) => !runsIntoValue(text, offset + token.length, isCode(offset)))
     .filter(({ offset }) => !(isCode(offset) && isModuleImport(text, offset)))
     .map(({ token, offset }) => ({ written: token, offset, candidates: [token] }));
   const runnerScripts = names

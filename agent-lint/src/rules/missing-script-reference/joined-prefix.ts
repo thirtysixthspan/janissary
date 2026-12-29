@@ -6,17 +6,27 @@ interface ShellContext {
 }
 
 const JOINING_CHARS = '"\')';
+const SINGLE_QUOTED = /'[^'`]*'(?=\W)/y;
+
+function singleQuotedEnd(line: string, index: number): number {
+  SINGLE_QUOTED.lastIndex = index;
+  return SINGLE_QUOTED.test(line) ? SINGLE_QUOTED.lastIndex : index + 1;
+}
 
 function wordStartOnLine(line: string): number {
   let current: ShellContext = { wordStart: 0, quoted: false };
   let outer: ShellContext[] = [];
-  for (let index = 0; index < line.length; index += 1) {
+  let next = 0;
+  for (let index = 0; index < line.length; index = next) {
     const char = line[index] ?? '';
+    next = index + 1;
     if (char === '`') {
       current = { wordStart: index + 1, quoted: false };
       outer = [];
     } else if (char === '"') {
       current.quoted = !current.quoted;
+    } else if (char === "'" && !current.quoted) {
+      next = singleQuotedEnd(line, index);
     } else if (char === '(' && line[index - 1] === '$') {
       outer.push(current);
       current = { wordStart: index + 1, quoted: false };

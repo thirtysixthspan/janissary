@@ -53,10 +53,17 @@ function extensionEnd(run: string, extension: string): number {
 }
 
 function tokenEnd(run: string, extensions: readonly string[]): number {
-  const ends = extensions
-    .map((extension) => extensionEnd(run, extension))
-    .filter((end) => end !== -1);
-  return ends.length === 0 ? -1 : Math.min(...ends);
+  const matches = extensions
+    .map((extension) => ({ end: extensionEnd(run, extension), length: extension.length }))
+    .filter(({ end }) => end !== -1)
+    .sort((a, b) => a.end - b.end);
+  let last = matches[0]?.end ?? -1;
+  for (const { end, length } of matches) {
+    if (end - length <= last) {
+      last = end;
+    }
+  }
+  return last;
 }
 
 export function hasPlaceholder(token: string): boolean {

@@ -81,6 +81,8 @@ describe('runnerNames', () => {
     expect(runnerNames('scripts/run.mjs name-<x>')).toEqual([]);
     expect(runnerNames('scripts/run.mjs $NAME')).toEqual([]);
     expect(runnerNames('scripts/run.mjs name-$NAME')).toEqual([]);
+    expect(runnerNames('scripts/run.mjs name-"$NAME"')).toEqual([]);
+    expect(runnerNames("scripts/run.mjs name-'<x>'")).toEqual([]);
   });
 
   it('yields nothing for a name whose period runs into a placeholder or variable', () => {

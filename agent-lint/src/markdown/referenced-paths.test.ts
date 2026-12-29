@@ -109,6 +109,23 @@ describe('referencedPaths', () => {
     }
   });
 
+  it('ends the token at the longer of two extensions that begin together, whatever their order', () => {
+    for (const extensions of [['.sh', '.sh.template'], ['.sh.template', '.sh']]) {
+      expect(referencedPaths('a/one.sh.template b/two.sh', extensions)).toEqual([
+        { token: 'a/one.sh.template', offset: 0 },
+        { token: 'b/two.sh', offset: 18 },
+      ]);
+    }
+  });
+
+  it('runs the token on through an extension that directly follows another', () => {
+    for (const extensions of [['.sh', '.mjs'], ['.mjs', '.sh']]) {
+      expect(referencedPaths('a/one.sh.mjs', extensions)).toEqual([
+        { token: 'a/one.sh.mjs', offset: 0 },
+      ]);
+    }
+  });
+
   it('finds nothing in fenced text combined with maskFences while yielding an inline span path', () => {
     const text = '```md\nmissing/nope.md\n```\n`inline/ok.md`\n';
     const masked = maskFences(text);

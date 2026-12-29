@@ -1,6 +1,7 @@
 import { hasPlaceholder, isDelimiter } from '../../markdown/referenced-paths.js';
 import { skipSpacesAndTabs } from '../../markdown/spaces.js';
 import { isCommandStart } from './command-position.js';
+import { runsIntoValue } from './joined-suffix.js';
 
 export interface RunnerName {
   name: string;
@@ -62,8 +63,9 @@ function nameAt(text: string, offset: number): string | null {
   if (name === undefined) {
     return null;
   }
-  const next = text[offset + name.length] ?? '';
-  return next === '$' || hasPlaceholder(next) ? null : name.replace(/\.+$/, '');
+  const end = offset + name.length;
+  const isLiteral = !hasPlaceholder(text[end] ?? '') && !runsIntoValue(text, end, true);
+  return isLiteral ? name.replace(/\.+$/, '') : null;
 }
 
 export function runnerCandidates(name: string): string[] {

@@ -224,7 +224,7 @@ describe('missing-script-reference rule', () => {
     expect(atLines('main.md', 32)).toEqual([]);
   });
 
-  it('does not report a path joined to a quoted variable or a command substitution', () => {
+  it('does not report a path that runs into a variable', () => {
     expect(atLines('main.md', 34)).toEqual([]);
   });
 
@@ -232,7 +232,7 @@ describe('missing-script-reference rule', () => {
     expect(atLines('main.md', 35)).toEqual([]);
   });
 
-  it('does not report a name after a runner joined to a shell value', () => {
+  it('does not report a runner name that runs into a quoted variable', () => {
     expect(atLines('main.md', 36)).toEqual([]);
   });
 
@@ -325,6 +325,7 @@ describe('missing-script-reference rule', () => {
 
   it('does not report a path whose extension is followed by a second suffix', () => {
     expect(atLines('main.md', 65)).toEqual([]);
+    expect(atLines('main.md', 104)).toEqual([]);
   });
 
   it('reports a path that ends a sentence, with or without closing emphasis', () => {
@@ -394,6 +395,54 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('does not report a path that runs into a placeholder, in code or in plain text', () => {
+    expect(atLines('main.md', 100)).toEqual([]);
+  });
+
+  it('does not report a path in code that runs into a brace or a glob character', () => {
+    expect(atLines('main.md', 101)).toEqual([]);
+  });
+
+  it('reports a path followed by emphasis, a question mark, or a line break in plain text', () => {
+    expect(atLines('main.md', 102)).toEqual([
+      violation('main.md', 102, 7, 'Script not found: missing/x.sh'),
+      violation('main.md', 102, 40, 'Script not found: missing/x.sh'),
+      violation('main.md', 102, 60, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
+  it('reports a path in code followed by a redirect or the end of a comment', () => {
+    expect(atLines('main.md', 103)).toEqual([
+      violation('main.md', 103, 7, 'Script not found: missing/x.sh'),
+      violation('main.md', 103, 39, 'Script not found: missing/x.sh'),
+      violation('main.md', 103, 78, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
+  it('reports a quoted path after a double quote held in single quotes', () => {
+    expect(atLines('main.md', 105)).toEqual([
+      violation('main.md', 105, 17, 'Script not found: missing/x.sh'),
+      violation('main.md', 105, 57, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
+  it('reports a quoted path after an apostrophe in plain text', () => {
+    expect(atLines('main.md', 106)).toEqual([
+      violation('main.md', 106, 22, 'Script not found: missing/x.sh'),
+      violation('main.md', 106, 61, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
+  it('does not report a path joined to a quoted directory that holds a space', () => {
+    expect(atLines('main.md', 107)).toEqual([]);
+  });
+
+  it('reports a quoted path in a span after one that leaves a quote open', () => {
+    expect(atLines('main.md', 108)).toEqual([
+      violation('main.md', 108, 40, 'Script not found: missing/x.mjs'),
+    ]);
+  });
+
   it('checks .mjs and .sh paths by default', () => {
     expect(run(['--file', 'extensions.md']).violations).toEqual([
       violation('extensions.md', 1, 18, 'Script not found: missing/b.mjs'),
@@ -406,6 +455,14 @@ describe('missing-script-reference rule', () => {
     expect(run(['--config', 'typescript.json']).violations).toEqual([
       violation('extensions.md', 1, 2, 'Script not found: missing/a.ts'),
       violation('extensions.md', 2, 20, 'Script not found: check-dif'),
+    ]);
+  });
+
+  it('checks a configured extension that begins with another configured one', () => {
+    expect(run(['--config', 'templates.json']).violations).toEqual([
+      violation('extensions.md', 1, 35, 'Script not found: missing/c.sh'),
+      violation('extensions.md', 2, 20, 'Script not found: check-dif'),
+      violation('extensions.md', 3, 2, 'Script not found: config/setup.sh.template'),
     ]);
   });
 
@@ -423,8 +480,14 @@ describe('missing-script-reference rule', () => {
     );
   });
 
-  it('accepts an extension of several parts', () => {
-    expect(runWithRuleSetting({ extensions: ['.d.ts'] })).toEqual({ code: 0, out: [], err: [] });
+  it.each([
+    ['of several parts', '.d.ts'],
+    ['holding a digit', '.ps1'],
+    ['holding a capital', '.R'],
+    ['holding an underscore', '.my_ext'],
+    ['holding a hyphen', '.x-y'],
+  ])('accepts an extension %s', (_, extension) => {
+    expect(runWithRuleSetting({ extensions: [extension] })).toEqual({ code: 0, out: [], err: [] });
   });
 
   it('is a config error for an unknown option', () => {
