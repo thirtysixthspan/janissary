@@ -44,6 +44,7 @@ export interface VideoOptions {
 
 const ENDED = 0;
 const PLAYING = 1;
+const PAUSED = 2;
 const BUFFERING = 3;
 const CAPTION_INTERVAL_MS = 250;
 const VISIBLE_RATIO = 0.5;
@@ -132,6 +133,8 @@ export function startVideo(options: VideoOptions): () => void {
     if (stopped) return;
     ready = true;
     readyAt = Date.now();
+    // Nothing here has touched the player yet, so a pause is the visitor's own.
+    if (player!.getPlayerState() === PAUSED) return;
     // Desktop Safari can ignore the autoplay parameter on a frame created by a click.
     if (outOfView) pauseForScroll();
     else player!.playVideo();

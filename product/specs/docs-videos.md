@@ -41,7 +41,7 @@ YouTube's own captions start turned off, because they would repeat the line belo
 
 The player is YouTube's own, at 16:10 and never less than 200 pixels high. Nothing is drawn on top of it, and its large view is YouTube's fullscreen.
 
-A playing video pauses when no part of it is visible and continues when at least half of it is visible again. This holds on every page, muted or not. A video the visitor paused stays paused.
+A playing video pauses when no part of it is visible and continues when at least half of it is visible again. This holds on every page, muted or not. A video the visitor paused stays paused, even if they paused it before YouTube's player script was ready.
 
 When a video ends, the player is removed, the still image returns and the caption line goes blank. If keyboard focus was in the player, it returns to the play button. Leaving the page stops playback and captions.
 

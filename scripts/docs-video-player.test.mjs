@@ -287,6 +287,21 @@ describe('scrolling', () => {
     expect(player.playVideo).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['in view', 1],
+    ['out of view', 0],
+  ])('leaves a video the visitor paused before the player became ready %s as it is', async (_, ratio) => {
+    start();
+    scrollTo(ratio);
+    await scriptLoads();
+    players[0].state = PAUSED;
+    players[0].events.onReady();
+    scrollTo(0);
+    scrollTo(1);
+
+    expect(players[0].playVideo).not.toHaveBeenCalled();
+  });
+
   it('holds a video that becomes ready out of view until it returns', async () => {
     start();
     scrollTo(0);
