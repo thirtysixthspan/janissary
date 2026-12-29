@@ -54,11 +54,11 @@ export type FileNavigatorSelectionRecord = {
 export type ServeDirectoryRequest = { label: string; root: string; relPath: string; address?: string };
 
 export type FileNavigatorRpcCall =
-  // Expand/collapse one directory row in a file navigator tab. `index` is the tab's position in the
-  // server's full tab list (resolved to a label server-side); `path` is the row's tree-relative path.
-  | { method: 'fileNavigatorToggle'; params: { index: number; path: string } }
+  // Navigator requests use the tab label so closing an earlier tab cannot redirect an action.
+  // Expand or collapse the directory at the tree-relative path.
+  | { method: 'fileNavigatorToggle'; params: { label: string; path: string } }
   // Collapse every expanded directory in a file navigator tab back to just its root.
-  | { method: 'fileNavigatorCollapseAll'; params: { index: number } }
+  | { method: 'fileNavigatorCollapseAll'; params: { label: string } }
   // Pull the tab root's repository up to date from `origin` (the header's pull button), then
   // refresh the tree's rows and git metadata. Fire-and-forget: the outcome surfaces through the
   // next state broadcast, or as a notifications-feed line when the pull fails.
@@ -76,19 +76,14 @@ export type FileNavigatorRpcCall =
   // commit` notifications line in the commit's own vocabulary. Fire-and-forget.
   | { method: 'fileNavigatorNothingToCommit'; params: { label: string } }
   // Switch which per-row detail a file navigator tab shows (its header's detail button).
-  | { method: 'fileNavigatorSetDetail'; params: { index: number; details: FileNavigatorDetail } }
+  | { method: 'fileNavigatorSetDetail'; params: { label: string; details: FileNavigatorDetail } }
   // Re-root a file navigator tab to the parent directory.
-  | { method: 'fileNavigatorReroot'; params: { index: number; path?: string } }
+  | { method: 'fileNavigatorReroot'; params: { label: string; path?: string } }
   // Move a file or directory in a file navigator tab into a different directory (drag-and-release).
   // `fromRelPath` is the dragged item's tree-relative path; `toRelPath` is the destination
   // directory's tree-relative path. A same-named entry already at the destination is replaced only
   // when `overwrite` is set (sent from the conflict dialog's confirm); otherwise the reply is
   // `{ conflictPaths }` and nothing moves.
-  //
-  // The six mutating methods from here to `renameFileNavigatorItem` name the navigator by `label`,
-  // not by `index`: a tab closing ahead of it between the client's snapshot and the request would
-  // otherwise shift the position onto a different navigator and mutate files under its root. The
-  // other filesystem-changing methods — create file or folder, undo and redo — do the same.
   | { method: 'moveFileNavigatorItem'; params: { label: string; fromRelPath: string; toRelPath: string; overwrite?: boolean } }
   | {
       method: 'moveFileNavigatorItems';
@@ -124,17 +119,17 @@ export type FileNavigatorRpcCall =
   | { method: 'renameFileNavigatorItem'; params: { label: string; relPath: string; newName: string; overwrite?: boolean } }
   // List every gitignore-aware file under a file navigator tab's own root, for its Search-files
   // pop-up. Replies (deferred) with `{ paths }` — root-relative, matching the tree's own rows.
-  | { method: 'fileNavigatorSearch'; params: { index: number } }
+  | { method: 'fileNavigatorSearch'; params: { label: string } }
   // Expand every ancestor directory of `relPath` in a file navigator tab (adding to `expanded`,
   // watching, rebuilding); the client separately selects and scrolls to it once the resulting
   // rows arrive. The search pop-up's Enter action.
-  | { method: 'revealFileNavigatorItem'; params: { index: number; relPath: string } }
+  | { method: 'revealFileNavigatorItem'; params: { label: string; relPath: string } }
   // `all` suppresses the single-command shortcut so the reply always carries the full choice list,
   // which is what the row context menu's "Open with" entry needs to force the chooser open.
-  | { method: 'fileNavigatorOpeners'; params: { index: number; relPath: string; edit: boolean; all?: boolean } }
+  | { method: 'fileNavigatorOpeners'; params: { label: string; relPath: string; edit: boolean; all?: boolean } }
   | {
       method: 'fileNavigatorOpen';
-      params: { index: number; relPath: string; command: FileOpenerChoice['command'] };
+      params: { label: string; relPath: string; command: FileOpenerChoice['command'] };
     }
   | { method: 'fileNavigatorServeDirectory'; params: ServeDirectoryRequest }
   | { method: 'fileNavigatorCreateFile'; params: { label: string; destination: string } }
@@ -143,11 +138,11 @@ export type FileNavigatorRpcCall =
   // with a `FileSelectionAction` when every selected path is a file of one plugin's own claimed
   // types and that plugin contributes an entry, and with `null` otherwise. Resolving never activates
   // the plugin — opening a menu is not a use of it.
-  | { method: 'fileNavigatorSelectionAction'; params: { index: number; paths: string[] } }
+  | { method: 'fileNavigatorSelectionAction'; params: { label: string; paths: string[] } }
   // Run the entry the RPC above just offered. The server re-resolves `paths` against the navigator's
   // own root and re-derives the owning plugin, so the client names neither a plugin nor an action
   // the server did not offer it. Fire-and-forget; the plugin's own tab is the result.
-  | { method: 'runFileNavigatorSelectionAction'; params: { index: number; paths: string[]; action: string } }
+  | { method: 'runFileNavigatorSelectionAction'; params: { label: string; paths: string[]; action: string } }
   // Answer to a `collect-tree-state` event: every mounted file navigator's cursor/anchor/selection,
   // tagged with the request `id` so a late reply to an earlier request is discarded.
   // Fire-and-forget — the server sends no reply of its own.

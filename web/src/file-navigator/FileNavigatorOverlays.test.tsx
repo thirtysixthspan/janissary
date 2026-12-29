@@ -303,7 +303,6 @@ describe('FileNavigatorOverlays', () => {
     const { menuActions } = createFileNavigatorActions({
       files: { root: '/ws', absoluteRoot: '/ws', rows: commitRows },
       client: { send: vi.fn() } as unknown as JanusClient,
-      index: 0,
       label: 'files',
       selection: {
         cursor: null,

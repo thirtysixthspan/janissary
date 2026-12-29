@@ -22,13 +22,13 @@ function isSelectionRecord(value: unknown): boolean {
 
 // Keyed by the union so a method added to `FileNavigatorRpcCall` without a decoder fails the build.
 export const FILE_NAVIGATOR_PARAMS: Record<FileNavigatorRpcCall['method'], ParamsDecoder> = {
-  fileNavigatorToggle: (p) => isInteger(p.index) && isString(p.path),
-  fileNavigatorCollapseAll: (p) => isInteger(p.index),
+  fileNavigatorToggle: (p) => isString(p.label) && isString(p.path),
+  fileNavigatorCollapseAll: (p) => isString(p.label),
   fileNavigatorPull: (p) => isString(p.label),
   fileNavigatorCommit: (p) => isString(p.label) && isString(p.message) && isStringArray(p.paths),
   fileNavigatorNothingToCommit: (p) => isString(p.label),
-  fileNavigatorSetDetail: (p) => isInteger(p.index) && isOneOf(p.details, DETAILS),
-  fileNavigatorReroot: (p) => isInteger(p.index) && optionalString(p.path),
+  fileNavigatorSetDetail: (p) => isString(p.label) && isOneOf(p.details, DETAILS),
+  fileNavigatorReroot: (p) => isString(p.label) && optionalString(p.path),
   moveFileNavigatorItem: (p) => isString(p.label) && isString(p.fromRelPath) && isString(p.toRelPath)
     && optionalBoolean(p.overwrite),
   moveFileNavigatorItems: (p) => isString(p.label) && isStringArray(p.sourcePaths)
@@ -40,16 +40,16 @@ export const FILE_NAVIGATOR_PARAMS: Record<FileNavigatorRpcCall['method'], Param
   deleteFileNavigatorItems: (p) => isString(p.label) && isStringArray(p.paths),
   renameFileNavigatorItem: (p) => isString(p.label) && isString(p.relPath) && isString(p.newName)
     && optionalBoolean(p.overwrite),
-  fileNavigatorSearch: (p) => isInteger(p.index),
-  revealFileNavigatorItem: (p) => isInteger(p.index) && isString(p.relPath),
-  fileNavigatorOpeners: (p) => isInteger(p.index) && isString(p.relPath)
+  fileNavigatorSearch: (p) => isString(p.label),
+  revealFileNavigatorItem: (p) => isString(p.label) && isString(p.relPath),
+  fileNavigatorOpeners: (p) => isString(p.label) && isString(p.relPath)
     && typeof p.edit === 'boolean' && optionalBoolean(p.all),
-  fileNavigatorOpen: (p) => isInteger(p.index) && isString(p.relPath) && isOneOf(p.command, OPENER_COMMANDS),
+  fileNavigatorOpen: (p) => isString(p.label) && isString(p.relPath) && isOneOf(p.command, OPENER_COMMANDS),
   fileNavigatorServeDirectory: (p) => isString(p.label) && isString(p.root) && isString(p.relPath) && optionalString(p.address),
   fileNavigatorCreateFile: (p) => isString(p.label) && isString(p.destination),
   fileNavigatorCreateDirectory: (p) => isString(p.label) && isString(p.destination),
-  fileNavigatorSelectionAction: (p) => isInteger(p.index) && isStringArray(p.paths),
-  runFileNavigatorSelectionAction: (p) => isInteger(p.index) && isStringArray(p.paths) && isString(p.action),
+  fileNavigatorSelectionAction: (p) => isString(p.label) && isStringArray(p.paths),
+  runFileNavigatorSelectionAction: (p) => isString(p.label) && isStringArray(p.paths) && isString(p.action),
   reportFileNavigatorSelection: (p) => isInteger(p.id)
     && Array.isArray(p.navigators) && p.navigators.every((record) => isSelectionRecord(record)),
   undoFileNavigatorItem: (p) => isString(p.label) && optionalBoolean(p.overwrite) && optionalBoolean(p.skipConflicts),

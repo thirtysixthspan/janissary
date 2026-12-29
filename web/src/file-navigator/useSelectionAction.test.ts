@@ -20,34 +20,34 @@ function deferred<T>() {
 describe('useSelectionAction', () => {
   it('queries for a menu opened on a row inside a multi-row selection', async () => {
     const { client, request } = makeClient();
-    const { result } = renderHook(() => useSelectionAction(client, 3));
+    const { result } = renderHook(() => useSelectionAction(client, 'files'));
 
     await act(async () => { result.current.query(['a.mp3', 'b.mp3']); });
 
     expect(request).toHaveBeenCalledWith({
-      method: 'fileNavigatorSelectionAction', params: { index: 3, paths: ['a.mp3', 'b.mp3'] },
+      method: 'fileNavigatorSelectionAction', params: { label: 'files', paths: ['a.mp3', 'b.mp3'] },
     });
     expect(result.current.entry).toEqual({ label: 'Add to playlist', action: 'queue' });
   });
 
   it('runs the SQL action for the file that was right-clicked', async () => {
     const { client, request, send } = makeClient({ label: 'Open in SQL tab', action: 'open' });
-    const { result } = renderHook(() => useSelectionAction(client, 0));
+    const { result } = renderHook(() => useSelectionAction(client, 'files'));
 
     await act(async () => { result.current.query(['shop.sqlite']); });
     act(() => { result.current.run(); });
 
     expect(request).toHaveBeenCalledWith({
-      method: 'fileNavigatorSelectionAction', params: { index: 0, paths: ['shop.sqlite'] },
+      method: 'fileNavigatorSelectionAction', params: { label: 'files', paths: ['shop.sqlite'] },
     });
     expect(send).toHaveBeenCalledWith({
-      method: 'runFileNavigatorSelectionAction', params: { index: 0, paths: ['shop.sqlite'], action: 'open' },
+      method: 'runFileNavigatorSelectionAction', params: { label: 'files', paths: ['shop.sqlite'], action: 'open' },
     });
   });
 
   it('clears a previous entry when the next menu resolves to nothing', async () => {
     const { client } = makeClient(null);
-    const { result } = renderHook(() => useSelectionAction(client, 0));
+    const { result } = renderHook(() => useSelectionAction(client, 'files'));
 
     await act(async () => { result.current.query(['a.mp3', 'cover.png']); });
 
@@ -61,7 +61,7 @@ describe('useSelectionAction', () => {
       .mockReturnValueOnce(first.promise)
       .mockReturnValueOnce(second.promise);
     const client = { request, send: vi.fn() } as unknown as JanusClient;
-    const { result } = renderHook(() => useSelectionAction(client, 0));
+    const { result } = renderHook(() => useSelectionAction(client, 'files'));
 
     act(() => {
       result.current.query(['first.mp3', 'second.mp3']);
@@ -76,7 +76,7 @@ describe('useSelectionAction', () => {
   it('ignores a pending reply after the menu action is cleared', async () => {
     const pending = deferred<RequestResult<typeof OFFERED>>();
     const client = { request: vi.fn(() => pending.promise), send: vi.fn() } as unknown as JanusClient;
-    const { result } = renderHook(() => useSelectionAction(client, 0));
+    const { result } = renderHook(() => useSelectionAction(client, 'files'));
 
     act(() => {
       result.current.query(['first.mp3', 'second.mp3']);
@@ -89,20 +89,20 @@ describe('useSelectionAction', () => {
 
   it('sends back the same paths and the action the server just offered', async () => {
     const { client, send } = makeClient();
-    const { result } = renderHook(() => useSelectionAction(client, 2));
+    const { result } = renderHook(() => useSelectionAction(client, 'files'));
     await act(async () => { result.current.query(['a.mp3', 'b.mp3']); });
 
     act(() => { result.current.run(); });
 
     expect(send).toHaveBeenCalledWith({
       method: 'runFileNavigatorSelectionAction',
-      params: { index: 2, paths: ['a.mp3', 'b.mp3'], action: 'queue' },
+      params: { label: 'files', paths: ['a.mp3', 'b.mp3'], action: 'queue' },
     });
   });
 
   it('sends nothing when no entry was offered', () => {
     const { client, send } = makeClient();
-    const { result } = renderHook(() => useSelectionAction(client, 0));
+    const { result } = renderHook(() => useSelectionAction(client, 'files'));
 
     act(() => { result.current.run(); });
 

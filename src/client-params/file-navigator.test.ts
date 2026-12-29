@@ -6,8 +6,10 @@ const CASES: Array<[
   Record<string, unknown>,
   Array<Record<string, unknown>>,
 ]> = [
-  ['fileNavigatorToggle', { index: 0, path: 'src' }, [{ index: 0 }, { index: 0, path: 3 }]],
-  ['fileNavigatorCollapseAll', { index: 0 }, [{}, { index: '0' }]],
+  ['fileNavigatorToggle', { label: 'files', path: 'src' }, [
+    { index: 0, path: 'src' }, { label: 0, path: 'src' }, { label: 'files' }, { label: 'files', path: 3 },
+  ]],
+  ['fileNavigatorCollapseAll', { label: 'files' }, [{}, { label: 0 }, { index: 0 }]],
   ['fileNavigatorPull', { label: 'files' }, [{ label: null }, { index: 1 }]],
   // An empty path array is accepted: that is the header button's whole-tree form.
   ['fileNavigatorCommit', { label: 'files', message: 'commit: a.md', paths: [] }, [
@@ -18,8 +20,10 @@ const CASES: Array<[
     { label: 1, message: 'commit: a.md', paths: [] },
   ]],
   ['fileNavigatorNothingToCommit', { label: 'files' }, [{ label: 1 }, { index: 0 }]],
-  ['fileNavigatorSetDetail', { index: 0, details: 'modified' }, [{ index: 0 }, { index: 0, details: 'owner' }]],
-  ['fileNavigatorReroot', { index: 0 }, [{ index: 0, path: 4 }]],
+  ['fileNavigatorSetDetail', { label: 'files', details: 'modified' }, [
+    { index: 0, details: 'modified' }, { label: 0, details: 'modified' }, { label: 'files' }, { label: 'files', details: 'owner' },
+  ]],
+  ['fileNavigatorReroot', { label: 'files' }, [{ index: 0 }, { label: 0 }, { label: 'files', path: 4 }]],
   ['moveFileNavigatorItem', { label: 'files', fromRelPath: 'a', toRelPath: 'b' }, [
     { label: 'files', fromRelPath: 'a' },
     { label: 'files', fromRelPath: 'a', toRelPath: [] },
@@ -47,18 +51,24 @@ const CASES: Array<[
   ['renameFileNavigatorItem', { label: 'files', relPath: 'a', newName: 'b', overwrite: true }, [
     { label: 'files', relPath: 'a', newName: 'b', overwrite: 1 },
   ]],
-  ['fileNavigatorSearch', { index: 0 }, [{ index: {} }]],
-  ['revealFileNavigatorItem', { index: 0, relPath: 'a/b' }, [{ index: 0, relPath: null }]],
-  ['fileNavigatorOpeners', { index: 0, relPath: 'a', edit: true, all: false }, [
-    { index: 0, relPath: 'a' },
-    { index: 0, relPath: 'a', edit: 'true' },
-    { index: 0, relPath: 'a', edit: true, all: 'no' },
+  ['fileNavigatorSearch', { label: 'files' }, [{ label: {} }, { index: 0 }]],
+  ['revealFileNavigatorItem', { label: 'files', relPath: 'a/b' }, [
+    { index: 0, relPath: 'a/b' }, { label: 0, relPath: 'a/b' }, { label: 'files', relPath: null },
   ]],
-  ['fileNavigatorOpen', { index: 0, relPath: 'a', command: 'open external' }, [
-    { index: 0, relPath: 'a', command: 'launch' },
+  ['fileNavigatorOpeners', { label: 'files', relPath: 'a', edit: true, all: false }, [
+    { index: 0, relPath: 'a', edit: true },
+    { label: 0, relPath: 'a', edit: true },
+    { label: 'files', relPath: 'a' },
+    { label: 'files', relPath: 'a', edit: 'true' },
+    { label: 'files', relPath: 'a', edit: true, all: 'no' },
   ]],
-  ['fileNavigatorOpen', { index: 0, relPath: 'a', command: 'edit text' }, [
-    { index: 0, relPath: 'a', command: 'edit image' },
+  ['fileNavigatorOpen', { label: 'files', relPath: 'a', command: 'open external' }, [
+    { index: 0, relPath: 'a', command: 'open' },
+    { label: 0, relPath: 'a', command: 'open' },
+    { label: 'files', relPath: 'a', command: 'launch' },
+  ]],
+  ['fileNavigatorOpen', { label: 'files', relPath: 'a', command: 'edit text' }, [
+    { label: 'files', relPath: 'a', command: 'edit image' },
   ]],
   ['fileNavigatorServeDirectory', { label: 'files', root: '/repo', relPath: 'site' }, [
     { label: 'files', root: '/repo' },
@@ -67,9 +77,13 @@ const CASES: Array<[
   ]],
   ['fileNavigatorCreateFile', { label: 'files', destination: '.' }, [{ label: 'files' }, { index: 0, destination: '.' }]],
   ['fileNavigatorCreateDirectory', { label: 'files', destination: '.' }, [{ label: 'files', destination: 1 }, { index: 0, destination: '.' }]],
-  ['fileNavigatorSelectionAction', { index: 0, paths: ['a'] }, [{ index: 0, paths: [1] }]],
-  ['runFileNavigatorSelectionAction', { index: 0, paths: ['a'], action: 'play' }, [
-    { index: 0, paths: ['a'] },
+  ['fileNavigatorSelectionAction', { label: 'files', paths: ['a'] }, [
+    { index: 0, paths: ['a'] }, { label: 0, paths: ['a'] }, { label: 'files', paths: [1] },
+  ]],
+  ['runFileNavigatorSelectionAction', { label: 'files', paths: ['a'], action: 'play' }, [
+    { index: 0, paths: ['a'], action: 'play' },
+    { label: 0, paths: ['a'], action: 'play' },
+    { label: 'files', paths: ['a'] },
   ]],
   ['reportFileNavigatorSelection', { id: 4, navigators: [{ label: 'files', selected: ['a'], cursor: 'a' }] }, [
     { id: 4, navigators: [{ selected: ['a'] }] },

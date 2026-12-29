@@ -48,8 +48,8 @@ describe('the client params decoder table', () => {
   it.each([
     ['moveTab', { dir: 1 }, { dir: 2 }],
     ['setDock', { index: 0, dock: 'left' }, { index: 0, dock: 'top' }],
-    ['fileNavigatorSetDetail', { index: 0, details: 'size' }, { index: 0, details: 'owner' }],
-    ['fileNavigatorOpen', { index: 0, relPath: 'a', command: 'edit' }, { index: 0, relPath: 'a', command: 'launch' }],
+    ['fileNavigatorSetDetail', { label: 'files', details: 'size' }, { label: 'files', details: 'owner' }],
+    ['fileNavigatorOpen', { label: 'files', relPath: 'a', command: 'edit' }, { label: 'files', relPath: 'a', command: 'launch' }],
     ['pasteFileNavigatorItems', { label: 'files', sources: [], destinationPath: '.', mode: 'cut' }, { label: 'files', sources: [], destinationPath: '.', mode: 'move' }],
   ] as Array<[ClientMessage['method'], Record<string, unknown>, Record<string, unknown>]>)(
     'holds %s to the values its literal union declares',
@@ -60,9 +60,9 @@ describe('the client params decoder table', () => {
   );
 
   it('treats an omitted optional field as present and a mistyped one as not', () => {
-    expect(clientParamsValid('fileNavigatorReroot', { index: 0 })).toBe(true);
-    expect(clientParamsValid('fileNavigatorReroot', { index: 0, path: '..' })).toBe(true);
-    expect(clientParamsValid('fileNavigatorReroot', { index: 0, path: 3 })).toBe(false);
+    expect(clientParamsValid('fileNavigatorReroot', { label: 'files' })).toBe(true);
+    expect(clientParamsValid('fileNavigatorReroot', { label: 'files', path: '..' })).toBe(true);
+    expect(clientParamsValid('fileNavigatorReroot', { label: 'files', path: 3 })).toBe(false);
     expect(clientParamsValid('undoFileNavigatorItem', { label: 'files', overwrite: 'yes' })).toBe(false);
   });
 });

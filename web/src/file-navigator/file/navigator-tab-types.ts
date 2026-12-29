@@ -6,9 +6,9 @@ import type { CommandInputDropHandle } from '../../shared/drop-handles';
 export type FileNavigatorTabProperties = {
   files: FileNavigatorView;
   client: JanusClient;
+  // Only the dock control uses the tab's position.
   index: number;
-  // The navigator tab's label. Deletes, moves, pastes, and renames are addressed by it rather than
-  // by `index`, so a tab closing ahead of this one cannot redirect them onto another tree.
+  // Tree actions use the label so a tab closing ahead of this one cannot redirect them.
   label: string;
   // The tab's current dock location (undefined means center). Drives the location-cycle
   // button's destination.

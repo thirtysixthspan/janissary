@@ -12,7 +12,7 @@ function setup(request: () => Promise<unknown>, rows: FileNavigatorRow[] = makeR
   const client = { send: vi.fn(), request: vi.fn(request) } as unknown as JanusClient;
   const setSelected = vi.fn();
   const focusTree = vi.fn();
-  const view = renderHook(() => useFileNavigatorSearch(client, 3, rows, setSelected, focusTree));
+  const view = renderHook(() => useFileNavigatorSearch(client, 'files', rows, setSelected, focusTree));
   return { ...view, client, setSelected, focusTree };
 }
 
@@ -23,7 +23,7 @@ describe('useFileNavigatorSearch', () => {
     act(() => { result.current.openSearch(); });
     expect(result.current.searchOpen).toBe(true);
     expect(result.current.searchLoading).toBe(true);
-    expect(client.request).toHaveBeenCalledWith({ method: 'fileNavigatorSearch', params: { index: 3 } });
+    expect(client.request).toHaveBeenCalledWith({ method: 'fileNavigatorSearch', params: { label: 'files' } });
 
     await act(async () => { await Promise.resolve(); });
 
@@ -62,7 +62,7 @@ describe('useFileNavigatorSearch', () => {
     act(() => { result.current.revealFromSearch('src/a.ts'); });
 
     expect(client.send).toHaveBeenCalledWith({
-      method: 'revealFileNavigatorItem', params: { index: 3, relPath: 'src/a.ts' },
+      method: 'revealFileNavigatorItem', params: { label: 'files', relPath: 'src/a.ts' },
     });
     expect(result.current.searchOpen).toBe(false);
   });
@@ -73,7 +73,7 @@ describe('useFileNavigatorSearch', () => {
     const client = { send: vi.fn(), request: vi.fn(() => Promise.resolve({ ok: true, value: { paths: [] } })) } as unknown as JanusClient;
     const setSelected = vi.fn();
     const { result, rerender } = renderHook(
-      ({ rows }: { rows: FileNavigatorRow[] }) => useFileNavigatorSearch(client, 3, rows, setSelected, vi.fn()),
+      ({ rows }: { rows: FileNavigatorRow[] }) => useFileNavigatorSearch(client, 'files', rows, setSelected, vi.fn()),
       { initialProps: { rows: [] as FileNavigatorRow[] } },
     );
 

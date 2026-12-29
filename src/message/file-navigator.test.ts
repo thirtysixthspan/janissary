@@ -61,9 +61,9 @@ describe('dispatchFileNavigatorMessage', () => {
     (controller.fileNavigatorOpeners as ReturnType<typeof vi.fn>).mockReturnValue({ command: 'edit', choices: [] });
     const result = dispatch(controller, 2, {
       method: 'fileNavigatorOpeners',
-      params: { index: 0, relPath: 'src/a.ts', edit: true },
+      params: { label: 'files', relPath: 'src/a.ts', edit: true },
     });
-    expect(controller.fileNavigatorOpeners).toHaveBeenCalledWith(0, 'src/a.ts', true, undefined);
+    expect(controller.fileNavigatorOpeners).toHaveBeenCalledWith('files', 'src/a.ts', true, undefined);
     expect(result).toEqual({ command: 'edit', choices: [] });
   });
 });
@@ -91,9 +91,9 @@ describe('dispatchFileNavigatorMessage cases with no answer', () => {
     const { controller, record } = makeRecording();
     const result = dispatch(controller, 1, {
       method: 'fileNavigatorSetDetail',
-      params: { index: 3, details: { open: false } },
+      params: { label: 'files', details: 'modified' },
     });
-    expect(record).toHaveBeenCalledExactlyOnceWith(3, { open: false });
+    expect(record).toHaveBeenCalledExactlyOnceWith('files', 'modified');
     expect(result).toBeUndefined();
   });
 
@@ -102,9 +102,9 @@ describe('dispatchFileNavigatorMessage cases with no answer', () => {
     const { controller, record } = makeRecording();
     const result = dispatch(controller, 1, {
       method: 'runFileNavigatorSelectionAction',
-      params: { index: 2, paths: ['a.mp3'], action: 'queue' },
+      params: { label: 'files', paths: ['a.mp3'], action: 'queue' },
     });
-    expect(record).toHaveBeenCalledExactlyOnceWith(2, ['a.mp3'], 'queue');
+    expect(record).toHaveBeenCalledExactlyOnceWith('files', ['a.mp3'], 'queue');
     expect(result).toBeUndefined();
   });
 });
@@ -115,9 +115,9 @@ describe('dispatchFileNavigatorMessage cases that reply', () => {
     record.mockReturnValue('files-1:3');
     const result = dispatch(controller, 1, {
       method: 'fileNavigatorOpen',
-      params: { index: 3, relPath: 'src/a.ts', command: 'edit' },
+      params: { label: 'files', relPath: 'src/a.ts', command: 'edit' },
     });
-    expect(record).toHaveBeenCalledExactlyOnceWith(3, 'src/a.ts', 'edit');
+    expect(record).toHaveBeenCalledExactlyOnceWith('files', 'src/a.ts', 'edit');
     expect(result).toBe('files-1:3');
   });
 
@@ -148,15 +148,15 @@ describe('dispatchFileNavigatorMessage cases that reply', () => {
     offered.record.mockReturnValue({ label: 'Add to playlist', action: 'queue' });
     expect(dispatch(offered.controller, 1, {
       method: 'fileNavigatorSelectionAction',
-      params: { index: 0, paths: ['a.mp3'] },
+      params: { label: 'files', paths: ['a.mp3'] },
     })).toEqual({ label: 'Add to playlist', action: 'queue' });
-    expect(offered.record).toHaveBeenCalledExactlyOnceWith(0, ['a.mp3']);
+    expect(offered.record).toHaveBeenCalledExactlyOnceWith('files', ['a.mp3']);
 
     const none = makeRecording();
     none.record.mockReturnValue(null);
     expect(dispatch(none.controller, 1, {
       method: 'fileNavigatorSelectionAction',
-      params: { index: 0, paths: [] },
+      params: { label: 'files', paths: [] },
     })).toBeNull();
   });
 

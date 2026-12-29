@@ -5,7 +5,7 @@ import type { JanusClient } from '../shared/ws/ws';
 // State and handlers for one file navigator tab's Search-files pop-up. Split out of `FileNavigatorTab` to
 // keep it under the file-size limit.
 export function useFileNavigatorSearch(
-  client: JanusClient, index: number, rows: FileNavigatorRow[], setSelected: (path: string | null) => void, focusTree: () => void,
+  client: JanusClient, label: string, rows: FileNavigatorRow[], setSelected: (path: string | null) => void, focusTree: () => void,
 ) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -31,7 +31,7 @@ export function useFileNavigatorSearch(
     setSearchOpen(true);
     setSearchLoading(true);
     const requestId = ++requestRef.current;
-    void client.request({ method: 'fileNavigatorSearch', params: { index } }).then((result) => {
+    void client.request({ method: 'fileNavigatorSearch', params: { label } }).then((result) => {
       if (requestRef.current !== requestId) return;
       // The loading flag clears whether or not an answer came. A pop-up left spinning has no way
       // back except reopening it; an empty list says plainly that there is nothing to pick.
@@ -46,7 +46,7 @@ export function useFileNavigatorSearch(
 
   const revealFromSearch = (relPath: string) => {
     pendingReveal.current = relPath;
-    client.send({ method: 'revealFileNavigatorItem', params: { index, relPath } });
+    client.send({ method: 'revealFileNavigatorItem', params: { label, relPath } });
     setSearchOpen(false);
   };
 

@@ -31,7 +31,7 @@ function key(k: string): React.KeyboardEvent {
 
 function hook(answer?: Answer) {
   const socket = client(answer);
-  return { ...socket, ...renderHook(() => useFileNavigatorOpener(socket.client, 2)) };
+  return { ...socket, ...renderHook(() => useFileNavigatorOpener(socket.client, 'files')) };
 }
 
 describe('useFileNavigatorOpener open', () => {
@@ -41,10 +41,10 @@ describe('useFileNavigatorOpener open', () => {
     await act(async () => { h.result.current.open('src/a.txt', false); });
 
     expect(h.request).toHaveBeenCalledWith({
-      method: 'fileNavigatorOpeners', params: { index: 2, relPath: 'src/a.txt', edit: false },
+      method: 'fileNavigatorOpeners', params: { label: 'files', relPath: 'src/a.txt', edit: false },
     });
     expect(h.send).toHaveBeenCalledWith({
-      method: 'fileNavigatorOpen', params: { index: 2, relPath: 'src/a.txt', command: 'open' },
+      method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'src/a.txt', command: 'open' },
     });
     expect(h.result.current.pending).toBeNull();
   });
@@ -95,7 +95,7 @@ describe('useFileNavigatorOpener open', () => {
 
     expect(h.request).toBeUndefined();
     expect(h.send).toHaveBeenCalledWith({
-      method: 'fileNavigatorOpen', params: { index: 2, relPath: 'src/a.txt', command: 'open' },
+      method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'src/a.txt', command: 'open' },
     });
   });
 });
@@ -107,7 +107,7 @@ describe('useFileNavigatorOpener openWith', () => {
     await act(async () => { h.result.current.openWith('notes.md'); });
 
     expect(h.request).toHaveBeenCalledWith({
-      method: 'fileNavigatorOpeners', params: { index: 2, relPath: 'notes.md', edit: false, all: true },
+      method: 'fileNavigatorOpeners', params: { label: 'files', relPath: 'notes.md', edit: false, all: true },
     });
     expect(h.result.current.pending?.choices).toEqual(CHOICES);
   });
@@ -153,7 +153,7 @@ describe('useFileNavigatorOpener choose', () => {
     act(() => { h.result.current.choose(2); });
 
     expect(h.send).toHaveBeenCalledWith({
-      method: 'fileNavigatorOpen', params: { index: 2, relPath: 'notes.bin', command: 'open external' },
+      method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'notes.bin', command: 'open external' },
     });
     expect(h.result.current.pending).toBeNull();
   });
@@ -168,10 +168,10 @@ describe('useFileNavigatorOpener choose', () => {
 
     expect(h.send).toHaveBeenCalledTimes(2);
     expect(h.send).toHaveBeenNthCalledWith(1, {
-      method: 'fileNavigatorOpen', params: { index: 2, relPath: 'a.txt', command: 'edit text' },
+      method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'a.txt', command: 'edit text' },
     });
     expect(h.send).toHaveBeenNthCalledWith(2, {
-      method: 'fileNavigatorOpen', params: { index: 2, relPath: 'b.txt', command: 'edit text' },
+      method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'b.txt', command: 'edit text' },
     });
   });
 
