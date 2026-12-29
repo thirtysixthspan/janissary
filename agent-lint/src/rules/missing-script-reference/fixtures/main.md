@@ -56,3 +56,4 @@ bash /tmp/install.sh && node "/opt/missing/x.mjs" && bash missing/x.sh
 `/scripts/run.mjs check-dif` and `/opt/tool/scripts/run.mjs check-dif missing/x.sh` have a runner outside the project.
 `bash "$dir/"missing/x.sh`, `bash $dir/"missing/x.sh"`, `bash $(cat root)missing/x.sh`, `bash "$(pwd)/"missing/x.sh`, and `bash "$(dirname "$0")/"missing/x.sh` join a relative path to a shell value.
 `"$dir/"scripts/run.mjs check-dif` joins a relative runner to a shell value.
+`<checkout>/scripts/run.mjs check-dif missing/x.sh` has a placeholder in the runner's path.

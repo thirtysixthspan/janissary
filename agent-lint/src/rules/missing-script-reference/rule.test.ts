@@ -290,6 +290,12 @@ describe('missing-script-reference rule', () => {
     expect(atLines('main.md', 58)).toEqual([]);
   });
 
+  it('does not report a name after a runner path holding a placeholder, and reports a later path', () => {
+    expect(atLines('main.md', 59)).toEqual([
+      violation('main.md', 59, 39, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
   it('checks .mjs and .sh paths by default', () => {
     expect(run(['--file', 'extensions.md']).violations).toEqual([
       violation('extensions.md', 1, 18, 'Script not found: missing/b.mjs'),
