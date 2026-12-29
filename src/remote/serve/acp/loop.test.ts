@@ -274,6 +274,15 @@ describe('startRemoteLoop snapshot gate', () => {
     }]);
   });
 
+  it.each(['tts text hi', 'subagent --role research'])('records the agent refusal of %s without a caller request', (command) => {
+    const { frames } = start([[block(command)], ['Done.']], agentSnapshot(['tts', 'subagent']));
+
+    expect(framesOf(frames, 'acp-tool-request')).toEqual([]);
+    expect(framesOf(frames, 'acp-tool-step')).toEqual([{
+      type: 'acp-tool-step', id: RUN_ID, command, result: `Agent: command not permitted: ${command}.`, workspace: false,
+    }]);
+  });
+
   it('refuses an agent file read without the file grant', () => {
     const { frames } = start([[block('file read a.md')], ['Done.']], agentSnapshot([]));
 

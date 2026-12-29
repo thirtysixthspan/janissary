@@ -381,6 +381,17 @@ describe('gateCommand', () => {
     askUser: overrides.askUser ?? false,
   });
 
+  it.each([
+    ['tts text hi', 'tts'], ['/TTS file a.md', 'tts'], ['subagent --role research', 'subagent'],
+    ['  /SUBAGENT  ', 'subagent'],
+  ])('refuses %s at the agent gate regardless of grants', (command, grant) => {
+    for (const grants of [[grant], []]) {
+      expect(gateCommand(agent({ grants }), [], command)).toStrictEqual({
+        refusal: `Agent: command not permitted: ${command}.`,
+      });
+    }
+  });
+
   it('runs a granted agent file read on the workspace', () => {
     expect(gateCommand(agent({ grants: ['file'] }), [], 'file read a.md')).toStrictEqual({ runsOn: 'workspace' });
   });

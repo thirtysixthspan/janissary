@@ -7,12 +7,12 @@ import { NATIVE_ACP_COMMANDS } from '../plugins/roles/shared.js';
 import { nativeCommandName, nativeCommandTool, type NativeCommandTool } from './native-commands.js';
 import type { AcpRunSnapshot } from './types.js';
 import { isFileReadCommandLine } from '../file-read/command.js';
-import { isFileCommandLine } from './file-command-line.js';
+import { isFileCommandLine } from '../file-commands/predicates.js';
 import { filePrimer } from './file-primer.js';
 import { isWebCommandLine } from '../web/command-line.js';
 import { isWebSearchReplyLine } from '../web/search/command.js';
 import { isWebFetchReplyLine } from '../web/fetch/command.js';
-import { isTtsReplyLine } from '../tts/command.js';
+import { isTtsCommandLine, isTtsReplyLine } from '../tts/command.js';
 import { ttsPrimer, webPrimer } from './tool-primers.js';
 import { SUBAGENT_PRIMER, isSubagentCommandLine } from '../subagent/primer.js';
 import { ROLES_PRIMER } from '../commands/roles-primer.js';
@@ -191,15 +191,20 @@ function gateCoreCommand(
   return { runsOn: tool.runsOn };
 }
 
+export function refusedInAgentRun(input: string): boolean {
+  return isSubagentCommandLine(input) || isWebCommandLine(input) || isTtsCommandLine(input)
+    || (isFileCommandLine(input) && !isFileReadCommandLine(input));
+}
+
 function gateAgentCommand(
   snapshot: Extract<AcpRunSnapshot, { kind: 'agent' }>, command: string,
 ): AcpGateDecision {
   const input = command.trim().replace(/^\//, '');
-  if (!isFileCommandLine(input) && !isWebCommandLine(input)) return { runsOn: 'caller' };
-  if (isFileReadCommandLine(input) && snapshot.grants.includes('file')) {
-    return { runsOn: 'workspace' };
+  const read = isFileReadCommandLine(input);
+  if ((read && !snapshot.grants.includes('file')) || refusedInAgentRun(input)) {
+    return { refusal: `Agent: command not permitted: ${command}.` };
   }
-  return { refusal: `Agent: command not permitted: ${command}.` };
+  return { runsOn: read ? 'workspace' : 'caller' };
 }
 
 // The reply's command blocks, provided a granted tool owns every one of them.
