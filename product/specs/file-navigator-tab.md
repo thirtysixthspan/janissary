@@ -1045,11 +1045,14 @@ navigator's current root. An escaping path is ignored, so file moves, renames, d
 watchers cannot operate outside that root. The parent-navigation action remains available when it
 does not supply an explicit path.
 
-Every request that changes files — a delete, move, paste, rename, undo, redo, the overwrite or skip
-retry after a conflict, or a new file or folder — is addressed to the navigator it was made in. If that navigator
-has closed by the time the request reaches the server, nothing happens and nothing is reported,
-even if another navigator now sits where it used to be in the tab list. Closing another tab while
-such a request is in flight never redirects it onto a different tree.
+Tree actions follow the navigator's tab label. Closing or reordering another tab while a request is
+in flight cannot redirect it to another tree. This applies to expanding and collapsing folders,
+changing row details, changing the root, searching and revealing files, opening and editing files,
+plugin actions on a selection, and file operations including conflict retries.
+
+If the navigator has closed before the request arrives and its label is absent, the action has no
+effect and produces no notification. Search returns no paths, the opener offers no choices, and
+the selection menu offers no plugin action.
 
 Closing a file navigator tab (via its close button, the `close` command, or app shutdown) stops every
 watcher it opened. Because a file navigator tab owns no shell, agent session, browser, or workspace,

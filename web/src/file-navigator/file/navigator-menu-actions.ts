@@ -14,7 +14,6 @@ type SelectionPort = {
 type Params = {
   files: FileNavigatorView;
   client: JanusClient;
-  index: number;
   label: string;
   selection: SelectionPort;
   opener: {
@@ -45,19 +44,17 @@ export type FileNavigatorActions = {
   menuActions: FileNavigatorMenuActions;
 };
 
-// Every edit travels as the navigator-scoped RPC: the server resolves it to the navigator's own
-// label and root, so no command is issued and nothing lands in any tab's transcript, command
-// history, or queue — local and remote trees alike. The two create requests change the filesystem,
-// so they name the navigator by `label` rather than by tab index.
+// Open and edit use the navigator's label to resolve its root without issuing a command
+// or adding an entry to a tab's transcript, history, or queue.
 export function createFileNavigatorActions({
-  files, client, index, label, selection, opener, paste, deletion, rename, rowEvents, commit,
+  files, client, label, selection, opener, paste, deletion, rename, rowEvents, commit,
   multiOpenSelection, setPendingNewDir,
 }: Params): FileNavigatorActions {
   // The menu's own Edit entry asks for `edit` outright rather than consulting the opener registry
   // the way the row's activations do: this entry is the plain one, so a Markdown row reaches the
   // editor and an image the image editor, and a video is not handed to a player nobody asked for.
   const editFile = (path: string) =>
-    client.send({ method: 'fileNavigatorOpen', params: { index, relPath: path, command: 'edit' } });
+    client.send({ method: 'fileNavigatorOpen', params: { label, relPath: path, command: 'edit' } });
 
   const createNewFile = () => {
     const destination = newFileTargetDir(files.rows, selection.cursor) ?? '';

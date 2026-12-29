@@ -414,7 +414,9 @@ Like other view tabs, a file navigator is a live view — closed with its × but
 
 One thing a tree will not do is reach outside itself. Every path you supply to a file action or to a directory expansion has to land inside that tree's current root; one that points above it is ignored, so a move, rename, delete, or watch can never be aimed at something the tree isn't showing. Walking up to the parent is still available, and lands you in a tree rooted there.
 
-Every change a tree makes is aimed at the tree you made it in. If that tree has closed by the time the request arrives, the change simply doesn't happen and nothing is reported — including when another navigator has since taken its place in the tab list, which never inherits what you asked the old one to do. If a file operation fails, its notification names the affected item, gives the filesystem reason, and suggests a recovery action. Bulk move and delete failures appear together in one notification; it names up to three failed items, then summarizes the rest as `… and N more`.
+If you open `README.md` in one tree and another tab closes, Janissary still opens the file from the tree you clicked. The same applies when you search, expand a folder, change the root, or act on a selection. If you close the tree itself before the request arrives, Janissary drops the request quietly as long as that tab name is unused.
+
+If a file operation fails, its notification names the affected item, gives the filesystem reason, and suggests a recovery action. Bulk move and delete failures appear together in one notification. It names up to three failed items, then summarizes the rest as `… and N more`.
 
 If a move, paste, undo, or redo gets no reply, there is no overwrite dialog or per-item report. The operation may still have completed before its reply was lost. Check your files before trying it again; Janissary does not retry it.
 

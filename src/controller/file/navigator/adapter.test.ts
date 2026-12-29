@@ -30,7 +30,7 @@ function makeManagers(tree?: string) {
   const notifications = { label: NOTIFICATIONS_LABEL, view: 'notifications', log: [] };
   const tabs = [active, notifications];
   const managers = {
-    tab: { tabs, cur: () => active, byLabel: () => active, append },
+    tab: { tabs, cur: () => active, byLabel: (label: string) => tabs.find((tab) => tab.label === label), append },
     fileNavigator: tree === undefined ? fileNavigator : { ...fileNavigator, rootOf: () => tree },
     plugins: { declarations: tabPluginCatalog, runSelectionAction, openSibling: vi.fn(async () => {}) },
     notifications: new NotificationQueue(),
@@ -45,17 +45,17 @@ function makeTree() {
 }
 
 describe('createFileNavigatorControllerAdapter', () => {
-  it('forwards the pull and commit RPCs by label and the detail RPC by index', () => {
+  it('forwards pull, commit and detail RPCs by label', () => {
     const { managers, fileNavigator } = makeManagers();
     const adapter = createFileNavigatorControllerAdapter(managers);
 
     adapter.fileNavigatorPull('agent');
     adapter.fileNavigatorCommit('agent', 'commit: a.md', ['a.md']);
-    adapter.fileNavigatorSetDetail(0, { open: false });
+    adapter.fileNavigatorSetDetail('agent', 'modified');
 
     expect(fileNavigator.pull).toHaveBeenCalledWith('agent');
     expect(fileNavigator.commit).toHaveBeenCalledWith('agent', 'commit: a.md', ['a.md']);
-    expect(fileNavigator.setDetail).toHaveBeenCalledWith('agent', { open: false });
+    expect(fileNavigator.setDetail).toHaveBeenCalledWith('agent', 'modified');
   });
 
   it('reports a nothing-to-commit as the notifications line the commit would have posted', () => {
@@ -115,14 +115,14 @@ describe('createFileNavigatorControllerAdapter', () => {
     expect(fileNavigator.redo).toHaveBeenCalledWith('agent', true, true);
   });
 
-  it('forwards the index-scoped reads and hands their results back to the caller', async () => {
+  it('forwards the label-scoped reads and hands their results back to the caller', async () => {
     const { managers, fileNavigator } = makeManagers();
     const adapter = createFileNavigatorControllerAdapter(managers);
 
-    expect(await adapter.fileNavigatorSearch(0)).toEqual(['a.ts']);
-    expect(adapter.fileNavigatorOpeners(0, 'a.ts', true, false)).toEqual({ command: 'edit', choices: [{ id: 'a.ts' }] });
-    expect(adapter.fileNavigatorOpen(0, 'a.ts', 'edit')).toBe('opened');
-    adapter.revealFileNavigatorItem(0, 'a.ts');
+    expect(await adapter.fileNavigatorSearch('agent')).toEqual(['a.ts']);
+    expect(adapter.fileNavigatorOpeners('agent', 'a.ts', true, false)).toEqual({ command: 'edit', choices: [{ id: 'a.ts' }] });
+    expect(adapter.fileNavigatorOpen('agent', 'a.ts', 'edit')).toBe('opened');
+    adapter.revealFileNavigatorItem('agent', 'a.ts');
 
     expect(fileNavigator.search).toHaveBeenCalledWith('agent');
     expect(fileNavigator.openers).toHaveBeenCalledWith('agent', 'a.ts', true, false);
@@ -146,9 +146,9 @@ describe('createFileNavigatorControllerAdapter', () => {
     const { managers, runSelectionAction } = makeManagers(root);
     const adapter = createFileNavigatorControllerAdapter(managers);
 
-    expect(adapter.fileNavigatorSelectionAction(0, ['shop.sqlite']))
+    expect(adapter.fileNavigatorSelectionAction('agent', ['shop.sqlite']))
       .toEqual({ label: 'Open in SQL tab', action: 'open' });
-    adapter.runFileNavigatorSelectionAction(0, ['shop.sqlite'], 'open');
+    adapter.runFileNavigatorSelectionAction('agent', ['shop.sqlite'], 'open');
 
     expect(runSelectionAction).toHaveBeenCalledWith(
       'sql', 'open', [path.join(root, 'shop.sqlite')], { label: 'agent', command: 'Open in SQL tab' },

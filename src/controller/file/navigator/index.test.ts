@@ -39,21 +39,21 @@ describe('controller-file-navigator', () => {
   it('fileNavigatorToggle delegates to FileNavigatorManager.toggle when the tab exists', () => {
     const calls: unknown[] = [];
     const managers = makeManagers('agent', { toggle: (...args: unknown[]) => { calls.push(args); } });
-    fileNavigatorToggle(managers, 0, 'src/foo.ts');
+    fileNavigatorToggle(managers, 'agent', 'src/foo.ts');
     expect(calls).toEqual([['agent', 'src/foo.ts']]);
   });
 
-  it('fileNavigatorToggle is a no-op when the tab index has no label', () => {
+  it('fileNavigatorToggle is a no-op when the label names no open tab', () => {
     const calls: unknown[] = [];
     const managers = makeManagers(undefined, { toggle: (...args: unknown[]) => { calls.push(args); } });
-    fileNavigatorToggle(managers, 0, 'src/foo.ts');
+    fileNavigatorToggle(managers, 'agent', 'src/foo.ts');
     expect(calls).toHaveLength(0);
   });
 
   it('fileNavigatorCollapseAll delegates to FileNavigatorManager.collapseAll when the tab exists', () => {
     const calls: unknown[] = [];
     const managers = makeManagers('agent', { collapseAll: (...args: unknown[]) => { calls.push(args); } });
-    fileNavigatorCollapseAll(managers, 0);
+    fileNavigatorCollapseAll(managers, 'agent');
     expect(calls).toEqual([['agent']]);
   });
 
@@ -105,7 +105,7 @@ describe('controller-file-navigator', () => {
   it('fileNavigatorReroot delegates to FileNavigatorManager.reroot when the tab exists', () => {
     const calls: unknown[] = [];
     const managers = makeManagers('agent', { reroot: (...args: unknown[]) => { calls.push(args); } });
-    fileNavigatorReroot(managers, 0, 'sub/dir');
+    fileNavigatorReroot(managers, 'agent', 'sub/dir');
     expect(calls).toEqual([['agent', 'sub/dir']]);
   });
 
@@ -248,27 +248,27 @@ describe('controller-file-navigator', () => {
 
   it('fileNavigatorSearch resolves the manager result when the tab exists', async () => {
     const managers = makeManagers('agent', { search: async () => ['a.ts', 'b.ts'] });
-    const result = await fileNavigatorSearch(managers, 0);
+    const result = await fileNavigatorSearch(managers, 'agent');
     expect(result).toEqual(['a.ts', 'b.ts']);
   });
 
-  it('fileNavigatorSearch resolves an empty array when the tab index has no label', async () => {
+  it('fileNavigatorSearch resolves an empty array when the label names no open tab', async () => {
     const managers = makeManagers(undefined, { search: async () => ['a.ts'] });
-    const result = await fileNavigatorSearch(managers, 0);
+    const result = await fileNavigatorSearch(managers, 'agent');
     expect(result).toEqual([]);
   });
 
   it('revealFileNavigatorItem delegates to FileNavigatorManager.reveal when the tab exists', () => {
     const calls: unknown[] = [];
     const managers = makeManagers('agent', { reveal: (...args: unknown[]) => { calls.push(args); } });
-    revealFileNavigatorItem(managers, 0, 'src/foo.ts');
+    revealFileNavigatorItem(managers, 'agent', 'src/foo.ts');
     expect(calls).toEqual([['agent', 'src/foo.ts']]);
   });
 
-  it('revealFileNavigatorItem is a no-op when the tab index has no label', () => {
+  it('revealFileNavigatorItem is a no-op when the label names no open tab', () => {
     const calls: unknown[] = [];
     const managers = makeManagers(undefined, { reveal: (...args: unknown[]) => { calls.push(args); } });
-    revealFileNavigatorItem(managers, 0, 'src/foo.ts');
+    revealFileNavigatorItem(managers, 'agent', 'src/foo.ts');
     expect(calls).toHaveLength(0);
   });
 
@@ -358,13 +358,13 @@ describe('controller-file-navigator', () => {
     const managers = makeManagers('agent', {
       openers: (...args: unknown[]) => ({ command: 'edit', choices: [{ id: args[1] as string }] }),
     });
-    const result = fileNavigatorOpeners(managers, 0, 'src/foo.ts', true);
+    const result = fileNavigatorOpeners(managers, 'agent', 'src/foo.ts', true);
     expect(result).toEqual({ command: 'edit', choices: [{ id: 'src/foo.ts' }] });
   });
 
-  it('fileNavigatorOpeners returns an empty choices list when the tab index has no label', () => {
+  it('fileNavigatorOpeners returns an empty choices list when the label names no open tab', () => {
     const managers = makeManagers(undefined, { openers: () => ({ command: 'open', choices: [{ id: 'a' }] }) });
-    const result = fileNavigatorOpeners(managers, 0, 'src/foo.ts', false);
+    const result = fileNavigatorOpeners(managers, 'agent', 'src/foo.ts', false);
     expect(result).toEqual({ choices: [] });
   });
 });

@@ -7,6 +7,7 @@ import { seedRootTab, seedTestTab } from './tab/root-tab-test-fixture.js';
 import { initGlobalHistory, globalCommands } from './global-history.js';
 import { initProfileDir } from './profiles.js';
 import { messageBus } from './bus.js';
+import { handle } from './message/handler.js';
 import { ActivityLogger } from './activity-log/logger.js';
 import { abbreviatePath } from './paths.js';
 import { initDbDir, isConnectionOpen, closeAllConnections } from './connections.js';
@@ -1451,10 +1452,38 @@ describe('Controller files tab', () => {
     const { c } = makeController();
     c.dispatch(`files ${root}`);
     const index = c.view().findIndex((t) => t.view === 'files');
-    c.fileNavigatorToggle(index, 'src');
+    c.fileNavigatorToggle(c.view()[index].label, 'src');
     const tab = c.view()[index];
     expect(tab.files?.rows.some((r) => r.path === 'src/index.ts')).toBe(true);
   }, 30_000);
+
+  it('expands only the requested tree when an earlier tab closes before the toggle arrives', () => {
+    const { c } = makeController();
+    liveRoots.push(root);
+    for (const name of ['alpha', 'beta']) {
+      const directory = path.join(root, name);
+      mkdirSync(path.join(directory, 'src'), { recursive: true });
+      writeFileSync(path.join(directory, 'src', `${name}.ts`), '');
+      c.dispatch(`files ${directory}`);
+    }
+    seedTestTab(c.managers.tab, 'closing');
+    c.reorderTabTo(c.managers.tab.findIndex('closing'), 0);
+    const trees = c.view().filter((tab) => tab.view === 'files');
+    expect(trees).toHaveLength(2);
+    const [target, other] = trees;
+    const position = c.view().findIndex((tab) => tab.label === target.label);
+    const request = {
+      t: 'rpc', id: 1, method: 'fileNavigatorToggle', params: { label: target.label, path: 'src' },
+    } as const;
+
+    c.closeTab('closing');
+    expect(c.view()[position].label).toBe(other.label);
+    handle(c, request, () => {});
+
+    const rows = (label: string) => c.view().find((tab) => tab.label === label)?.files?.rows.map((row) => row.path);
+    expect(rows(target.label)).toEqual(['..', 'src', 'src/beta.ts']);
+    expect(rows(other.label)).toEqual(['..', 'src']);
+  });
 
   it('fileNavigatorCollapseAll RPC collapses every expanded directory', () => {
     mkdirSync(path.join(root, 'src'));
@@ -1462,8 +1491,8 @@ describe('Controller files tab', () => {
     const { c } = makeController();
     c.dispatch(`files ${root}`);
     const index = c.view().findIndex((t) => t.view === 'files');
-    c.fileNavigatorToggle(index, 'src');
-    c.fileNavigatorCollapseAll(index);
+    c.fileNavigatorToggle(c.view()[index].label, 'src');
+    c.fileNavigatorCollapseAll(c.view()[index].label);
     const tab = c.view()[index];
     expect(tab.files?.rows.some((r) => r.path === 'src/index.ts')).toBe(false);
   });
@@ -1473,7 +1502,7 @@ describe('Controller files tab', () => {
     const { c } = makeController();
     c.dispatch(`files ${path.join(root, 'sub')}`);
     const index = c.view().findIndex((t) => t.view === 'files');
-    c.fileNavigatorReroot(index);
+    c.fileNavigatorReroot(c.view()[index].label);
     const tab = c.view()[index];
     expect(tab.files?.root).toBe(abbreviatePath(root, { root: process.cwd() }));
     expect(tab.files?.rows.some((r) => r.path === 'sub')).toBe(true);
@@ -1512,10 +1541,10 @@ describe('Controller files tab', () => {
     expect(() => c.deleteFileNavigatorItem('gone', 'a')).not.toThrow();
   });
 
-  it('fileNavigatorReroot RPC on an out-of-range index does nothing', () => {
+  it('fileNavigatorReroot RPC on a label no open tab carries does nothing', () => {
     const { c } = makeController();
     c.dispatch(`files ${root}`);
-    expect(() => c.fileNavigatorReroot(99)).not.toThrow();
+    expect(() => c.fileNavigatorReroot('gone')).not.toThrow();
   });
 
   it('closing a files tab disposes its watchers without throwing', () => {

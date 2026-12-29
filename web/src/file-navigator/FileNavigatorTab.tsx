@@ -42,14 +42,14 @@ export function FileNavigatorTab({
     files.rows, client, label, selection.rename, () => containerRef.current?.focus(),
   );
   const search = useFileNavigatorSearch(
-    client, index, files.rows, selection.replace, () => containerRef.current?.focus(),
+    client, label, files.rows, selection.replace, () => containerRef.current?.focus(),
   );
-  const opener = useFileNavigatorOpener(client, index);
+  const opener = useFileNavigatorOpener(client, label);
   // A confirmed delete leaves nothing selected, so no surviving row inherits the cursor and the
   // list keeps its scroll position with only the deleted rows gone.
   const deletion = useFileNavigatorDelete(client, label, () => selection.replace(null));
   const paste = useFileNavigatorPaste(client, label, files.absoluteRoot, files.remote?.host);
-  const selectionAction = useSelectionAction(client, index);
+  const selectionAction = useSelectionAction(client, label);
   const commit = useFileNavigatorCommit(intents.commit);
   useEffect(() => { if (autoFocus) containerRef.current?.focus(); }, [autoFocus]);
 
@@ -88,7 +88,7 @@ export function FileNavigatorTab({
   const {
     createNewFile, createNewDirectory, clipboardPaths, beginRename, menuActions,
   } = createFileNavigatorActions({
-    files, client, index, label, selection, opener, paste, deletion, rename, rowEvents, commit,
+    files, client, label, selection, opener, paste, deletion, rename, rowEvents, commit,
     multiOpenSelection, setPendingNewDir,
   });
 

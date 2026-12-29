@@ -8,28 +8,28 @@ export function useFileNavigatorIntents(client: JanusClient, index: number, labe
   }, [client]);
 
   const toggle = useCallback((path: string) => {
-    client.send({ method: 'fileNavigatorToggle', params: { index, path } });
-  }, [client, index]);
+    client.send({ method: 'fileNavigatorToggle', params: { label, path } });
+  }, [client, label]);
 
   const reroot = useCallback(() => {
-    client.send({ method: 'fileNavigatorReroot', params: { index } });
-  }, [client, index]);
+    client.send({ method: 'fileNavigatorReroot', params: { label } });
+  }, [client, label]);
 
   const rerootTo = useCallback((path: string) => {
-    client.send({ method: 'fileNavigatorReroot', params: { index, path } });
-  }, [client, index]);
+    client.send({ method: 'fileNavigatorReroot', params: { label, path } });
+  }, [client, label]);
 
   const setDock = useCallback((dock: 'left' | 'right' | null) => {
     client.send({ method: 'setDock', params: { index, dock } });
   }, [client, index]);
 
   const setDetail = useCallback((details: FileNavigatorDetail) => {
-    client.send({ method: 'fileNavigatorSetDetail', params: { index, details } });
-  }, [client, index]);
+    client.send({ method: 'fileNavigatorSetDetail', params: { label, details } });
+  }, [client, label]);
 
   const collapseAll = useCallback(() => {
-    client.send({ method: 'fileNavigatorCollapseAll', params: { index } });
-  }, [client, index]);
+    client.send({ method: 'fileNavigatorCollapseAll', params: { label } });
+  }, [client, label]);
 
   const pull = useCallback(() => {
     client.send({ method: 'fileNavigatorPull', params: { label } });

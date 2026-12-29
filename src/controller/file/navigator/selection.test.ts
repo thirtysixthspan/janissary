@@ -14,7 +14,7 @@ function makeTree() {
   return root;
 }
 
-// A managers mock carrying only what the selection RPCs read: the tab at `index`, the root that
+// A managers mock carrying only what the selection RPCs read: the tab found by label, the root that
 // tab's navigator holds, the plugin declarations, and the host's selection-action entry point.
 function makeManagers(
   tabLabel: string | undefined,
@@ -22,7 +22,7 @@ function makeManagers(
   runSelectionAction: (...args: unknown[]) => unknown = () => {},
 ) {
   return {
-    tab: { tabs: tabLabel === undefined ? [] : [{ label: tabLabel }] },
+    tab: { byLabel: (label: string) => label === tabLabel ? { label } : undefined },
     fileNavigator: { rootOf: () => root },
     plugins: { declarations: tabPluginCatalog, runSelectionAction },
   } as unknown as Managers;
@@ -32,27 +32,27 @@ describe('controller-file-navigator-selection', () => {
   it('fileNavigatorSelectionAction offers the tab label and the action the owning plugin contributed', () => {
     const root = makeTree();
     const managers = makeManagers('agent', root);
-    expect(fileNavigatorSelectionAction(managers, 0, ['a.mp3', 'b.flac'])).toEqual({
+    expect(fileNavigatorSelectionAction(managers, 'agent', ['a.mp3', 'b.flac'])).toEqual({
       label: 'Add to playlist',
       action: 'queue',
     });
   });
 
-  it('fileNavigatorSelectionAction offers nothing when the tab index has no label', () => {
+  it('fileNavigatorSelectionAction offers nothing when the label names no open tab', () => {
     const managers = makeManagers(undefined, makeTree());
-    expect(fileNavigatorSelectionAction(managers, 0, ['a.mp3'])).toBeNull();
+    expect(fileNavigatorSelectionAction(managers, 'agent', ['a.mp3'])).toBeNull();
   });
 
   // The label resolves, but the navigator behind it holds no root — a tab that closed between the
   // client drawing the menu and the RPC arriving, or one never rooted at all.
   it('fileNavigatorSelectionAction offers nothing when the label names no navigator root', () => {
     const managers = makeManagers('agent', undefined);
-    expect(fileNavigatorSelectionAction(managers, 0, ['a.mp3'])).toBeNull();
+    expect(fileNavigatorSelectionAction(managers, 'agent', ['a.mp3'])).toBeNull();
   });
 
   it('fileNavigatorSelectionAction offers nothing when no single plugin owns the whole selection', () => {
     const managers = makeManagers('agent', makeTree());
-    expect(fileNavigatorSelectionAction(managers, 0, ['a.mp3', 'cover.png'])).toBeNull();
+    expect(fileNavigatorSelectionAction(managers, 'agent', ['a.mp3', 'cover.png'])).toBeNull();
   });
 
   it('runFileNavigatorSelectionAction hands the host the plugin, action, paths, and the menu origin', () => {
@@ -60,7 +60,7 @@ describe('controller-file-navigator-selection', () => {
     const runSelectionAction = vi.fn(async () => {});
     const managers = makeManagers('agent', root, runSelectionAction);
 
-    runFileNavigatorSelectionAction(managers, 0, ['a.mp3', 'b.flac'], 'queue');
+    runFileNavigatorSelectionAction(managers, 'agent', ['a.mp3', 'b.flac'], 'queue');
 
     expect(runSelectionAction).toHaveBeenCalledWith(
       'audio',
@@ -70,10 +70,10 @@ describe('controller-file-navigator-selection', () => {
     );
   });
 
-  it('runFileNavigatorSelectionAction runs nothing when the tab index has no label', () => {
+  it('runFileNavigatorSelectionAction runs nothing when the label names no open tab', () => {
     const runSelectionAction = vi.fn(async () => {});
     const managers = makeManagers(undefined, makeTree(), runSelectionAction);
-    runFileNavigatorSelectionAction(managers, 0, ['a.mp3'], 'queue');
+    runFileNavigatorSelectionAction(managers, 'agent', ['a.mp3'], 'queue');
     expect(runSelectionAction).not.toHaveBeenCalled();
   });
 });

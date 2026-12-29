@@ -4,7 +4,7 @@ import type { JanusClient } from '../shared/ws/ws';
 
 // The server offers a plugin action for the clicked file or its selection. Keep the paths the
 // offer was made for so activating it still targets those files if the selection has changed.
-export function useSelectionAction(client: JanusClient, index: number) {
+export function useSelectionAction(client: JanusClient, label: string) {
   const [offer, setOffer] = useState<{ entry: FileSelectionAction; paths: string[] } | null>(null);
   const generation = useRef(0);
 
@@ -18,7 +18,7 @@ export function useSelectionAction(client: JanusClient, index: number) {
     if (paths.length === 0 || typeof client.request !== 'function') return;
     const queryGeneration = generation.current;
     void client.request({
-      method: 'fileNavigatorSelectionAction', params: { index, paths },
+      method: 'fileNavigatorSelectionAction', params: { label, paths },
     }).then((result) => {
       if (generation.current === queryGeneration && result.ok && result.value) {
         setOffer({ entry: result.value, paths });
@@ -29,7 +29,7 @@ export function useSelectionAction(client: JanusClient, index: number) {
   const run = () => {
     if (!offer) return;
     client.send({
-      method: 'runFileNavigatorSelectionAction', params: { index, paths: offer.paths, action: offer.entry.action },
+      method: 'runFileNavigatorSelectionAction', params: { label, paths: offer.paths, action: offer.entry.action },
     });
   };
 

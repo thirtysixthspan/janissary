@@ -11,18 +11,18 @@ function setup() {
 }
 
 describe('useFileNavigatorIntents', () => {
-  it('adapts tree navigation actions to indexed protocol messages', () => {
+  it('adapts tree navigation actions to protocol messages addressed by label', () => {
     const { intents, send } = setup();
     intents.toggle('src');
     intents.reroot();
     intents.rerootTo('packages/app');
 
-    expect(send).toHaveBeenNthCalledWith(1, { method: 'fileNavigatorToggle', params: { index: 3, path: 'src' } });
-    expect(send).toHaveBeenNthCalledWith(2, { method: 'fileNavigatorReroot', params: { index: 3 } });
-    expect(send).toHaveBeenNthCalledWith(3, { method: 'fileNavigatorReroot', params: { index: 3, path: 'packages/app' } });
+    expect(send).toHaveBeenNthCalledWith(1, { method: 'fileNavigatorToggle', params: { label: 'navigator-3', path: 'src' } });
+    expect(send).toHaveBeenNthCalledWith(2, { method: 'fileNavigatorReroot', params: { label: 'navigator-3' } });
+    expect(send).toHaveBeenNthCalledWith(3, { method: 'fileNavigatorReroot', params: { label: 'navigator-3', path: 'packages/app' } });
   });
 
-  it('adapts header actions to protocol messages addressed by label', () => {
+  it('uses the position for docking and the label for tree actions', () => {
     const { intents, send } = setup();
     intents.setDock('left');
     intents.setDetail('modified');
@@ -30,8 +30,8 @@ describe('useFileNavigatorIntents', () => {
     intents.pull();
 
     expect(send).toHaveBeenNthCalledWith(1, { method: 'setDock', params: { index: 3, dock: 'left' } });
-    expect(send).toHaveBeenNthCalledWith(2, { method: 'fileNavigatorSetDetail', params: { index: 3, details: 'modified' } });
-    expect(send).toHaveBeenNthCalledWith(3, { method: 'fileNavigatorCollapseAll', params: { index: 3 } });
+    expect(send).toHaveBeenNthCalledWith(2, { method: 'fileNavigatorSetDetail', params: { label: 'navigator-3', details: 'modified' } });
+    expect(send).toHaveBeenNthCalledWith(3, { method: 'fileNavigatorCollapseAll', params: { label: 'navigator-3' } });
     expect(send).toHaveBeenNthCalledWith(4, { method: 'fileNavigatorPull', params: { label: 'navigator-3' } });
   });
 

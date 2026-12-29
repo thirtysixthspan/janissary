@@ -57,9 +57,9 @@ const mutationHandlers = {
   ),
 } satisfies FileNavigatorMutationHandlers;
 
-async function fileNavigatorSearch(controller: Controller, index: number): Promise<RpcResults['fileNavigatorSearch']> {
+async function fileNavigatorSearch(controller: Controller, label: string): Promise<RpcResults['fileNavigatorSearch']> {
   try {
-    return { paths: await controller.fileNavigatorSearch(index) };
+    return { paths: await controller.fileNavigatorSearch(label) };
   } catch {
     return { paths: [] };
   }
@@ -68,9 +68,9 @@ async function fileNavigatorSearch(controller: Controller, index: number): Promi
 // The file-navigator RPC cases, split out of the main dispatcher to keep both files focused.
 export function dispatchFileNavigatorMessage(controller: Controller, message: FileNavigatorMessage): unknown {
   switch (message.method) {
-    case 'fileNavigatorToggle': { controller.fileNavigatorToggle(message.params.index, message.params.path); break;
+    case 'fileNavigatorToggle': { controller.fileNavigatorToggle(message.params.label, message.params.path); break;
     }
-    case 'fileNavigatorCollapseAll': { controller.fileNavigatorCollapseAll(message.params.index); break;
+    case 'fileNavigatorCollapseAll': { controller.fileNavigatorCollapseAll(message.params.label); break;
     }
     case 'fileNavigatorPull': { controller.fileNavigatorPull(message.params.label); break;
     }
@@ -78,9 +78,9 @@ export function dispatchFileNavigatorMessage(controller: Controller, message: Fi
     }
     case 'fileNavigatorNothingToCommit': { controller.fileNavigatorNothingToCommit(message.params.label); break;
     }
-    case 'fileNavigatorSetDetail': { controller.fileNavigatorSetDetail(message.params.index, message.params.details); break;
+    case 'fileNavigatorSetDetail': { controller.fileNavigatorSetDetail(message.params.label, message.params.details); break;
     }
-    case 'fileNavigatorReroot': { controller.fileNavigatorReroot(message.params.index, message.params.path); break;
+    case 'fileNavigatorReroot': { controller.fileNavigatorReroot(message.params.label, message.params.path); break;
     }
     case 'moveFileNavigatorItem': {
       return mutationHandlers.moveFileNavigatorItem(controller, message.params);
@@ -101,20 +101,20 @@ export function dispatchFileNavigatorMessage(controller: Controller, message: Fi
       return mutationHandlers.renameFileNavigatorItem(controller, message.params);
     }
     case 'fileNavigatorSearch': {
-      return fileNavigatorSearch(controller, message.params.index);
+      return fileNavigatorSearch(controller, message.params.label);
     }
-    case 'revealFileNavigatorItem': { controller.revealFileNavigatorItem(message.params.index, message.params.relPath); break;
+    case 'revealFileNavigatorItem': { controller.revealFileNavigatorItem(message.params.label, message.params.relPath); break;
     }
     // Fire-and-forget: the answer to a `collect-tree-state` request goes straight to the resolver,
     // which discards it if it isn't the request currently in flight.
     case 'reportFileNavigatorSelection': { controller.reportFileNavigatorSelection(message.params.id, message.params.navigators); break;
     }
     case 'fileNavigatorOpeners': {
-      return controller.fileNavigatorOpeners(message.params.index, message.params.relPath, message.params.edit, message.params.all) satisfies RpcResults['fileNavigatorOpeners'];
+      return controller.fileNavigatorOpeners(message.params.label, message.params.relPath, message.params.edit, message.params.all) satisfies RpcResults['fileNavigatorOpeners'];
     }
     case 'fileNavigatorOpen': {
       return controller.fileNavigatorOpen(
-        message.params.index, message.params.relPath, message.params.command,
+        message.params.label, message.params.relPath, message.params.command,
       );
     }
     case 'fileNavigatorServeDirectory': {
@@ -127,10 +127,10 @@ export function dispatchFileNavigatorMessage(controller: Controller, message: Fi
       return controller.fileNavigatorCreateDirectory(message.params.label, message.params.destination) satisfies MaybePromise<RpcResults['fileNavigatorCreateDirectory']>;
     }
     case 'fileNavigatorSelectionAction': {
-      return controller.fileNavigatorSelectionAction(message.params.index, message.params.paths) satisfies RpcResults['fileNavigatorSelectionAction'];
+      return controller.fileNavigatorSelectionAction(message.params.label, message.params.paths) satisfies RpcResults['fileNavigatorSelectionAction'];
     }
     // Fire-and-forget: what the action produces is the plugin's own tab, not a reply.
-    case 'runFileNavigatorSelectionAction': { controller.runFileNavigatorSelectionAction(message.params.index, message.params.paths, message.params.action); break;
+    case 'runFileNavigatorSelectionAction': { controller.runFileNavigatorSelectionAction(message.params.label, message.params.paths, message.params.action); break;
     }
     case 'undoFileNavigatorItem': {
       return mutationHandlers.undoFileNavigatorItem(controller, message.params);

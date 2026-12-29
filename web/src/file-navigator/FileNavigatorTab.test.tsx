@@ -412,7 +412,7 @@ describe('FileNavigatorTab', () => {
     const button = container.querySelector('.files-detail-cycle') as HTMLElement;
     expect(button.getAttribute('title')).toBe('Show modified');
     fireEvent.click(button);
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorSetDetail', params: { index: 2, details: 'modified' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorSetDetail', params: { label: 'files', details: 'modified' } });
   });
 
   it('detail button offers size first for a tree with no details mode', () => {
@@ -434,7 +434,7 @@ describe('FileNavigatorTab', () => {
     const client = { send } as unknown as JanusClient;
     render(<FileNavigatorTab files={makeFiles()} client={client} index={2} label="files" />);
     fireEvent.dblClick(screen.getByText('src'));
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorToggle', params: { index: 2, path: 'src' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorToggle', params: { label: 'files', path: 'src' } });
   });
 
   it('single click on a file row selects but does not open', () => {
@@ -540,7 +540,7 @@ describe('FileNavigatorTab', () => {
     const client = { send } as unknown as JanusClient;
     render(<FileNavigatorTab files={makeFiles()} client={client} index={0} label="files" />);
     fireEvent.dblClick(screen.getByText('index.ts'));
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { index: 0, relPath: 'src/index.ts', command: 'open' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'src/index.ts', command: 'open' } });
   });
 
   it('Shift+double-click on a file row edits it via the navigator-scoped RPC', () => {
@@ -548,7 +548,7 @@ describe('FileNavigatorTab', () => {
     const client = { send } as unknown as JanusClient;
     render(<FileNavigatorTab files={makeFiles()} client={client} index={0} label="files" />);
     fireEvent.dblClick(screen.getByText('index.ts'), { shiftKey: true });
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { index: 0, relPath: 'src/index.ts', command: 'edit' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'src/index.ts', command: 'edit' } });
   });
 
   it('double-click on a markdown file row edits it via the navigator-scoped RPC', () => {
@@ -556,7 +556,7 @@ describe('FileNavigatorTab', () => {
     const client = { send } as unknown as JanusClient;
     render(<FileNavigatorTab files={makeFiles()} client={client} index={0} label="files" />);
     fireEvent.dblClick(screen.getByText('README.md'));
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { index: 0, relPath: 'README.md', command: 'edit' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'README.md', command: 'edit' } });
   });
 
   it('Shift+double-click on a markdown file row opens it via the navigator-scoped RPC', () => {
@@ -564,7 +564,7 @@ describe('FileNavigatorTab', () => {
     const client = { send } as unknown as JanusClient;
     render(<FileNavigatorTab files={makeFiles()} client={client} index={0} label="files" />);
     fireEvent.dblClick(screen.getByText('README.md'), { shiftKey: true });
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { index: 0, relPath: 'README.md', command: 'open' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'README.md', command: 'open' } });
   });
 
   it('double-click sends tree-relative paths, never the display-abbreviated root or a command message', () => {
@@ -573,7 +573,7 @@ describe('FileNavigatorTab', () => {
     const files = makeFiles({ root: '~/project', absoluteRoot: '/Users/derrick/project' });
     render(<FileNavigatorTab files={files} client={client} index={0} label="files" />);
     fireEvent.dblClick(screen.getByText('index.ts'));
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { index: 0, relPath: 'src/index.ts', command: 'open' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'src/index.ts', command: 'open' } });
     expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'command' }));
   });
 
@@ -589,7 +589,7 @@ describe('FileNavigatorTab', () => {
     fireEvent.dblClick(screen.getByText('data.xyz'));
     await waitFor(() => expect(screen.getByRole('dialog', { name: 'Open data.xyz' })).toBeInTheDocument());
     fireEvent.click(screen.getByText('Edit as text'));
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { index: 3, relPath: 'data.xyz', command: 'edit text' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'data.xyz', command: 'edit text' } });
   });
 
   it('collapse-all button sends fileNavigatorCollapseAll', () => {
@@ -597,7 +597,7 @@ describe('FileNavigatorTab', () => {
     const client = { send } as unknown as JanusClient;
     render(<FileNavigatorTab files={makeFiles()} client={client} index={1} label="files" />);
     fireEvent.click(screen.getByTitle('Collapse all'));
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorCollapseAll', params: { index: 1 } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorCollapseAll', params: { label: 'files' } });
   });
 
   it('double-click on ".." row sends fileNavigatorReroot', () => {
@@ -605,7 +605,7 @@ describe('FileNavigatorTab', () => {
     const client = { send } as unknown as JanusClient;
     render(<FileNavigatorTab files={makeFiles({ rows: [{ path: '..', name: '..', depth: 0, dir: true }, ...makeFiles().rows] })} client={client} index={0} label="files" />);
     fireEvent.dblClick(screen.getByText('..'));
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorReroot', params: { index: 0 } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorReroot', params: { label: 'files' } });
   });
 
   it('ArrowDown moves selection and Enter opens the selected file', () => {
@@ -615,7 +615,7 @@ describe('FileNavigatorTab', () => {
     const tree = container.querySelector('[role="tree"]')!;
     fireEvent.keyDown(tree, { key: 'ArrowDown' }); // no selection yet -> defaults to src (index 0), moves to src/index.ts
     fireEvent.keyDown(tree, { key: 'Enter' });
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { index: 0, relPath: 'src/index.ts', command: 'open' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'src/index.ts', command: 'open' } });
   });
 
   it('ArrowRight on a collapsed dir sends fileNavigatorToggle', () => {
@@ -626,7 +626,7 @@ describe('FileNavigatorTab', () => {
     const tree = container.querySelector('[role="tree"]')!;
     fireEvent.keyDown(tree, { key: 'ArrowDown' });
     fireEvent.keyDown(tree, { key: 'ArrowRight' });
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorToggle', params: { index: 0, path: 'src' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorToggle', params: { label: 'files', path: 'src' } });
   });
 
   it('Enter on ".." row sends fileNavigatorReroot', () => {
@@ -637,7 +637,7 @@ describe('FileNavigatorTab', () => {
     const tree = container.querySelector('[role="tree"]')!;
     fireEvent.keyDown(tree, { key: 'ArrowDown' });
     fireEvent.keyDown(tree, { key: 'Enter' });
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorReroot', params: { index: 0 } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorReroot', params: { label: 'files' } });
   });
 
   it('Shift+Enter on a source file row edits it via the navigator-scoped RPC', () => {
@@ -647,7 +647,7 @@ describe('FileNavigatorTab', () => {
     const tree = container.querySelector('[role="tree"]')!;
     fireEvent.keyDown(tree, { key: 'ArrowDown' });
     fireEvent.keyDown(tree, { key: 'Enter', shiftKey: true });
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { index: 0, relPath: 'src/index.ts', command: 'edit' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'src/index.ts', command: 'edit' } });
   });
 
   it('Shift+Enter on a markdown file row opens it, mirroring Shift+double-click', () => {
@@ -658,7 +658,7 @@ describe('FileNavigatorTab', () => {
     fireEvent.keyDown(tree, { key: 'ArrowDown' });
     fireEvent.keyDown(tree, { key: 'ArrowDown' });
     fireEvent.keyDown(tree, { key: 'Enter', shiftKey: true });
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { index: 0, relPath: 'README.md', command: 'open' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'README.md', command: 'open' } });
   });
 
   it('Enter on a markdown file row edits it, mirroring double-click', () => {
@@ -669,7 +669,7 @@ describe('FileNavigatorTab', () => {
     fireEvent.keyDown(tree, { key: 'ArrowDown' });
     fireEvent.keyDown(tree, { key: 'ArrowDown' });
     fireEvent.keyDown(tree, { key: 'Enter' });
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { index: 0, relPath: 'README.md', command: 'edit' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'README.md', command: 'edit' } });
   });
 
   // The gesture an opener declares rather than a name core recognizes: only a client that answers
@@ -685,9 +685,9 @@ describe('FileNavigatorTab', () => {
     await act(async () => { fireEvent.keyDown(tree, { key: 'Enter', shiftKey: true }); });
     expect(request).toHaveBeenCalledWith({
       method: 'fileNavigatorOpeners',
-      params: { index: 2, relPath: 'clip.mp4', edit: true },
+      params: { label: 'files', relPath: 'clip.mp4', edit: true },
     });
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { index: 2, relPath: 'clip.mp4', command: 'open external' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'clip.mp4', command: 'open external' } });
   });
 
   it('activating a file never injects a command into any tab: every gesture stays on the navigator RPC', () => {
@@ -2010,7 +2010,7 @@ describe('FileNavigatorTab', () => {
       await act(async () => { await Promise.resolve(); });
       fireEvent.change(screen.getByPlaceholderText('Find file…'), { target: { value: 'index' } });
       fireEvent.keyDown(screen.getByPlaceholderText('Find file…'), { key: 'Enter' });
-      expect(send).toHaveBeenCalledWith({ method: 'revealFileNavigatorItem', params: { index: 0, relPath: 'src/index.ts' } });
+      expect(send).toHaveBeenCalledWith({ method: 'revealFileNavigatorItem', params: { label: 'files', relPath: 'src/index.ts' } });
       expect(screen.queryByPlaceholderText('Find file…')).not.toBeInTheDocument();
       rerender(<FileNavigatorTab files={makeFiles()} client={client} index={0} label="files" />);
       expect(screen.getByText('index.ts').closest('[role="treeitem"]')).toHaveAttribute('aria-selected', 'true');
@@ -2156,7 +2156,7 @@ describe('FileNavigatorTab', () => {
       fireEvent.contextMenu(screen.getByText(name));
       fireEvent.click(screen.getByText('Edit'));
       expect(send).toHaveBeenCalledWith({
-        method: 'fileNavigatorOpen', params: { index: 0, relPath: name, command: 'edit' },
+        method: 'fileNavigatorOpen', params: { label: 'files', relPath: name, command: 'edit' },
       });
     });
 
@@ -2172,8 +2172,8 @@ describe('FileNavigatorTab', () => {
       fireEvent.mouseDown(screen.getByText('second.jpg'), { button: 0, metaKey: true });
       fireEvent.contextMenu(screen.getByText('second.jpg'));
       fireEvent.click(screen.getByText('Open'));
-      expect(send).toHaveBeenNthCalledWith(1, { method: 'fileNavigatorOpen', params: { index: 0, relPath: 'first.png', command: 'open' } });
-      expect(send).toHaveBeenNthCalledWith(2, { method: 'fileNavigatorOpen', params: { index: 0, relPath: 'second.jpg', command: 'open' } });
+      expect(send).toHaveBeenNthCalledWith(1, { method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'first.png', command: 'open' } });
+      expect(send).toHaveBeenNthCalledWith(2, { method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'second.jpg', command: 'open' } });
     });
 
     it('edits every selected image from a selected image row', () => {
@@ -2188,8 +2188,8 @@ describe('FileNavigatorTab', () => {
       fireEvent.mouseDown(screen.getByText('second.jpg'), { button: 0, metaKey: true });
       fireEvent.contextMenu(screen.getByText('second.jpg'));
       fireEvent.click(screen.getByText('Edit'));
-      expect(send).toHaveBeenNthCalledWith(1, { method: 'fileNavigatorOpen', params: { index: 0, relPath: 'first.png', command: 'edit' } });
-      expect(send).toHaveBeenNthCalledWith(2, { method: 'fileNavigatorOpen', params: { index: 0, relPath: 'second.jpg', command: 'edit' } });
+      expect(send).toHaveBeenNthCalledWith(1, { method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'first.png', command: 'edit' } });
+      expect(send).toHaveBeenNthCalledWith(2, { method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'second.jpg', command: 'edit' } });
     });
 
     it('choosing Delete opens the ordinary delete confirmation', () => {
@@ -2287,7 +2287,7 @@ describe('FileNavigatorTab', () => {
       await act(async () => { fireEvent.click(screen.getByText('Open with')); });
       expect(request).toHaveBeenCalledWith({
         method: 'fileNavigatorOpeners',
-        params: { index: 0, relPath: 'README.md', edit: false, all: true },
+        params: { label: 'files', relPath: 'README.md', edit: false, all: true },
       });
       expect(screen.getByText('Open README.md with')).toBeInTheDocument();
       expect(screen.getByText('Open as markdown')).toBeInTheDocument();
@@ -2313,10 +2313,10 @@ describe('FileNavigatorTab', () => {
       await act(async () => { fireEvent.click(screen.getByText('Open with')); });
       fireEvent.click(screen.getByText('Edit as text'));
       expect(send).toHaveBeenNthCalledWith(1, {
-        method: 'fileNavigatorOpen', params: { index: 0, relPath: 'src', command: 'edit text' },
+        method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'src', command: 'edit text' },
       });
       expect(send).toHaveBeenNthCalledWith(2, {
-        method: 'fileNavigatorOpen', params: { index: 0, relPath: 'README.md', command: 'edit text' },
+        method: 'fileNavigatorOpen', params: { label: 'files', relPath: 'README.md', command: 'edit text' },
       });
     });
 

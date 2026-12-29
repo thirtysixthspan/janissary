@@ -1,40 +1,31 @@
-// Controller-facing wrappers for file navigator tab RPCs: resolve the tab index to its label (or,
-// for the mutating requests that arrive by label, check it is still open), then delegate to
-// `FileNavigatorManager`. Extracted from `controller.ts` to keep it under the file-size
-// limit — see `ai/guidelines/code-guidelines.md`.
+// File navigator RPCs delegate to FileNavigatorManager by tab label.
 import { reportOperationFailure } from '../../../file-navigator/operation-report.js';
 import type { Managers } from '../../../managers.js';
 import type { BatchResult, BulkConflictPolicy, BulkMoveResult, FileNavigatorDetail, FileOpenerChoice, FileOpenerResolution, RenameFileNavigatorResult, UndoRedoResult } from '../../../protocol.js';
 import { mapMaybe, type MaybePromise } from '../../../maybe-promise.js';
 
-export function fileNavigatorToggle(managers: Managers, index: number, path: string): void {
-  const label = managers.tab.tabs[index]?.label;
-  if (label) managers.fileNavigator.toggle(label, path);
+export function fileNavigatorToggle(managers: Managers, label: string, path: string): void {
+  if (isOpenTab(managers, label)) managers.fileNavigator.toggle(label, path);
 }
 
-export function fileNavigatorCollapseAll(managers: Managers, index: number): void {
-  const label = managers.tab.tabs[index]?.label;
-  if (label) managers.fileNavigator.collapseAll(label);
+export function fileNavigatorCollapseAll(managers: Managers, label: string): void {
+  if (isOpenTab(managers, label)) managers.fileNavigator.collapseAll(label);
 }
 
 export function fileNavigatorPull(managers: Managers, label: string): void {
   if (isOpenTab(managers, label)) managers.fileNavigator.pull(label);
 }
 
-export function fileNavigatorSetDetail(managers: Managers, index: number, details: FileNavigatorDetail): void {
-  const label = managers.tab.tabs[index]?.label;
-  if (label) managers.fileNavigator.setDetail(label, details);
+export function fileNavigatorSetDetail(managers: Managers, label: string, details: FileNavigatorDetail): void {
+  if (isOpenTab(managers, label)) managers.fileNavigator.setDetail(label, details);
 }
 
-export function fileNavigatorReroot(managers: Managers, index: number, relPath?: string): void {
-  const label = managers.tab.tabs[index]?.label;
-  if (label) managers.fileNavigator.reroot(label, relPath);
+export function fileNavigatorReroot(managers: Managers, label: string, relPath?: string): void {
+  if (isOpenTab(managers, label)) managers.fileNavigator.reroot(label, relPath);
 }
 
-// The mutating requests below arrive addressed by label rather than tab index, so a tab closing
-// ahead of the navigator cannot redirect them. A label no open tab carries is a navigator that
-// closed while the request was in flight: it mutates nothing and, like an out-of-range index
-// before it, reports nothing.
+// A navigator can close while its request is in flight. Ignore the request even if another
+// tree now occupies its former position.
 export function isOpenTab(managers: Managers, label: string): boolean {
   return managers.tab.tabs.some((tab) => tab.label === label);
 }
@@ -179,26 +170,22 @@ export function fileNavigatorRevealApplied(managers: Managers, label: string, re
   if (isOpenTab(managers, label)) managers.fileNavigator.clearRevealFocus(label, revision);
 }
 
-export async function fileNavigatorSearch(managers: Managers, index: number): Promise<string[]> {
-  const label = managers.tab.tabs[index]?.label;
-  return label ? managers.fileNavigator.search(label) : [];
+export async function fileNavigatorSearch(managers: Managers, label: string): Promise<string[]> {
+  return isOpenTab(managers, label) ? managers.fileNavigator.search(label) : [];
 }
 
-export function revealFileNavigatorItem(managers: Managers, index: number, relPath: string): void {
-  const label = managers.tab.tabs[index]?.label;
-  if (label) managers.fileNavigator.reveal(label, relPath);
+export function revealFileNavigatorItem(managers: Managers, label: string, relPath: string): void {
+  if (isOpenTab(managers, label)) managers.fileNavigator.reveal(label, relPath);
 }
 
-export function fileNavigatorOpeners(managers: Managers, index: number, relPath: string, edit: boolean, all?: boolean): FileOpenerResolution {
-  const label = managers.tab.tabs[index]?.label;
-  return label ? managers.fileNavigator.openers(label, relPath, edit, all) : { choices: [] };
+export function fileNavigatorOpeners(managers: Managers, label: string, relPath: string, edit: boolean, all?: boolean): FileOpenerResolution {
+  return isOpenTab(managers, label) ? managers.fileNavigator.openers(label, relPath, edit, all) : { choices: [] };
 }
 
 export function fileNavigatorOpen(
-  managers: Managers, index: number, relPath: string, command: FileOpenerChoice['command'],
+  managers: Managers, label: string, relPath: string, command: FileOpenerChoice['command'],
 ): MaybePromise<void> {
-  const label = managers.tab.tabs[index]?.label;
-  return label ? managers.fileNavigator.openFile(label, relPath, command) : undefined;
+  return isOpenTab(managers, label) ? managers.fileNavigator.openFile(label, relPath, command) : undefined;
 }
 
 export function fileNavigatorCreateFile(

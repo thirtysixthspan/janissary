@@ -21,7 +21,6 @@ function setup(reply = 'src/untitled') {
   const actions = createFileNavigatorActions({
     files: { root: '/ws', absoluteRoot: '/ws', rows },
     client: { send, request } as unknown as JanusClient,
-    index: 0,
     label: 'files',
     selection: {
       cursor: 'src',
@@ -56,7 +55,6 @@ describe('createFileNavigatorActions', () => {
     const multi = createFileNavigatorActions({
       files: { root: '/ws', absoluteRoot: '/ws', rows },
       client: { send: h.send } as unknown as JanusClient,
-      index: 0,
       label: 'files',
       selection: { cursor: null, selected: new Set(), operationPaths: [] },
       opener: { open: h.open, openWith: vi.fn() },

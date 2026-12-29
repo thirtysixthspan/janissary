@@ -347,14 +347,14 @@ describe('handle', () => {
 
   it('routes fileNavigatorToggle to the controller', () => {
     const controller = makeController();
-    dispatchCall(controller, 15, { method: 'fileNavigatorToggle', params: { index: 0, path: '/a' } });
-    expect(controller.fileNavigatorToggle).toHaveBeenCalledWith(0, '/a');
+    dispatchCall(controller, 15, { method: 'fileNavigatorToggle', params: { label: 'files', path: '/a' } });
+    expect(controller.fileNavigatorToggle).toHaveBeenCalledWith('files', '/a');
   });
 
   it('routes fileNavigatorCollapseAll to the controller', () => {
     const controller = makeController();
-    dispatchCall(controller, 16, { method: 'fileNavigatorCollapseAll', params: { index: 0 } });
-    expect(controller.fileNavigatorCollapseAll).toHaveBeenCalledWith(0);
+    dispatchCall(controller, 16, { method: 'fileNavigatorCollapseAll', params: { label: 'files' } });
+    expect(controller.fileNavigatorCollapseAll).toHaveBeenCalledWith('files');
   });
 
   it('routes fileNavigatorPull to the controller', () => {
@@ -379,8 +379,8 @@ describe('handle', () => {
 
   it('routes fileNavigatorReroot to the controller', () => {
     const controller = makeController();
-    dispatchCall(controller, 17, { method: 'fileNavigatorReroot', params: { index: 0 } });
-    expect(controller.fileNavigatorReroot).toHaveBeenCalledWith(0, undefined);
+    dispatchCall(controller, 17, { method: 'fileNavigatorReroot', params: { label: 'files' } });
+    expect(controller.fileNavigatorReroot).toHaveBeenCalledWith('files', undefined);
   });
 
   it('routes moveFileNavigatorItem to the controller', () => {
@@ -610,10 +610,10 @@ describe('handle', () => {
     const controller = makeController();
     (controller.fileNavigatorSearch as ReturnType<typeof vi.fn>).mockResolvedValue(['a.ts', 'b.ts']);
     const replies: ServerEvent[] = [];
-    handle(controller, { t: 'rpc', id: 31, method: 'fileNavigatorSearch', params: { index: 0 } } as ClientMessage, (event) => { replies.push(event); });
+    handle(controller, { t: 'rpc', id: 31, method: 'fileNavigatorSearch', params: { label: 'files' } } as ClientMessage, (event) => { replies.push(event); });
     expect(replies).toEqual([]);
     await vi.waitFor(() => expect(replies).toHaveLength(1));
-    expect(controller.fileNavigatorSearch).toHaveBeenCalledWith(0);
+    expect(controller.fileNavigatorSearch).toHaveBeenCalledWith('files');
     expect(replies).toEqual([{ t: 'rpc-reply', id: 31, result: { paths: ['a.ts', 'b.ts'] } }]);
   });
 
@@ -621,15 +621,15 @@ describe('handle', () => {
     const controller = makeController();
     (controller.fileNavigatorSearch as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'));
     const replies: ServerEvent[] = [];
-    handle(controller, { t: 'rpc', id: 32, method: 'fileNavigatorSearch', params: { index: 0 } } as ClientMessage, (event) => { replies.push(event); });
+    handle(controller, { t: 'rpc', id: 32, method: 'fileNavigatorSearch', params: { label: 'files' } } as ClientMessage, (event) => { replies.push(event); });
     await vi.waitFor(() => expect(replies).toHaveLength(1));
     expect(replies).toEqual([{ t: 'rpc-reply', id: 32, result: { paths: [] } }]);
   });
 
   it('routes revealFileNavigatorItem through the controller façade', () => {
     const controller = makeController();
-    dispatchCall(controller, 33, { method: 'revealFileNavigatorItem', params: { index: 0, relPath: 'src/a.ts' } });
-    expect(controller.revealFileNavigatorItem).toHaveBeenCalledWith(0, 'src/a.ts');
+    dispatchCall(controller, 33, { method: 'revealFileNavigatorItem', params: { label: 'files', relPath: 'src/a.ts' } });
+    expect(controller.revealFileNavigatorItem).toHaveBeenCalledWith('files', 'src/a.ts');
   });
 
   it('routes launchShellFor to the controller', () => {

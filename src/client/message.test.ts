@@ -18,7 +18,7 @@ describe('isClientMessage', () => {
 
   it.each([
     ['core-rpc', 'command', { text: 'help' }],
-    ['file-navigator', 'fileNavigatorCollapseAll', { index: 0 }],
+    ['file-navigator', 'fileNavigatorCollapseAll', { label: 'files' }],
     ['editor', 'editorSync', { url: '/open/1', content: 'x' }],
     ['monitor', 'runSuggestion', { id: 's1' }],
     ['schedule', 'closeScheduleLaunch', {}],
