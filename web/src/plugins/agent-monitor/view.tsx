@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { errorText } from '@shared/error-text';
 import { isAgentTerminalStatus, ReadOnlyTranscript, type AgentRunView, type TabPluginClientCapabilities } from '../api';
 
 export function AgentMonitor({ run, capabilities }: {
@@ -17,7 +18,7 @@ function RunningMonitor({ run, capabilities }: { run: AgentRunView; capabilities
     try {
       await capabilities.intent('terminate', {});
     } catch (error_) {
-      setError(error_ instanceof Error ? error_.message : String(error_));
+      setError(errorText(error_));
     }
   };
   return (

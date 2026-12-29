@@ -36,6 +36,12 @@ The `agent-lint` package lint ignores its generated build output, so its results
 
 The root lint covers the `serve-web` launcher in `bin/`, which has no file extension, with the same options and Node globals as the package's other `bin/` scripts. Linting that file by name reports its problems rather than skipping it as unmatched.
 
+### Shared error text lint
+
+Lint reports an error in server and web client TypeScript when a conditional checks whether a value is an Error, takes its message if so and otherwise converts the value to a string. The diagnostic directs the author to the shared error text helper. A fixed fallback such as “Could not save host.” is allowed.
+
+The helper itself, tests, type tests and test fixtures are exempt from this diagnostic. The helper still follows the server rule against re-exports. Public entry points that allow re-exports still get the error text check.
+
 ### Runtime import cycles
 
 The server test suite fails when static relative imports or re-exports form a cycle among production TypeScript modules in either source tree. The failure lists each group of mutually dependent files, including a module that imports itself. Type-only references, dynamic imports, aliases, declarations and tests fall outside this check.

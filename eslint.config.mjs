@@ -10,7 +10,8 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import security from 'eslint-plugin-security';
 import { pluginBoundaries } from './eslint.plugin-boundaries.mjs';
 import { clientFeatureZones, clientFeatureRootZones } from './eslint.client-feature-zones.mjs';
-import { reexportSelectors, testLint } from './eslint.test-lint.mjs';
+import { sourceSyntax } from './eslint.source-syntax.mjs';
+import { testLint } from './eslint.test-lint.mjs';
 
 export default ts.config(
   js.configs.recommended,
@@ -137,17 +138,7 @@ export default ts.config(
       'import-x/extensions': ['error', 'ignorePackages', { ts: 'never', tsx: 'never', js: 'always', json: 'always' }],
     },
   },
-  // Direct imports only (`ai/guidelines/imports-and-barrel-files.md`): a server module never
-  // re-exports another module's symbols. The exemptions are the deliberate public entry points —
-  // the wire contract the client reaches through `@shared/protocol`, the published plugin contract,
-  // and the frozen v1 compatibility fixture.
-  {
-    files: ['src/**/*.ts', 'src/**/*.tsx'],
-    ignores: ['src/protocol.ts', 'src/plugins/api/index.ts', 'src/plugins/fixture-v1/activate.ts'],
-    rules: {
-      'no-restricted-syntax': ['error', ...reexportSelectors],
-    },
-  },
+  ...sourceSyntax,
   ...testLint,
   {
     files: ['web/src/**/*.ts', 'web/src/**/*.tsx'],

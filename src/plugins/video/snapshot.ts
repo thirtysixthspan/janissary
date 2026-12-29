@@ -1,6 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { errorText } from '../../error-text.js';
 import type { TabPluginServerCapabilities } from '../api/index.js';
 import { extractFrame, type FrameExtractionError, type FrameExtractor } from './snapshot-ffmpeg.js';
 import type { SnapshotRequest } from './snapshot-parse.js';
@@ -17,7 +18,7 @@ export function snapshotFailure(videoName: string, error: unknown): string {
   const failure = error as FrameExtractionError;
   if (failure.code === 'ENOENT') return `Cannot snapshot ${videoName}: ffmpeg is not installed or not on PATH.`;
   const detail = failure.stderr?.split('\n').find((line) => line.trim() !== '')?.trim()
-    ?? (error instanceof Error ? error.message : String(error));
+    ?? errorText(error);
   return `Cannot snapshot ${videoName}: ${detail}`;
 }
 

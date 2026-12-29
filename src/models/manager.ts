@@ -1,4 +1,5 @@
 import { messageBus } from '../bus.js';
+import { errorText } from '../error-text.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { knownModel, readCatalog, writeCatalog, type ModelCatalog } from './catalog-file.js';
@@ -165,7 +166,7 @@ export class ModelCatalogManager {
     try {
       return await provider(signal);
     } catch (error) {
-      return { status: 'failed', reason: error instanceof Error ? error.message : String(error) };
+      return { status: 'failed', reason: errorText(error) };
     }
   }
 

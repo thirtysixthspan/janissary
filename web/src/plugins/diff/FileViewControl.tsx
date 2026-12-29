@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowsUpDown } from '@fortawesome/free-solid-svg-icons';
+import { errorText } from '@shared/error-text';
 
 const FULL_FILE_CONTEXT = 1_000_000;
 
@@ -15,7 +16,7 @@ export function FileViewControl({ collapsed, expanded, pending, error, cycle }: 
   const request = async () => {
     setFailure('');
     try { await cycle(); }
-    catch (error_) { setFailure(error_ instanceof Error ? error_.message : String(error_)); }
+    catch (error_) { setFailure(errorText(error_)); }
   };
   return (
     <span className="diff-file-view-control" onDoubleClick={(event) => event.stopPropagation()}>

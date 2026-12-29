@@ -1,10 +1,11 @@
+import { errorText } from '../error-text.js';
 import type { Managers } from '../managers.js';
 import type { AgentRun } from './run.js';
 import type { AgentOutcome } from './outcome.js';
 
 function cleanupErrorMessages(error: unknown): string[] {
   const failures = error instanceof AggregateError ? error.errors : [error];
-  return failures.map((failure) => failure instanceof Error ? failure.message : String(failure));
+  return failures.map((failure) => errorText(failure));
 }
 
 export async function settleAgentRun(

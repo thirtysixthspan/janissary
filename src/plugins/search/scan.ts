@@ -1,5 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { errorText } from '../../error-text.js';
 import { patternError } from '../../search/compile-matcher.js';
 import { filterPaths } from '../../search/filter-paths.js';
 import {
@@ -173,6 +174,6 @@ export function startScan(options: ScanOptions, request: ScanQuery): ScanHandle 
 // A failure reason reduced to one line with no stack, the shape the tab body shows and the plugin
 // failure path uses. A non-Error is reported as its own text rather than coerced to `[object Object]`.
 function oneLine(reason: unknown): string {
-  const text = reason instanceof Error ? reason.message : String(reason);
+  const text = errorText(reason);
   return (text.split('\n', 1)[0] ?? '').trim().replace(/[.\s]+$/u, '');
 }
