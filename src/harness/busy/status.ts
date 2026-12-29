@@ -70,50 +70,69 @@ export class BusyTracker {
     const permissionGate = !parked && (gate ?? detectPermissionGate(capture.text, harnessName));
     const unansweredGate = permissionGate && stuck;
     const continuingGate = this.observeUnansweredPrompt(capture.text, harnessName, unansweredGate);
-    if (parked || permissionGate || !keepAliveTurn) this.keepAliveBaseline = undefined;
-    else if (this.keepAliveBaseline === undefined) {
-      const reported = this.reported;
-      this.keepAliveBaseline = {
-        readyRecapExempt: this.readyRecapExempt,
-        reportedUnread: this.readyRecapExempt !== undefined && reported?.busy === false ? reported.unread : undefined,
-      };
-    }
+    this.trackKeepAliveBaseline(keepAliveTurn && !parked && !permissionGate);
 
-    let decision: BusyTransition | undefined;
-    let afterDelivery = false;
-    let quietCommit = false;
-    if (parked || permissionGate) {
-      if (unansweredGate && !continuingGate) afterDelivery = this.reconcileUnreadAfterDelivery(hasUnread);
-      this.resetReady(continuingGate && this.awaitingReadyAfterDelivery);
-      this.busy = false;
-      if (continuingGate && this.awaitingReadyAfterDelivery) return undefined;
-      decision = { busy: false, unread: unansweredGate };
-    } else if (classifyBusy(capture, harnessName) === 'busy') {
+    if (parked || permissionGate) return this.commitBlocked(unansweredGate, continuingGate, hasUnread);
+    if (classifyBusy(capture, harnessName) === 'busy') {
       this.resetReady();
       this.busy = true;
-      decision = { busy: true, unread: false, ...(keepAliveTurn && { keepUnread: true as const }) };
-    } else if (this.pendingReady) {
-      this.busy = false;
-      afterDelivery = this.reconcileUnreadAfterDelivery(hasUnread);
-      this.awaitingReadyAfterDelivery = false;
-      const recapExempt = harnessName === 'claude' && endsWithRecap(capture.text);
-      if (!keepAliveTurn && delegating && !recapExempt && this.readyRecapExempt === false && this.reported?.unread) {
-        return undefined;
-      }
-      this.readyRecapExempt = recapExempt;
-      decision = keepAliveTurn ? { busy: false, unread: false } : this.readyDecision(delegating);
-      quietCommit = keepAliveTurn;
-    } else this.pendingReady = true;
-    const emitted = decision ? this.report(decision, afterDelivery) : undefined;
-    if (quietCommit && this.keepAliveBaseline !== undefined) {
-      const baseline = this.keepAliveBaseline;
-      this.readyRecapExempt = baseline.readyRecapExempt;
-      if (baseline.reportedUnread !== undefined && this.reported !== undefined) {
-        this.reported = { ...this.reported, unread: baseline.reportedUnread };
-      }
-      this.keepAliveBaseline = undefined;
+      return this.report({ busy: true, unread: false, ...(keepAliveTurn && { keepUnread: true as const }) });
     }
+    if (!this.pendingReady) {
+      this.pendingReady = true;
+      return undefined;
+    }
+
+    this.busy = false;
+    const afterDelivery = this.reconcileUnreadAfterDelivery(hasUnread);
+    this.awaitingReadyAfterDelivery = false;
+    const recapExempt = harnessName === 'claude' && endsWithRecap(capture.text);
+    if (!keepAliveTurn && delegating && !recapExempt && this.readyRecapExempt === false && this.reported?.unread) {
+      return undefined;
+    }
+    this.readyRecapExempt = recapExempt;
+    if (!keepAliveTurn) return this.report(this.readyDecision(delegating), afterDelivery);
+    const emitted = this.report({ busy: false, unread: false }, afterDelivery);
+    this.restoreKeepAliveBaseline();
     return emitted;
+  }
+
+  // Save the ready state a keep-alive turn starts from, at the turn's first capture. Anything that ends
+  // or interrupts the turn drops it, so only a turn that finishes quietly is ever put back.
+  private trackKeepAliveBaseline(inKeepAliveTurn: boolean): void {
+    if (!inKeepAliveTurn) {
+      this.keepAliveBaseline = undefined;
+      return;
+    }
+    if (this.keepAliveBaseline !== undefined) return;
+    const reported = this.reported;
+    this.keepAliveBaseline = {
+      readyRecapExempt: this.readyRecapExempt,
+      reportedUnread: this.readyRecapExempt !== undefined && reported?.busy === false ? reported.unread : undefined,
+    };
+  }
+
+  // Put back the ready state saved by `trackKeepAliveBaseline`. Runs after the quiet commit is reported,
+  // because it overwrites the unread half of what `report` just stored.
+  private restoreKeepAliveBaseline(): void {
+    const baseline = this.keepAliveBaseline;
+    if (baseline === undefined) return;
+    this.readyRecapExempt = baseline.readyRecapExempt;
+    if (baseline.reportedUnread !== undefined && this.reported !== undefined) {
+      this.reported = { ...this.reported, unread: baseline.reportedUnread };
+    }
+    this.keepAliveBaseline = undefined;
+  }
+
+  // A capture held at a permission gate or parked on a scheduled resume: idle at once, with no debounce.
+  private commitBlocked(
+    unansweredGate: boolean, continuingGate: boolean, hasUnread: BusyObservation['hasUnread'],
+  ): BusyTransition | undefined {
+    const afterDelivery = unansweredGate && !continuingGate && this.reconcileUnreadAfterDelivery(hasUnread);
+    this.resetReady(continuingGate && this.awaitingReadyAfterDelivery);
+    this.busy = false;
+    if (continuingGate && this.awaitingReadyAfterDelivery) return undefined;
+    return this.report({ busy: false, unread: unansweredGate }, afterDelivery);
   }
 
   recheck(delegating: boolean, delivered: boolean): BusyTransition | undefined {
