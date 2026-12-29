@@ -6,7 +6,7 @@ import { tabRuntime } from '../tab/runtime.js';
 import { isFilesTab, isSshTab } from '../tab/view/guards.js';
 import type { SessionChannel, SessionMember, SessionSsh } from './rows.js';
 import type { RemoteProcessKind, RemoteSessionProcess, RemoteSessionRecord } from './store.js';
-import type { KeepAliveSetting } from '../harness/keep/alive-setting.js';
+import type { KeepAliveSetting } from '../harness/keep/alive/setting.js';
 
 // Reading the live world: `RemoteManager`'s channels and `TabManager`'s tabs, turned into the plain
 // snapshot `composeSessionRows` consumes and the record the store writes. Everything effectful about

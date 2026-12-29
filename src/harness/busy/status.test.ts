@@ -24,7 +24,7 @@ import { pauseForUsageLimit } from '../delegation/run/pause.js';
 import { attachRunChild, settleRun, transitionRun } from '../delegation/run/settlement.js';
 import { ENTER_DELAY_MS } from '../input.js';
 import { UNSCHEDULED_LIMITS } from '../usage-limit-test-fixture.js';
-import { createKeepAlive, type KeepAliveHandle } from '../keep/alive.js';
+import { createKeepAlive, type KeepAliveHandle } from '../keep/alive/index.js';
 
 // Title fixtures from the live spot-checks (claude 2.1.210, codex-cli 0.144.4).
 const CLAUDE_BUSY_TITLE = '⠂ Write a haiku about the sea';

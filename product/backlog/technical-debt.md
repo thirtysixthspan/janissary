@@ -4,13 +4,6 @@
 
 ## ready
 
-* Move the `src/harness/keep/alive-*` files into `src/harness/keep/alive/`.
-Complexity: 5/10, Risk: 3/10
-Move `alive-keys.ts`, `alive-setting.test.ts`, `alive-setting.ts`, `alive-state.test.ts`, `alive-state.ts`, `alive-unobserved.ts`, `alive.test.ts`, and `alive.ts` from `src/harness/keep/`. The group has 4 prefixed sources and 3 colocated tests. Rename the bare `alive.ts` to `index.ts` and its test to `index.test.ts`. The target directory is new. About 32 outside files need import path changes. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/keep/alive-*` prefix.
-The harness uses these modules to validate the ping interval, track unsent drafts and quiet turns, and report keep-alive state. A reader tracing a ping through `keep/` has to pick out each helper by name, and every new helper has to repeat `alive-`.
-A missed import of `alive-setting.ts` would break the shared setting checks in local launches and remote frame decoding. Type checking should catch stale paths across those callers.
-
-
 * Move the `src/harness/role/tab-*` files into `src/harness/role/tab/`.
 Complexity: 3/10, Risk: 2/10
 Move `tab-attempt.test.ts`, `tab-attempt.ts`, `tab-capture.ts`, and `tab-walk.ts` from `src/harness/role/`. The group has 3 prefixed sources and 1 colocated test. There is no bare `tab.ts` entry. The target directory is new. One outside file needs an import path change. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/role/tab-*` prefix.

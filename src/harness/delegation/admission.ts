@@ -1,7 +1,7 @@
 import { isMemoryStoreId } from '../../memory/directory.js';
 import type { RoleEntry } from '../../plugins/roles/shared.js';
 import { HARNESS_COMMANDS } from '../index.js';
-import { checkKeepAliveSetting, type KeepAliveSetting } from '../keep/alive-setting.js';
+import { checkKeepAliveSetting, type KeepAliveSetting } from '../keep/alive/setting.js';
 import { REMOTE_CALLER_DISCONNECTED_REASON, refusal, type Refusal } from './refusals.js';
 import type { RunStatus } from './run/record.js';
 

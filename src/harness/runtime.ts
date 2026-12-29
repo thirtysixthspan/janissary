@@ -3,7 +3,7 @@ import type { HarnessAutoResumer } from './auto/resume.js';
 import type { HarnessRecorder } from './recorder.js';
 import type { HarnessScreenReader } from './screen.js';
 import type { HarnessTranscriptTailer } from './transcript/tailer.js';
-import type { KeepAliveHandle } from './keep/alive.js';
+import type { KeepAliveHandle } from './keep/alive/index.js';
 import type { E2EBrowserHandle } from '../browser/e2e/server.js';
 
 // Owns every observer attached to one terminal PTY, and every other per-PTY resource the tab
