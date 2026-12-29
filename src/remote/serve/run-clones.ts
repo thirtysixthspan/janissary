@@ -7,12 +7,11 @@ import { AGENT_CLONE_DEPTH, workspaceCloneOptions } from '../../workspace/clone-
 import { workspacePath, workspaceTempPath } from '../../workspace/index.js';
 import { workspaceLabelError } from '../../workspace/label.js';
 import type { ProvisioningWorkspace, WorkspaceManager } from '../../workspace/manager.js';
+import type { RemoteRunCloneResult } from '../run-clone-frames.js';
 
 // A run clone's directory is published only once its clone and post-clone setup have settled. The
 // service owns each entry from reservation through readiness to release; the manager owns the
 // directories themselves and removes them best effort, exactly as it does for the main workspace.
-export type RemoteRunCloneResult = { dir?: string; error?: string };
-
 type Phase = 'queued' | 'creating' | 'ready' | 'releasing';
 
 type LifecycleEntry = {

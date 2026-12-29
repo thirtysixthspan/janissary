@@ -1,7 +1,7 @@
 import { errorText } from '../../../error-text.js';
 import type { ProvisionedWorkspace } from '../provision.js';
 import type { RemoteFrame, ServerFrame } from '../../protocol-frames.js';
-import type { RemoteRunCloneResult } from '../run-clones.js';
+import type { RemoteRunCloneResult } from '../../run-clone-frames.js';
 import { resolveRemoteAgentRequest } from '../agent-resolution.js';
 
 // The ACP, agent-resolution and run-clone half of RemoteServer's frame switch, split out the way
@@ -37,17 +37,10 @@ async function answerRunClone(
   if (workspace) {
     const fallback = `Remote run clone ${frame.action} failed.`;
     const answer = (result: RemoteRunCloneResult): void => {
-      if (typeof result.error === 'string') {
-        emit({ type: 'run-clone-result', id: frame.id, error: result.error || fallback });
-        return;
-      }
-      if (typeof result.dir === 'string') {
-        emit({ type: 'run-clone-result', id: frame.id, dir: result.dir });
-        return;
-      }
-      emit({ type: 'run-clone-result', id: frame.id });
+      const payload = result.error === '' ? { error: fallback } : result;
+      emit({ type: 'run-clone-result', id: frame.id, ...payload });
     };
-    const failed = (error: unknown): void => { answer({ error: errorText(error) || fallback }); };
+    const failed = (error: unknown): void => { answer({ error: errorText(error) }); };
     let pending: Promise<RemoteRunCloneResult>;
     try {
       pending = frame.action === 'create'
