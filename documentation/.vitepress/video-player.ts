@@ -14,6 +14,7 @@ export interface VideoOptions {
   onOver(hadFocus: boolean): void;
 }
 
+const UNSTARTED = -1;
 const ENDED = 0;
 const PLAYING = 1;
 const PAUSED = 2;
@@ -21,15 +22,16 @@ const BUFFERING = 3;
 const CAPTION_INTERVAL_MS = 250;
 const VISIBLE_RATIO = 0.5;
 const CAPTIONS_OFF_WINDOW_MS = 2000;
+const REFUSAL_CHECK_MS = 2000;
 
 /** Stops a video from resuming by itself, and pauses it if it played last. */
 type Yield = () => void;
-const startedVideos = new Set<Yield>();
+const videos = new Set<Yield>();
 let lastPlayed: Yield | undefined;
 
 /** Two videos never play over each other: the latest to play wins. */
 function takeOver(video: Yield) {
-  for (const other of startedVideos) if (other !== video) other();
+  for (const other of videos) if (other !== video) other();
   lastPlayed = video;
 }
 
@@ -57,6 +59,7 @@ export function startVideo(options: VideoOptions): () => void {
   let frame: HTMLIFrameElement | undefined;
   let player: Player | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
+  let refusalCheck: ReturnType<typeof setTimeout> | undefined;
   let ready = false;
   let readyAt = 0;
   let captionsHandled = false;
@@ -74,7 +77,18 @@ export function startVideo(options: VideoOptions): () => void {
     onCaption(text);
   }
 
+  // YouTube doesn't report an autoplay that the browser refused before the player was ready, and
+  // ignores a request to play after it. A slow start is buffering by now, so it is left alone.
+  function play() {
+    player!.playVideo();
+    clearTimeout(refusalCheck);
+    refusalCheck = setTimeout(() => {
+      if ([UNSTARTED, PAUSED].includes(player!.getPlayerState())) handleFailure();
+    }, REFUSAL_CHECK_MS);
+  }
+
   function pauseForScroll() {
+    clearTimeout(refusalCheck);
     pausedByScroll = true;
     player!.pauseVideo();
   }
@@ -87,9 +101,10 @@ export function startVideo(options: VideoOptions): () => void {
   function stop() {
     if (stopped) return;
     stopped = true;
-    startedVideos.delete(yieldToAnotherVideo);
+    videos.delete(yieldToAnotherVideo);
     if (lastPlayed === yieldToAnotherVideo) lastPlayed = undefined;
     clearInterval(timer);
+    clearTimeout(refusalCheck);
     observer.disconnect();
     player?.destroy();
     element.replaceChildren();
@@ -112,14 +127,15 @@ export function startVideo(options: VideoOptions): () => void {
     if (stopped) return;
     ready = true;
     readyAt = Date.now();
-    // Nothing here has touched the player yet, so a pause is the visitor's own.
-    if (player!.getPlayerState() === PAUSED) {
+    // Nothing here has touched the player yet, so a pause is the visitor's own, unless the browser
+    // refused an autoplay, which then never moved past 0:00.
+    if (player!.getPlayerState() === PAUSED && (!muted || player!.getCurrentTime() > 0)) {
       hasPlayed = true;
     } else if (outOfView) {
       pauseForScroll();
     } else {
       // Desktop Safari can ignore the autoplay parameter on a frame created by a click.
-      player!.playVideo();
+      play();
     }
     // The frame may have been playing since before the script arrived.
     handleState(player!.getPlayerState());
@@ -180,7 +196,6 @@ export function startVideo(options: VideoOptions): () => void {
   function start() {
     frame = createFrame(options);
     element.replaceChildren(frame);
-    startedVideos.add(yieldToAnotherVideo);
     if (focus) frame.focus();
     // Watch the frame and not its container, because only the frame grows in fullscreen.
     observer.disconnect();
@@ -191,7 +206,7 @@ export function startVideo(options: VideoOptions): () => void {
   function handleVisibility(entry: IntersectionObserverEntry) {
     const mostlyVisible = entry.isIntersecting && entry.intersectionRatio >= VISIBLE_RATIO;
     if (!frame) {
-      if (mostlyVisible) start();
+      if (mostlyVisible && !superseded) start();
       return;
     }
     outOfView = !entry.isIntersecting;
@@ -200,13 +215,14 @@ export function startVideo(options: VideoOptions): () => void {
       pauseForScroll();
     } else if (mostlyVisible && pausedByScroll && !superseded) {
       pausedByScroll = false;
-      player.playVideo();
+      play();
     }
   }
 
   const observer = new IntersectionObserver((entries) => handleVisibility(entries.at(-1)!), {
     threshold: [0, VISIBLE_RATIO],
   });
+  videos.add(yieldToAnotherVideo);
   if (muted) observer.observe(element);
   else start();
   return stop;

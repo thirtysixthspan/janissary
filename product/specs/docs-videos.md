@@ -32,7 +32,8 @@ It stays on the still image, ready to be clicked, in these cases:
 
 - The visitor prefers reduced motion. YouTube isn't contacted until the click.
 - The visitor moves keyboard focus to the still image before the video has started. Clicking the image that early plays the video with sound instead. This includes focus that was already on the image's link while the page was loading: it stays on the image when the link becomes a button, on every page.
-- The browser refuses to autoplay. The player is removed and the still image returns.
+- Another video on the page has played while this one was waiting to start.
+- The browser refuses to autoplay. The player is removed and the still image returns. When the refusal came before YouTube's player script was ready, this happens two seconds after it is ready, or two seconds after the video returns to view if it was out of view then.
 - YouTube can't play the video, for example because it was removed, made private or can no longer be embedded. The player is removed and the still image returns.
 
 The last two cases apply only until the video first plays. After that, the player stays if YouTube reports an error or the browser refuses to continue the video when it returns to view. The visitor can read YouTube's message there, or tap to continue.

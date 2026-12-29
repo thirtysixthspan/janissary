@@ -6,6 +6,7 @@ import { createViewport } from './viewport-fixture.mjs';
 
 const { document } = globalThis;
 
+export const UNSTARTED = -1;
 export const ENDED = 0;
 export const PLAYING = 1;
 export const PAUSED = 2;
@@ -16,7 +17,7 @@ export function openVideoPage() {
   const players = [];
 
   class FakePlayer {
-    state = -1;
+    state = UNSTARTED;
     time = 0;
     playVideo = vi.fn();
     pauseVideo = vi.fn(() => this.change(PAUSED));

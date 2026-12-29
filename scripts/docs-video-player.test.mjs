@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUFFERING, ENDED, openVideoPage, PAUSED, PLAYING } from './video-page-fixture.mjs';
+import { BUFFERING, ENDED, openVideoPage, PAUSED, PLAYING, UNSTARTED } from './video-page-fixture.mjs';
 
 const { document, location } = globalThis;
 const SCRIPT = 'script[src="https://www.youtube.com/iframe_api"]';
@@ -179,6 +179,59 @@ describe('the end of playback', () => {
     expect(onOver.mock.calls).toEqual([[false]]);
   });
 
+  describe('when the browser refused before the player became ready, which YouTube does not report', () => {
+    async function becomeReady(state, { muted = true, ratio = 1 } = {}) {
+      const started = start({ muted });
+      scrollTo(1);
+      scrollTo(ratio);
+      await page.scriptLoads();
+      players[0].state = state;
+      players[0].events.onReady();
+      return started;
+    }
+
+    it.each([
+      ['unstarted', UNSTARTED],
+      ['paused at 0:00', PAUSED],
+    ])('comes two seconds after an autoplay is found %s', async (_title, state) => {
+      const { onOver } = await becomeReady(state);
+      vi.advanceTimersByTime(1999);
+      expect(frame()).not.toBeNull();
+
+      vi.advanceTimersByTime(1);
+      expect(frame()).toBeNull();
+      expect(onOver.mock.calls).toEqual([[false]]);
+    });
+
+    it('comes two seconds after the video returns to view when it became ready out of view', async () => {
+      await becomeReady(UNSTARTED, { ratio: 0 });
+      vi.advanceTimersByTime(2000);
+      expect(frame()).not.toBeNull();
+
+      scrollTo(1);
+      vi.advanceTimersByTime(2000);
+      expect(frame()).toBeNull();
+    });
+
+    it.each([
+      ['an autoplay that is still loading', BUFFERING, true],
+      ['a clicked video, so a second tap can play it', UNSTARTED, false],
+    ])('does not come for %s', async (_title, state, muted) => {
+      await becomeReady(state, { muted });
+      vi.advanceTimersByTime(2000);
+
+      expect(frame()).not.toBeNull();
+    });
+
+    it('does not come for an autoplay that scrolling paused while it was loading', async () => {
+      await becomeReady(BUFFERING);
+      scrollTo(0);
+      vi.advanceTimersByTime(2000);
+
+      expect(frame()).not.toBeNull();
+    });
+  });
+
   it('does not come when a clicked start is refused, so a second tap can play it', async () => {
     const { onOver } = start();
     await page.scriptLoads();
@@ -226,9 +279,11 @@ describe('the end of playback', () => {
       scrollTo(1);
       await page.scriptLoads();
       players[0].state = PAUSED;
+      players[0].time = 0.002;
       players[0].events.onReady();
       players[0].events[event]({ data: 5 });
 
+      expect(players[0].playVideo).not.toHaveBeenCalled();
       expect(frame()).not.toBeNull();
       expect(onOver).not.toHaveBeenCalled();
     });
@@ -357,6 +412,17 @@ describe('two videos on one page', () => {
     scrollTo(1);
 
     expect(first.playVideo).not.toHaveBeenCalled();
+  });
+
+  it('leave a muted first that is still waiting on its still image after the second plays', async () => {
+    const waiting = document.createElement('div');
+    document.body.append(waiting);
+    start({ element: waiting, muted: true });
+    const { player: second } = await startPlaying();
+    scrollTo(1);
+
+    expect(waiting.querySelector('iframe')).toBeNull();
+    expect(second.pauseVideo).not.toHaveBeenCalled();
   });
 
   it('let the first pause and continue with scrolling again once the visitor plays it', async () => {

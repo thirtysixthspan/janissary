@@ -44,9 +44,15 @@ describe('selectChecks', () => {
   });
 
   it("selects the server tests for the documentation site's own code, but not for its pages", () => {
-    expect(displays(selectChecks(['documentation/.vitepress/theme/DocVideo.vue']))).toMatchObject({
+    const serverTests = {
       'test:server': 'npm run test:diff:server',
-    });
+      'test:docs': 'npm run test:server -- scripts/docs-landing-page.test.mjs',
+    };
+    const lint = '$janissary/scripts/run.mjs lint-files';
+
+    expect(displays(selectChecks(['documentation/.vitepress/theme/DocVideo.vue']))).toEqual(serverTests);
+    expect(displays(selectChecks(['documentation/.vitepress/config.mts']))).toEqual(serverTests);
+    expect(displays(selectChecks(['documentation/.vitepress/theme/index.ts']))).toEqual({ lint, ...serverTests });
     expect(selectChecks(['documentation/index.md'])).toEqual([]);
   });
 
