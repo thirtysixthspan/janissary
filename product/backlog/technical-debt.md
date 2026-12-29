@@ -38,9 +38,6 @@ Move `root-lock.test.ts`, `root-lock.ts`, `root-offer.test.ts`, `root-offer.ts`,
 The remote server resolves the project root, locks a clone target, offers the clone and settles the workspace. The flat layout makes those steps harder to trace and requires each new provisioning helper to repeat `root-`.
 A stale `root-settle.ts` import in `src/remote/serve/index.ts` could stop remote provisioning. Type checking and the lock, offer and settlement tests cover the links between the helpers.
 
-## development
-
-## deferred
 
 * Move the `src/harness/transcript/opencode-*` files into `src/harness/transcript/opencode/`.
 Complexity: 4/10, Risk: 2/10
@@ -75,6 +72,10 @@ Complexity: 4/10, Risk: 3/10
 Move `models-topic.ts` from `src/plugins/`. The group has 1 prefixed source and 0 colocated tests. There is no bare `models.ts` entry. The existing directory contains `manifest.ts`, `activate.ts`, `shared.ts`, `activate.test.ts` and `shared.test.ts`. The adapter supplies the topic that the activation consumes. One outside file needs an import path change. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/plugins/models-*` prefix.
 The adapter reads the model list, subscribes to changes and handles the reload, refresh and delete actions sent by the models tab. Keeping it outside the directory makes the data source harder to find and asks every new adapter helper to repeat `models-`.
 `eslint.plugin-boundaries.mjs` blocks `src/plugins/topics.ts` from importing `./models/topic.js`. `eslint.server-plugin-boundaries.mjs` would also reject the adapter’s `../../managers.js`, `../../bus.js` and `../api/topics-models.js` imports. Before moving, grant the registry and adapter the same narrow exceptions as the commands topic and prevent the models plugin from importing the adapter directly.
+
+## development
+
+## deferred
 
 
 ## declined
