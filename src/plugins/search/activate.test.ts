@@ -5,7 +5,7 @@ import { fileMatches, matchFile } from '../../search/search-files.js';
 import type { ScanMatcherFactory } from './scan.js';
 import type { MatcherWorker } from '../../search/matcher-worker-protocol.js';
 import type { SearchIntent, SearchMatch, SearchPayload } from './shared.js';
-import { isJsonCompatible } from '../tab-value.js';
+import { isJsonCompatible } from '../json-compatible.js';
 
 const files: Record<string, string> = {
   'a.ts': 'nothing',

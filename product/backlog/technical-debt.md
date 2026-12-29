@@ -6,13 +6,6 @@
 
 ## development
 
-* Keep one copy of the check that a plugin value survives being turned into JSON.
-Complexity: 1/10, Risk: 1/10
-`isJsonCompatible` is written out in full in both `src/plugins/json-compatible.ts` and `src/plugins/tab-value.ts`. Delete the copy in `tab-value.ts` and import the function from `json-compatible.ts` there. Change the imports in `src/plugins/requests.ts`, `src/plugins/diff/activate.test.ts` and `src/plugins/search/activate.test.ts` to match, because a server module may not re-export it. Remove the `isJsonCompatible` cases from `src/plugins/tab-value.test.ts` once each one is confirmed to exist in `src/plugins/json-compatible.test.ts`, and keep the `validateTabValue` cases. Adjust the comment at the top of `tab-value.ts`, which counts the check as one of its own.
-The comment in `json-compatible.ts` says it is the shared home for this rule, but only its own test imports it. The copy the host uses is the other one. The rule decides which plugin tabs, settings and request results are accepted, so someone who reads that comment and edits the documented file would see passing tests and no change in the application.
-The two bodies are the same today, so behavior won't change. If one is edited before this is done, compare them again and keep the one the host uses. `json-compatible.ts` imports nothing, so the move can't create an import cycle.
-
-
 * Keep one copy of the rule that decides which connection row opens a record tab, shared by the harness tabs, the editor and the plugin host.
 Complexity: 2/10, Risk: 1/10
 The same function body appears in `openConnectionRow` in `web/src/harness/harness-tab-intents.ts`, in `openRow` in `web/src/editor/useEditorConnections.ts` and in `openConnection` in `web/src/plugins/plugin-client-capabilities.ts`. Each one sends `openConnectionRecord` with the row's `recordId` when it has one, sends the row's `acpRef` when that is scoped to this same tab, and otherwise does nothing. Move `openConnectionRow` with its comment to a new `web/src/shared/status-windows/open-connection-row.ts`, next to the panel whose rows it opens, and type its client as `Pick<JanusClient, 'send'>`. Import it directly in `web/src/harness/HarnessTabLayer.tsx`, `useEditorConnections.ts` and `plugin-client-capabilities.ts`, and leave no export behind in `harness-tab-intents.ts`. Move the two row cases in `web/src/harness/harness-tab-intents.test.ts` to a test beside the new file. `useEditorConnections.test.ts` and `plugin-client-capabilities.test.ts` check the same results through their own entry points and need no edits. Four source files change, and `web/src/shared/remote-session-control.ts` is an existing example of a shared module that sends one request for several kinds of tab.

@@ -157,6 +157,8 @@ A plugin reached only through its own command claims no files, yet the contract 
 
 ### Intents and resources
 
+The same JSON rules apply to tab payloads, saved plugin settings and intent results. A value may appear twice, but a cycle or a nested non-finite number fails the check. An invalid intent result disables the plugin with the reason `produced an invalid intent result`.
+
 Plugin client actions use the generic `pluginIntent` RPC with a tab label, intent name, and payload. The server finds the plugin identity and authoritative tab payload from its own open-tab record. A client cannot choose another plugin, filesystem path, or served-file identity by adding fields to an intent.
 
 If the named tab was closed normally before its intent is handled, the request is rejected with `Plugin tab "<label>" not found`. This answers that request only and leaves the plugin running; a client must not report this expected lifecycle refusal as a plugin failure. If disabling the plugin closed the tab, a late intent receives the recorded `Tab plugin "<id>" disabled: <reason>.` message.
