@@ -67,8 +67,9 @@ function nameReference({ name, offset, directory }: RunnerName): FileReference {
 
 function scriptReferences(text: string, extensions: string[]): FileReference[] {
   const masked = maskCode(text);
-  const names = runnerNames(text).filter(({ offset }) => masked[offset] === ' ');
-  const argumentOffsets = runnerArgumentOffsets(text);
+  const isCode = (offset: number): boolean => masked[offset] === ' ';
+  const names = runnerNames(text).filter(({ offset }) => isCode(offset));
+  const argumentOffsets = runnerArgumentOffsets(text, isCode);
   const paths = referencedPaths(text, extensions)
     .filter(({ token, offset }) => isCheckedAt(text, token, offset) && !argumentOffsets.has(offset))
     .filter(({ token, offset }) => !hasSecondSuffix(text, offset + token.length))

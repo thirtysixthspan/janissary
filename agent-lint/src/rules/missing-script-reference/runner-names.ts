@@ -1,5 +1,6 @@
 import { hasPlaceholder, isDelimiter } from '../../markdown/referenced-paths.js';
 import { skipSpacesAndTabs } from '../../markdown/spaces.js';
+import { isCommandStart } from './command-position.js';
 
 export interface RunnerName {
   name: string;
@@ -12,6 +13,7 @@ interface RunnerCommand {
   directory: string;
   runnerOffset: number;
   argumentOffset: number;
+  isRun: boolean;
 }
 
 const RUNNER_DIRECTORY = 'scripts/';
@@ -42,11 +44,13 @@ function runnerCommands(text: string): RunnerCommand[] {
     if (at !== start && text[at - 1] !== '/') {
       continue;
     }
-    const end = runnerEnd(text, start, at + RUNNER.length);
+    const pathEnd = at + RUNNER.length;
+    const end = runnerEnd(text, start, pathEnd);
     const argumentOffset = skipSpacesAndTabs(text, end);
     if (argumentOffset > end) {
       const directory = text.slice(start, at + RUNNER_DIRECTORY.length);
-      commands.push({ directory, runnerOffset: start, argumentOffset });
+      const isRun = isCommandStart(text, end === pathEnd ? start : start - 1);
+      commands.push({ directory, runnerOffset: start, argumentOffset, isRun });
     }
   }
   return commands;
@@ -68,8 +72,8 @@ export function runnerCandidates(name: string): string[] {
 
 export function runnerNames(text: string): RunnerName[] {
   const names: RunnerName[] = [];
-  for (const { directory, runnerOffset, argumentOffset } of runnerCommands(text)) {
-    const name = nameAt(text, argumentOffset);
+  for (const { directory, runnerOffset, argumentOffset, isRun } of runnerCommands(text)) {
+    const name = isRun ? nameAt(text, argumentOffset) : null;
     if (name !== null) {
       names.push({ name, offset: argumentOffset, directory, runnerOffset });
     }
@@ -77,10 +81,15 @@ export function runnerNames(text: string): RunnerName[] {
   return names;
 }
 
-export function runnerArgumentOffsets(text: string): Set<number> {
+export function runnerArgumentOffsets(
+  text: string,
+  isCode: (offset: number) => boolean,
+): Set<number> {
   return new Set(
-    runnerCommands(text).map(({ argumentOffset }) =>
-      isQuote(text[argumentOffset] ?? '') ? argumentOffset + 1 : argumentOffset,
-    ),
+    runnerCommands(text)
+      .filter(({ argumentOffset, isRun }) => isRun || !isCode(argumentOffset))
+      .map(({ argumentOffset }) =>
+        isQuote(text[argumentOffset] ?? '') ? argumentOffset + 1 : argumentOffset,
+      ),
   );
 }

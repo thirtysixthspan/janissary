@@ -65,3 +65,7 @@ bash /tmp/install.sh && node "/opt/missing/x.mjs" && bash missing/x.sh
 `config/setup.sh.template` and `lib/index.mjs.map` have a second suffix.
 Run missing/x.sh. _Then run missing/x.sh._
 `cd scripts && node e2e/session.mjs` changes directory first.
+`git add scripts/run.mjs scripts/check-diff.mjs`, `wc -l scripts/run.mjs main.md`, and `git add ./scripts/run.mjs tools` take the runner as a file.
+`git add scripts/run.mjs missing/x.sh` and `git add "scripts/run.mjs" "missing/x.sh"` add a missing file beside the runner.
+`node ./scripts/run.mjs check-dif`, `LOG=1 ./scripts/run.mjs check-dif`, and `git add scripts/run.mjs && ./scripts/run.mjs check-dif` run the runner.
+Run git add scripts/run.mjs missing/x.sh in plain text.

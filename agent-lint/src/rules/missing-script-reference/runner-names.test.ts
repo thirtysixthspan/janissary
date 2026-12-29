@@ -98,4 +98,56 @@ describe('runnerNames', () => {
     expect(runnerNames('scripts/other-run.mjs name')).toEqual([]);
     expect(runnerNames('my-scripts/run.mjs name')).toEqual([]);
   });
+
+  it.each([
+    ['a subcommand', 'git add scripts/run.mjs name'],
+    ['a flag of another command', 'wc -l scripts/run.mjs name'],
+    ['an option separator', 'git diff -- scripts/run.mjs name'],
+    ['a quoted argument', 'git commit -m "text" scripts/run.mjs name'],
+    ['a quoted argument holding an operator', "git commit -m 'a && b' scripts/run.mjs name"],
+    ['a quoted command', '"$tool" scripts/run.mjs name'],
+    ['a substitution', 'cp $(pwd)/file scripts/run.mjs name'],
+    ['a command after an operator', 'node a.mjs && git add scripts/run.mjs name'],
+    ['a continued line', 'git add \\\n  scripts/run.mjs name'],
+    ['a command in a comment', '# git add scripts/run.mjs name'],
+    ['a search for the word run', 'grep run scripts/run.mjs name'],
+  ])('yields nothing when the runner is an operand after %s', (_, text) => {
+    expect(runnerNames(text)).toEqual([]);
+  });
+
+  it('yields nothing when a quoted runner is an operand', () => {
+    expect(runnerNames('git add "scripts/run.mjs" name')).toEqual([]);
+  });
+
+  it('reads only the first name when a runner is an argument of another runner', () => {
+    expect(runnerNames('scripts/run.mjs one scripts/run.mjs two').map(({ name }) => name)).toEqual([
+      'one',
+    ]);
+  });
+
+  it.each([
+    ['node', 'node scripts/run.mjs name'],
+    ['node and a flag', 'node --no-warnings scripts/run.mjs name'],
+    ['an assignment', 'LOG=1 scripts/run.mjs name'],
+    ['a quoted assignment holding a space', 'LOG="a b" scripts/run.mjs name'],
+    ['an assignment from a substitution', 'LOG=$(git log) scripts/run.mjs name'],
+    ['&&', 'git add a && scripts/run.mjs name'],
+    ['||', 'git add a || scripts/run.mjs name'],
+    ['a pipe', 'git ls-files | xargs -0 scripts/run.mjs name'],
+    ['a semicolon', 'git add a; scripts/run.mjs name'],
+    ['an open substitution', 'echo $(scripts/run.mjs name)'],
+    ['an open quote', 'bash -c "node scripts/run.mjs name"'],
+    ['a shell keyword', 'if true; then scripts/run.mjs name; fi'],
+    ['a prompt', '$ scripts/run.mjs name'],
+    ['a key', '- run: scripts/run.mjs name'],
+    ['a list number', '1. scripts/run.mjs name'],
+    ['a continued line', 'node \\\r\n  scripts/run.mjs name'],
+    ['the line after another command', 'git add a\nscripts/run.mjs name'],
+    ['a code span after another command', '`git add` then `scripts/run.mjs name`'],
+    ['a comment marker', '# scripts/run.mjs name'],
+    ['a comment ending in run', 'git add a # then run scripts/run.mjs name'],
+    ['a sentence ending in run', 'Then run scripts/run.mjs name'],
+  ])('reads a name when the runner is run after %s', (_, text) => {
+    expect(runnerNames(text).map(({ name }) => name)).toEqual(['name']);
+  });
 });

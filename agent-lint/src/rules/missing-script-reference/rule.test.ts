@@ -340,6 +340,29 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('does not report an existing file or directory after a runner that is an operand', () => {
+    expect(atLines('main.md', 68)).toEqual([]);
+  });
+
+  it('reports a missing script path after a runner that is an operand', () => {
+    expect(atLines('main.md', 69)).toEqual([
+      violation('main.md', 69, 26, 'Script not found: missing/x.sh'),
+      violation('main.md', 69, 72, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
+  it('reports a missing name after node, an assignment, or an operator and the runner', () => {
+    expect(atLines('main.md', 70)).toEqual([
+      violation('main.md', 70, 25, 'Script not found: check-dif'),
+      violation('main.md', 70, 62, 'Script not found: check-dif'),
+      violation('main.md', 70, 124, 'Script not found: check-dif'),
+    ]);
+  });
+
+  it('does not check the word after a runner that is an operand in plain text', () => {
+    expect(atLines('main.md', 71)).toEqual([]);
+  });
+
   it('checks .mjs and .sh paths by default', () => {
     expect(run(['--file', 'extensions.md']).violations).toEqual([
       violation('extensions.md', 1, 18, 'Script not found: missing/b.mjs'),
