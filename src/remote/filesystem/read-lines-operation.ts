@@ -1,8 +1,8 @@
 import { requireString, stringValue } from './argument-checks.js';
 import { descriptorFor } from './operation-types.js';
 import { resultDecoders } from './result-decoders.js';
-import { readWorkspaceLines } from '../../file-read/read.js';
-import { FILE_READ_MAX_LIMIT } from '../../file-read/command.js';
+import { readWorkspaceLines } from '../../file/read/read.js';
+import { FILE_READ_MAX_LIMIT } from '../../file/read/command.js';
 
 const INVALID_ARGUMENTS = 'Invalid remote filesystem operation arguments.';
 

@@ -1,4 +1,4 @@
-import { selectionActionFor } from '../../../file-navigator/selection/action.js';
+import { selectionActionFor } from '../../../file/navigator/selection/action.js';
 import type { Managers } from '../../../managers.js';
 import type { FileSelectionAction } from '../../../protocol.js';
 

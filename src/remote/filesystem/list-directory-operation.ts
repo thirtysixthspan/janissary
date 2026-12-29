@@ -1,5 +1,5 @@
 import { requireString, stringValue } from './argument-checks.js';
-import { listFiles } from '../../file-list/list-core.js';
+import { listFiles } from '../../file/list/list-core.js';
 import { descriptorFor } from './operation-types.js';
 import { resultDecoders } from './result-decoders.js';
 

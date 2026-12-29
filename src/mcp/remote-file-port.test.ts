@@ -10,7 +10,7 @@ import type { RemoteChannel } from '../remote/channel/index.js';
 import { markEntryEnded, type RemoteEntry } from '../remote/attach.js';
 import {
   clearRemoteFileCache, initRemoteFileCache, materializeRemoteFile,
-} from '../file-navigator/remote/file-cache.js';
+} from '../file/navigator/remote/file-cache.js';
 import { notify } from '../notifications/index.js';
 import { ORPHANED_REMOTE_SAVE_REASON, saveFile } from '../editor/save.js';
 import { remoteFileToolPort } from './remote-file-port.js';

@@ -8,7 +8,7 @@ import type { ReceiptRecord } from '../command-queue/receipts.js';
 import type { RemoteTargetView } from '../protocol/tab.js';
 import type { EntryHooks, ScheduleEntry } from '../schedule/types.js';
 import type { MonitorSuggestion } from '../monitor/suggestion.js';
-import type { FilesTabState } from '../file-navigator/state.js';
+import type { FilesTabState } from '../file/navigator/state.js';
 import type { HarnessTabRuntimeState } from './harness-runtime-state.js';
 import type { HarnessView } from './harness-view.js';
 
@@ -205,19 +205,19 @@ export type FileNavigatorView = {
   // What the header's pull button is currently signalling: a pull in flight, or the outcome of one
   // that just settled. Absent is the button's resting state — no pull has run recently — which is
   // also where a settled pull returns after its brief flash (see
-  // `src/file-navigator/manager/flash.ts`).
+  // `src/file/navigator/manager/flash.ts`).
   pull?: FileNavigatorPullStatus;
   // What the header's commit button is currently signalling, on the same terms as `pull`: absent is
   // its resting state, which is also where a settled commit returns after its flash, and where a
   // commit that found nothing to commit settles straight away (see
-  // `src/file-navigator/manager/flash.ts`).
+  // `src/file/navigator/manager/flash.ts`).
   commit?: FileNavigatorCommitStatus;
   // Every file git considers changed under the tree's root, regardless of what is currently expanded
   // or visible — what the header commit button's whole-tree default message counts, since the commit
   // itself carries everything under the root and not only the rows on screen.
   changedCount?: number;
   // A `files` view clause writes this hint; the client applies it once per
-  // revision (see `file-navigator/restore.ts` and `restore-command.ts`). Command hints can name
+  // revision (see `file/navigator/restore.ts` and `restore-command.ts`). Command hints can name
   // only the parts the command changed, leaving the rest untouched.
   restore?: FileNavigatorRestoreHint;
   // The tab's current detail mode, driving which stat value each row renders and which mode the

@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('./run.js', () => ({ runTts: mocks.runTts }));
 vi.mock('../play/run.js', () => ({ runPlay: mocks.runPlay }));
-vi.mock('../file-read/remote-tab-port.js', () => ({
+vi.mock('../file/read/remote-tab-port.js', () => ({
   REMOTE_UNAVAILABLE: 'Remote connection unavailable.',
   withRemoteTabPort: mocks.withRemoteTabPort,
 }));

@@ -5,7 +5,7 @@ import { messageBus } from '../bus.js';
 
 // The notifications tab is a singleton, view-only feed (`view: 'notifications'`) that renders the
 // notification queue (see `queue.ts`) as ordinary transcript entries. It mirrors the file navigator
-// tab's open-or-reuse, dockable shape (see `file-navigator/manager.ts`), but its body is a plain
+// tab's open-or-reuse, dockable shape (see `file/navigator/manager.ts`), but its body is a plain
 // transcript and it accepts no typed input. The `notifications` command opens it wherever the user
 // asks; a burst of events docks it into the right sidebar when nothing on screen is showing them
 // (`revealNotificationsTab`). A feed opened after the fact is seeded from the queue, so it holds

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { FileSystemPort } from '../../file-navigator/filesystem-port.js';
-import { listFilesInTab } from '../../file-list/tab-list.js';
+import type { FileSystemPort } from '../../file/navigator/filesystem-port.js';
+import { listFilesInTab } from '../../file/list/tab-list.js';
 import type { TestWorkspace } from './descriptor-test-workspace.js';
 import { createWorkspace } from './descriptor-test-workspace.js';
 import { listDirectoryOperation } from './list-directory-operation.js';

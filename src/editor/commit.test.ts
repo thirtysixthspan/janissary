@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Managers } from '../managers.js';
-import { initRemoteFileCache } from '../file-navigator/remote/file-cache.js';
+import { initRemoteFileCache } from '../file/navigator/remote/file-cache.js';
 import { renameEditorFile } from './rename.js';
 
 const commitRoot = vi.fn();

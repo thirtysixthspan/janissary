@@ -2,7 +2,7 @@ import { decodeBase64Text, requireBase64Text, requireBoolean, requireString, str
 import { refusedItem } from './refusal-shapes.js';
 import { descriptorFor } from './operation-types.js';
 import { resultDecoders } from './result-decoders.js';
-import { editToolTextFile } from '../../file-write/edit.js';
+import { editToolTextFile } from '../../file/write/edit.js';
 
 export const editFileOperation = descriptorFor<'edit-file'>()({
   valid: (args) => stringValue(args.path) && decodeBase64Text(args.oldString) !== undefined

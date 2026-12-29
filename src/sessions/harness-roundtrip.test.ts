@@ -39,7 +39,7 @@ vi.mock('../harness/observers.js', () => ({
   },
 }));
 vi.mock('../harness/scratch-dir.js', () => ({ harnessSpawnEnv: () => ({}) }));
-vi.mock('../file-navigator/remote/file-cache.js', () => ({ clearRemoteFileCacheForWorkspace: vi.fn() }));
+vi.mock('../file/navigator/remote/file-cache.js', () => ({ clearRemoteFileCacheForWorkspace: vi.fn() }));
 vi.mock('../remote/serve/mcp.js', () => ({
   FarSideMcp: class {
     launch = vi.fn().mockResolvedValue({ url: 'http://127.0.0.1:51234/mcp', token: 'far-test-token' });

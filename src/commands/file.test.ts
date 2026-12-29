@@ -2,10 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OUTSIDE_ROOT_REASON } from '../file-navigator/file-operation-result.js';
-import { FILE_GREP_USAGE, parseFileGrep } from '../file-grep/command.js';
-import { FILE_PATCH_USAGE, parseFilePatchCommand } from '../file-patch/command.js';
-import { FILE_READ_USAGE } from '../file-read/command.js';
+import { OUTSIDE_ROOT_REASON } from '../file/navigator/file-operation-result.js';
+import { FILE_GREP_USAGE, parseFileGrep } from '../file/grep/command.js';
+import { FILE_PATCH_USAGE, parseFilePatchCommand } from '../file/patch/command.js';
+import { FILE_READ_USAGE } from '../file/read/command.js';
 import { decodeFileGrepArgs } from '../remote/filesystem/grep-files-arguments.js';
 import type { NavigatorListener } from '../remote/channel/types.js';
 import type { ClientFrame, RemoteFrame, ServerFrame } from '../remote/protocol-frames.js';

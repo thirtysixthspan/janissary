@@ -840,7 +840,7 @@ describe('remote workspace capabilities', () => {
 
   beforeEach(() => {
     vi.resetModules();
-    vi.doMock('../file-navigator/remote/port/index.js', () => ({
+    vi.doMock('../file/navigator/remote/port/index.js', () => ({
       RemoteFileSystemPort: vi.fn(function portFactory() { return port; }),
     }));
     port.changeSet.mockReturnValue({ kind: 'files', files: [] });
@@ -851,7 +851,7 @@ describe('remote workspace capabilities', () => {
   afterEach(() => {
     for (const host of hosts) host.dispose();
     hosts.length = 0;
-    vi.doUnmock('../file-navigator/remote/port/index.js');
+    vi.doUnmock('../file/navigator/remote/port/index.js');
     vi.resetModules();
   });
 
@@ -882,7 +882,7 @@ describe('remote workspace capabilities', () => {
   it('reuses one port while the plugin tab continues riding its channel', async () => {
     const managers = managersRiding();
     const capabilities = await capabilitiesFor(managers);
-    const { RemoteFileSystemPort } = await import('../file-navigator/remote/port/index.js');
+    const { RemoteFileSystemPort } = await import('../file/navigator/remote/port/index.js');
 
     capabilities.readWorkspaceChangeSet([]);
     capabilities.readWorkspaceChangeSet([]);
@@ -908,7 +908,7 @@ describe('remote workspace capabilities', () => {
     const managers = managersForCleanup(managersRiding());
     const capabilities = await capabilitiesFor(managers);
     const { closeTabResources } = await import('../tab/cleanup.js');
-    const { RemoteFileSystemPort } = await import('../file-navigator/remote/port/index.js');
+    const { RemoteFileSystemPort } = await import('../file/navigator/remote/port/index.js');
     capabilities.readWorkspaceChangeSet([]);
     await closeTabResources({ label: 'diff' } as never, managers, new Map());
     managers.tab.tabs[0] = { label: 'diff' } as never;
@@ -935,7 +935,7 @@ describe('remote workspace capabilities', () => {
   it('materializes a remote file to a local path the ordinary openers can open', async () => {
     const cache = mkdtempSync(path.join(tmpdir(), 'janus-remote-cache-'));
     const { initRemoteFileCache, clearRemoteFileCache, isRemoteCacheFile } =
-      await import('../file-navigator/remote/file-cache.js');
+      await import('../file/navigator/remote/file-cache.js');
     initRemoteFileCache(cache);
     port.readFile.mockResolvedValue(new TextEncoder().encode('remote bytes'));
     const capabilities = await capabilitiesFor(managersRiding());
@@ -954,7 +954,7 @@ describe('remote workspace capabilities', () => {
   it('does not materialize a read that completes after its tab closes', async () => {
     const cache = mkdtempSync(path.join(tmpdir(), 'janus-remote-cache-'));
     const { initRemoteFileCache, clearRemoteFileCache } =
-      await import('../file-navigator/remote/file-cache.js');
+      await import('../file/navigator/remote/file-cache.js');
     const { closeTabResources } = await import('../tab/cleanup.js');
     const managers = managersForCleanup(managersRiding());
     const { promise, resolve } = Promise.withResolvers<Uint8Array>();
@@ -986,7 +986,7 @@ describe('remote workspace capabilities', () => {
     const second = managersRiding();
     const firstCapabilities = await capabilitiesFor(first);
     const secondCapabilities = await capabilitiesFor(second);
-    const { RemoteFileSystemPort } = await import('../file-navigator/remote/port/index.js');
+    const { RemoteFileSystemPort } = await import('../file/navigator/remote/port/index.js');
 
     firstCapabilities.readWorkspaceChangeSet([]);
     secondCapabilities.readWorkspaceChangeSet([]);

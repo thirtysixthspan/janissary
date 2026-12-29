@@ -5,11 +5,11 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Tab } from '../tab/types.js';
 import type { Managers } from '../managers.js';
-import type { FileSystemPort, WatchHandle } from '../file-navigator/filesystem-port.js';
+import type { FileSystemPort, WatchHandle } from '../file/navigator/filesystem-port.js';
 import {
   clearRemoteFileCache, forgetRemoteFilesOf, initRemoteFileCache, materializeRemoteFile,
   rekeyRemoteFileRecord, updateRemoteFileRelPath,
-} from '../file-navigator/remote/file-cache.js';
+} from '../file/navigator/remote/file-cache.js';
 import { EDITOR_MAX_BYTES } from '../openers/editor.js';
 
 const localWatch = vi.hoisted(() => vi.fn());

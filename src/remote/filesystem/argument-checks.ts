@@ -1,6 +1,6 @@
 import type { RemoteFilesystemArgumentsByOperation } from '../protocol-frames.js';
-import type { HistoryStep, MoveEntry } from '../../file-navigator/moves.js';
-import type { PastePair } from '../../file-navigator/paste.js';
+import type { HistoryStep, MoveEntry } from '../../file/navigator/moves.js';
+import type { PastePair } from '../../file/navigator/paste.js';
 import { isRecord, isStringArray } from '../../value-guards.js';
 
 // The value-shape predicates every filesystem operation's argument validator is built from, and the

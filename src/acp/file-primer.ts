@@ -1,9 +1,9 @@
 import { commandExample } from './command/example.js';
-import { FILE_GLOB_PRIMER } from '../file-glob/command.js';
-import { FILE_GREP_PRIMER } from '../file-grep/command.js';
-import { FILE_PATCH_PRIMER } from '../file-patch/command.js';
-import { FILE_READ_PRIMER } from '../file-read/command.js';
-import { FILE_MUTATION_PRIMER } from '../file-write/command.js';
+import { FILE_GLOB_PRIMER } from '../file/glob/command.js';
+import { FILE_GREP_PRIMER } from '../file/grep/command.js';
+import { FILE_PATCH_PRIMER } from '../file/patch/command.js';
+import { FILE_READ_PRIMER } from '../file/read/command.js';
+import { FILE_MUTATION_PRIMER } from '../file/write/command.js';
 
 export const FILE_LIST_PRIMER = [
   'To list a directory in the workspace, put exactly one command inside a final fenced block whose info string is exactly `janissary`. Write the command without a `janissary` prefix; prose may follow the block.',

@@ -6,10 +6,10 @@ import { harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget } from './t
 import type { ToolIdentity, ToolResult, TypedToolExecutor } from '../tools.js';
 import { tabGroupName } from '../../tab/groups.js';
 import type { Tab } from '../../tab/types.js';
-import { freshFileNavigatorState } from '../../file-navigator/state.js';
-import { openNavigatorFile } from '../../file-navigator/manager/files.js';
+import { freshFileNavigatorState } from '../../file/navigator/state.js';
+import { openNavigatorFile } from '../../file/navigator/manager/files.js';
 import { errorText } from '../../error-text.js';
-import { REMOTE_UNAVAILABLE } from '../../file-read/remote-tab-port.js';
+import { REMOTE_UNAVAILABLE } from '../../file/read/remote-tab-port.js';
 import { remoteFileToolPort } from '../remote-file-port.js';
 
 export const FILE_UNAUTHORIZED = 'Unauthorized';

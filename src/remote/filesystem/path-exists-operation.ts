@@ -1,5 +1,5 @@
 import { requireString, stringValue } from './argument-checks.js';
-import { fileExists } from '../../file-exists/exists-core.js';
+import { fileExists } from '../../file/exists/exists-core.js';
 import { descriptorFor } from './operation-types.js';
 import { resultDecoders } from './result-decoders.js';
 

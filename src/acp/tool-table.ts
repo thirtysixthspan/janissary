@@ -6,8 +6,8 @@ import { extractCommandBlock, type CommandBlockResult } from './command/block.js
 import { NATIVE_ACP_COMMANDS } from '../plugins/roles/shared.js';
 import { nativeCommandName, nativeCommandTool, type NativeCommandTool } from './native-commands.js';
 import type { AcpRunSnapshot } from './types.js';
-import { isFileReadCommandLine } from '../file-read/command.js';
-import { isFileCommandLine } from '../file-commands/predicates.js';
+import { isFileReadCommandLine } from '../file/read/command.js';
+import { isFileCommandLine } from '../file/commands/predicates.js';
 import { filePrimer } from './file-primer.js';
 import { isWebCommandLine } from '../web/command-line.js';
 import { isWebSearchReplyLine } from '../web/search/command.js';

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FILE_READ_MAX_LIMIT } from '../../file-read/command.js';
-import { headTailInTab } from '../../file-head-tail/tab-head-tail.js';
+import { FILE_READ_MAX_LIMIT } from '../../file/read/command.js';
+import { headTailInTab } from '../../file/head-tail/tab-head-tail.js';
 import type { TestWorkspace } from './descriptor-test-workspace.js';
 import { createWorkspace } from './descriptor-test-workspace.js';
 import { tailLinesOperation } from './tail-lines-operation.js';

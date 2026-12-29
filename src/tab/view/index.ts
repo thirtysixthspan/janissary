@@ -9,7 +9,7 @@ import { remoteFileNavigatorRoot } from '../remote/file-navigator-root.js';
 import { remoteFileNavigatorTarget } from '../remote/file-navigator-view.js';
 import { tabGroupName } from '../groups.js';
 import { backgroundRepliesFor, pendingAcpReplyNamesFor } from '../background-replies.js';
-import { editorRevealBlocked } from '../../file-navigator/reveal-editor.js';
+import { editorRevealBlocked } from '../../file/navigator/reveal-editor.js';
 import { narrowView } from './union.js';
 import { harnessFields, recordingFields } from './facts.js';
 import { provisioningFlag, tabFlags } from './flags.js';

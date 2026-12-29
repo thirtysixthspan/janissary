@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import DOMPurify from 'dompurify';
-import { FILE_READ_USAGE } from '@shared/file-read/command';
+import { FILE_READ_USAGE } from '@shared/file/read/command';
 import { QUESTION_USAGE } from '@shared/shared/question/single';
 import { TTS_USAGE } from '@shared/tts/command';
 import { WEB_USAGE } from '@shared/web/command-line';

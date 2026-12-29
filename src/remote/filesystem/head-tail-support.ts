@@ -1,4 +1,4 @@
-import { FILE_HEAD_TAIL_MAX_LINES } from '../../file-head-tail/command.js';
+import { FILE_HEAD_TAIL_MAX_LINES } from '../../file/head-tail/command.js';
 import { boundedInteger, requireBoundedInteger } from './argument-checks.js';
 
 export function validLineCount(value: unknown): boolean {

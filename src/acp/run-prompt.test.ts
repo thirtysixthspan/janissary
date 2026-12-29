@@ -3,14 +3,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import type * as nodeOs from 'node:os';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { parseFileRead, FILE_READ_USAGE, type FileReadArgs } from '../file-read/command.js';
-import { parseFileMutation } from '../file-write/command.js';
-import type * as TabWrite from '../file-write/tab-write.js';
-import type * as TabList from '../file-list/tab-list.js';
-import type * as TabStat from '../file-stat/tab-stat.js';
-import type * as TabExists from '../file-exists/tab-exists.js';
-import type * as TabHeadTail from '../file-head-tail/tab-head-tail.js';
-import { readWorkspaceLines } from '../file-read/read.js';
+import { parseFileRead, FILE_READ_USAGE, type FileReadArgs } from '../file/read/command.js';
+import { parseFileMutation } from '../file/write/command.js';
+import type * as TabWrite from '../file/write/tab-write.js';
+import type * as TabList from '../file/list/tab-list.js';
+import type * as TabStat from '../file/stat/tab-stat.js';
+import type * as TabExists from '../file/exists/tab-exists.js';
+import type * as TabHeadTail from '../file/head-tail/tab-head-tail.js';
+import { readWorkspaceLines } from '../file/read/read.js';
 import type { Managers } from '../managers.js';
 import type { TabRuntime } from '../tab/types.js';
 import type { AcpPendingPrompt } from './prompt-state.js';
@@ -22,18 +22,18 @@ import type { NativeCommandSettingsManager } from '../native-commands/manager.js
 import type { CommandSettingsSnapshot } from '../native-commands/settings-types.js';
 import { NATIVE_ACP_COMMANDS } from '../plugins/roles/shared.js';
 import { DISABLED_HARNESS_TOOLS_LINE } from './internal-tools.js';
-import type * as TabRead from '../file-read/tab-read.js';
-import type * as TabGlob from '../file-glob/tab-glob.js';
-import type * as TabGrep from '../file-grep/tab-grep.js';
+import type * as TabRead from '../file/read/tab-read.js';
+import type * as TabGlob from '../file/glob/tab-glob.js';
+import type * as TabGrep from '../file/grep/tab-grep.js';
 import type * as Loop from './loop.js';
 import type * as DriveLoop from './drive-loop.js';
 import { MARKDOWN_INSTRUCTION } from './launch.js';
 import { BROWSER_PRIMER } from '../browser/command.js';
 import { DB_PRIMER } from '../database/primer.js';
-import { FILE_GREP_PRIMER, FILE_GREP_USAGE } from '../file-grep/command.js';
-import { FILE_LIST_USAGE } from '../file-list/command.js';
-import * as fileGrepCandidates from '../file-grep/candidates.js';
-import * as fileGrepScan from '../file-grep/scan.js';
+import { FILE_GREP_PRIMER, FILE_GREP_USAGE } from '../file/grep/command.js';
+import { FILE_LIST_USAGE } from '../file/list/command.js';
+import * as fileGrepCandidates from '../file/grep/candidates.js';
+import * as fileGrepScan from '../file/grep/scan.js';
 import { commandProtocolPrimer } from './command/protocol.js';
 import { maxToolSteps } from './drive-loop.js';
 import { getConfig } from '../config.js';
@@ -64,42 +64,42 @@ vi.mock('node:os', async (importOriginal) => ({
 }));
 vi.mock('./loop.js', () => ({ runAcpToolLoop: mocks.runAcpToolLoop }));
 vi.mock('../notifications/index.js', () => ({ notify: mocks.notify }));
-vi.mock('../file-read/tab-read.js', async (importOriginal) => {
+vi.mock('../file/read/tab-read.js', async (importOriginal) => {
   const actual = await importOriginal<typeof TabRead>();
   mocks.readFileInTab.mockImplementation(actual.readFileInTab);
   return { ...actual, readFileInTab: mocks.readFileInTab };
 });
-vi.mock('../file-write/tab-write.js', async (importOriginal) => {
+vi.mock('../file/write/tab-write.js', async (importOriginal) => {
   const actual = await importOriginal<typeof TabWrite>();
   mocks.mutateFileInTab.mockImplementation(actual.mutateFileInTab);
   return { ...actual, mutateFileInTab: mocks.mutateFileInTab };
 });
-vi.mock('../file-glob/tab-glob.js', async (importOriginal) => {
+vi.mock('../file/glob/tab-glob.js', async (importOriginal) => {
   const actual = await importOriginal<typeof TabGlob>();
   mocks.globFilesInTab.mockImplementation(actual.globFilesInTab);
   return { ...actual, globFilesInTab: mocks.globFilesInTab };
 });
-vi.mock('../file-grep/tab-grep.js', async (importOriginal) => {
+vi.mock('../file/grep/tab-grep.js', async (importOriginal) => {
   const actual = await importOriginal<typeof TabGrep>();
   mocks.grepFilesInTab.mockImplementation(actual.grepFilesInTab);
   return { ...actual, grepFilesInTab: mocks.grepFilesInTab };
 });
-vi.mock('../file-list/tab-list.js', async (importOriginal) => {
+vi.mock('../file/list/tab-list.js', async (importOriginal) => {
   const actual = await importOriginal<typeof TabList>();
   mocks.listFilesInTab.mockImplementation(actual.listFilesInTab);
   return { ...actual, listFilesInTab: mocks.listFilesInTab };
 });
-vi.mock('../file-stat/tab-stat.js', async (importOriginal) => {
+vi.mock('../file/stat/tab-stat.js', async (importOriginal) => {
   const actual = await importOriginal<typeof TabStat>();
   mocks.statFileInTab.mockImplementation(actual.statFileInTab);
   return { ...actual, statFileInTab: mocks.statFileInTab };
 });
-vi.mock('../file-exists/tab-exists.js', async (importOriginal) => {
+vi.mock('../file/exists/tab-exists.js', async (importOriginal) => {
   const actual = await importOriginal<typeof TabExists>();
   mocks.fileExistsInTab.mockImplementation(actual.fileExistsInTab);
   return { ...actual, fileExistsInTab: mocks.fileExistsInTab };
 });
-vi.mock('../file-head-tail/tab-head-tail.js', async (importOriginal) => {
+vi.mock('../file/head-tail/tab-head-tail.js', async (importOriginal) => {
   const actual = await importOriginal<typeof TabHeadTail>();
   mocks.headTailInTab.mockImplementation(actual.headTailInTab);
   return { ...actual, headTailInTab: mocks.headTailInTab };

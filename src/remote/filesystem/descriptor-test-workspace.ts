@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { LocalFileSystemPort } from '../../file-navigator/filesystem-port.js';
+import { LocalFileSystemPort } from '../../file/navigator/filesystem-port.js';
 import type { OperationContext } from './operation-types.js';
 
 export const STAMP = Date.parse('2026-11-19T13:50:00Z') / 1000;

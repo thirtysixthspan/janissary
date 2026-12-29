@@ -1,15 +1,15 @@
 import { history } from './argument-checks.js';
-import type { FileNavigatorEntry } from '../../file-navigator/index.js';
-import type { RowStat } from '../../file-navigator/stats.js';
-import type { GitMetadata, ReplayResult } from '../../file-navigator/filesystem-port.js';
-import type { FileOperationResult } from '../../file-navigator/file-operation-result.js';
-import type { MoveOneResult, RenameItemResult } from '../../file-navigator/filesystem.js';
-import type { DeleteManyResult, MoveManyResult } from '../../file-navigator/batch.js';
-import type { PasteManyResult } from '../../file-navigator/paste.js';
+import type { FileNavigatorEntry } from '../../file/navigator/index.js';
+import type { RowStat } from '../../file/navigator/stats.js';
+import type { GitMetadata, ReplayResult } from '../../file/navigator/filesystem-port.js';
+import type { FileOperationResult } from '../../file/navigator/file-operation-result.js';
+import type { MoveOneResult, RenameItemResult } from '../../file/navigator/filesystem.js';
+import type { DeleteManyResult, MoveManyResult } from '../../file/navigator/batch.js';
+import type { PasteManyResult } from '../../file/navigator/paste.js';
 import type { CommitResult } from '../../git/commit.js';
-import type { HistoryStep } from '../../file-navigator/moves.js';
+import type { HistoryStep } from '../../file/navigator/moves.js';
 import { isChangeSetResult, type ChangeSetResult } from '../../plugins/diff/change-set.js';
-import type { FileEditValue } from '../../file-write/types.js';
+import type { FileEditValue } from '../../file/write/types.js';
 import type { SearchMatch } from '../../search/types.js';
 
 export const decodeResult = <R>(check: (value: unknown) => value is R) => (value: unknown): R => {

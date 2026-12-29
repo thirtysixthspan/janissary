@@ -65,7 +65,7 @@ export const ttsOperation = descriptorFor<'tts'>()({
   paths: () => [],
   decodeResult: resultDecoders.tts,
   run: async (context, args) => {
-    // Loaded on first use: `runTts` reaches `file-write/outcome.ts`, which imports the port's
+    // Loaded on first use: `runTts` reaches `file/write/outcome.ts`, which imports the port's
     // request reasons, so a static import would close a cycle through this table.
     const { runTts } = await import('../../tts/run.js');
     const outcome = await runTts(context.root, args, { tokens: context.tokens, fetch });

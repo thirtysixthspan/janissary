@@ -13,8 +13,8 @@ const mocks = vi.hoisted(() => ({
   remoteRefusal: vi.fn(),
 }));
 
-vi.mock('../../file-read/tab-read.js', () => ({ localReadRoot: mocks.localReadRoot }));
-vi.mock('../../file-read/remote-tab-port.js', () => ({ withRemoteTabPort: mocks.withRemoteTabPort }));
+vi.mock('../../file/read/tab-read.js', () => ({ localReadRoot: mocks.localReadRoot }));
+vi.mock('../../file/read/remote-tab-port.js', () => ({ withRemoteTabPort: mocks.withRemoteTabPort }));
 vi.mock('../../project/tokens.js', () => ({ getProjectTokens: mocks.getProjectTokens }));
 vi.mock('../../notifications/index.js', () => ({ notify: mocks.notify }));
 

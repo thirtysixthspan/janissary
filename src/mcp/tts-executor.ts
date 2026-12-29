@@ -1,6 +1,6 @@
 import type { Managers } from '../managers.js';
 import { errorText } from '../error-text.js';
-import { withRemoteTabPort } from '../file-read/remote-tab-port.js';
+import { withRemoteTabPort } from '../file/read/remote-tab-port.js';
 import { getProjectTokens, type ProjectTokens } from '../project/tokens.js';
 import type { TtsCommand } from '../tts/command.js';
 import { runTts } from '../tts/run.js';

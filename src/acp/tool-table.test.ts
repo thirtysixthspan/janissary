@@ -15,11 +15,11 @@ import {
 import type { AcpRunSnapshot, AcpRunSnapshotRow } from './types.js';
 import { NATIVE_ACP_COMMANDS } from '../plugins/roles/shared.js';
 import { DB_PRIMER } from '../database/primer.js';
-import { FILE_READ_PRIMER } from '../file-read/command.js';
-import { FILE_MUTATION_PRIMER } from '../file-write/command.js';
-import { FILE_GLOB_PRIMER } from '../file-glob/command.js';
-import { FILE_GREP_PRIMER } from '../file-grep/command.js';
-import { FILE_PATCH_PRIMER } from '../file-patch/command.js';
+import { FILE_READ_PRIMER } from '../file/read/command.js';
+import { FILE_MUTATION_PRIMER } from '../file/write/command.js';
+import { FILE_GLOB_PRIMER } from '../file/glob/command.js';
+import { FILE_GREP_PRIMER } from '../file/grep/command.js';
+import { FILE_PATCH_PRIMER } from '../file/patch/command.js';
 import { FILE_LIST_PRIMER, FILE_STAT_PRIMER, FILE_EXISTS_PRIMER, FILE_HEAD_PRIMER, FILE_TAIL_PRIMER } from './file-primer.js';
 import { WEB_SEARCH_PRIMER } from '../web/search/command.js';
 import { WEB_FETCH_PRIMER } from '../web/fetch/command.js';

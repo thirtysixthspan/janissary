@@ -4,7 +4,7 @@ import { notify } from '../notifications/index.js';
 import { errorText } from '../error-text.js';
 import {
   rekeyRemoteFileRecord, remoteFileFor, updateRemoteFileRelPath,
-} from '../file-navigator/remote/file-cache.js';
+} from '../file/navigator/remote/file-cache.js';
 
 // A pending rename settles on the remote path the source host left in place: the new name when it
 // confirms, the original name for every refusal. Saves wait on it so an in-flight rename cannot

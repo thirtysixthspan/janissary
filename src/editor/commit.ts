@@ -4,8 +4,8 @@ import type { Managers } from '../managers.js';
 import { clearEditorCommit, tabRuntime } from '../tab/runtime.js';
 import { commitLeftStagingInPlace, commitRoot } from '../git/commit.js';
 import { writeGitFailureOutput } from '../git/failure-output.js';
-import { commitFailureLeavesStagedText, commitFailureText, commitSuccessText, NOTHING_TO_COMMIT_TEXT } from '../file-navigator/commit-report.js';
-import { isRemoteCacheFile } from '../file-navigator/remote/file-cache.js';
+import { commitFailureLeavesStagedText, commitFailureText, commitSuccessText, NOTHING_TO_COMMIT_TEXT } from '../file/navigator/commit-report.js';
+import { isRemoteCacheFile } from '../file/navigator/remote/file-cache.js';
 import { notify } from '../notifications/index.js';
 
 const REST_HOLD_MS = 3000;

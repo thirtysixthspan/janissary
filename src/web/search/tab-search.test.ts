@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('./search.js', () => ({ webSearch: mocks.webSearch }));
-vi.mock('../../file-read/remote-tab-port.js', () => ({
+vi.mock('../../file/read/remote-tab-port.js', () => ({
   REMOTE_UNAVAILABLE: 'Remote connection unavailable.',
   withRemoteTabPort: mocks.withRemoteTabPort,
 }));

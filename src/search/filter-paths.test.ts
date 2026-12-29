@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGlobMatcher } from '../file-glob/match.js';
+import { createGlobMatcher } from '../file/glob/match.js';
 import { filterPaths } from './filter-paths.js';
 
 const files = [

@@ -6,14 +6,14 @@ import {
   type FileSystemPort,
   type GitMetadata,
   type WatchHandle,
-} from '../../file-navigator/filesystem-port.js';
+} from '../../file/navigator/filesystem-port.js';
 import type { MaybePromise } from '../../maybe-promise.js';
 import type { ProjectTokens } from '../../project/tokens.js';
 import { refusalFor, refusedPaths } from '../filesystem/refusal.js';
 import { runFilesystemOperation } from '../filesystem/operation-dispatch.js';
 import { type AnyRemoteFilesystemOperationResult } from '../filesystem/operations.js';
 import type { OperationContext } from '../filesystem/operation-types.js';
-import { OUTSIDE_ROOT_REASON } from '../../file-navigator/file-operation-result.js';
+import { OUTSIDE_ROOT_REASON } from '../../file/navigator/file-operation-result.js';
 import type { ClientFrame, RemoteFilesystemArgumentsByOperation, ServerFrame } from '../protocol-frames.js';
 
 type RequestFrame = Extract<ClientFrame, { type: 'filesystem-request' }>;

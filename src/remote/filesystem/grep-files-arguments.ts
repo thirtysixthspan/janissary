@@ -1,4 +1,4 @@
-import type { FileGrepArgs } from '../../file-grep/command.js';
+import type { FileGrepArgs } from '../../file/grep/command.js';
 import { SEARCH_MAX_RESULTS } from '../../search/types.js';
 import { requireBoolean, requireString, stringValue } from './argument-checks.js';
 

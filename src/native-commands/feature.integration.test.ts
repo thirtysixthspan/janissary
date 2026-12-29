@@ -19,8 +19,8 @@ import { createAcpToolTable, gateCommand, toolExtractor, toolPrimer } from '../a
 import type { AcpRunSnapshot } from '../acp/types.js';
 import { coreSnapshotRows } from '../acp/snapshot-rows.js';
 import { command as subagentCommand } from '../commands/subagent.js';
-import * as fileGrepCandidates from '../file-grep/candidates.js';
-import * as fileGrepScan from '../file-grep/scan.js';
+import * as fileGrepCandidates from '../file/grep/candidates.js';
+import * as fileGrepScan from '../file/grep/scan.js';
 
 const homeDir = vi.hoisted(() => ({ dir: '' }));
 

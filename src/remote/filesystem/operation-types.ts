@@ -1,4 +1,4 @@
-import type { FileSystemPort, GitMetadata } from '../../file-navigator/filesystem-port.js';
+import type { FileSystemPort, GitMetadata } from '../../file/navigator/filesystem-port.js';
 import type { MaybePromise } from '../../maybe-promise.js';
 import type { ProjectTokens } from '../../project/tokens.js';
 import type { RemoteFilesystemArgumentsByOperation, RemoteFilesystemOperation } from '../protocol-frames.js';

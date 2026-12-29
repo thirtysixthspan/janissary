@@ -10,7 +10,7 @@ import { messageBus } from '../bus.js';
 import { notify } from '../notifications/index.js';
 import { isRateLimitError } from './rate-limit.js';
 import { createInvocationContext } from '../command/invocation.js';
-import { runFileCommandInTab } from '../file-commands/in-tab.js';
+import { runFileCommandInTab } from '../file/commands/in-tab.js';
 import { isWebCommandLine } from '../web/command-line.js';
 import { runWebInTab } from '../web/tab/web.js';
 import { isTtsCommandLine } from '../tts/command.js';

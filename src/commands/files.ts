@@ -1,6 +1,6 @@
 import type { Command } from './types.js';
 import { appendCommandOutput } from '../command/append.js';
-import { parseFileNavigatorArgs } from '../file-navigator/args.js';
+import { parseFileNavigatorArgs } from '../file/navigator/args.js';
 import { resolveTarget } from './resolve-target.js';
 
 // `files [path]` opens a file navigator tab rooted at the issuing tab's cwd, or at `path` when given.
