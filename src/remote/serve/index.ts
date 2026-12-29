@@ -10,7 +10,7 @@ import type { Socket } from 'node:net';
 import { relayPeer, type DetachedPeer } from './detach.js';
 import { answerCaptureRequest } from './detach-query.js';
 import { RemoteTranscriptFollow } from './transcript.js';
-import { dispatchAcpFrame } from './acp-frames.js';
+import { dispatchAcpFrame } from './acp/frames.js';
 import { writeFrame } from './write.js';
 import { answerSqlRequest, settleSqlRequests } from './sql.js';
 import { ackSqlArtifact, cancelSqlArtifacts, startSqlArtifact } from './sql-artifacts.js';

@@ -1,4 +1,4 @@
-import type { AcpSession } from '../../acp/types.js';
+import type { AcpSession } from '../../../acp/types.js';
 
 const ACP_SHUTDOWN_TIMEOUT_MS = 5000;
 
