@@ -1,0 +1,45 @@
+# Documentation videos
+
+The documentation site shows recorded demos through one video component. YouTube stores and plays the videos, so neither the repository nor the site holds a video file. See [[docs-screenshots]] for the site's still screenshots.
+
+### The video list
+
+One file, `documentation/.vitepress/videos.ts`, lists every video by name. An entry holds the title, the YouTube ID, the still image and the `janissary-demos` commit whose captions match that YouTube take. Any documentation page shows a listed video with `<DocVideo name="<name>" />`.
+
+A name that isn't in the list fails the docs build with `No video named "<name>".`
+
+### Captions
+
+The docs build downloads each listed video's `<name>/captions.vtt` from the `janissary-demos` repository at the listed commit, so a reader's browser never fetches captions. Each download is tried up to three times, one second apart. When the last try fails, or the file holds no captions, the build fails with `Captions for video "<name>" failed to load from <address>: <reason>`. The reason is the HTTP status, the network error, or `no captions found`.
+
+A new take reaches the site with the next docs deploy, once its list entry changes.
+
+While a video plays, the caption for the current time appears below it. A caption shows from its start time up to, but not including, its end time. The line is blank between captions, and keeps the current caption while the video is paused. Its space is reserved, two lines or four on screens narrower than 640 pixels, so the page doesn't move as captions change. A longer caption grows the line. Screen readers can read the line, but changes are never announced. No transcript is shown.
+
+### The still image
+
+Before a video plays, its still image shows with a round play button at the center. The whole image is one button named `Play video: <title>`. Clicking it, or pressing Enter or Space on it, plays the video with sound on any page and moves keyboard focus into the player. Without JavaScript the image is a link to the video on YouTube.
+
+A page with a video contacts YouTube only once a video starts. A page without one never does.
+
+### The landing page
+
+The landing page shows the `work-an-issue` video above the name, headline, tagline and buttons, at most 896 pixels wide. It starts by itself, muted, once at least half of it is visible. This happens at most once per visit to the page and never moves keyboard focus. The visitor turns the sound on with YouTube's own controls.
+
+It stays on the still image, ready to be clicked, in these cases:
+
+- The visitor prefers reduced motion. YouTube isn't contacted until the click.
+- The visitor moves keyboard focus to the still image before the video has started. Clicking the image that early plays the video with sound instead.
+- The browser refuses to autoplay. The player is removed and the still image returns.
+
+### Playback
+
+The player is YouTube's own, at 16:10 and never less than 200 pixels high. Nothing is drawn on top of it, and its large view is YouTube's fullscreen.
+
+A playing video pauses when no part of it is visible and continues when at least half of it is visible again. This holds on every page, muted or not. A video the visitor paused stays paused.
+
+When a video ends, the player is removed, the still image returns and the caption line goes blank. If keyboard focus was in the player, it returns to the play button. Leaving the page stops playback and captions.
+
+If a browser blocks a clicked video from starting, the player stays, and a second tap on YouTube's own play button starts it.
+
+If YouTube's player script fails to load, the video still plays. It then has no captions, doesn't pause when scrolled away, and doesn't return to the still image at the end.

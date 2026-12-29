@@ -34,8 +34,8 @@
 }
 
 /* The landing-page hero: always use the stacked mobile layout (image above the text), never the
-   side-by-side row VitePress switches to past 960px, and show the screenshot at double the
-   default mobile size. !important overrides VitePress's own scoped breakpoint rules, which
+   side-by-side row VitePress switches to past 960px, and let the video take the
+   available width up to 896px. !important overrides VitePress's own scoped breakpoint rules, which
    otherwise win by source order at matching viewport widths. */
 
 .VPContent {
@@ -63,35 +63,19 @@
 .VPHome .VPHero .image {
   order: 1 !important;
   flex-grow: 0 !important;
+  width: 100%;
+  max-width: 896px;
   margin: 0 auto 24px !important;
 }
 
 .VPHome .VPHero .image-container {
-  height: 200px;
+  width: 100%;
+  height: auto;
   margin: 0 auto !important;
   transform: none !important;
   max-width: none !important;
   max-height: none !important;
 }
-
-.VPHome .VPHero .image-src {
-  width: auto;
-  height: 100%;
-  max-width: none !important;
-  max-height: none !important;
-}
-
-@media (min-width: 960px) {
-  .VPHome .VPHero .image-container, .VPHome .VPHero .image-src {
-    height: 460px !important;
-  }
-}
-@media (min-width: 640px) {
-  .VPHome .VPHero .image-container, .VPHome .VPHero .image-src {
-    height: 300px;
-  }
-}
-
 
 .VPHero.has-image .actions {
   justify-content: center !important;

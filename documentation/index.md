@@ -4,9 +4,7 @@ hero:
   name: Janissary
   text: An Agentic Working Environment
   tagline: An interface to enhance your creative workflow by supplementing and automating the tedious parts of your work.
-  image:
-    src: /screenshots/demo.png
-    alt: A screenshot of the Janissary application
+  video: work-an-issue
   actions:
     - theme: brand
       text: Why Janissary?
