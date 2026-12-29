@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createViewport } from './viewport-fixture.mjs';
 
 const { document, location } = globalThis;
 const ENDED = 0;
@@ -10,19 +11,8 @@ const cues = [{ start: 1, end: 2, text: 'Hello.' }, { start: 3, end: 4, text: 'B
 
 let startVideo;
 let element;
-let observers;
+let viewport;
 let players;
-
-class FakeObserver {
-  targets = new Set();
-  constructor(callback, options) {
-    this.callback = callback;
-    this.options = options;
-    observers.push(this);
-  }
-  observe(target) { this.targets.add(target); }
-  disconnect() { this.targets.clear(); }
-}
 
 class FakePlayer {
   state = -1;
@@ -46,11 +36,7 @@ class FakePlayer {
 }
 
 const frame = () => element.querySelector('iframe');
-
-function scrollTo(ratio) {
-  const [observer] = observers;
-  if (observer.targets.size > 0) observer.callback([{ isIntersecting: ratio > 0, intersectionRatio: ratio }]);
-}
+const scrollTo = (ratio) => viewport.scrollTo(ratio);
 
 function start(options = {}) {
   const callbacks = { onCaption: vi.fn(), onOver: vi.fn() };
@@ -76,10 +62,10 @@ async function startPlaying(options) {
 }
 
 beforeEach(async () => {
-  observers = [];
+  viewport = createViewport();
   players = [];
   vi.useFakeTimers();
-  vi.stubGlobal('IntersectionObserver', FakeObserver);
+  vi.stubGlobal('IntersectionObserver', viewport.IntersectionObserver);
   element = document.createElement('div');
   document.body.append(element);
   // A fresh module, because the script is loaded once per page load.
@@ -332,7 +318,7 @@ describe('teardown', () => {
     stop();
 
     expect(vi.getTimerCount()).toBe(0);
-    expect(observers[0].targets.size).toBe(0);
+    expect(viewport.isObserving()).toBe(false);
     expect(player.destroy).toHaveBeenCalledTimes(1);
     expect(frame()).toBeNull();
     expect(onOver).not.toHaveBeenCalled();

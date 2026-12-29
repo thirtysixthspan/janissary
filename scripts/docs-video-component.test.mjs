@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, createSSRApp, h, nextTick, withDirectives } from 'vue';
 import { renderToString } from 'vue/server-renderer';
+import { createViewport } from './viewport-fixture.mjs';
 
 // The real loader downloads the captions from GitHub.
 vi.mock('../documentation/.vitepress/captions.data.ts', () => ({
@@ -17,19 +18,9 @@ const PLAY_BUTTON = 'Play video: From Backlog Item to Pull Request with a Coding
 let DocVideo;
 let app;
 let page;
-let observers;
+let viewport;
 let players;
 let reducedMotion;
-
-class FakeObserver {
-  targets = new Set();
-  constructor(callback) {
-    this.callback = callback;
-    observers.push(this);
-  }
-  observe(target) { this.targets.add(target); }
-  disconnect() { this.targets.clear(); }
-}
 
 class FakePlayer {
   state = -1;
@@ -54,12 +45,7 @@ const otherLink = () => document.querySelector('[href="#elsewhere"]');
 const caption = () => page.querySelector('.caption').textContent;
 const isMuted = (frame) => new URL(frame.src).searchParams.get('mute') === '1';
 const contactsYouTube = () => document.querySelector('iframe, script[src*="youtube"]') !== null;
-
-function scrollTo(ratio) {
-  for (const observer of observers) {
-    if (observer.targets.size > 0) observer.callback([{ isIntersecting: ratio > 0, intersectionRatio: ratio }]);
-  }
-}
+const scrollTo = (ratio) => viewport.scrollTo(ratio);
 
 async function open(props = {}) {
   app = createApp(DocVideo, { name: 'work-an-issue', ...props });
@@ -85,11 +71,11 @@ async function playWithCaption() {
 }
 
 beforeEach(async () => {
-  observers = [];
+  viewport = createViewport();
   players = [];
   reducedMotion = false;
   vi.useFakeTimers();
-  vi.stubGlobal('IntersectionObserver', FakeObserver);
+  vi.stubGlobal('IntersectionObserver', viewport.IntersectionObserver);
   vi.stubGlobal('matchMedia', (query) => ({
     matches: query === '(prefers-reduced-motion: reduce)' && reducedMotion,
   }));
