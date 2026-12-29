@@ -304,6 +304,38 @@ describe('CommandManager dispatchNativeLine', () => {
     expect(managers.tab.cur().log).toEqual([]);
   });
 
+  it.each([
+    ['roles list', JSON.stringify({
+      roles: [{
+        name: 'review',
+        description: 'Second pair of eyes.',
+        models: [{ harness: 'claude', model: 'enabled-model' }],
+        commands: ['roles list'],
+      }],
+    }, null, 2)],
+    ['roles list extra', 'Usage: roles list'],
+  ])('answers %s for an agent from the project roles file', async (line, output) => {
+    const { managers } = makeManagers();
+    const root = mkdtempSync(path.join(tmpdir(), 'command-roles-'));
+    settingsRoots.push(root);
+    mkdirSync(path.join(root, '.janissary'));
+    writeFileSync(path.join(root, '.janissary', 'roles.json'), JSON.stringify({
+      review: {
+        description: 'Second pair of eyes.',
+        entries: [{ harness: 'claude', model: 'enabled-model' }, { harness: 'claude', model: 'disabled-model' }],
+        commands: ['roles list'],
+      },
+    }));
+    vi.spyOn(managers.tab, 'launchDir', 'get').mockReturnValue(root);
+    managers.models = {
+      reload: vi.fn(), modelsFor: vi.fn((harness: string) => (harness === 'claude' ? ['enabled-model'] : [])),
+    } as unknown as Managers['models'];
+    const invocation = createInvocationContext(managers, 'janus', line, { acpTool: true, awaitResult: true });
+
+    await expect(managers.command.dispatchNativeLine('janus', line, invocation))
+      .resolves.toEqual({ dispatched: true, output });
+  });
+
   it('waits for a native question answer without marking the tab running', async () => {
     const { managers } = makeManagers();
     const startRunning = vi.spyOn(managers.tab, 'startRunning');

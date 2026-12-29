@@ -78,6 +78,9 @@ describe('native ACP commands', () => {
     ['tts text Hello there', 'tts'],
     ['tts file notes/a.txt', 'tts'],
     ['TTS FILE a.txt', 'tts'],
+    ['roles list', 'roles'],
+    ['ROLES LIST', 'roles'],
+    ['roles list extra', 'roles'],
     ['subagent', 'subagent'],
     ['subagent --role research --task t.md', 'subagent'],
     ['subagent {"role":"research","task":"t.md"}', 'subagent'],
@@ -188,6 +191,8 @@ describe('native ACP commands', () => {
     expect(nativeCommandName('tts')).toBeUndefined();
     expect(nativeCommandName('tts texts x')).toBeUndefined();
     expect(nativeCommandName('tts speak x')).toBeUndefined();
+    expect(nativeCommandTool('roles')).toBeUndefined();
+    expect(nativeCommandTool('roles listing')).toBeUndefined();
     expect(nativeCommandName('subagents x')).toBeUndefined();
     expect(nativeCommandName('subagent-x x')).toBeUndefined();
     expect(nativeCommandTool('subagents --role r')).toBeUndefined();
