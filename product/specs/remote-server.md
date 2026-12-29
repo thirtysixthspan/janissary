@@ -1150,7 +1150,8 @@ failure settle every outstanding request at once with a reason naming what happe
 clears a release's timer so a late answer cannot change it. A request is never replayed once the
 transport is replaced — a caller that still wants a clone makes a fresh request with a new id. A far
 side with no provisioned workspace answers each action with a correlated error instead of a general
-provisioning refusal.
+provisioning refusal. If a failure has no message, the host replies with `Remote run clone create failed.`
+for a create request or `Remote run clone release failed.` for a release request.
 
 On shutdown the service stops admitting new clones, cancels and drains anything still starting, and
 the server waits for that drain alongside ACP disposal before the guarded removal of everything the
