@@ -8,15 +8,13 @@ import {
   focusHintStatus,
   normalizeOperationPaths,
   rangeSelection,
-  reconcileSelection,
   replaceRenamedPath,
   replaceSelection,
   selectFromPointer,
-  selectionFromRestore,
   type FileNavigatorSelection,
 } from './file/navigator-selection';
+import { focusHintOutcome, selectionAfterUpdate, type FocusHintOutcome } from './file/navigator-selection-update';
 
-type FocusHintOutcome = 'pending' | 'applied' | 'dropped';
 type FocusHintRecord = { revision: number; outcome: FocusHintOutcome };
 
 export function useFileNavigatorSelection(
@@ -58,51 +56,13 @@ export function useFileNavigatorSelection(
       )
       : 'none';
 
-    const resetOrReconcile = (current: FileNavigatorSelection): FileNavigatorSelection =>
-      (rootChanged ? EMPTY_SELECTION : reconcileSelection(current, rowsBefore, rows));
-
-    if (pendingRestore && focusStatus === 'pending') {
-      setState(resetOrReconcile);
-      recordFocusOutcome(pendingRestore.revision, 'pending');
-      return;
-    }
-
-    if (pendingRestore && focusStatus === 'ready') {
-      setState((current) => selectionFromRestore(pendingRestore, rows, resetOrReconcile(current)));
-      appliedRestore.current = pendingRestore.revision;
-      recordFocusOutcome(pendingRestore.revision, 'applied');
-      return;
-    }
-
-    if (pendingRestore && focusStatus === 'dropped') {
-      setState(resetOrReconcile);
-      appliedRestore.current = pendingRestore.revision;
-      recordFocusOutcome(pendingRestore.revision, 'dropped');
-      return;
-    }
-
-    if (pendingRestore) appliedRestore.current = pendingRestore.revision;
-
-    setState((current) => {
-      if (rootChanged) {
-        const reset = EMPTY_SELECTION;
-        return pendingRestore ? selectionFromRestore(pendingRestore, rows, reset) : reset;
-      }
-
-      const reconciled = reconcileSelection(current, rowsBefore, rows);
-      if (!pendingRestore) return reconciled;
-
-      const replacesSelection = pendingRestore.cursor !== undefined
-        && pendingRestore.anchor !== undefined
-        && pendingRestore.selected !== undefined;
-      if (replacesSelection) return selectionFromRestore(pendingRestore, rows, reconciled);
-
-      return reconcileSelection(
-        selectionFromRestore(pendingRestore, rows, current),
-        rowsBefore,
-        rows,
-      );
-    });
+    setState((current) => selectionAfterUpdate(current, {
+      rowsBefore, rows, rootChanged, pendingRestore, focusStatus,
+    }));
+    if (!pendingRestore) return;
+    if (focusStatus !== 'pending') appliedRestore.current = pendingRestore.revision;
+    const outcome = focusHintOutcome(focusStatus);
+    if (outcome) recordFocusOutcome(pendingRestore.revision, outcome);
   }, [absoluteRoot, recordFocusOutcome, restore, rows]);
 
   // Publish into the registry `ws.ts` answers a `collect-tree-state` request from, and drop this
