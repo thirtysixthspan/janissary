@@ -200,6 +200,18 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('adds the on-disk path when a name differs only in case from a .sh or exact-name script', () => {
+    expect(atLines('main.md', 60, 61)).toEqual([
+      violation(
+        'main.md',
+        60,
+        20,
+        'Script not found: Pr-Commit (case differs from ./scripts/pr-commit.sh)',
+      ),
+      violation('main.md', 61, 20, 'Script not found: Plain (case differs from ./scripts/plain)'),
+    ]);
+  });
+
   it('reports missing paths and runner names on one line in text order', () => {
     expect(atLines('main.md', 31)).toEqual([
       violation('main.md', 31, 7, 'Script not found: missing/first.sh'),

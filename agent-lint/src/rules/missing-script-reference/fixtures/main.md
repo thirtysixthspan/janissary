@@ -57,3 +57,5 @@ bash /tmp/install.sh && node "/opt/missing/x.mjs" && bash missing/x.sh
 `bash "$dir/"missing/x.sh`, `bash $dir/"missing/x.sh"`, `bash $(cat root)missing/x.sh`, `bash "$(pwd)/"missing/x.sh`, and `bash "$(dirname "$0")/"missing/x.sh` join a relative path to a shell value.
 `"$dir/"scripts/run.mjs check-dif` joins a relative runner to a shell value.
 `<checkout>/scripts/run.mjs check-dif missing/x.sh` has a placeholder in the runner's path.
+`./scripts/run.mjs Pr-Commit` differs only in case from a `.sh` script.
+`./scripts/run.mjs Plain` differs only in case from a script with no extension.
