@@ -4,13 +4,6 @@
 
 ## ready
 
-* Move the `src/harness/role/tab-*` files into `src/harness/role/tab/`.
-Complexity: 3/10, Risk: 2/10
-Move `tab-attempt.test.ts`, `tab-attempt.ts`, `tab-capture.ts`, and `tab-walk.ts` from `src/harness/role/`. The group has 3 prefixed sources and 1 colocated test. There is no bare `tab.ts` entry. The target directory is new. One outside file needs an import path change. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/harness/role/tab-*` prefix.
-The interactive role walk builds each attempt, reads its tab capture and decides when to advance. The flat names make it harder to follow that sequence among other role helpers and force each new step to repeat `tab-`.
-A stale `tab-walk.ts` import in `src/harness/manager.ts` would prevent interactive role launches. The compiler can check that import and the driver’s references to the attempt and capture helpers.
-
-
 * Move the `src/remote/serve/acp-*` files into `src/remote/serve/acp/`.
 Complexity: 4/10, Risk: 2/10
 Move `acp-frames.test.ts`, `acp-frames.ts`, `acp-loop.test.ts`, `acp-loop.ts`, `acp-shutdown.ts`, `acp.test.ts`, and `acp.ts` from `src/remote/serve/`. The group has 3 prefixed sources and 3 colocated tests. Rename the bare `acp.ts` to `index.ts` and its test to `index.test.ts`. The target directory is new. About 4 outside files need import path changes. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `src/remote/serve/acp-*` prefix.
