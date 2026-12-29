@@ -7,6 +7,7 @@ import {
 } from '../api';
 import { canPauseRow } from './schedules-keys';
 import { sectionSchedules } from './schedules-sections';
+import { cancelRequest, focusOwnerRequest, togglePauseRequest } from './schedule-requests';
 import { ScheduleSection } from './SchedulesRows';
 import { DeleteScheduleDialog } from './DeleteScheduleDialog';
 
@@ -34,10 +35,8 @@ export function SchedulesTab({
   const compact = capabilities.dock !== null;
 
   const focusOwner = (entry: ScheduleRow) => {
-    const identity = entry.owner === 'system'
-      ? { tab: entry.tab, owner: 'system', key: entry.key }
-      : { tab: entry.tab };
-    void capabilities.intent('focus-owner', identity);
+    const request = focusOwnerRequest(entry);
+    void capabilities.intent(request.name, request.payload);
   };
 
   const onRowClick = (i: number) => {
@@ -47,19 +46,16 @@ export function SchedulesTab({
 
   const confirmDelete = () => {
     if (pendingDelete) {
-      const identity = pendingDelete.owner === 'system'
-        ? { tab: pendingDelete.tab, owner: 'system', key: pendingDelete.key }
-        : { tab: pendingDelete.tab };
-      fireIntent(capabilities, 'cancel', { ...identity, id: pendingDelete.id });
+      const request = cancelRequest(pendingDelete);
+      fireIntent(capabilities, request.name, request.payload);
     }
     setPendingDelete(null);
   };
 
   const togglePause = (entry: ScheduleRow) => {
-    if (entry.owner !== 'system') return;
-    fireIntent(capabilities, entry.paused ? 'resume' : 'pause', {
-      tab: entry.tab, owner: 'system', key: entry.key, id: entry.id,
-    });
+    const request = togglePauseRequest(entry);
+    if (!request) return;
+    fireIntent(capabilities, request.name, request.payload);
     containerRef.current?.focus();
   };
 
