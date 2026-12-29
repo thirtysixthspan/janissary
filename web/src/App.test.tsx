@@ -735,6 +735,30 @@ describe('App docked image quit walk', () => {
     requestMock.mockReset().mockResolvedValue({ newInput: '', newCursor: 0, matches: [] });
   }, 15_000);
 
+  it('shows and clears the unsaved marker on a docked plugin while it stays open', async () => {
+    const { App } = await import('./App');
+    const host = createPluginHost(createClientPluginRegistry({ 'dirty-fixture': dirtyHandlePlugin }));
+    const { container } = render(<PluginHostProvider host={host}><App client={client} /></PluginHostProvider>);
+    const draft = makeTab({
+      label: 'draft', title: 'draft.png', dock: 'left',
+      plugin: { id: 'dirty-fixture', schemaVersion: 1, payload: {} },
+    });
+    act(() => { stateListener!([makeTab(), draft], 0, 16, [], 'github-dark', 'dark', []); });
+
+    const sidebar = within(container.querySelector('.sidebar-left')!);
+    const tab = within(sidebar.getByText('draft.png').closest('.tab')!);
+    const marker = { name: 'unsaved changes' };
+    expect(tab.queryByRole('img', marker)).not.toBeInTheDocument();
+
+    fireEvent.click(await sidebar.findByRole('button', { name: 'Register dirty work' }));
+    expect(tab.getByRole('img', marker)).toBeInTheDocument();
+    expect(screen.getAllByRole('img', marker)).toHaveLength(1);
+
+    fireEvent.click(sidebar.getByRole('button', { name: 'Drop dirty work' }));
+    expect(sidebar.getByText('draft.png')).toBeInTheDocument();
+    expect(screen.queryByRole('img', marker)).not.toBeInTheDocument();
+  }, 15_000);
+
   it('drops an explicitly unregistered dirty handle while its tab remains open', async () => {
     dirtyHandleSaveMock.mockClear();
     const { App } = await import('./App');
@@ -1014,7 +1038,7 @@ it('positions toasts below the connection indicator and both multi-row status pa
     return null;
   }
   const { container } = render(
-    <AppShell tabs={[]} client={shellClient} notificationsVisible={false}>
+    <AppShell dirtyPluginTabs={new Set()} tabs={[]} client={shellClient} notificationsVisible={false}>
       <div className="main">
         <StatusPanels
           connections={tab.connections}
@@ -1044,7 +1068,7 @@ it('keeps a toast while files cover the docked feed and clears it when notificat
   });
   const notifications = makeTab({ label: 'notifications', view: 'notifications', dock: 'left' });
   render(
-    <AppShell tabs={[files, notifications]} client={shellClient} notificationsVisible={false}>
+    <AppShell dirtyPluginTabs={new Set()} tabs={[files, notifications]} client={shellClient} notificationsVisible={false}>
       <div />
     </AppShell>,
   );
@@ -1057,7 +1081,7 @@ it('keeps a toast while files cover the docked feed and clears it when notificat
 });
 it.each(['agent', 'harness', 'ssh', 'editor', 'files'])('shows reconnection in the shell around a %s view', (view) => {
   const disconnected = { ...client, connectionStatus: 'reconnecting' } as unknown as JanusClient;
-  render(<AppShell tabs={[]} client={disconnected} notificationsVisible={false}><div>{view} view</div></AppShell>);
+  render(<AppShell dirtyPluginTabs={new Set()} tabs={[]} client={disconnected} notificationsVisible={false}><div>{view} view</div></AppShell>);
   expect(screen.getByRole('status').textContent).toBe('Reconnecting…');
   expect(screen.getByText(`${view} view`)).toBeInTheDocument();
 });

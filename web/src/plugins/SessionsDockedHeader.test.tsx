@@ -1,10 +1,10 @@
-import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { TabView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 import { Sidebar } from '../Sidebar';
-import { createPluginHost, PluginHostProvider } from './host';
+import { createPluginHost } from './host';
+import { pluginTabHostWrapper } from './PluginTabHost.fixture';
 import { clientPlugin } from './registry';
 import { PluginTabLayer } from './PluginTabLayer';
 
@@ -24,9 +24,7 @@ function fixture() {
   const host = createPluginHost(new Map([
     ['sessions', clientPlugin(1, () => import('./sessions/index'))],
   ]));
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <PluginHostProvider host={host}>{children}</PluginHostProvider>
-  );
+  const wrapper = pluginTabHostWrapper(host);
   return { send, request, client, wrapper };
 }
 
@@ -35,7 +33,7 @@ describe('Sessions metadata controls in the sidebar', () => {
     const { client, wrapper, send, request } = fixture();
     const otherSide = side === 'left' ? 'right' : 'left';
     const tabs = [sessionTab(otherSide, 'other'), sessionTab(side)];
-    const { container } = render(<Sidebar side={side} tabs={tabs} client={client} />, { wrapper });
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side={side} tabs={tabs} client={client} />, { wrapper });
 
     const refresh = await screen.findByRole('button', { name: 'Refresh' });
     const dock = screen.getByRole('button', { name: `Move to ${otherSide} sidebar` });
@@ -59,7 +57,7 @@ describe('Sessions metadata controls in the sidebar', () => {
   it('keeps actions with their own tab across sidebar switches and removes them with the tab', async () => {
     const { client, wrapper, request } = fixture();
     const tabs = [sessionTab('left', 'first'), sessionTab('left', 'second')];
-    const { container, rerender } = render(<Sidebar side="left" tabs={tabs} client={client} />, { wrapper });
+    const { container, rerender } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />, { wrapper });
     await screen.findByRole('button', { name: 'Refresh' });
     const frames = container.querySelectorAll<HTMLElement>('.sidebar-plugin');
     expect(frames).toHaveLength(2);
@@ -77,7 +75,7 @@ describe('Sessions metadata controls in the sidebar', () => {
       method: 'pluginIntent', params: { tab: 'second', intent: 'refresh', payload: {} },
     });
 
-    rerender(<Sidebar side="left" tabs={[tabs[0]]} client={client} />);
+    rerender(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[tabs[0]]} client={client} />);
     expect(container.querySelectorAll('.sidebar-plugin-header')).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Refresh', hidden: true })).toHaveLength(1);
     expect(frames[1].isConnected).toBe(false);
@@ -87,7 +85,7 @@ describe('Sessions metadata controls in the sidebar', () => {
     const { client, wrapper } = fixture();
     const tab = sessionTab('left');
     const split = vi.fn();
-    const { container, rerender } = render(<Sidebar side="left" tabs={[tab]} client={client} />, { wrapper });
+    const { container, rerender } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[tab]} client={client} />, { wrapper });
     await screen.findByRole('button', { name: 'Refresh' });
 
     const centred = { ...tab, dock: undefined };

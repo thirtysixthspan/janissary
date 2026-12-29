@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import type { TabView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 import { MountedTabBody, mountedTabBodyState } from '../shared/tab/MountedTabBody';
-import type { TabDirtyHandle, TabPluginState } from './api';
 import { PluginBody } from './PluginBody';
 
 // The host-owned frame around one plugin tab: the `.tab-body` element, its focus border, its split
@@ -16,8 +15,6 @@ export function PluginTabLayer({
   client,
   onClose,
   onSplit,
-  onDirtyHandle,
-  getPluginTabState,
   overlay,
 }: {
   tab: TabView;
@@ -27,8 +24,6 @@ export function PluginTabLayer({
   client: JanusClient;
   onClose: (reason?: { terminalExited: string }) => void;
   onSplit?: () => void;
-  onDirtyHandle?: (handle: TabDirtyHandle | null) => void;
-  getPluginTabState?: (label: string) => TabPluginState;
   overlay?: ReactNode;
 }) {
   const state = mountedTabBodyState(tab, visible, current);
@@ -42,8 +37,6 @@ export function PluginTabLayer({
           agentRun={tab.agentRun}
           pendingQuestion={tab.pendingQuestion}
           active={isActive} onClose={onClose} onSplit={isVisible ? onSplit : undefined}
-          onDirtyHandle={onDirtyHandle}
-          getPluginTabState={getPluginTabState}
         />
       )}
     </MountedTabBody>

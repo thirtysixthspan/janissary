@@ -1,10 +1,10 @@
-import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TabView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 import { Sidebar } from '../Sidebar';
-import { createPluginHost, PluginHostProvider } from './host';
+import { createPluginHost } from './host';
+import { pluginTabHostWrapper } from './PluginTabHost.fixture';
 import { clientPlugin } from './registry';
 import { PluginTabLayer } from './PluginTabLayer';
 
@@ -24,9 +24,7 @@ function fixture() {
   const host = createPluginHost(new Map([
     ['connections', clientPlugin(1, () => import('./connections/index'))],
   ]));
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <PluginHostProvider host={host}>{children}</PluginHostProvider>
-  );
+  const wrapper = pluginTabHostWrapper(host);
   return { send, request, client, wrapper };
 }
 
@@ -38,7 +36,7 @@ describe('Connections metadata controls', () => {
   it.each(['left', 'right'] as const)('shares one bar and routes both controls when docked %s', async (side) => {
     const { client, wrapper, send, request } = fixture();
     const otherSide = side === 'left' ? 'right' : 'left';
-    const { container } = render(<Sidebar side={side} tabs={[connectionsTab(side)]} client={client} />, { wrapper });
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side={side} tabs={[connectionsTab(side)]} client={client} />, { wrapper });
 
     const refresh = await screen.findByRole('button', { name: 'Refresh' });
     const dock = screen.getByRole('button', { name: `Move to ${otherSide} sidebar` });

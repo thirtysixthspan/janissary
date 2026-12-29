@@ -16,6 +16,7 @@ import { useQuitConfirm } from './QuitDialog/useQuitConfirm';
 import { useAppCommands } from './useAppCommands';
 import { useAppWindowKeys } from './useAppWindowKeys';
 import { createPluginChordRegistry, PluginChordProvider } from './plugins/PluginChords';
+import { PluginTabHostProvider } from './plugins/PluginTabHost';
 import { AppSettingsProvider } from './AppSettings';
 import { AppCommandBarProvider, useAppCommandLine } from './shared/command-bar/AppCommandBar';
 import { usePickerOverlays } from './pickers/usePickerOverlays';
@@ -226,29 +227,30 @@ export function App({ client }: { client: JanusClient }) {
     <AppSettingsProvider settings={settings}>
       <PluginChordProvider registry={pluginChords}>
         <AppCommandBarProvider bar={appCommandBar}>
-          <AppMain
-            current={current} client={client}
-            inputReference={inputReference}
-            pickers={pickers.view} pickerSourceTab={pickerSourceTab} tabs={tabs}
-            quitConfirmOpen={quitConfirmOpen}
-            dropRef={dropReference}
-            activeTab={activeTab} secondaryTab={secondaryTab} windowFocused={windowFocused}
-            actionEntries={actionEntries} reportingEntries={reportingEntries} closeTab={closeTab}
-            sidebarLeftWidth={sidebarLeftWidth} setSidebarLeftWidth={setSidebarLeftWidth}
-            sidebarRightWidth={sidebarRightWidth} setSidebarRightWidth={setSidebarRightWidth}
-            reportingHeightPct={reportingHeightPct} setReportingHeightPct={setReportingHeightPct}
-            splitPct={splitPct} setSplitPct={setSplitPct}
-            focusLeft={focusLeft} focusRight={focusRight}
-            harnessHandles={harnessHandles} questionPanelRef={questionPanelRef} onQuestionPanelRemove={onQuestionPanelRemove}
-            tabHandles={tabHandles}
-            dirtyPluginTabs={dirtyPluginTabs} registerPluginDirtyHandle={registerPluginDirtyHandle}
-            getPluginTabState={getPluginTabState}
-            harnessLaunch={harnessLaunch} scheduleLaunch={scheduleLaunch}
-            confirmQuit={confirmQuit} cancelQuit={cancelQuit}
-            quitWalkRef={quitWalkRef} saveWalkOpenRef={saveWalkOpenRef}
-            onQuit={onQuit} revealDocked={revealDocked}
-            guardRef={guardRef}
-          />
+          <PluginTabHostProvider registerPluginDirtyHandle={registerPluginDirtyHandle} getPluginTabState={getPluginTabState}>
+            <AppMain
+              current={current} client={client}
+              inputReference={inputReference}
+              pickers={pickers.view} pickerSourceTab={pickerSourceTab} tabs={tabs}
+              quitConfirmOpen={quitConfirmOpen}
+              dropRef={dropReference}
+              activeTab={activeTab} secondaryTab={secondaryTab} windowFocused={windowFocused}
+              actionEntries={actionEntries} reportingEntries={reportingEntries} closeTab={closeTab}
+              sidebarLeftWidth={sidebarLeftWidth} setSidebarLeftWidth={setSidebarLeftWidth}
+              sidebarRightWidth={sidebarRightWidth} setSidebarRightWidth={setSidebarRightWidth}
+              reportingHeightPct={reportingHeightPct} setReportingHeightPct={setReportingHeightPct}
+              splitPct={splitPct} setSplitPct={setSplitPct}
+              focusLeft={focusLeft} focusRight={focusRight}
+              harnessHandles={harnessHandles} questionPanelRef={questionPanelRef} onQuestionPanelRemove={onQuestionPanelRemove}
+              tabHandles={tabHandles}
+              dirtyPluginTabs={dirtyPluginTabs}
+              harnessLaunch={harnessLaunch} scheduleLaunch={scheduleLaunch}
+              confirmQuit={confirmQuit} cancelQuit={cancelQuit}
+              quitWalkRef={quitWalkRef} saveWalkOpenRef={saveWalkOpenRef}
+              onQuit={onQuit} revealDocked={revealDocked}
+              guardRef={guardRef}
+            />
+          </PluginTabHostProvider>
         </AppCommandBarProvider>
       </PluginChordProvider>
     </AppSettingsProvider>

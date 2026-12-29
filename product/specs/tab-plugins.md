@@ -94,6 +94,8 @@ A plugin tab can be docked into either sidebar and undocked back to the centre, 
 
 Docking into a side already holding a docked tab displaces that tab back to the centre only when the two are the same kind — for plugin tabs, that means the same plugin. Two tabs from different plugins share a sidebar the way the file navigator and the notifications feed already do.
 
+When a plugin reports unsaved work, a dot appears beside that tab's name in the centre or in its sidebar. Selecting another sidebar entry leaves the dot visible. The dot disappears when the plugin reports that the work is saved or withdraws its registration, even while the tab stays open.
+
 Moving a plugin tab between the centre and a sidebar can remount its body. A plugin that needs local view state to survive that move can keep it in the optional `tabState` accessor; the host clears its values when the tab closes.
 An accessor may also expose `subscribe(listener)`: a `set`, or a `delete` of an existing key, notifies its current subscribers. Closing the tab releases all its subscriptions.
 

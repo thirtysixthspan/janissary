@@ -5,7 +5,8 @@ import type { TabView } from '@shared/protocol';
 import type { HarnessTabHandle } from './shared/tab/handles';
 import type { DirtyTabHandle } from './shared/tab/handles';
 import { MountedViewLayers } from './MountedViewLayers';
-import { createPluginHost, PluginHostProvider } from './plugins/host';
+import { createPluginHost } from './plugins/host';
+import { pluginTabHostWrapper } from './plugins/PluginTabHost.fixture';
 import { PickerOverlays } from './pickers/PickerOverlays';
 import { buildOverlayOpenState, type OverlayOpenSources } from './pickers/overlay-registry';
 import { buildPickerOverlayView } from './pickers/picker/overlay-view';
@@ -87,7 +88,7 @@ const pluginHost = createPluginHost();
 
 function render(ui: React.ReactElement) {
   return renderBare(ui, {
-    wrapper: ({ children }) => <PluginHostProvider host={pluginHost}>{children}</PluginHostProvider>,
+    wrapper: pluginTabHostWrapper(pluginHost),
   });
 }
 

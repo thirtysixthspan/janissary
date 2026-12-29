@@ -3,7 +3,8 @@ import { fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import type { TabView } from '@shared/protocol';
 import { MountedViewLayers } from './MountedViewLayers';
-import { createPluginHost, PluginHostProvider } from './plugins/host';
+import { createPluginHost } from './plugins/host';
+import { pluginTabHostWrapper } from './plugins/PluginTabHost.fixture';
 import type { DirtyTabHandle, HarnessTabHandle } from './shared/tab/handles';
 
 // Two capabilities every mounted layer is handed but the layout tests never exercised: the split
@@ -34,7 +35,7 @@ vi.mock('./editor/EditorTab', () => {
 // The plugin registers its dirty handle on mount and hands it back on unmount, which is the pair of
 // calls that puts a handle in the map and takes it out again. It also renders the split action the
 // host built for it, which is the only way the plugin path's split chord is reachable.
-let dirtyHandle: { isDirty: () => boolean } | undefined;
+let dirtyHandle: DirtyTabHandle | undefined;
 vi.mock('./plugins/registry', () => {
   const { lazy, useEffect, createElement } = React;
   const Component = lazy(async () => ({
@@ -46,6 +47,7 @@ vi.mock('./plugins/registry', () => {
     }) {
       useEffect(() => {
         onMounted();
+        if (!dirtyHandle) return;
         capabilities.registerDirtyHandle(dirtyHandle);
         return () => { capabilities.registerDirtyHandle(null); };
       }, [capabilities, onMounted]);
@@ -57,16 +59,15 @@ vi.mock('./plugins/registry', () => {
 
 const pluginHost = createPluginHost();
 
-function mount(props: Partial<React.ComponentProps<typeof MountedViewLayers>>) {
+function mount(props: Partial<React.ComponentProps<typeof MountedViewLayers>>, registerPluginDirtyHandle = vi.fn()) {
   return render(
-    <PluginHostProvider host={pluginHost}>
-      <MountedViewLayers
-        tabs={[]} current={{ label: 'janus' } as TabView}
-        client={{ send: vi.fn() } as never} closeTab={vi.fn()}
-        harnessHandles={handles<HarnessTabHandle>()} tabHandles={handles<DirtyTabHandle>()}
-        {...props}
-      />
-    </PluginHostProvider>,
+    <MountedViewLayers
+      tabs={[]} current={{ label: 'janus' } as TabView}
+      client={{ send: vi.fn() } as never} closeTab={vi.fn()}
+      harnessHandles={handles<HarnessTabHandle>()} tabHandles={handles<DirtyTabHandle>()}
+      {...props}
+    />,
+    { wrapper: pluginTabHostWrapper(pluginHost, registerPluginDirtyHandle) },
   );
 }
 
@@ -164,39 +165,28 @@ describe('the split chord every mounted layer is handed', () => {
 });
 
 describe('the dirty handle a plugin tab registers', () => {
-  it('puts the handle in the map and tells the strip the tab is dirty', async () => {
-    dirtyHandle = { isDirty: () => true };
-    const onPluginDirty = vi.fn();
-    const tabHandles = handles<DirtyTabHandle>();
+  it.each([true, false])('registers the handle for the owning tab with dirty state %s', async (dirty) => {
+    dirtyHandle = { isDirty: () => dirty, save: async () => {}, focus: () => {} };
+    const registerPluginDirtyHandle = vi.fn();
     const subject = plugin('vtab');
 
-    mount({ tabs: [subject], current: subject, tabHandles, onPluginDirty });
+    const { findByTestId, unmount } = mount({ tabs: [subject], current: subject }, registerPluginDirtyHandle);
 
-    await waitFor(() => {
-      expect(onPluginDirty).toHaveBeenCalledWith('vtab', true);
-    });
-    expect(tabHandles.current?.get('vtab')?.isDirty()).toBe(true);
+    await findByTestId('plugin');
+    expect(registerPluginDirtyHandle).toHaveBeenCalledExactlyOnceWith('vtab', dirtyHandle);
+    unmount();
+    expect(registerPluginDirtyHandle).toHaveBeenLastCalledWith('vtab', null);
   });
 
-  it('reports a handle that says it is clean as not dirty', async () => {
-    dirtyHandle = { isDirty: () => false };
-    const onPluginDirty = vi.fn();
-    const subject = plugin('vtab');
-
-    mount({ tabs: [subject], current: subject, onPluginDirty });
-
-    await waitFor(() => {
-      expect(onPluginDirty).toHaveBeenCalledWith('vtab', false);
-    });
-  });
-
-  it('reports not dirty when there is no handle at all, and stays quiet if nobody listens', async () => {
+  it('leaves the host untouched when the plugin registers no handle', async () => {
     dirtyHandle = undefined;
+    const registerPluginDirtyHandle = vi.fn();
     const subject = plugin('vtab');
 
-    const { getByTestId } = mount({ tabs: [subject], current: subject });
+    const { findByTestId, unmount } = mount({ tabs: [subject], current: subject }, registerPluginDirtyHandle);
 
-    await waitFor(() => expect(getByTestId('plugin')).toBeTruthy());
-    expect(() => { dirtyHandle = { isDirty: () => true }; }).not.toThrow();
+    await findByTestId('plugin');
+    unmount();
+    expect(registerPluginDirtyHandle).not.toHaveBeenCalled();
   });
 });

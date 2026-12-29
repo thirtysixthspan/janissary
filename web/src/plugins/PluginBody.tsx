@@ -7,7 +7,8 @@ import React, {
 import type { TabView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 import { AppCommandBarTabScope } from '../shared/command-bar/AppCommandBar';
-import type { createPluginClientCapabilities, TabDirtyHandle, TabPluginState } from './api';
+import type { createPluginClientCapabilities } from './api';
+import { usePluginTabHost } from './PluginTabHost';
 import { usePluginHost } from './host';
 import { type ClientPluginRegistration } from './registry';
 import { usePluginRemote } from './usePluginRemote';
@@ -106,8 +107,6 @@ export function PluginBody({
   dotColor,
   onClose,
   onSplit,
-  onDirtyHandle,
-  getPluginTabState,
 }: {
   plugin: NonNullable<TabView['plugin']>;
   label: string;
@@ -120,10 +119,9 @@ export function PluginBody({
   dotColor?: string;
   onClose: (reason?: { terminalExited: string }) => void;
   onSplit?: () => void;
-  onDirtyHandle?: (handle: TabDirtyHandle | null) => void;
-  getPluginTabState?: (label: string) => TabPluginState;
 }) {
   const host = usePluginHost();
+  const { registerPluginDirtyHandle, getPluginTabState } = usePluginTabHost();
   const remoteCapabilities = usePluginRemote(remote, client, label);
   const pluginId = plugin.id;
   const { capabilities, failed, fail } = usePluginCapabilities({
@@ -135,8 +133,8 @@ export function PluginBody({
       dock,
       onClose,
       onSplit,
-      onDirtyHandle,
-      tabState: getPluginTabState?.(label),
+      onDirtyHandle: (handle) => registerPluginDirtyHandle(label, handle),
+      tabState: getPluginTabState(label),
       claimedChords: plugin.chords,
       dotColor,
       recording: plugin.recording,

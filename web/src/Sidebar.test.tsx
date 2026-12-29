@@ -6,7 +6,8 @@ import type { JanusClient } from './shared/ws/ws';
 import { Sidebar } from './Sidebar';
 import { DEFAULT_SIDEBAR_WIDTH_PX } from './layout-defaults';
 import { AppSettingsProvider } from './AppSettings';
-import { createPluginHost, PluginHostProvider } from './plugins/host';
+import { createPluginHost } from './plugins/host';
+import { pluginTabHostWrapper } from './plugins/PluginTabHost.fixture';
 
 // A drag needs the width prop to actually move the rendered flex value, so the drag-clamp tests
 // wrap Sidebar in a small controlled harness — mirroring how `App` owns the width in production.
@@ -38,14 +39,14 @@ function makeTab(overrides: Partial<TabView> = {}): TabView {
 describe('Sidebar', () => {
   it('renders nothing when no tab is docked to this side', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
-    const { container } = render(<Sidebar side="left" tabs={[makeTab()]} client={client} />);
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[makeTab()]} client={client} />);
     expect(container.querySelector('.sidebar')).toBeNull();
   });
 
   it('renders the docked tree for the matching side', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const tabs = [makeTab({ view: 'files', dock: 'left', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } })];
-    const { container, getByText } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { container, getByText } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     expect(container.querySelector('.sidebar-left')).not.toBeNull();
     expect(getByText('/tmp/project')).toBeTruthy();
   });
@@ -53,7 +54,7 @@ describe('Sidebar', () => {
   it('labels the sidebar body with the files tab when it is current', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const tabs = [makeTab({ label: 'files', view: 'files', dock: 'left', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } })];
-    const { container } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     expect(container.querySelector<HTMLElement>('.sidebar-body')?.dataset.tabLabel).toBe('files');
   });
 
@@ -64,9 +65,8 @@ describe('Sidebar', () => {
       plugin: { id: 'fixture', schemaVersion: 1, payload: {} },
     })];
     const { container } = render(
-      <PluginHostProvider host={createPluginHost(new Map())}>
-        <Sidebar side="left" tabs={tabs} client={client} />
-      </PluginHostProvider>,
+      <Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />,
+      { wrapper: pluginTabHostWrapper(createPluginHost(new Map())) },
     );
     expect(container.querySelector('.sidebar-body')?.hasAttribute('data-tab-label')).toBe(false);
   });
@@ -74,14 +74,14 @@ describe('Sidebar', () => {
   it('ignores a tab docked to the other side', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const tabs = [makeTab({ view: 'files', dock: 'right', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } })];
-    const { container } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     expect(container.querySelector('.sidebar')).toBeNull();
   });
 
   it('drag clamps width to the minimum (180px) when dragged far past it', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const tabs = [makeTab({ view: 'files', dock: 'left', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } })];
-    const { container } = render(<ControlledSidebar side="left" tabs={tabs} client={client} />);
+    const { container } = render(<ControlledSidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     const sidebar = container.querySelector('.sidebar-left') as HTMLElement;
     const button = container.querySelector('.resize-button')!;
     fireEvent.mouseDown(button, { clientX: 280 });
@@ -92,7 +92,7 @@ describe('Sidebar', () => {
   it('stops resizing on mouseup', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const tabs = [makeTab({ view: 'files', dock: 'left', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } })];
-    const { container } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     const sidebar = container.querySelector('.sidebar-left') as HTMLElement;
     const button = container.querySelector('.resize-button')!;
     fireEvent.mouseDown(button, { clientX: 280 });
@@ -107,7 +107,7 @@ describe('Sidebar', () => {
     const send = vi.fn();
     const client = { send } as unknown as JanusClient;
     const tabs = [makeTab({ view: 'files', dock: 'left', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } })];
-    const { container } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     const btn = container.querySelector('.tab-close')!;
     fireEvent.click(btn);
     expect(send).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'files' } });
@@ -120,7 +120,7 @@ describe('Sidebar', () => {
       label: 'notifications', title: 'notifications', view: 'notifications', dock: 'right',
       bufferLines: [{ type: 'output', text: 'a notification' }],
     })];
-    const { container, getByText } = render(<Sidebar side="right" tabs={tabs} client={client} />);
+    const { container, getByText } = render(<Sidebar dirtyPluginTabs={new Set()} side="right" tabs={tabs} client={client} />);
     expect(getByText('a notification')).toBeTruthy();
     fireEvent.click(container.querySelector('.tab-close')!);
     expect(send).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'notifications' } });
@@ -132,7 +132,7 @@ describe('Sidebar', () => {
       makeTab({ label: 'files', view: 'files', dock: 'left', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } }),
       makeTab({ label: 'notifications', title: 'notifications', view: 'notifications', dock: 'left' }),
     ];
-    const { container } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     expect(container.querySelectorAll(':scope .tabstrip .tab')).toHaveLength(2);
   });
 
@@ -145,7 +145,7 @@ describe('Sidebar', () => {
         bufferLines: [{ type: 'output', text: 'a notification' }],
       }),
     ];
-    const { getByText } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { getByText } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     expect(getByText('/tmp/project')).toBeTruthy();
     fireEvent.mouseDown(getByText('notifications'));
     expect(getByText('a notification')).toBeTruthy();
@@ -163,7 +163,7 @@ describe('Sidebar', () => {
       bufferLines: [{ type: 'output', text: 'a notification' }],
     });
     const { container, getByText, rerender } = render(
-      <Sidebar side="left" tabs={[files, notifications]} client={client} />,
+      <Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[files, notifications]} client={client} />,
     );
     const tabElements = [...container.querySelectorAll<HTMLElement>('.tab')];
     for (const [index, tab] of tabElements.entries()) {
@@ -176,7 +176,7 @@ describe('Sidebar', () => {
     fireEvent.mouseMove(document, { clientX: 40 });
     fireEvent.mouseUp(document);
     expect(send).toHaveBeenCalledWith({ method: 'reorderTabTo', params: { from: 1, to: 0 } });
-    rerender(<Sidebar side="left" tabs={[notifications, files]} client={client} />);
+    rerender(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[notifications, files]} client={client} />);
     expect(getByText('a notification')).toBeTruthy();
   });
 
@@ -196,7 +196,7 @@ describe('Sidebar', () => {
     });
     const notifications = makeTab({ label: 'notifications', view: 'notifications', dock: 'left' });
     const { getByText } = render(
-      <Sidebar side="left" tabs={[files, notifications]} client={client}
+      <Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[files, notifications]} client={client}
         onNotificationsVisibilityChange={visibility} />,
     );
     expect(visibility).toHaveBeenLastCalledWith(false);
@@ -217,7 +217,7 @@ describe('Sidebar', () => {
       makeTab({ label: 'files', view: 'files', dock: 'left', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } }),
       makeTab({ label: 'notifications', title: 'notifications', view: 'notifications', dock: 'left' }),
     ];
-    const { container } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     const closes = container.querySelectorAll('.tab-close');
     fireEvent.click(closes[1]);
     expect(send).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'notifications' } });
@@ -231,7 +231,7 @@ describe('Sidebar', () => {
       makeTab({ label: 'files', view: 'files', dock: 'left', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } }),
       makeTab({ label: 'notifications', title: 'notifications', view: 'notifications', dock: 'left' }),
     ];
-    const { getByText, container } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { getByText, container } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     fireEvent.doubleClick(getByText('files'));
     const input = container.querySelector('.tab-rename-input') as HTMLInputElement;
     expect(input).toBeTruthy();
@@ -246,21 +246,21 @@ describe('Sidebar', () => {
       makeTab({ label: 'files', view: 'files', dock: 'left', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } }),
       makeTab({ label: 'notifications', title: 'notifications', view: 'notifications', dock: 'left' }),
     ];
-    const { container } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     expect(container.querySelector('.sidebar-tab-label')).toBeNull();
   });
 
   it('docking a second tab auto-switches the visible content to it', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const filesTab = makeTab({ label: 'files', view: 'files', dock: 'left', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } });
-    const { rerender, getByText, queryByText } = render(<Sidebar side="left" tabs={[filesTab]} client={client} />);
+    const { rerender, getByText, queryByText } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[filesTab]} client={client} />);
     expect(getByText('/tmp/project')).toBeTruthy();
 
     const notificationsTab = makeTab({
       label: 'notifications', title: 'notifications', view: 'notifications', dock: 'left',
       bufferLines: [{ type: 'output', text: 'a notification' }],
     });
-    rerender(<Sidebar side="left" tabs={[filesTab, notificationsTab]} client={client} />);
+    rerender(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={[filesTab, notificationsTab]} client={client} />);
     expect(getByText('a notification')).toBeTruthy();
     expect(queryByText('/tmp/project')).toBeNull();
   });
@@ -271,14 +271,14 @@ describe('Sidebar', () => {
       makeTab({ label: 'notifications', title: 'notifications', view: 'notifications', dock: 'right', bufferLines: [{ type: 'output', text: 'a notification' }] }),
       makeTab({ label: 'files', view: 'files', dock: 'right', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } }),
     ];
-    const { getByText } = render(<Sidebar side="right" tabs={tabs} client={client} focusView="notifications" />);
+    const { getByText } = render(<Sidebar dirtyPluginTabs={new Set()} side="right" tabs={tabs} client={client} focusView="notifications" />);
     expect(getByText('a notification')).toBeTruthy();
   });
 
   it('drag clamps width to 50% of the viewport when dragged far past it', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const tabs = [makeTab({ view: 'files', dock: 'right', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } })];
-    const { container } = render(<ControlledSidebar side="right" tabs={tabs} client={client} />);
+    const { container } = render(<ControlledSidebar dirtyPluginTabs={new Set()} side="right" tabs={tabs} client={client} />);
     const sidebar = container.querySelector('.sidebar-right') as HTMLElement;
     const button = container.querySelector('.resize-button')!;
     fireEvent.mouseDown(button, { clientX: 280 });
@@ -290,7 +290,7 @@ describe('Sidebar', () => {
   it('border divider drag also resizes the sidebar', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const tabs = [makeTab({ view: 'files', dock: 'left', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } })];
-    const { container } = render(<ControlledSidebar side="left" tabs={tabs} client={client} />);
+    const { container } = render(<ControlledSidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     const sidebar = container.querySelector('.sidebar-left') as HTMLElement;
     const divider = container.querySelector('.sidebar-resize')!;
     fireEvent.mouseDown(divider, { clientX: 280 });
@@ -306,7 +306,7 @@ describe('Sidebar', () => {
     })];
     render(
       <AppSettingsProvider settings={{ tabNameMaxLength: 16, activeTabNameMaxLength: 5, clipboardHistoryMaxEntries: 15 }}>
-        <Sidebar side="left" tabs={tabs} client={client} />
+        <Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />
       </AppSettingsProvider>,
     );
     expect(screen.getByText('abcd…')).toBeTruthy();
@@ -315,7 +315,7 @@ describe('Sidebar', () => {
   it("the right sidebar's resize button floats to the start of the strip, ahead of the tabs", () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const tabs = [makeTab({ view: 'files', dock: 'right', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } })];
-    const { container } = render(<Sidebar side="right" tabs={tabs} client={client} />);
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side="right" tabs={tabs} client={client} />);
     const button = container.querySelector('.resize-button')!;
     expect(button.classList.contains('resize-align-start')).toBe(true);
     const strip = container.querySelector('.tabstrip')!;
@@ -325,7 +325,7 @@ describe('Sidebar', () => {
   it("the left sidebar's resize button floats to the end of the strip, after the tabs", () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const tabs = [makeTab({ view: 'files', dock: 'left', files: { root: '/tmp/project', absoluteRoot: '/tmp/project', rows: [] } })];
-    const { container } = render(<Sidebar side="left" tabs={tabs} client={client} />);
+    const { container } = render(<Sidebar dirtyPluginTabs={new Set()} side="left" tabs={tabs} client={client} />);
     const button = container.querySelector('.resize-button')!;
     expect(button.classList.contains('resize-align-end')).toBe(true);
     const strip = container.querySelector('.tabstrip')!;
