@@ -8,6 +8,7 @@ import { hardcodedSecret } from './rules/hardcoded-secret/rule.js';
 import { instructionOverride } from './rules/instruction-override/rule.js';
 import { invisibleUnicode } from './rules/invisible-unicode.js';
 import { missingPackageScript } from './rules/missing-package-script/rule.js';
+import { missingScriptReference } from './rules/missing-script-reference/rule.js';
 import { missingTaskReference } from './rules/missing-task-reference/rule.js';
 import { overlongInstruction } from './rules/overlong-instruction/rule.js';
 import { placeholderMarker } from './rules/placeholder-marker/rule.js';
@@ -26,6 +27,7 @@ export const ruleRegistry: Record<string, Rule> = {
   'filler-phrase': fillerPhrase,
   'generic-instruction': genericInstruction,
   'missing-task-reference': missingTaskReference,
+  'missing-script-reference': missingScriptReference,
   'missing-package-script': missingPackageScript,
   'instruction-override': instructionOverride,
   'overlong-instruction': overlongInstruction,
@@ -47,6 +49,7 @@ export const defaultRuleSeverities: Partial<Record<string, Exclude<Severity, 'of
   'filler-phrase': 'error',
   'generic-instruction': 'error',
   'missing-task-reference': 'error',
+  'missing-script-reference': 'error',
   'missing-package-script': 'error',
   'instruction-override': 'error',
   'overlong-instruction': 'error',

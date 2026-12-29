@@ -99,6 +99,16 @@ describe('referencedPaths', () => {
     expect(tokens('see https://example.com/a/b.md and c/d.md')).toEqual(['c/d.md']);
   });
 
+  it('ends the token at the earliest qualifying extension of several, whatever their order', () => {
+    const several = (text: string, extensions: string[]): string[] =>
+      referencedPaths(text, extensions).map((path) => path.token);
+    for (const extensions of [['.mjs', '.sh'], ['.sh', '.mjs']]) {
+      expect(several('a/one.mjs b/two.sh c/three.md', extensions)).toEqual(['a/one.mjs', 'b/two.sh']);
+      expect(several('a/one.sh:b/two.mjs', extensions)).toEqual(['a/one.sh']);
+      expect(several('a/one.sh-x.mjs', extensions)).toEqual(['a/one.sh-x.mjs']);
+    }
+  });
+
   it('finds nothing in fenced text combined with maskFences while yielding an inline span path', () => {
     const text = '```md\nmissing/nope.md\n```\n`inline/ok.md`\n';
     const masked = maskFences(text);

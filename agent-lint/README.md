@@ -1,6 +1,6 @@
 # agent-lint
 
-agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, files referenced in backticks or by an execute or read instruction that do not exist, npm scripts named in instruction files that package.json does not define, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, hardcoded secrets, instructions repeated in the same file, guidance blocks duplicated across files, filler phrases in instruction files, instructions too long to absorb in one reading, instructions that restate generic advice an agent already follows, and instruction files overriding a referenced instruction file without the referenced file declaring that variation, so broken references, instructions naming files that do not exist, instructions naming npm scripts that package.json does not define, swallowing fences, unfinished links, leftover markers, characters no reader can see, secrets committed in agent instruction files, tokens spent re-reading an instruction the same file already gave, tokens spent maintaining separate copies of the same guidance in different files, tokens spent on phrases that add no information, tokens spent on instructions too long to absorb in one reading, tokens spent on generic advice that adds no project-specific steering, and overrides of a referenced instruction file that the referenced file does not declare are caught before they reach readers.
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, files referenced in backticks or by an execute or read instruction that do not exist, scripts named by path or by runner name that do not exist, npm scripts named in instruction files that package.json does not define, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, hardcoded secrets, instructions repeated in the same file, guidance blocks duplicated across files, filler phrases in instruction files, instructions too long to absorb in one reading, instructions that restate generic advice an agent already follows, and instruction files overriding a referenced instruction file without the referenced file declaring that variation, so broken references, instructions naming files that do not exist, instructions naming scripts that do not exist, instructions naming npm scripts that package.json does not define, swallowing fences, unfinished links, leftover markers, characters no reader can see, secrets committed in agent instruction files, tokens spent re-reading an instruction the same file already gave, tokens spent maintaining separate copies of the same guidance in different files, tokens spent on phrases that add no information, tokens spent on instructions too long to absorb in one reading, tokens spent on generic advice that adds no project-specific steering, and overrides of a referenced instruction file that the referenced file does not declare are caught before they reach readers.
 
 ## Run it in this repository
 
@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-The root `agent-lint.config.json` checks `ai/**/*.md` and `AGENTS.md` and excludes `ai/AGENTS_TEMPLATE.md`. All 14 rules run at `error`. `npm run lint:agents` builds the linter and exits 1 if any rule reports a finding.
+The root `agent-lint.config.json` checks `ai/**/*.md` and `AGENTS.md` and excludes `ai/AGENTS_TEMPLATE.md`. All 15 rules run at `error`. `npm run lint:agents` builds the linter and exits 1 if any rule reports a finding.
 
 ## Use it stand-alone
 
@@ -70,6 +70,7 @@ A config file is JSON with these keys:
   "rules": {
     "broken-relative-link": { "severity": "error" },
     "missing-task-reference": { "severity": "error" },
+    "missing-script-reference": { "severity": "error" },
     "missing-package-script": { "severity": "error" },
     "unclosed-code-fence": { "severity": "error" },
     "empty-link-destination": { "severity": "error" },
@@ -100,7 +101,7 @@ A config file is JSON with these keys:
 
 - `files` is required and must be a non-empty list of strings. It is a list of glob patterns naming the files to lint. A file matched by more than one pattern is linted once, and results are in sorted order. A pattern that matches no file is a config error.
 - `ignores` is optional. It is a list of glob patterns whose matches are removed from the files to lint. When `ignores` is absent, no files are removed.
-- `rules` is required. It is an object mapping a rule id to an object with a required `severity` key (`"error"`, `"warn"`, or `"off"`) plus any options the rule accepts, for example `{ "severity": "warn", "minimum_files": 2 }`. Only `"error"` and `"warn"` run the rule, and `"off"` never runs it. An empty `rules` object is valid and runs no rule, so a run with an empty `rules` object lints the matched files with nothing checked and exits 0 when nothing else goes wrong. A rule absent from `rules` does not run, even when the rule exists in this release; only a rule id listed in `rules` can run. An id listed in `rules` that this release does not know is a config error. Each violation carries its rule's configured severity. A missing or invalid `severity` is a config error, an option a rule does not accept is a config error of the form `invalid option for rule "<id>": unknown option "<key>"`, and a bare severity string for any rule is a config error of the form `rule "<id>" must be configured as an object with a "severity" key, not a bare severity`. An object with only `severity` runs the rule at its defaults. Only `duplicate-block-across-files` and `overlong-instruction` accept options in this release: `minimum_files`, an integer of at least 2 giving the smallest number of distinct files a cluster must span to be reported, defaulting to 3; `minimum_words`, an integer of at least 3 giving the fewest words a block must contain to be considered, defaulting to 50; `minimum_shared_trigrams`, an integer of at least 1 giving the fewest distinct shared word 3-grams a variant must share with a cluster's representative to merge into it or be listed as possibly related on it, defaulting to 10; and `merge_threshold` and `related_threshold`, numbers between 0 and 1 giving the similarity at which variants merge and the similarity at which they begin to be listed as possibly related, defaulting to 0.55 and 0.35. `overlong-instruction` accepts `sentence_max_words`, a positive integer giving the most words a sentence may contain before it is reported, defaulting to 100; `list_item_max_words`, a positive integer giving the most words a list item may contain before it is reported, defaulting to 200; and `paragraph_max_words`, a positive integer giving the most words a paragraph may contain before it is reported, defaulting to 400. The effective `related_threshold` must not exceed the effective `merge_threshold` (each defaulting as above when not configured), though equal values are accepted and leave the possibly-related band empty; any other value is a config error.
+- `rules` is required. It is an object mapping a rule id to an object with a required `severity` key (`"error"`, `"warn"`, or `"off"`) plus any options the rule accepts, for example `{ "severity": "warn", "minimum_files": 2 }`. Only `"error"` and `"warn"` run the rule, and `"off"` never runs it. An empty `rules` object is valid and runs no rule, so a run with an empty `rules` object lints the matched files with nothing checked and exits 0 when nothing else goes wrong. A rule absent from `rules` does not run, even when the rule exists in this release; only a rule id listed in `rules` can run. An id listed in `rules` that this release does not know is a config error. Each violation carries its rule's configured severity. A missing or invalid `severity` is a config error, an option a rule does not accept is a config error of the form `invalid option for rule "<id>": unknown option "<key>"`, and a bare severity string for any rule is a config error of the form `rule "<id>" must be configured as an object with a "severity" key, not a bare severity`. An object with only `severity` runs the rule at its defaults. Only `duplicate-block-across-files`, `overlong-instruction`, and `missing-script-reference` accept options in this release. `duplicate-block-across-files` accepts `minimum_files`, an integer of at least 2 giving the smallest number of distinct files a cluster must span to be reported, defaulting to 3; `minimum_words`, an integer of at least 3 giving the fewest words a block must contain to be considered, defaulting to 50; `minimum_shared_trigrams`, an integer of at least 1 giving the fewest distinct shared word 3-grams a variant must share with a cluster's representative to merge into it or be listed as possibly related on it, defaulting to 10; and `merge_threshold` and `related_threshold`, numbers between 0 and 1 giving the similarity at which variants merge and the similarity at which they begin to be listed as possibly related, defaulting to 0.55 and 0.35. `overlong-instruction` accepts `sentence_max_words`, a positive integer giving the most words a sentence may contain before it is reported, defaulting to 100; `list_item_max_words`, a positive integer giving the most words a list item may contain before it is reported, defaulting to 200; and `paragraph_max_words`, a positive integer giving the most words a paragraph may contain before it is reported, defaulting to 400. `missing-script-reference` accepts `extensions`, a non-empty list of extensions written with their dots, such as `[".mjs", ".sh", ".py"]`, which replaces the default list of `.mjs` and `.sh`. The effective `related_threshold` must not exceed the effective `merge_threshold` (each defaulting as above when not configured), though equal values are accepted and leave the possibly-related band empty; any other value is a config error.
 
 Unknown top-level keys in the config file are ignored.
 
@@ -113,7 +114,7 @@ Each per-file violation is written as it is found, before the next file is read,
 - `ruleId` is the id of the rule that reported the violation.
 - `explanation` is that rule's explanation text.
 - `file` is the path relative to the config file's directory, or to the current working directory in a no-config `--file` run, with `/` separators.
-- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first character of a referenced-path token, which is its run's first character, the first character of a package script name, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, the first character of a possible secret, the first non-blank character of a repeated instruction line, the first non-blank character of the representative block for a cross-file duplicate, the first character of a filler phrase, the first non-blank character of an overlong list item or paragraph, the first character of an overlong sentence, the first character of a generic instruction, or the first character of an override construction (the subject, for the subject construction).
+- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first character of a referenced-path token, which is its run's first character, the first character of a script path or of a name passed to the script runner, the first character of a package script name, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, the first character of a possible secret, the first non-blank character of a repeated instruction line, the first non-blank character of the representative block for a cross-file duplicate, the first character of a filler phrase, the first non-blank character of an overlong list item or paragraph, the first character of an overlong sentence, the first character of a generic instruction, or the first character of an override construction (the subject, for the subject construction).
 - `severity` is the severity the rule runs at in this run, `"error"` or `"warn"`.
 - `message` describes the violation.
 
@@ -141,7 +142,7 @@ When a matched file cannot be read, an `internal` error naming the file and the 
 
 ## Rules
 
-This release has fourteen rules.
+This release has fifteen rules.
 
 ### `broken-relative-link`
 
@@ -185,6 +186,28 @@ It does not report:
 - A bare filename with no `/`.
 - A link or reference-definition destination, which `broken-relative-link` checks instead. A backticked path in a link's text is not a destination and is checked here.
 - A would-be report when any of the token's candidate paths relative to the config file's directory is ignored by git. Nothing is skipped on that ground when the config file's directory is not in a git worktree or git cannot run.
+
+### `missing-script-reference`
+
+Explanation: A script named in an instruction file must exist.
+
+This rule implements the "Missing referenced script file" catalogue entry in `product/research/lint-rules.md`.
+
+It reports:
+
+- A path ending in one of the `extensions` (default `.mjs` and `.sh`; see Configuration) that names no existing regular file, in prose, in an inline code span, or inside a fenced code block. A path that names a directory is reported. Each missing occurrence is reported once, in text order, at the path's first character, with the message `Script not found: <path as written>`. The path must contain at least one `/`, and it resolves as `missing-task-reference` resolves one, including `./` and `$janissary/`.
+- A name passed to `scripts/run.mjs` that names no script, in an inline code span or a fenced code block, at the name's first character, with the message `Script not found: <name as written>`. The name resolves inside the runner's own directory as `<name>.mjs`, then `<name>.sh`, then the exact name. A name that matches only a directory is reported. Names are checked whatever `extensions` lists.
+- A path or name that exists only in different letter case, with ` (case differs from <on-disk path>)` appended. For the name `Check-Diff` after `./scripts/run.mjs`, the on-disk path is `./scripts/check-diff.mjs`.
+
+It does not report:
+
+- A path containing a `<`, `>`, `*`, `?`, `{`, or `}` placeholder or glob character. Write an illustrative script path with a `<name>` placeholder, such as `scripts/<name>.mjs`, so it isn't taken for a real one.
+- A path containing `$` anywhere but in a leading `$janissary/`, or containing `~`, `=`, or `:`, such as `$root/scripts/x.mjs`, `~/x.sh`, `--log=logs/x.sh`, or `origin/master:scripts/x.mjs`.
+- A bare file name with no `/`, a URL, or a link destination.
+- A path or name when git ignores any of the candidate paths it's tried at, as for `missing-task-reference`. So a relative path in a file that is itself in an ignored directory is not reported.
+- A word after the runner in plain text, because names are read only in code.
+- A runner command with no literal name: a bare runner, a trailing `# comment`, a flag, a quoted name, or a name that is or runs into a placeholder or `$`. A name after a runner whose own path isn't literal, such as `$root/scripts/run.mjs`, is not reported either.
+- A runner name shaped like a path, such as `e2e/session.mjs`, as a path. It is checked only as a runner name.
 
 ### `missing-package-script`
 
@@ -441,6 +464,10 @@ The sources for `missing-task-reference` are the catalogue entries' sources, gro
 - isolint: https://www.npmjs.com/package/@razroo/isolint
 - lintel (connor-worthen4): https://raw.githubusercontent.com/connor-worthen4/lintel/main/README.md
 - LintLang: https://lintlang.ai/rules/h4.5
+
+The source for `missing-script-reference` is the catalogue entry's source:
+
+- agentlint (zynx-real): https://github.com/zynx-real/agentlint/blob/main/docs/rules.md#agl203--missing-script
 
 The sources for `missing-package-script` are the catalogue entry's sources, grouped by tool, with each tool listed once:
 

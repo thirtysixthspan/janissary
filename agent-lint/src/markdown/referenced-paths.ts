@@ -5,6 +5,7 @@ export interface ReferencedPath {
 
 const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]{1,31}:/;
 const PLACEHOLDER_CHARS = '<>*?{}';
+const DEFAULT_EXTENSIONS = ['.md'];
 const RUN_DELIMITERS = '`()`[]"\',;|';
 
 function isWhitespace(char: string): boolean {
@@ -18,7 +19,7 @@ function isWhitespace(char: string): boolean {
   );
 }
 
-function isDelimiter(char: string): boolean {
+export function isDelimiter(char: string): boolean {
   return isWhitespace(char) || RUN_DELIMITERS.includes(char);
 }
 
@@ -33,14 +34,14 @@ function isPathChar(char: string): boolean {
   );
 }
 
-function tokenEnd(run: string): number {
+function extensionEnd(run: string, extension: string): number {
   let from = 0;
   for (;;) {
-    const at = run.indexOf('.md', from);
+    const at = run.indexOf(extension, from);
     if (at === -1) {
       return -1;
     }
-    const end = at + 3;
+    const end = at + extension.length;
     const after = run[end] ?? '';
     if (after === '' || !isPathChar(after)) {
       return end;
@@ -49,7 +50,14 @@ function tokenEnd(run: string): number {
   }
 }
 
-function hasPlaceholder(token: string): boolean {
+function tokenEnd(run: string, extensions: readonly string[]): number {
+  const ends = extensions
+    .map((extension) => extensionEnd(run, extension))
+    .filter((end) => end !== -1);
+  return ends.length === 0 ? -1 : Math.min(...ends);
+}
+
+export function hasPlaceholder(token: string): boolean {
   for (const char of token) {
     if (PLACEHOLDER_CHARS.includes(char)) {
       return true;
@@ -80,9 +88,14 @@ function isLinkDestination(text: string, start: number): boolean {
   );
 }
 
-function tokenFromRun(text: string, start: number, end: number): ReferencedPath | null {
+function tokenFromRun(
+  text: string,
+  start: number,
+  end: number,
+  extensions: readonly string[],
+): ReferencedPath | null {
   const run = text.slice(start, end);
-  const runTokenEnd = tokenEnd(run);
+  const runTokenEnd = tokenEnd(run, extensions);
   if (runTokenEnd === -1) {
     return null;
   }
@@ -102,7 +115,10 @@ function tokenFromRun(text: string, start: number, end: number): ReferencedPath 
   return { token, offset: start };
 }
 
-export function referencedPaths(text: string): ReferencedPath[] {
+export function referencedPaths(
+  text: string,
+  extensions: readonly string[] = DEFAULT_EXTENSIONS,
+): ReferencedPath[] {
   const paths: ReferencedPath[] = [];
   let index = 0;
   while (index < text.length) {
@@ -114,7 +130,7 @@ export function referencedPaths(text: string): ReferencedPath[] {
     while (index < text.length && !isDelimiter(text[index] ?? '')) {
       index += 1;
     }
-    const token = tokenFromRun(text, start, index);
+    const token = tokenFromRun(text, start, index, extensions);
     if (token !== null) {
       paths.push(token);
     }

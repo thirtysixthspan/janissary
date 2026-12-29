@@ -1,0 +1,246 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ruleRegistry } from '../../rule-registry.js';
+import { runCli } from '../../run-cli.js';
+
+const fixtureDir = path.resolve(import.meta.dirname, 'fixtures');
+const explanation = 'A script named in an instruction file must exist.';
+
+interface Violation {
+  ruleId: string;
+  explanation: string;
+  file: string;
+  line: number;
+  column: number;
+  severity: string;
+  message: string;
+}
+
+function run(args: string[], cwd = fixtureDir) {
+  const out: string[] = [];
+  const err: string[] = [];
+  const code = runCli(args, cwd, ruleRegistry, {
+    readFile: (absolutePath) => readFileSync(absolutePath, 'utf8'),
+    writeOut: (line) => out.push(line),
+    writeErr: (line) => err.push(line),
+  });
+  return { code, violations: out.map((line) => JSON.parse(line) as Violation), out, err };
+}
+
+function violation(file: string, line: number, column: number, message: string): Violation {
+  return { ruleId: 'missing-script-reference', explanation, file, line, column, severity: 'error', message };
+}
+
+function atLines(file: string, first: number, last = first): Violation[] {
+  return run([]).violations.filter(
+    (entry) => entry.file === file && entry.line >= first && entry.line <= last,
+  );
+}
+
+function runWithRuleSetting(setting: Record<string, unknown>) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'agent-lint-missing-script-reference-'));
+  try {
+    writeFileSync(path.join(dir, 'main.md'), '`missing/a.mjs`\n');
+    writeFileSync(
+      path.join(dir, 'agent-lint.config.json'),
+      JSON.stringify({
+        files: ['main.md'],
+        rules: { 'missing-script-reference': { severity: 'error', ...setting } },
+      }),
+    );
+    const { code, out, err } = run([], dir);
+    return { code, out, err };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function configError(detail: string) {
+  const message = `invalid option for rule "missing-script-reference": ${detail}`;
+  return { code: 2, out: [], err: [`${JSON.stringify({ error: 'config', message })}\n`] };
+}
+
+describe('missing-script-reference rule', () => {
+  beforeEach(() => {
+    vi.stubEnv('janissary', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('exits 1 and reports missing paths in prose with the seven NDJSON fields', () => {
+    const { code, err } = run([]);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(atLines('main.md', 3)).toEqual([
+      violation('main.md', 3, 5, 'Script not found: missing/prose.mjs'),
+      violation('main.md', 3, 27, 'Script not found: missing/prose.sh'),
+    ]);
+  });
+
+  it('reports missing paths in inline code', () => {
+    expect(atLines('main.md', 4)).toEqual([
+      violation('main.md', 4, 2, 'Script not found: missing/span.mjs'),
+      violation('main.md', 4, 25, 'Script not found: missing/span.sh'),
+    ]);
+  });
+
+  it('reports missing paths inside a fenced code block', () => {
+    expect(atLines('main.md', 5, 8)).toEqual([
+      violation('main.md', 6, 6, 'Script not found: missing/fenced.mjs'),
+      violation('main.md', 7, 6, 'Script not found: missing/fenced.sh'),
+    ]);
+  });
+
+  it('reports each occurrence of the same missing path', () => {
+    expect(atLines('main.md', 9)).toEqual([
+      violation('main.md', 9, 2, 'Script not found: missing/twice.mjs'),
+      violation('main.md', 9, 26, 'Script not found: missing/twice.mjs'),
+    ]);
+  });
+
+  it('passes existing paths in the plain, ./, ../, and $janissary/ forms', () => {
+    expect(atLines('main.md', 10)).toEqual([]);
+    expect(atLines('sub/page.md', 1)).toEqual([]);
+  });
+
+  it('reports a missing $janissary/ or ../ path as written', () => {
+    expect(atLines('main.md', 11)).toEqual([
+      violation('main.md', 11, 2, 'Script not found: $janissary/missing/build.mjs'),
+    ]);
+    expect(atLines('sub/page.md', 2)).toEqual([
+      violation('sub/page.md', 2, 2, 'Script not found: ../missing/up.mjs'),
+    ]);
+  });
+
+  it('reports a path that names a directory', () => {
+    expect(atLines('main.md', 12)).toEqual([
+      violation('main.md', 12, 2, 'Script not found: tools/folder.mjs'),
+    ]);
+  });
+
+  it('does not report a bare file name', () => {
+    expect(atLines('main.md', 13)).toEqual([]);
+  });
+
+  it('does not report a path holding a placeholder or glob character', () => {
+    expect(atLines('main.md', 14)).toEqual([]);
+  });
+
+  it('does not report a path the shell fills in', () => {
+    expect(atLines('main.md', 15)).toEqual([]);
+  });
+
+  it('does not report an option value or a git revision path', () => {
+    expect(atLines('main.md', 16)).toEqual([]);
+  });
+
+  it('skips a gitignored path and reports the missing paths around it', () => {
+    expect(atLines('main.md', 17, 19)).toEqual([
+      violation('main.md', 17, 2, 'Script not found: missing/a.mjs'),
+      violation('main.md', 19, 2, 'Script not found: missing/c.mjs'),
+    ]);
+  });
+
+  it('adds the on-disk path when a path differs only in letter case', () => {
+    expect(atLines('main.md', 20)).toEqual([
+      violation(
+        'main.md',
+        20,
+        2,
+        'Script not found: ./Tools/Build.mjs (case differs from ./tools/build.mjs)',
+      ),
+    ]);
+  });
+
+  it('passes a runner name that exists as .mjs, as .sh, or by its exact name', () => {
+    expect(atLines('main.md', 21)).toEqual([]);
+    expect(atLines('sub/page.md', 3)).toEqual([]);
+  });
+
+  it('reports a missing runner name in inline code and in a fence at the name', () => {
+    expect(atLines('main.md', 22)).toEqual([
+      violation('main.md', 22, 20, 'Script not found: check-dif'),
+    ]);
+    expect(atLines('main.md', 23, 25)).toEqual([
+      violation('main.md', 24, 28, 'Script not found: check-dif'),
+    ]);
+  });
+
+  it('does not read a runner name in plain text', () => {
+    expect(atLines('main.md', 26)).toEqual([]);
+  });
+
+  it('reports a runner name that matches only a directory, without a case hint', () => {
+    expect(atLines('main.md', 27)).toEqual([violation('main.md', 27, 20, 'Script not found: e2e')]);
+    expect(atLines('main.md', 33)).toEqual([violation('main.md', 33, 20, 'Script not found: E2E')]);
+  });
+
+  it('checks a runner name shaped like a path only as a runner name', () => {
+    expect(atLines('main.md', 28)).toEqual([]);
+  });
+
+  it('adds the on-disk path after the written runner prefix when a name differs only in case', () => {
+    expect(atLines('main.md', 29, 30)).toEqual([
+      violation(
+        'main.md',
+        29,
+        20,
+        'Script not found: Check-Diff (case differs from ./scripts/check-diff.mjs)',
+      ),
+      violation(
+        'main.md',
+        30,
+        29,
+        'Script not found: Check-Diff (case differs from $janissary/scripts/check-diff.mjs)',
+      ),
+    ]);
+  });
+
+  it('reports missing paths and runner names on one line in text order', () => {
+    expect(atLines('main.md', 31)).toEqual([
+      violation('main.md', 31, 7, 'Script not found: missing/first.sh'),
+      violation('main.md', 31, 45, 'Script not found: check-dif'),
+      violation('main.md', 31, 63, 'Script not found: missing/last.sh'),
+    ]);
+  });
+
+  it('does not report a name after a runner whose directory the shell fills in', () => {
+    expect(atLines('main.md', 32)).toEqual([]);
+  });
+
+  it('checks .mjs and .sh paths by default', () => {
+    expect(run(['--file', 'extensions.md']).violations).toEqual([
+      violation('extensions.md', 1, 18, 'Script not found: missing/b.mjs'),
+      violation('extensions.md', 1, 35, 'Script not found: missing/c.sh'),
+      violation('extensions.md', 2, 20, 'Script not found: check-dif'),
+    ]);
+  });
+
+  it('checks only the configured extensions and still checks runner names', () => {
+    expect(run(['--config', 'typescript.json']).violations).toEqual([
+      violation('extensions.md', 1, 2, 'Script not found: missing/a.ts'),
+      violation('extensions.md', 2, 20, 'Script not found: check-dif'),
+    ]);
+  });
+
+  it.each([
+    ['an empty list', []],
+    ['a value that is not a list', '.mjs'],
+    ['an entry without a leading dot', ['.mjs', 'sh']],
+    ['an entry that is not a string', ['.mjs', 1]],
+  ])('is a config error when extensions is or holds %s', (_, extensions) => {
+    expect(runWithRuleSetting({ extensions })).toEqual(
+      configError('extensions must be a non-empty list of strings starting with "."'),
+    );
+  });
+
+  it('is a config error for an unknown option', () => {
+    expect(runWithRuleSetting({ extension: ['.mjs'] })).toEqual(
+      configError('unknown option "extension"'),
+    );
+  });
+});

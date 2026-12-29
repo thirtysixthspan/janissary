@@ -77,6 +77,10 @@ describe('targetCandidates', () => {
     expect(candidatesIn('see a .md file here')).toEqual([]);
   });
 
+  it('does not include a script path', () => {
+    expect(candidatesIn('Run scripts/check-diff.mjs, then `scripts/pr-commit.sh`.')).toEqual([]);
+  });
+
   it('merges the three kinds sorted by ordering offset', () => {
     const text = '`bare.md` first, then [link](docs/linked.md), then path c/d.md end.';
     const candidates = candidatesIn(text);
