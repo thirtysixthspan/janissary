@@ -5,6 +5,7 @@ import { useXterm } from '../shared/terminal/useXterm';
 import { SelectionOverlay } from '../shared/terminal/SelectionOverlay';
 import { HarnessTabMeta } from './HarnessTabMeta';
 import { harnessTabIntents } from './harness-tab-intents';
+import { hasWorkspace } from './harness-meta';
 import { harnessKeyFilter } from './harness-key-filter';
 import { remoteSessionControl } from '../shared/remote-session-control';
 import type { StatusWindowButtonProps } from '../shared/status-windows/status-button';
@@ -50,7 +51,7 @@ export const HarnessTab = forwardRef<HarnessTabHandle, Properties>(function Harn
 
   // A workspaced tab, local or remote: the clone either lands here or has already landed there, and
   // either way it is the workspace the diff button opens.
-  const workspacedTab = flags?.some((flag) => flag === 'workspaced' || flag === 'provisioning') === true;
+  const workspacedTab = hasWorkspace(flags);
   const provisioning = remote?.provisioning === true || flags?.includes('provisioning') === true;
   // Every harness and ssh tab records, so the flag is drawn from the moment the tab opens — a `-w`
   // tab still provisioning included, which is when it is drawn but not yet pressable.
@@ -76,7 +77,7 @@ export const HarnessTab = forwardRef<HarnessTabHandle, Properties>(function Harn
         onLaunchShellHere={remote !== undefined || cwd !== undefined ? intents.onLaunchShellHere : undefined}
         launchTitle={provisioning ? 'Waiting for the workspace' : remote ? 'New shell in this workspace' : undefined}
         launchDisabled={provisioning}
-        onOpenDiffHere={workspacedTab ? intents.onOpenDiffHere : undefined}
+        onOpenDiffHere={intents.onOpenDiffHere}
         onOpenTranscript={intents.onOpenTranscript}
         hasRecorder
         recordingOff={harness.recordingOff}

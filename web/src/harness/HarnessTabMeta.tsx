@@ -8,7 +8,7 @@ import { RecordingFlag } from '../shared/RecordingFlag';
 import { MemoryFlag, type MemoryFlagState } from '../shared/MemoryFlag';
 import type { StatusWindowButtonProps } from '../shared/status-windows/status-button';
 import type { HarnessView, RemoteTargetView } from '@shared/protocol';
-import { keepAliveLabel } from './keep-alive-label';
+import { flagLabel, hasWorkspace, modelLastSegment, workspaceFromDisplay } from './harness-meta';
 import { RemoteChip } from '../shared/RemoteChip';
 import { ConnectionPlug } from '../shared/ConnectionPlug';
 import { RemoteSessionButton, type RemoteSessionState } from '../shared/RemoteSessionButton';
@@ -52,19 +52,6 @@ const memoryStates: Record<string, MemoryFlagState | undefined> = {
   memoryDisconnected: 'memoryDisconnected',
 };
 
-function workspaceFromDisplay(cwdDisplay: string | undefined): { name: string; remainder: string } | undefined {
-  if (cwdDisplay === undefined || !cwdDisplay.startsWith('$workspace/')) return undefined;
-  const rest = cwdDisplay.slice('$workspace/'.length);
-  const slash = rest.indexOf('/');
-  const name = slash === -1 ? rest : rest.slice(0, slash);
-  if (!name) return undefined;
-  return { name, remainder: slash === -1 ? '' : rest.slice(slash + 1) };
-}
-
-function modelLastSegment(model: string): string {
-  return model.slice(model.lastIndexOf('/') + 1);
-}
-
 function MetaChip({ label, value, tooltipValue }: { label: string; value: string; tooltipValue?: string }) {
   return (
     <span className="tab-meta-chip" aria-label={label} title={`${label}: ${tooltipValue ?? value}`}>
@@ -79,7 +66,7 @@ export function HarnessTabMeta({
   launchTitle, launchDisabled,
   connectionsButton, scheduleButton, onSplit, remoteSession, hasParent,
 }: Properties) {
-  const workspaced = flags?.some((flag) => flag === 'workspaced' || flag === 'provisioning') ?? false;
+  const workspaced = hasWorkspace(flags);
   const workspace = workspaceFromDisplay(cwdDisplay);
   const cwdText = workspace === undefined ? (cwdDisplay ?? cwd) : workspace.remainder;
   return (
@@ -107,11 +94,7 @@ export function HarnessTabMeta({
           }
           const display = tabFlagDisplay[flag];
           if (!display) return null;
-          const label = flag === 'workspaced' && workspace !== undefined
-            ? `Workspace: ${workspace.name}`
-            : (flag === 'keepAlive' || flag === 'keepAliveActive') && keepAlive !== undefined
-              ? keepAliveLabel(keepAlive)
-              : display.label;
+          const label = flagLabel(flag, display.label, workspace, keepAlive);
           return (
             <span key={flag} className={display.className ? `tab-flag ${display.className}` : 'tab-flag'} role="img" aria-label={label} title={label}>
               <FontAwesomeIcon icon={display.icon} />
