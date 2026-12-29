@@ -702,6 +702,8 @@ detached at the remote's default branch and sparse to the `product/` directory, 
 latest synced commit and holds only the files git-sync is configured to sync. It shares the
 repository's objects and remote rather than cloning a second copy.
 
+If setup is cancelled while Git is looking up the starting commit, Janissary skips worktree creation. If Git is adding the worktree, Janissary stops the add. If the add has finished but setup is still in progress, Janissary stops before making the workspace available. Cancellation reports `git worktree add cancelled.` and removes any partial worktree from Git and disk so the next attempt can reuse the same location.
+
 Saving a synced file writes and confirms the save exactly as an ordinary save does — the "Saved"
 flash is not delayed by anything that happens next. After that, the saved file alone is committed
 with the message `sync: <filename>` (the saved file's name); nothing else changed in the shared

@@ -1,5 +1,6 @@
-import { spawn, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
+import { startCancellableGit } from '../git/cancellable.js';
 import { runGit } from '../git/run.js';
 import { GIT_READ_TIMEOUT_MS } from '../git/timeouts.js';
 import {
@@ -20,33 +21,11 @@ async function startRef(source: string): Promise<string> {
   }
 }
 
-type AddHandle = { ready: Promise<void>; cancel: () => void };
-
-function startAdd(source: string, target: string, ref: string): AddHandle {
-  let cancelled = false;
-  let stderr = '';
-  const child = spawn('git', ['-C', source, 'worktree', 'add', '--detach', target, ref], {
-    stdio: ['ignore', 'ignore', 'pipe'],
+function startAdd(source: string, target: string, ref: string) {
+  return startCancellableGit(['-C', source, 'worktree', 'add', '--detach', target, ref], {
+    operation: 'worktree add',
+    keepStderr: true,
   });
-  child.stderr?.setEncoding('utf8');
-  child.stderr?.on('data', (chunk: string) => { stderr += chunk; });
-  const ready = new Promise<void>((resolve, reject) => {
-    child.on('error', reject);
-    child.on('close', (code) => {
-      const firstLine = stderr.split('\n').map((line) => line.trim()).find((line) => line.length > 0);
-      if (cancelled) reject(new Error('git worktree add cancelled.'));
-      else if (code === 0) resolve();
-      else reject(new Error(firstLine ?? `git worktree add exited with code ${String(code)}`));
-    });
-  });
-  return {
-    ready,
-    cancel: () => {
-      if (child.exitCode !== null || child.signalCode !== null) return;
-      cancelled = true;
-      child.kill();
-    },
-  };
 }
 
 function removeWorktree(source: string | undefined, dir: string): void {
@@ -77,22 +56,25 @@ export function provisionSyncWorktree(name: string, projectDir: string): Provisi
       cancel: () => {},
     };
   }
-  let add: AddHandle | undefined;
+  let add: ReturnType<typeof startAdd> | undefined;
+  let cancelled = false;
   let oauthNotice: string | undefined;
 
+  function checkCancelled(): void {
+    if (cancelled) throw new Error('git worktree add cancelled.');
+  }
+
   const ready = (async () => {
-    const ref = await startRef(source);
-    add = startAdd(source, target, ref);
     try {
+      const ref = await startRef(source);
+      checkCancelled();
+      add = startAdd(source, target, ref);
       await add.ready;
-    } catch (error) {
-      removeWorktree(source, target);
-      throw error;
-    }
-    try {
+      checkCancelled();
       // In a linked worktree Git keeps sparse settings in that worktree's own config, so the main
       // checkout is never made sparse by this.
       await runGit(['sparse-checkout', 'set', ...SYNC_PATHS], target, { timeout: GIT_READ_TIMEOUT_MS });
+      checkCancelled();
       trustWorkspace(target, workspaceClaudeConfigPath());
       oauthNotice = createWorkspaceScratch(target);
     } catch (error) {
@@ -104,7 +86,10 @@ export function provisionSyncWorktree(name: string, projectDir: string): Provisi
   return {
     dir: target,
     ready,
-    cancel: () => { add?.cancel(); },
+    cancel: () => {
+      cancelled = true;
+      add?.cancel();
+    },
     get oauthNotice() { return oauthNotice; },
   };
 }

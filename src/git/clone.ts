@@ -1,6 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { startCancellableGit } from './cancellable.js';
 import { cloneUrlError, isGitHubUrl, toHttpsUrl } from './repository-url.js';
 
 // The one `git clone` every clone janissary makes goes through: a local `-w` workspace, a remote
@@ -9,7 +7,6 @@ import { cloneUrlError, isGitHubUrl, toHttpsUrl } from './repository-url.js';
 
 // Set only on the clone's own child, so the token never appears in an argument list or on disk.
 const TOKEN_VARIABLE = 'JANUS_CLONE_GITHUB_TOKEN';
-const execFileAsync = promisify(execFile);
 
 // An inline credential helper answering every `get` with the token from the child's environment.
 // It is quoted for the shell git runs `!` helpers through, so `$JANUS_CLONE_GITHUB_TOKEN` expands
@@ -24,7 +21,6 @@ export type GitCloneOptions = {
   keepStderr?: boolean;
   depth?: number;
   allBranches?: boolean;
-  sparseDirectories?: string[];
 };
 
 export type GitCloneHandle = {
@@ -35,11 +31,10 @@ export type GitCloneHandle = {
 };
 
 function cloneCommand(url: string, target: string, options: GitCloneOptions): { args: string[]; env?: NodeJS.ProcessEnv } {
-  const { githubToken, keepStderr, depth, allBranches, sparseDirectories } = options;
+  const { githubToken, keepStderr, depth, allBranches } = options;
   const cloneOptions = [
     ...(depth === undefined ? [] : [`--depth=${depth}`]),
     ...(allBranches ? ['--no-single-branch'] : []),
-    ...(sparseDirectories === undefined ? [] : ['--filter=blob:none', '--sparse']),
   ];
   if (githubToken === undefined || !isGitHubUrl(url)) {
     // A clone whose errors are being kept runs where no terminal can answer git, so a credential
@@ -55,10 +50,6 @@ function cloneCommand(url: string, target: string, options: GitCloneOptions): { 
   };
 }
 
-function firstLine(text: string): string | undefined {
-  return text.split('\n').map((line) => line.trim()).find((line) => line.length > 0);
-}
-
 // A URL git would read as an option or as a command transport is refused before anything spawns,
 // so a crafted origin cannot run a command on the machine doing the clone. The refusal settles
 // `ready` the way a failed clone does, and there is nothing to cancel.
@@ -66,34 +57,5 @@ export function startGitClone(url: string, target: string, options: GitCloneOpti
   const refusal = cloneUrlError(url);
   if (refusal !== undefined) return { ready: Promise.reject(new Error(`Refusing to clone ${url}: ${refusal}.`)), cancel: () => {} };
   const { args, env } = cloneCommand(url, target, options);
-  let cancelled = false;
-  let stderr = '';
-  const child: ChildProcess = spawn('git', args, {
-    stdio: ['ignore', 'ignore', options.keepStderr ? 'pipe' : 'ignore'],
-    ...(env && { env }),
-  });
-  child.stderr?.setEncoding('utf8');
-  child.stderr?.on('data', (chunk: string) => { stderr += chunk; });
-  const ready = new Promise<void>((resolve, reject) => {
-    child.on('error', reject);
-    child.on('close', (code) => {
-      if (cancelled) reject(new Error('git clone cancelled.'));
-      else if (code === 0) {
-        if (options.sparseDirectories === undefined) resolve();
-        else {
-          void execFileAsync('git', ['sparse-checkout', 'set', ...options.sparseDirectories], { cwd: target })
-            .then(() => resolve(), reject);
-        }
-      }
-      else reject(new Error((options.keepStderr ? firstLine(stderr) : undefined) ?? `git clone exited with code ${String(code)}`));
-    });
-  });
-  return {
-    ready,
-    cancel: () => {
-      if (child.exitCode !== null || child.signalCode !== null) return;
-      cancelled = true;
-      child.kill();
-    },
-  };
+  return startCancellableGit(args, { operation: 'clone', env, keepStderr: options.keepStderr });
 }
