@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import * as cancellable from '../git/cancellable.js';
+import * as gitRun from '../git/run.js';
 import { initWorkspaceDir } from './index.js';
 import { provisionSyncWorktree, removeSyncWorktree } from './worktree.js';
 
@@ -36,6 +38,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -75,6 +78,50 @@ describe('git-sync worktree provisioning', () => {
     const second = provisionSyncWorktree('git-sync', main);
     await expect(second.ready).resolves.toBeUndefined();
     expect(git(main, 'worktree', 'list')).toContain(second.dir);
+  });
+
+  it('skips the add when cancelled during the starting ref lookup', async () => {
+    const start = vi.spyOn(cancellable, 'startCancellableGit');
+    const handle = provisionSyncWorktree('git-sync', main);
+    handle.cancel();
+
+    await expect(handle.ready).rejects.toThrow('git worktree add cancelled.');
+    expect(start).not.toHaveBeenCalled();
+    expect(existsSync(handle.dir)).toBe(false);
+  });
+
+  it('cancels a running add and clears the target', async () => {
+    const start = cancellable.startCancellableGit;
+    vi.spyOn(cancellable, 'startCancellableGit').mockImplementationOnce((...args) => {
+      const add = start(...args);
+      queueMicrotask(handle.cancel);
+      return add;
+    });
+    const handle = provisionSyncWorktree('git-sync', main);
+
+    await expect(handle.ready).rejects.toThrow('git worktree add cancelled.');
+    expect(git(main, 'worktree', 'list')).not.toContain(handle.dir);
+    expect(existsSync(handle.dir)).toBe(false);
+  });
+
+  it('unregisters the worktree on cancellation during sparse checkout and permits a retry', async () => {
+    const runGit = gitRun.runGit;
+    vi.spyOn(gitRun, 'runGit').mockImplementationOnce(runGit).mockImplementationOnce((...args) => {
+      const checkout = runGit(...args);
+      handle.cancel();
+      return checkout;
+    });
+    const handle = provisionSyncWorktree('git-sync', main);
+
+    await expect(handle.ready).rejects.toThrow('git worktree add cancelled.');
+    expect(git(main, 'worktree', 'list')).not.toContain(handle.dir);
+    expect(existsSync(handle.dir)).toBe(false);
+    expect(existsSync(`${handle.dir}.tmp`)).toBe(false);
+    expect(existsSync(claudeJson)).toBe(false);
+
+    const retry = provisionSyncWorktree('git-sync', main);
+    await expect(retry.ready).resolves.toBeUndefined();
+    expect(git(main, 'worktree', 'list')).toContain(handle.dir);
   });
 
   it('cleans up a failed add so a later attempt can provision fresh', async () => {
