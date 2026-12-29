@@ -1,7 +1,7 @@
-import type { Managers } from '../../managers.js';
-import type { RemoteAddress } from '../../remote/address.js';
-import type { HarnessTab } from '../../tab/view/guards.js';
-import { HarnessScreenReader, type ScreenCapture } from '../screen.js';
+import type { Managers } from '../../../managers.js';
+import type { RemoteAddress } from '../../../remote/address.js';
+import type { HarnessTab } from '../../../tab/view/guards.js';
+import { HarnessScreenReader, type ScreenCapture } from '../../screen.js';
 
 export type RoleRemoteReader = { ptyId: string; reader: HarnessScreenReader };
 
