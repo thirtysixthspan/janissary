@@ -11,7 +11,7 @@ export function runGit(
 ): Promise<{ stdout: string; stderr: string }> {
   return execFileAsync('git', args, {
     cwd,
-    env: options.env ?? { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    env: { ...process.env, ...options.env, GIT_TERMINAL_PROMPT: '0' },
     signal: options.signal,
     timeout: options.timeout ?? GIT_COMMAND_TIMEOUT_MS,
     killSignal: 'SIGTERM',

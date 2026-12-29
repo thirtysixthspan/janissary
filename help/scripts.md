@@ -14,7 +14,7 @@ Open the project's runscript list. From a row, run, duplicate, or delete a scrip
 - When a runscript runs, Janissary skips only blank lines and full-line `#` lines. An inline `#` partway through a line stays in the command as a shell comment.
 - Select a row with a click or `ArrowUp`/`ArrowDown`, then press `Enter` (or double-click) to open it in an editor. `Delete` or `Backspace` asks before removing the selected script.
 - **Run** queues the script in the system shell like `execute <name>`; **Duplicate** copies it as `<name>-2`; **+** makes `untitled.rs`. Failures appear in the Notifications tab.
-- Runscripts live in `.janissary/scripts/` and survive launch cleanup. In a Git project, Janissary adds that folder to `.git/info/exclude` when Git does not already ignore it, so new runscripts stay out of your commits. It never edits `.gitignore`. If Git already tracks the system schedule file or any runscript, system schedule saves fail.
+- Runscripts live in `.janissary/scripts/` and survive launch cleanup. In a Git project, Janissary checks whether Git ignores that folder. If needed, it tries to add the folder to `.git/info/exclude` to keep new runscripts out of your commits. It never edits `.gitignore`. If Git already tracks the system schedule file or any runscript, system schedule saves fail.
 
 **Examples**
 
