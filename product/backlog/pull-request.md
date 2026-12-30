@@ -3,12 +3,6 @@
 # pull-request
 
 
-* The script reference checker lets a NUL in a Markdown path split one Git ignore query into multiple paths.
-Severity: 4/10, Risk: 4/10
-The description says "gitignored paths" are skipped. In `agent-lint/src/markdown/referenced-paths.ts`, isDelimiter and tokenFromRun allow an embedded NUL. In `agent-lint/src/rules/missing-script-reference/rule.ts`, scriptReferences passes that token through isCheckedAt and isLiteral. In `agent-lint/src/fs/missing-references.ts`, trialBase can reject the nonexistent path but still returns the unsplit relativePath. reportMissingReferences passes it to gitIgnoredPaths, which joins candidates with NUL for `git check-ignore -z --stdin`. Git receives separate paths, including segments that never passed the root check individually. The command uses fixed arguments. `agent-lint/src/rules/missing-script-reference/rule.test.ts` covers ordinary ignored paths and `agent-lint/src/markdown/referenced-paths.test.ts` covers token boundaries, with no embedded-NUL case.
-A malformed instruction can send unintended paths to Git. If an extra path makes Git reject the batch, the empty-set fallback disables ignore filtering for every pending reference in that file, producing unrelated lint errors.
-
-
 * The module-import exception can consume quadratic CPU on a single line of Markdown.
 Severity: 5/10, Risk: 5/10
 The description says "The path of a module import in code, such as `import './x.mjs'`, is skipped". In `agent-lint/src/rules/missing-script-reference/rule.ts`, scriptReferences calls isModuleImport for quoted code paths. In `agent-lint/src/rules/missing-script-reference/module-import.ts`, NODE_EVAL starts at each word-boundary match of node, scans the remaining line with a greedy wildcard and backtracks looking for an eval or print flag. A line with many node words, no such flag and one quoted script path causes repeated scans of overlapping suffixes. `agent-lint/src/rules/missing-script-reference/rule.test.ts` checks imports and short Node commands without a long negative match.

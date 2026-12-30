@@ -46,6 +46,8 @@ Resolution depends on the token's form. A token starting with `/` resolves from 
 
 A would-be report is not made when any of the token's candidate paths relative to the configuration file's directory is ignored by git. Nothing is skipped on that ground when the configuration file's directory is not in a git worktree or git cannot run.
 
+For both task and script references, a candidate containing a NUL character is treated as missing and excluded from the Git ignore check. The report keeps the full reference as written. Git still checks the other candidates in the same file.
+
 ### Missing script references
 
 A script path named in prose, in an inline code span, or inside a fenced code block must name an existing regular file. A path is checked when it ends in one of the configured extensions, `.mjs` and `.sh` by default. It is split out of the text as a Markdown path is under Missing task references, except that fenced code is scanned too, and with several extensions the path ends at the earliest one not followed by a path character, then runs on through any other listed extension that overlaps that one or directly follows it. So with `.sh` and `.sh.template` both listed, in either order, `config/setup.sh.template` is checked whole, and with the default list `a/x.sh.mjs` is too. A path whose extension is followed by a `.` and a letter or digit that begin no listed extension has a second suffix, as in `config/setup.sh.template` or `lib/index.mjs.map` with the default list, and is not checked. A path that names nothing, or names a directory, is reported once per occurrence, in text order, at its first character, with the message `Script not found: <path as written>`.

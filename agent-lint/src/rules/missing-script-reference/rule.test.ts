@@ -18,11 +18,11 @@ interface Violation {
   message: string;
 }
 
-function run(args: string[], cwd = fixtureDir) {
+function run(args: string[], cwd = fixtureDir, readFile = (absolutePath: string) => readFileSync(absolutePath, 'utf8')) {
   const out: string[] = [];
   const err: string[] = [];
   const code = runCli(args, cwd, ruleRegistry, {
-    readFile: (absolutePath) => readFileSync(absolutePath, 'utf8'),
+    readFile,
     writeOut: (line) => out.push(line),
     writeErr: (line) => err.push(line),
   });
@@ -142,6 +142,16 @@ describe('missing-script-reference rule', () => {
     expect(atLines('main.md', 17, 19)).toEqual([
       violation('main.md', 17, 2, 'Script not found: missing/a.mjs'),
       violation('main.md', 19, 2, 'Script not found: missing/c.mjs'),
+    ]);
+  });
+
+  it('keeps a NUL in a missing script path from breaking ignore filtering for another path', () => {
+    const text = 'missing/a\0/outside.sh\nignored/b.mjs\n';
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, 1, 'Script not found: missing/a\0/outside.sh'),
     ]);
   });
 

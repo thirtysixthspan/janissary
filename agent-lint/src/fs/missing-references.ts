@@ -139,6 +139,9 @@ function pendingReport(check: MissingReferenceCheck, reference: FileReference): 
   let firstMismatch: CaseMismatch | null = null;
   const relativePaths: string[] = [];
   for (const token of reference.candidates) {
+    if (token.includes('\0')) {
+      continue;
+    }
     for (const base of tokenBases(check.file, token)) {
       const trial = trialBase(check, token, base);
       if (trial.found) {
