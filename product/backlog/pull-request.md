@@ -3,12 +3,6 @@
 # pull-request
 
 
-* The path-shaped runner name test would pass if the rule silently dropped every such name in code.
-Severity: 5/10, Risk: 4/10
-This misses *Covers boundaries*. In `agent-lint/src/rules/missing-script-reference/rule.test.ts`, "checks a runner name shaped like a path only as a runner name" expects no findings for the existing `e2e/session.mjs` in `agent-lint/src/rules/missing-script-reference/fixtures/main.md`. "does not check a path-shaped word after the runner in plain text" uses `e2e/gone.mjs` only in prose. The scanner test "yields the name, the runner directory, and both offsets for each runner form" in `agent-lint/src/rules/missing-script-reference/runner-names.test.ts` checks extraction alone. `product/specs/agent-lint.md` says "A name that matches no regular file is reported at its first character". In code, `./scripts/run.mjs e2e/gone.mjs` must yield one `Script not found: e2e/gone.mjs` at the e. No test checks that result through scriptReferences in `agent-lint/src/rules/missing-script-reference/rule.ts` and pendingReport in `agent-lint/src/fs/missing-references.ts`.
-A filter that drops names containing a slash while suppressing ordinary paths at runner argument offsets would let stale nested commands pass.
-
-
 * The gitignore test covers a single script path and leaves the runner's alternative candidates untested.
 Severity: 4/10, Risk: 3/10
 This misses *Covers boundaries*. "skips a gitignored path and reports the missing paths around it" in `agent-lint/src/rules/missing-script-reference/rule.test.ts` checks `ignored/b.mjs` between two missing paths. `agent-lint/README.md` exempts "A path or name when git ignores any of the candidate paths it's tried at". For `./scripts/run.mjs generated` with only `scripts/generated.sh` ignored and all three candidates absent, the result must be empty. No test checks a later ignored candidate from nameReference in `agent-lint/src/rules/missing-script-reference/rule.ts` through pendingReport and reportMissingReferences in `agent-lint/src/fs/missing-references.ts`. The Markdown tests in `agent-lint/src/rules/missing-task-reference/rule.test.ts` use single-candidate references.

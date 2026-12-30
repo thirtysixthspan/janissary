@@ -193,6 +193,14 @@ describe('missing-script-reference rule', () => {
     expect(atLines('main.md', 28)).toEqual([]);
   });
 
+  it('reports a missing nested runner name once at its first character', () => {
+    const text = '`./scripts/run.mjs e2e/gone.mjs`';
+    const { violations } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(violations).toEqual([
+      violation('main.md', 1, 20, 'Script not found: e2e/gone.mjs'),
+    ]);
+  });
+
   it('adds the on-disk path after the written runner prefix when a name differs only in case', () => {
     expect(atLines('main.md', 29, 30)).toEqual([
       violation(
