@@ -1,6 +1,14 @@
-const LINE_CONTINUATION = /\\\r?\n/g;
-const QUOTED_PART = /"[^"]*"|(?<!\w)'[^']*'/g;
-const COMMAND_BREAK = /[|&;("]|(?<!\w)'/;
+import { createShellScanner } from './shell-parts.js';
+import type { ShellPart } from './shell-parts.js';
+
+interface CommandWords {
+  first?: string;
+  last?: string;
+  hasComment: boolean;
+  leadIn: boolean;
+}
+
+const WORD_BREAK = /^(?:\s|\\\r?\n)$/;
 const ASSIGNMENT = /^[A-Za-z_]\w*=/;
 const LIST_NUMBER = /^\d+[.)]$/;
 const SENTENCE_START = /^[A-Z][a-z]*$/;
@@ -31,71 +39,79 @@ function leadsIntoCommand(word: string): boolean {
   );
 }
 
-function logicalLineStart(text: string, offset: number): number {
-  for (let index = offset - 1; index >= 0; index -= 1) {
-    if (text[index] === '`') {
-      return index + 1;
-    }
-    if (text[index] === '\n') {
-      const before = text[index - 1] === '\r' ? index - 2 : index - 1;
-      if (text[before] !== '\\') {
-        return index + 1;
-      }
-    }
+function addWord(words: CommandWords, word: string): CommandWords {
+  if (word === '') {
+    return words;
   }
-  return 0;
+  const isComment = word === '#';
+  return {
+    first: words.first ?? word,
+    last: word,
+    hasComment: words.hasComment || isComment,
+    leadIn: isComment || (words.leadIn && leadsIntoCommand(word)),
+  };
 }
 
-function* substitutions(line: string) {
-  const openings: { start: number; quote: string }[] = [];
-  let quote = '';
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index];
-    if (char === '\\' && quote !== "'") {
-      index += 1;
-    } else if (char === quote) {
-      quote = '';
-    } else if (char === '(' && line[index - 1] === '$' && quote !== "'") {
-      openings.push({ start: index - 1, quote });
-      quote = '';
-    } else if (quote !== '') {
-      continue;
-    } else if (char === '"' || char === "'") {
-      quote = char;
-    } else if (char === '(' && openings.length > 0) {
-      openings.push({ start: index, quote });
-    } else if (char === ')' && openings.length > 0) {
-      const opening = openings.pop()!;
-      quote = opening.quote;
-      yield { start: opening.start, end: index + 1, depth: openings.length };
+function startsCommand({ first = '', last = '', hasComment, leadIn }: CommandWords): boolean {
+  const isSentence = hasComment || SENTENCE_START.test(first);
+  return leadIn || (isSentence && last.toLowerCase() === 'run');
+}
+
+function createCommandReader(text: string, start: number) {
+  const scanner = createShellScanner(text, true, start);
+  let words: CommandWords = { hasComment: false, leadIn: true };
+  let word = '';
+
+  function readNext(): void {
+    const { index, part } = scanner;
+    scanner.step();
+    if (scanner.part.start !== start) {
+      return;
+    }
+    const read = text.slice(index, scanner.index);
+    if (part.start !== start) {
+      word += '_';
+    } else if (WORD_BREAK.test(read)) {
+      words = addWord(words, word);
+      word = '';
+    } else {
+      word += read;
     }
   }
-}
 
-function collapseSubstitutions(line: string): string {
-  let result = '';
-  let from = 0;
-  for (const { start, end, depth } of substitutions(line)) {
-    if (depth === 0) {
-      result += line.slice(from, start) + '_';
-      from = end;
+  return (offset: number): boolean => {
+    while (scanner.index < offset) {
+      readNext();
     }
-  }
-  return result + line.slice(from);
+    return startsCommand(addWord(words, word));
+  };
 }
 
-function commandWordsBefore(text: string, offset: number): string[] {
-  const line = text.slice(logicalLineStart(text, offset), offset).replace(LINE_CONTINUATION, ' ');
-  const command = collapseSubstitutions(line).replace(QUOTED_PART, '_').split(COMMAND_BREAK).at(-1) ?? '';
-  return command.split(/\s+/).filter((word) => word !== '');
+function kept<T>(readers: Map<number, T>, start: number, create: (start: number) => T): T {
+  const reader = readers.get(start) ?? create(start);
+  readers.set(start, reader);
+  return reader;
 }
 
-export function isCommandStart(text: string, offset: number): boolean {
-  const words = commandWordsBefore(text, offset);
-  const comment = words.lastIndexOf('#');
-  if (words.slice(comment + 1).every((word) => leadsIntoCommand(word))) {
-    return true;
+/**
+ * Tells whether a command starts at an offset. Offsets must not decrease between calls,
+ * so each reader is kept and continues where its last call ended.
+ */
+export function createCommandStartCheck(text: string) {
+  const line = createShellScanner(text, true);
+  const quotes = new Map<number, ReturnType<typeof createShellScanner>>();
+  const commands = new Map<number, ReturnType<typeof createCommandReader>>();
+
+  // The text inside an open `"` is a command of its own, as in `bash -c "…"`, so it
+  // is read again from the quote, where the quotes it holds count.
+  function commandStartAt(offset: number): number {
+    let part: ShellPart = line.partAt(offset);
+    while (part.opener === '"') {
+      part = kept(quotes, part.start, (start) => createShellScanner(text, true, start)).partAt(offset);
+    }
+    return part.commandStart;
   }
-  const isSentence = comment !== -1 || SENTENCE_START.test(words[0] ?? '');
-  return isSentence && words.at(-1)?.toLowerCase() === 'run';
+
+  return (offset: number): boolean =>
+    kept(commands, commandStartAt(offset), (start) => createCommandReader(text, start))(offset);
 }

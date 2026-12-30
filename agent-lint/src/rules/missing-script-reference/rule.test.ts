@@ -583,6 +583,59 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it.each([
+    ['an escaped double quote', String.raw`echo \" $dir;`],
+    ['a backslash before a closing single quote', String.raw`echo '"\' $dir;`],
+    ['an apostrophe in double quotes', `echo "it's $dir";`],
+    ['a double-quoted parenthesis in a substitution', 'LOG=$(printf ")" x)'],
+    ['a single-quoted parenthesis in a substitution', "LOG=$(printf ')' x)"],
+    ['a quote that spans an LF continuation', 'echo "a \\\n $dir";'],
+    ['a quote that spans a CRLF continuation', 'echo "a \\\r\n $dir";'],
+  ])('reads the runner name and the quoted path alike after %s', (_, lead) => {
+    const text = '```bash\n' + lead + ' scripts/run.mjs gone "missing/x.sh"\n```';
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations.map(({ message }) => message)).toEqual([
+      'Script not found: gone',
+      'Script not found: missing/x.sh',
+    ]);
+  });
+
+  it.each([
+    ['an escaped quote', String.raw`git add "$dir/a\"; b/""missing/x.sh"`],
+    ['a single-quoted part', `git add '$dir/a; b/'"missing/x.sh"`],
+    ['a substitution in double quotes', 'git add "$dir/$(printf ")"); b/""missing/x.sh"'],
+    ['a continued line', 'git add "$dir/a \\\n b/""missing/x.sh"'],
+  ])('keeps a joined path and an operand runner silent across %s', (_, command) => {
+    const text = '```bash\n' + command + ' scripts/run.mjs gone\n```';
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it('ends an open quote at a line break written with a backslash in prose', () => {
+    const text = 'Set "$dir \\\nor "missing/x.sh"';
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 2, 5, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
+  it.each([
+    ['escaped quotes', String.raw`\" `],
+    ['unclosed substitutions', '$('],
+  ])('reports a quoted path after 100,000 %s on one line', (_, lead) => {
+    const text = '`' + lead.repeat(100_000) + ' "missing/x.sh"`';
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, lead.length * 100_000 + 4, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
   it('does not report a path joined to a quoted directory that holds a space', () => {
     expect(atLines('main.md', 107)).toEqual([]);
   });

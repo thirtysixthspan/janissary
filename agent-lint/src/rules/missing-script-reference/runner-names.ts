@@ -1,6 +1,6 @@
 import { hasPlaceholder, isScriptDelimiter } from '../../markdown/referenced-paths.js';
 import { skipSpacesAndTabs } from '../../markdown/spaces.js';
-import { isCommandStart } from './command-position.js';
+import { createCommandStartCheck } from './command-position.js';
 import { runsIntoValue } from './joined-suffix.js';
 
 export interface RunnerName {
@@ -49,9 +49,10 @@ function* runnerPositions(text: string) {
 export function scanRunners(text: string, isCode: (offset: number) => boolean) {
   const names: RunnerName[] = [];
   const argumentOffsets = new Set<number>();
+  const isCommandStart = createCommandStartCheck(text);
   for (const { start, at, argumentOffset, commandOffset } of runnerPositions(text)) {
     const inCode = isCode(argumentOffset);
-    if (inCode && !isCommandStart(text, commandOffset)) {
+    if (inCode && !isCommandStart(commandOffset)) {
       continue;
     }
     argumentOffsets.add(isQuote(text[argumentOffset] ?? '') ? argumentOffset + 1 : argumentOffset);

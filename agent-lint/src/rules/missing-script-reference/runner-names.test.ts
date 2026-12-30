@@ -61,6 +61,23 @@ describe('runnerNames', () => {
     )).toBe(true);
   });
 
+  it.each([
+    ['separate commands', ''],
+    ['separate commands in an open quote', 'bash -c "'],
+  ])('reads every name from 8,000 %s on one line', (_, lead) => {
+    const command = 'scripts/run.mjs name; ';
+    const offsets = runnerNames(lead + command.repeat(8000)).map(({ offset }) => offset);
+    expect(offsets).toEqual(
+      Array.from({ length: 8000 }, (_, index) => lead.length + index * command.length + 16),
+    );
+  });
+
+  it('reads only the first name from 8,000 runners in one command', () => {
+    expect(runnerNames('scripts/run.mjs name '.repeat(8000))).toEqual([
+      { name: 'name', offset: 16, directory: 'scripts/', runnerOffset: 0 },
+    ]);
+  });
+
   it('keeps an operand across consecutive LF and CRLF continuations until the next command', () => {
     const text = 'git \\\n  add \\\r\n  scripts/run.mjs operand\r\nscripts/run.mjs next';
     expect(runnerNames(text).map(({ name }) => name)).toEqual(['next']);
@@ -198,6 +215,8 @@ describe('runnerNames', () => {
     ['a continued line', 'git add \\\n  scripts/run.mjs name'],
     ['a command in a comment', '# git add scripts/run.mjs name'],
     ['a search for the word run', 'grep run scripts/run.mjs name'],
+    ['an escaped operator', String.raw`find . -exec cat \; scripts/run.mjs name`],
+    ['a quoted operator in an open quote', `bash -c "git commit -m 'a && -b c' scripts/run.mjs name"`],
   ])('yields nothing when the runner is an operand after %s', (_, text) => {
     expect(runnerNames(text)).toEqual([]);
   });
@@ -233,6 +252,7 @@ describe('runnerNames', () => {
     ['a semicolon', 'git add a; scripts/run.mjs name'],
     ['an open substitution', 'echo $(scripts/run.mjs name)'],
     ['an open quote', 'bash -c "node scripts/run.mjs name"'],
+    ['a single quote left open on its line', "bash -c 'node scripts/run.mjs name\necho done'"],
     ['a shell keyword', 'if true; then scripts/run.mjs name; fi'],
     ['a prompt', '$ scripts/run.mjs name'],
     ['a key', '- run: scripts/run.mjs name'],
