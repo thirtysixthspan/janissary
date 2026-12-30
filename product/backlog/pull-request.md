@@ -3,12 +3,6 @@
 # pull-request
 
 
-* The gitignore test covers a single script path and leaves the runner's alternative candidates untested.
-Severity: 4/10, Risk: 3/10
-This misses *Covers boundaries*. "skips a gitignored path and reports the missing paths around it" in `agent-lint/src/rules/missing-script-reference/rule.test.ts` checks `ignored/b.mjs` between two missing paths. `agent-lint/README.md` exempts "A path or name when git ignores any of the candidate paths it's tried at". For `./scripts/run.mjs generated` with only `scripts/generated.sh` ignored and all three candidates absent, the result must be empty. No test checks a later ignored candidate from nameReference in `agent-lint/src/rules/missing-script-reference/rule.ts` through pendingReport and reportMissingReferences in `agent-lint/src/fs/missing-references.ts`. The Markdown tests in `agent-lint/src/rules/missing-task-reference/rule.test.ts` use single-candidate references.
-Keeping only the first candidate for the gitignore check would leave the current assertions green and flag commands for generated shell scripts.
-
-
 * The command-line import test omits the long form of Node's print flag.
 Severity: 4/10, Risk: 3/10
 This misses *Covers boundaries*. "reports the path of an import passed to node on the command line" in `agent-lint/src/rules/missing-script-reference/rule.test.ts` checks the three findings for `-e`, `-p` and `--eval` in `agent-lint/src/rules/missing-script-reference/fixtures/main.md`. `product/plans/complete/script-reference-module-imports.md` requires "An import in code passed to `node -e`, `-p`, `--eval`, or `--print` on the same line is still reported". No test checks that `node --print "require('./missing/x.mjs')"` in code yields `Script not found: ./missing/x.mjs`. The NODE_EVAL expression in isModuleImport in `agent-lint/src/rules/missing-script-reference/module-import.ts` has a separate alternative for `--print`, used by scriptReferences in `agent-lint/src/rules/missing-script-reference/rule.ts`.

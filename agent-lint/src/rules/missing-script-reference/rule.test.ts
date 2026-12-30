@@ -145,6 +145,12 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('skips a missing runner name when Git ignores only its .sh candidate', () => {
+    const text = '`./scripts/run.mjs generated`';
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
   it('keeps a NUL in a missing script path from breaking ignore filtering for another path', () => {
     const text = 'missing/a\0/outside.sh\nignored/b.mjs\n';
     const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
