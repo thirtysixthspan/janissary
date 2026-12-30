@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiffFile, DiffPayload } from '@shared/plugins/diff/shared';
 import type { TabPluginClientCapabilities } from '../api';
@@ -391,6 +391,125 @@ describe('DiffTab', () => {
     expect(container.querySelectorAll('.diff-line')).toHaveLength(3);
     fireEvent.keyDown(body(), { key: 'ArrowRight' });
     expect(intent).toHaveBeenCalledWith('context', { path: 'a.txt', fullFile: true });
+  });
+
+  it('targets the walked file even when the rendered entries change order', () => {
+    const { intent } = renderTab(payload({ files: [file(), file({ path: 'b.txt' })] }));
+    const first = screen.getByTitle('a.txt').closest('.diff-file')!;
+    body().append(first);
+    fireEvent.keyDown(body(), { key: 'ArrowRight' });
+    expect(intent).toHaveBeenCalledExactlyOnceWith('context', { path: 'a.txt', fullFile: true });
+  });
+
+  it('keeps full context across repeated Left and reopens it locally before cycling to compact', () => {
+    const { intent, update } = renderTab(payload({ files: [file({ contextLines: 1_000_000 })] }));
+    const control = screen.getByRole('button', { name: 'Cycle file view' });
+    fireEvent.keyDown(body(), { key: 'ArrowLeft' });
+    fireEvent.keyDown(body(), { key: 'ArrowLeft' });
+    expect(control).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.keyDown(body(), { key: 'ArrowRight' });
+    expect(control).toHaveAttribute('title', 'Close file');
+    expect(screen.getByText('kept')).toBeVisible();
+    expect(intent).not.toHaveBeenCalled();
+    fireEvent.keyDown(body(), { key: 'ArrowRight' });
+    expect(control).toHaveAttribute('aria-expanded', 'false');
+    expect(intent).toHaveBeenCalledExactlyOnceWith('context', { path: 'a.txt', fullFile: false });
+    update(payload());
+    fireEvent.keyDown(body(), { key: 'ArrowRight' });
+    expect(control).toHaveAttribute('title', 'Show full file');
+    expect(intent).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggles a full file by double-click without changing its context', () => {
+    const { intent } = renderTab(payload({ files: [file({ contextLines: 1_000_000 })] }));
+    const header = screen.getByTitle('a.txt').closest('.diff-file-header')!;
+    fireEvent.doubleClick(header);
+    expect(screen.queryByText('kept')).toBeNull();
+    fireEvent.doubleClick(header);
+    expect(screen.getByText('kept')).toBeVisible();
+    expect(screen.getByTitle('Close file')).toBeVisible();
+    expect(intent).not.toHaveBeenCalled();
+  });
+
+  it('ignores Right while context is pending but still lets Left close the file', () => {
+    const { intent } = renderTab(payload({ files: [file({ expandingContext: true })] }));
+    const control = screen.getByRole('button', { name: 'Cycle file view' });
+    expect(control).toBeDisabled();
+    fireEvent.keyDown(body(), { key: 'ArrowRight' });
+    expect(control).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(body(), { key: 'ArrowLeft' });
+    fireEvent.keyDown(body(), { key: 'ArrowRight' });
+    expect(control).toHaveAttribute('aria-expanded', 'false');
+    expect(intent).not.toHaveBeenCalled();
+  });
+
+  it('keeps choices by path across refresh and forgets only the removed file', () => {
+    const second = file({ path: 'b.txt' });
+    const { update } = renderTab(payload({ files: [wholeFile(), second] }));
+    const expanded = () => screen.getAllByRole('button', { name: 'Cycle file view' })
+      .map((control) => control.getAttribute('aria-expanded'));
+    fireEvent.keyDown(body(), { key: 'ArrowRight' });
+    fireEvent.keyDown(body(), { key: 'j' });
+    fireEvent.keyDown(body(), { key: 'ArrowLeft' });
+    update(payload({ files: [second, wholeFile()] }));
+    expect(expanded()).toEqual(['false', 'true']);
+    update(payload({ files: [second] }));
+    update(payload({ files: [wholeFile(), second] }));
+    expect(expanded()).toEqual(['false', 'false']);
+  });
+
+  it('keeps a manual close when the default changes and resets it on a new root', () => {
+    const { update } = renderTab();
+    fireEvent.keyDown(body(), { key: 'ArrowLeft' });
+    update(payload({ files: [wholeFile()] }));
+    update(payload());
+    expect(screen.queryByText('kept')).toBeNull();
+    update(payload({ root: '$workspace/other' }));
+    expect(screen.getByText('kept')).toBeVisible();
+  });
+
+  it('shows a refused expansion on its own header and clears it on retry', async () => {
+    const { intent, update } = renderTab(payload({ files: [file(), file({ path: 'b.txt' })] }));
+    intent.mockRejectedValueOnce(new Error('File changed'));
+    fireEvent.keyDown(body(), { key: 'j' });
+    fireEvent.keyDown(body(), { key: 'ArrowRight' });
+    const header = within(screen.getByTitle('b.txt').closest<HTMLElement>('.diff-file-header')!);
+    const alert = await header.findByRole('alert');
+    expect(alert.textContent).toBe('Context expansion failed: File changed');
+    expect(intent).toHaveBeenCalledExactlyOnceWith('context', { path: 'b.txt', fullFile: true });
+    update(payload({ files: [file(), file({ path: 'b.txt', contextError: 'Read failed' })] }));
+    expect(header.getByRole('alert').textContent).toBe('Context expansion failed: Read failed');
+    update(payload({ files: [file(), file({ path: 'b.txt' })] }));
+    fireEvent.click(header.getByRole('button', { name: 'Cycle file view' }));
+    expect(header.queryByRole('alert')).toBeNull();
+    expect(intent).toHaveBeenNthCalledWith(2, 'context', { path: 'b.txt', fullFile: true });
+  });
+
+  it('shows a non-Error refusal after closing and forgets it when the file leaves', async () => {
+    const full = payload({ files: [file({ contextLines: 1_000_000 })] });
+    const { intent, update } = renderTab(full);
+    intent.mockRejectedValueOnce('Context unavailable');
+    fireEvent.keyDown(body(), { key: 'ArrowRight' });
+    expect(screen.queryByText('kept')).toBeNull();
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Context expansion failed: Context unavailable');
+    expect(intent).toHaveBeenCalledExactlyOnceWith('context', { path: 'a.txt', fullFile: false });
+    update(payload({ files: [] }));
+    update(full);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('kept')).toBeVisible();
+  });
+
+  it('ignores a late refusal from an earlier appearance of the same file', async () => {
+    const { intent, update } = renderTab();
+    intent.mockRejectedValueOnce(new Error('Stale request'));
+    fireEvent.keyDown(body(), { key: 'ArrowRight' });
+    update(payload({ files: [] }));
+    update(payload());
+    fireEvent.keyDown(body(), { key: 'ArrowRight' });
+    await act(async () => { await Promise.resolve(); });
+    expect(intent).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('cycles a file from closed to compact to full-file and back to closed', async () => {

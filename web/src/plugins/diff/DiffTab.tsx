@@ -7,6 +7,7 @@ import { FileEntry } from './FileEntry';
 import { SourceControl } from './SourceControl';
 import { hunkOffset } from './hunk-index';
 import { useDiffRefresh } from './useDiffRefresh';
+import { useFileViews } from './useFileViews';
 import { useHunkWalk } from './useHunkWalk';
 
 // The diff tab: a metadata header naming the diffed root with the view controls beside it, and the
@@ -32,6 +33,10 @@ export function DiffTab({
 
   useDiffRefresh(useCallback(() => capabilities.intent('refresh', {}), [capabilities]));
   const walk = useHunkWalk(files);
+  const views = useFileViews(payload, (path, fullFile) => {
+    fullFileScroll.current = walk.listRef.current?.scrollTop ?? 0;
+    return capabilities.intent('context', { path, fullFile });
+  });
 
   // A workspace diff whose workspace is gone — the clone deleted, the remote session ended — has
   // nothing left to read, so it closes itself rather than sitting on a directory that is not there.
@@ -58,8 +63,14 @@ export function DiffTab({
 
   const onKeyDown = useCallback((event: React.KeyboardEvent) => {
     if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && walk.spot
-      && handleFileArrow(walk.listRef.current?.querySelectorAll('.diff-file')[walk.spot.file], event.key)) {
+    const file = walk.spot && files[walk.spot.file];
+    if (file && event.key === 'ArrowLeft' && !views.isCollapsed(file)) {
+      views.flip(file);
+      event.preventDefault();
+      return;
+    }
+    if (file && event.key === 'ArrowRight') {
+      void views.cycle(file);
       event.preventDefault();
       return;
     }
@@ -72,7 +83,7 @@ export function DiffTab({
       event.preventDefault();
       if (openable) openLine(files[walk.spot.file].path, walk.spot.line);
     }
-  }, [walk, files, openLine, openable]);
+  }, [walk, files, openLine, openable, views]);
 
   return (
     <div className="plugin-tab diff-tab" data-doc-shot="diff-tab">
@@ -114,8 +125,12 @@ export function DiffTab({
         {payload.state === 'done' && files.length === 0 && <div className="diff-empty">No changes</div>}
         {files.map((file, index) => (
           <FileEntry
-            key={JSON.stringify([payload.root, payload.source, file.path])}
+            key={views.key(file)}
             file={file}
+            collapsed={views.isCollapsed(file)}
+            failure={views.failure(file)}
+            onFlip={() => views.flip(file)}
+            onCycle={() => { void views.cycle(file); }}
             split={split}
             openable={openable}
             offset={hunkOffset(files, index)}
@@ -125,26 +140,9 @@ export function DiffTab({
             onOpenFile={() => openFile(file.path)}
             onOpenLine={(line) => openLine(file.path, line.jump)}
             onOpenMedia={() => openMedia(file.path)}
-            onToggleFullFile={(fullFile) => {
-              fullFileScroll.current = walk.listRef.current?.scrollTop ?? 0;
-              return capabilities.intent('context', { path: file.path, fullFile });
-            }}
           />
         ))}
       </div>
     </div>
   );
-}
-
-function handleFileArrow(entry: Element | undefined, key: 'ArrowLeft' | 'ArrowRight'): boolean {
-  if (!entry) return false;
-  const control = entry.querySelector<HTMLButtonElement>(':scope .diff-view-cycle');
-  if (!control) return false;
-  if (key === 'ArrowLeft') {
-    if (control.getAttribute('aria-expanded') !== 'true') return false;
-    entry.querySelector<HTMLElement>(':scope .diff-file-header')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    return true;
-  }
-  control.click();
-  return true;
 }

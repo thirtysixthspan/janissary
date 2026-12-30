@@ -1,13 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import type { DiffFile } from '@shared/plugins/diff/shared';
 import { HunkLines } from './HunkLines';
 import { SplitHunks } from './SplitHunks';
-import { oversizedLines } from './size-cap';
+import { isFullFileContext } from './file-view';
 import { fileStatus } from './status';
-import { isWholeFileChange } from './whole-file';
 import { LineCommentsProvider } from './LineCommentsProvider';
 import { gutterWidth } from './gutter-width';
-import { FileViewControl, isFullFileContext } from './FileViewControl';
+import { FileViewControl } from './FileViewControl';
 
 // One changed file: its header — the path, the rename it came from, its status, its add and delete
 // counts — and every hunk it holds. A deleted file's header is inert, because there is no file to
@@ -16,8 +15,15 @@ import { FileViewControl, isFullFileContext } from './FileViewControl';
 //
 // `offset` is how many hunks the files above this one contribute to the walk's flat list, and a hunk
 // with no lines contributes none, which is what keeps a walked index pointing at a real hunk.
-export function FileEntry({ file, split, openable = true, offset, walked, hasWalkedHunk, onSelectHunk, onOpenFile, onOpenLine, onOpenMedia, onToggleFullFile }: {
+export function FileEntry({
+  file, collapsed, failure, onFlip, onCycle, split, openable = true, offset, walked, hasWalkedHunk,
+  onSelectHunk, onOpenFile, onOpenLine, onOpenMedia,
+}: {
   file: DiffFile;
+  collapsed: boolean;
+  failure?: { reason: unknown };
+  onFlip(): void;
+  onCycle(): void;
   split: boolean;
   openable?: boolean;
   offset: number;
@@ -27,28 +33,9 @@ export function FileEntry({ file, split, openable = true, offset, walked, hasWal
   onOpenFile(): void;
   onOpenLine(line: { number: number; jump: number }): void;
   onOpenMedia(): void;
-  onToggleFullFile?(fullFile: boolean): Promise<unknown>;
 }) {
   let taken = 0;
   const spots = file.hunks.map((hunk) => (hunk.lines.length === 0 ? -1 : offset + taken++));
-  // Three answers about one entry: the reason it collapsed of its own accord, the user's own flip of
-  // it, and nothing yet. A user's flip stands because a whole-file change that grows a surviving line
-  // is still an entry the user closed.
-  const [flipped, setFlipped] = useState<boolean | null>(null);
-  const over = oversizedLines(file);
-  const collapsed = flipped ?? (isWholeFileChange(file) || over > 0);
-  const flip = () => setFlipped(!collapsed);
-  const cycleView = async () => {
-    if (collapsed) { setFlipped(false); return; }
-    if (isFullFileContext(file.contextLines)) {
-      setFlipped(true);
-      await onToggleFullFile?.(false);
-      return;
-    }
-    if (onToggleFullFile && !file.binary && !file.added && !file.deleted && file.hunks.length > 0) {
-      await onToggleFullFile(true);
-    } else setFlipped(true);
-  };
   const status = fileStatus(file);
   const style: React.CSSProperties & { '--diff-gutter-width': string } = { '--diff-gutter-width': `${gutterWidth(file)}ch` };
   const openName = (event: React.MouseEvent) => {
@@ -61,7 +48,7 @@ export function FileEntry({ file, split, openable = true, offset, walked, hasWal
       <div className={`diff-file${collapsed && hasWalkedHunk ? ' diff-file-walked' : ''}`} style={style}>
         <div
           className="diff-file-header"
-          onDoubleClick={flip}
+          onDoubleClick={onFlip}
         >
           <button
             type="button"
@@ -73,7 +60,7 @@ export function FileEntry({ file, split, openable = true, offset, walked, hasWal
             {file.oldPath === undefined ? file.path : `${file.oldPath} → ${file.path}`}
           </button>
           <FileViewControl collapsed={collapsed} expanded={isFullFileContext(file.contextLines)}
-            pending={file.expandingContext === true} error={file.contextError} cycle={cycleView} />
+            pending={file.expandingContext === true} error={file.contextError} failure={failure} cycle={onCycle} />
           <span className="diff-counts">
             <span className={`diff-status diff-status-${status.kind}`}>{status.label}</span>
             {file.additions > 0 && <span className="diff-added-count">+{file.additions}</span>}
