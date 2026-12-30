@@ -1,7 +1,7 @@
 import { JANISSARY_PREFIX, reportMissingReferences } from '../../fs/missing-references.js';
 import type { FileReference } from '../../fs/missing-references.js';
 import { maskCode } from '../../markdown/mask-code.js';
-import { hasPlaceholder, referencedPaths } from '../../markdown/referenced-paths.js';
+import { hasPlaceholder, isScriptDelimiter, referencedPaths } from '../../markdown/referenced-paths.js';
 import type { Rule, RuleOptions } from '../../rule.js';
 import { joinedPrefix } from './joined-prefix.js';
 import { runsIntoValue } from './joined-suffix.js';
@@ -75,7 +75,7 @@ function scriptReferences(text: string, extensions: string[]): FileReference[] {
   const isCode = (offset: number): boolean => masked[offset] === ' ';
   const names = runnerNames(text).filter(({ offset }) => isCode(offset));
   const argumentOffsets = runnerArgumentOffsets(text, isCode);
-  const paths = referencedPaths(text, extensions)
+  const paths = referencedPaths(text, extensions, isScriptDelimiter)
     .filter(({ token, offset }) => !argumentOffsets.has(offset) && isCheckedAt(text, token, offset, isCode(offset) ? 'code' : 'prose'))
     .filter(({ token, offset }) => !hasSecondSuffix(text, offset + token.length))
     .filter(({ token, offset }) => !runsIntoValue(text, offset + token.length, isCode(offset)))

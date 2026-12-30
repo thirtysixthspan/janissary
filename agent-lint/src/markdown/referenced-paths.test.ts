@@ -15,6 +15,10 @@ describe('referencedPaths', () => {
     }
   });
 
+  it('keeps an ampersand inside a default Markdown path', () => {
+    expect(tokens('guides/a&b.md')).toEqual(['guides/a&b.md']);
+  });
+
   it('ends the token before a line suffix, a fragment, and sentence punctuation', () => {
     expect(tokens('see `a/b.md:12` now')).toEqual(['a/b.md']);
     expect(tokens('see a/b.md#section now')).toEqual(['a/b.md']);

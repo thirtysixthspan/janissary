@@ -112,3 +112,10 @@ node -e "const x = require('./missing/x.mjs')"
 node -e "run()" --log="require('./missing/option.mjs')"
 ```
 `node -p "const x = import('./missing/y.mjs')"`
+```bash
+true&&./scripts/run.mjs check-diff
+true&scripts/run.mjs gone
+true&&scripts/run.mjs gone
+scripts/a.sh&&scripts/b.sh
+LOG=1&&"missing/x.sh"
+```

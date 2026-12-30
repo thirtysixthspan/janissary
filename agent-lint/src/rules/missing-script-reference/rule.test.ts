@@ -465,6 +465,30 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('resolves an existing runner and name immediately after &&', () => {
+    expect(atLines('main.md', 116)).toEqual([]);
+  });
+
+  it('reports only the missing runner name after adjacent & and && operators', () => {
+    expect(atLines('main.md', 117, 118)).toEqual([
+      violation('main.md', 117, 22, 'Script not found: gone'),
+      violation('main.md', 118, 23, 'Script not found: gone'),
+    ]);
+  });
+
+  it('reports both missing paths joined by && in order', () => {
+    expect(atLines('main.md', 119)).toEqual([
+      violation('main.md', 119, 1, 'Script not found: scripts/a.sh'),
+      violation('main.md', 119, 15, 'Script not found: scripts/b.sh'),
+    ]);
+  });
+
+  it('checks a quoted path separated from an assignment by && alone', () => {
+    expect(atLines('main.md', 120)).toEqual([
+      violation('main.md', 120, 9, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
   it('checks .mjs and .sh paths by default', () => {
     expect(run(['--file', 'extensions.md']).violations).toEqual([
       violation('extensions.md', 1, 18, 'Script not found: missing/b.mjs'),

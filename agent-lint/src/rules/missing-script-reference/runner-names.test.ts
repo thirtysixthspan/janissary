@@ -21,6 +21,15 @@ describe('runnerNames', () => {
     ]);
   });
 
+  it('starts each runner directory immediately after an adjacent ampersand operator', () => {
+    expect(runnerNames('true&scripts/run.mjs one')).toEqual([
+      { name: 'one', offset: 21, directory: 'scripts/', runnerOffset: 5 },
+    ]);
+    expect(runnerNames('true&&./scripts/run.mjs two')).toEqual([
+      { name: 'two', offset: 24, directory: './scripts/', runnerOffset: 6 },
+    ]);
+  });
+
   it('reads a name after several spaces and tabs', () => {
     expect(runnerNames('scripts/run.mjs \t name')).toEqual([
       { name: 'name', offset: 18, directory: 'scripts/', runnerOffset: 0 },

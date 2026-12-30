@@ -1,4 +1,4 @@
-import { hasPlaceholder, isDelimiter } from '../../markdown/referenced-paths.js';
+import { hasPlaceholder, isScriptDelimiter } from '../../markdown/referenced-paths.js';
 import { skipSpacesAndTabs } from '../../markdown/spaces.js';
 import { isCommandStart } from './command-position.js';
 import { runsIntoValue } from './joined-suffix.js';
@@ -27,7 +27,7 @@ function isQuote(char: string): boolean {
 
 function runStart(text: string, index: number): number {
   let start = index;
-  while (start > 0 && !isDelimiter(text[start - 1] ?? '')) {
+  while (start > 0 && !isScriptDelimiter(text[start - 1] ?? '')) {
     start -= 1;
   }
   return start;

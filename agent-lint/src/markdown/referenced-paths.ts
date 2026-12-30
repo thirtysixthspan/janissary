@@ -21,8 +21,12 @@ function isWhitespace(char: string): boolean {
   );
 }
 
-export function isDelimiter(char: string): boolean {
+function isDelimiter(char: string): boolean {
   return isWhitespace(char) || RUN_DELIMITERS.includes(char);
+}
+
+export function isScriptDelimiter(char: string): boolean {
+  return char === '&' || isDelimiter(char);
 }
 
 function isPathChar(char: string): boolean {
@@ -123,16 +127,17 @@ function tokenFromRun(
 export function referencedPaths(
   text: string,
   extensions: readonly string[] = DEFAULT_EXTENSIONS,
+  delimiter = isDelimiter,
 ): ReferencedPath[] {
   const paths: ReferencedPath[] = [];
   let index = 0;
   while (index < text.length) {
-    if (isDelimiter(text[index] ?? '')) {
+    if (delimiter(text[index] ?? '')) {
       index += 1;
       continue;
     }
     const start = index;
-    while (index < text.length && !isDelimiter(text[index] ?? '')) {
+    while (index < text.length && !delimiter(text[index] ?? '')) {
       index += 1;
     }
     const token = tokenFromRun(text, start, index, extensions);

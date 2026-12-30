@@ -1,4 +1,4 @@
-import { isDelimiter } from '../../markdown/referenced-paths.js';
+import { isScriptDelimiter } from '../../markdown/referenced-paths.js';
 
 interface ShellContext {
   wordStart: number;
@@ -36,7 +36,7 @@ function wordStartOnLine(line: string, isCode: boolean): number {
       current = { wordStart: index + 1, quoted: false };
     } else if (char === ')' && !current.quoted) {
       current = outer.pop() ?? current;
-    } else if (!current.quoted && isDelimiter(char) && !JOINING_CHARS.includes(char)) {
+    } else if (!current.quoted && isScriptDelimiter(char) && !JOINING_CHARS.includes(char)) {
       current.wordStart = index + 1;
     }
   }
