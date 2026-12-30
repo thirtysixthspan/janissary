@@ -26,6 +26,11 @@ function unquoted(word: string): string {
   return word.replace(QUOTE_OR_ESCAPE, '$1');
 }
 
+/** Tells whether a quoted key and its colon end at an offset, as in `{"run":"…"}`. */
+export function followsQuotedKey(text: string, offset: number): boolean {
+  return QUOTED_KEY_END.test(text.slice(Math.max(0, offset - 2), offset));
+}
+
 function afterQuote(text: string, wordStart: number): number {
   return isQuote(text[wordStart]) ? wordStart + 1 : wordStart;
 }
@@ -81,8 +86,7 @@ export function createSpacedPath(text: string, isCode: boolean) {
   function quotedPath(quote: ShellPart, end: number, previous: number): SpacedPath | undefined {
     const outer = quote.outer ?? quote;
     const beforeQuote = quote.start - 1;
-    const followsKey = QUOTED_KEY_END.test(text.slice(Math.max(0, beforeQuote - 2), beforeQuote));
-    const wordStart = followsKey ? beforeQuote : outer.wordStart;
+    const wordStart = followsQuotedKey(text, beforeQuote) ? beforeQuote : outer.wordStart;
     const offset = afterQuote(text, wordStart);
     if (offset <= previous) {
       return undefined;

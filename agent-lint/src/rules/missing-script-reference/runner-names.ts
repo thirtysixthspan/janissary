@@ -1,4 +1,5 @@
-import { hasPlaceholder, isScriptDelimiter } from '../../markdown/referenced-paths.js';
+import { hasPlaceholder } from '../../markdown/referenced-paths.js';
+import { createScriptDelimiter } from './ampersands.js';
 import { createCommandWordStart } from './command-position.js';
 import { runsIntoValue } from './joined-suffix.js';
 import { skipWordGap } from './shell-parts.js';
@@ -12,7 +13,12 @@ export interface RunnerName {
 
 const RUNNER_DIRECTORY = 'scripts/';
 const RUNNER = `${RUNNER_DIRECTORY}run.mjs`;
-const NAME = /[A-Za-z0-9][A-Za-z0-9._/-]*/y;
+const NAME = /[\p{L}\p{N}](?:\\[^\n\r`\p{L}\p{N}]|[^\s\\`()[\]"';|&<>*?{}$\P{ASCII}]|[^\p{ASCII}\p{P}\s])*/uy;
+const SENTENCE_MARKS = '.,:!';
+const ESCAPE = /\\(.)/gu;
+const QUOTED_REST = /^["'][\p{L}\p{N}_./-]/u;
+
+type IsDelimiter = (char: string, offset: number) => boolean;
 
 function isQuote(char: string): boolean {
   return char === '"' || char === "'";
@@ -27,10 +33,10 @@ function closesSubstitutionQuote(text: string, start: number, pathEnd: number): 
   return text[start - 1] === ')' && text[pathEnd] === '"';
 }
 
-function* runnerPositions(text: string, isCode: (offset: number) => boolean) {
+function* runnerPositions(text: string, isCode: (offset: number) => boolean, isDelimiter: IsDelimiter) {
   let start = 0;
   for (let at = 0; at < text.length; at += 1) {
-    if (isScriptDelimiter(text[at])) {
+    if (isDelimiter(text[at], at)) {
       start = at + 1;
       continue;
     }
@@ -52,21 +58,33 @@ function* runnerPositions(text: string, isCode: (offset: number) => boolean) {
   }
 }
 
-export function scanRunners(text: string, isCode: (offset: number) => boolean) {
+/**
+ * Finds the names passed to the script runner and the offsets where the word after a runner, or
+ * a part of a name after a comma, starts.
+ */
+export function scanRunners(
+  text: string,
+  isCode: (offset: number) => boolean,
+  isDelimiter: IsDelimiter = createScriptDelimiter(text, isCode),
+) {
   const names: RunnerName[] = [];
   const argumentOffsets = new Set<number>();
   const commandWordStart = createCommandWordStart(text);
-  for (const { start, at, argumentOffset, runnerStart, closesQuote } of runnerPositions(text, isCode)) {
+  for (const { start, at, argumentOffset, runnerStart, closesQuote } of runnerPositions(text, isCode, isDelimiter)) {
     const inCode = isCode(argumentOffset);
     const wordStart = inCode ? commandWordStart(runnerStart, closesQuote) : undefined;
     if (inCode && wordStart === undefined) {
       continue;
     }
     argumentOffsets.add(isQuote(text[argumentOffset] ?? '') ? argumentOffset + 1 : argumentOffset);
-    const name = wordStart === runnerStart ? nameAt(text, argumentOffset) : null;
-    if (name !== null) {
+    const written = wordStart === runnerStart ? nameAt(text, argumentOffset) : null;
+    if (written !== null) {
       const directory = text.slice(start, at + RUNNER_DIRECTORY.length);
+      const name = written.replace(ESCAPE, '$1');
       names.push({ name, offset: argumentOffset, directory, runnerOffset: start });
+      for (let comma = written.indexOf(','); comma !== -1; comma = written.indexOf(',', comma + 1)) {
+        argumentOffsets.add(argumentOffset + comma + 1);
+      }
     }
   }
   return { names, argumentOffsets };
@@ -79,12 +97,15 @@ function nameAt(text: string, offset: number): string | null {
     return null;
   }
   const end = offset + name.length;
-  const isLiteral = !hasPlaceholder(text[end] ?? '') && !runsIntoValue(text, end, true);
+  const isLiteral =
+    !hasPlaceholder(text[end] ?? '') &&
+    !QUOTED_REST.test(text.slice(end, end + 3)) &&
+    !runsIntoValue(text, end, true);
   if (!isLiteral) {
     return null;
   }
   let length = name.length;
-  while (name[length - 1] === '.') {
+  while (SENTENCE_MARKS.includes(name[length - 1])) {
     length -= 1;
   }
   return name.slice(0, length);
@@ -92,8 +113,4 @@ function nameAt(text: string, offset: number): string | null {
 
 export function runnerCandidates(name: string): string[] {
   return [`${name}.mjs`, `${name}.sh`, name];
-}
-
-export function runnerNames(text: string): RunnerName[] {
-  return scanRunners(text, () => true).names;
 }

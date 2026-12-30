@@ -1,8 +1,8 @@
-import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { positionAt } from '../markdown/position.js';
 import type { LintFile, Report } from '../rule.js';
 import { checkExactPath } from './exact-path.js';
+import { gitIgnoredPaths } from './git-ignored.js';
 import { isRegularFile } from './regular-file.js';
 import {
   onDiskDestination,
@@ -99,19 +99,6 @@ function caseHint(mismatch: CaseMismatch): string {
   return mismatch.token.startsWith(JANISSARY_PREFIX) ? `${JANISSARY_PREFIX}${onDisk}` : onDisk;
 }
 
-function gitIgnoredPaths(configDir: string, candidates: string[]): Set<string> {
-  const unique = [...new Set(candidates)];
-  const result = spawnSync('git', ['check-ignore', '-z', '--stdin'], {
-    cwd: configDir,
-    encoding: 'utf8',
-    input: `${unique.join('\0')}\0`,
-  });
-  if (result.error || result.status !== 0) {
-    return new Set();
-  }
-  return new Set(result.stdout.split('\0').filter((candidate) => candidate.length > 0));
-}
-
 function trialBase(check: MissingReferenceCheck, token: string, base: TokenBase): TrialOutcome {
   const resolved = resolveDestination(base.baseDir, base.tokenForBase);
   const relative = relativeSegments(check.file.configDir, resolved.segments);
@@ -164,10 +151,7 @@ export function reportMissingReferences(check: MissingReferenceCheck): void {
     .map((reference) => pendingReport(check, reference))
     .filter((entry) => entry !== null);
   const relativePaths = pending.flatMap((entry) => entry.relativePaths);
-  const ignored =
-    relativePaths.length > 0
-      ? gitIgnoredPaths(check.file.configDir, relativePaths)
-      : new Set<string>();
+  const ignored = gitIgnoredPaths(check.file.configDir, relativePaths);
   for (const entry of pending) {
     if (!entry.relativePaths.some((relativePath) => ignored.has(relativePath))) {
       const { line, column } = positionAt(check.file.text, entry.offset);

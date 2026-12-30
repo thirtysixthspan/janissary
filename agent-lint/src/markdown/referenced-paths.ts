@@ -12,7 +12,7 @@ export interface ReferencedPath {
  */
 export interface ReferencedPathOptions {
   extensions?: readonly string[];
-  delimiter?: (char: string) => boolean;
+  delimiter?: (char: string, offset: number) => boolean;
   ending?: 'first' | 'adjoining';
 }
 
@@ -130,12 +130,12 @@ export function referencedPaths(
   const paths: ReferencedPath[] = [];
   let index = 0;
   while (index < text.length) {
-    if (delimiter(text[index] ?? '')) {
+    if (delimiter(text[index] ?? '', index)) {
       index += 1;
       continue;
     }
     const start = index;
-    while (index < text.length && !delimiter(text[index] ?? '')) {
+    while (index < text.length && !delimiter(text[index] ?? '', index)) {
       index += 1;
     }
     const token = tokenFromRun(text, start, index, { extensions, delimiter, ending });

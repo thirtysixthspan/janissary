@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -79,6 +79,29 @@ describe('scripts/run.mjs with competing scripts', () => {
   it('runs only publish.sh when the extensionless publish also exists', () => {
     writeFileSync(path.join(scriptsDir, 'publish'), 'console.log("publish")\n');
     expect(runPublish()).toBe('publish.sh\n');
+  });
+});
+
+describe('scripts/run.mjs with a name that matches nothing', () => {
+  it('names the missing script on stderr, prints nothing on stdout, and exits 1', () => {
+    const scriptsDir = mkdtempSync(path.join(os.tmpdir(), 'script-runner-'));
+    try {
+      for (const fileName of ['run.mjs', 'script-listing.mjs']) {
+        copyFileSync(path.join(import.meta.dirname, fileName), path.join(scriptsDir, fileName));
+      }
+      const { status, stdout, stderr } = spawnSync(
+        process.execPath,
+        [path.join(scriptsDir, 'run.mjs'), 'publish'],
+        { encoding: 'utf8' },
+      );
+      expect({ status, stdout, stderr }).toEqual({
+        status: 1,
+        stdout: '',
+        stderr: 'run: script not found: publish\n',
+      });
+    } finally {
+      rmSync(scriptsDir, { recursive: true, force: true });
+    }
   });
 });
 

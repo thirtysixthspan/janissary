@@ -73,7 +73,7 @@ Every step uses `$janissary/scripts/run.mjs check-diff` as its build command. Th
 
 Use the source and tests as evidence. Leave the review checkout untouched and run no commands there. The fixture, rule and tests below are under `agent-lint/src/rules/missing-script-reference/`.
 
-`joinedPrefix` in `joined-prefix.ts` follows quoted words and substitutions. `isCheckedAt` in `rule.ts` skips a code path joined to a shell value. In `fixtures/main.md` lines 37, 40 and 57, `rule.test.ts` reports a separate quoted path and a path after `-x`, but skips paths joined to a variable or substitution.
+`createJoinedPrefix` in `joined-prefix.ts` finds where the shell word before a path starts, across quoted words and substitutions, and `createShellValueCheck` beside it finds a `$` or `=` in that word. `createJoinCheck` in `rule.ts` skips a path joined to a shell value. In `fixtures/main.md` lines 37, 40 and 57, `rule.test.ts` reports a separate quoted path and a path after `-x`, but skips paths joined to a variable or substitution.
 
 ### Testing in a trusted disposable checkout
 

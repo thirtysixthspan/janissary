@@ -40,7 +40,7 @@ Run ./scripts/run.mjs check-dif in plain text.
 `bash -x missing/x.sh` and `node a.mjs --log missing/x.sh` name a path after an option.
 Run ./scripts/run.mjs e2e/session.mjs first, then ./scripts/run.mjs e2e/gone.mjs in plain text.
 `./scripts/run.mjs "e2e/session.mjs"` and `./scripts/run.mjs 'e2e/session.mjs'` quote the name.
-`./scripts/run.mjs e2e/session.mjs$X` and `./scripts/run.mjs e2e/session.mjs<x>` run into a variable and a placeholder.
+`./scripts/run.mjs e2e/gone.mjs$X` and `./scripts/run.mjs e2e/gone.mjs<x>` run into a variable and a placeholder.
 `./scripts/run.mjs ./e2e/session.mjs` starts at the runner's directory.
 `./scripts/run.mjs check-diff missing/x.sh` and `./scripts/run.mjs --log missing/x.sh` name a path later in the command.
 Use ./scripts/run.mjs `missing/x.sh` in separate spans, or ./scripts/run.mjs

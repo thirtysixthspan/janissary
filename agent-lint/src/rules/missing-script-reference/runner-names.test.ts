@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { runnerNames, scanRunners } from './runner-names.js';
+import { scanRunners } from './runner-names.js';
+
+function namesInCode(text: string) {
+  return scanRunners(text, () => true).names;
+}
 
 describe('scanRunners', () => {
   it('skips repeated runner substrings inside one word even before a possible argument', () => {
@@ -62,11 +66,11 @@ describe('scanRunners', () => {
   });
 });
 
-describe('runnerNames', () => {
+describe('scanRunners names in code', () => {
   it('keeps every name and absolute offset across 16,000 independent lines', () => {
     const line = 'node scripts/run.mjs build\n';
     const count = 16_000;
-    const names = runnerNames(line.repeat(count));
+    const names = namesInCode(line.repeat(count));
     expect(names).toHaveLength(count);
     expect(names.every(({ name, offset, runnerOffset }, index) =>
       name === 'build' && offset === index * line.length + 21 && runnerOffset === index * line.length + 5
@@ -78,94 +82,94 @@ describe('runnerNames', () => {
     ['separate commands in an open quote', 'bash -c "'],
   ])('reads every name from 8,000 %s on one line', (_, lead) => {
     const command = 'scripts/run.mjs name; ';
-    const offsets = runnerNames(lead + command.repeat(8000)).map(({ offset }) => offset);
+    const offsets = namesInCode(lead + command.repeat(8000)).map(({ offset }) => offset);
     expect(offsets).toEqual(
       Array.from({ length: 8000 }, (_, index) => lead.length + index * command.length + 16),
     );
   });
 
   it('reads only the first name from 8,000 runners in one command', () => {
-    expect(runnerNames('scripts/run.mjs name '.repeat(8000))).toEqual([
+    expect(namesInCode('scripts/run.mjs name '.repeat(8000))).toEqual([
       { name: 'name', offset: 16, directory: 'scripts/', runnerOffset: 0 },
     ]);
   });
 
   it('keeps an operand across consecutive LF and CRLF continuations until the next command', () => {
     const text = 'git \\\n  add \\\r\n  scripts/run.mjs operand\r\nscripts/run.mjs next';
-    expect(runnerNames(text).map(({ name }) => name)).toEqual(['next']);
+    expect(namesInCode(text).map(({ name }) => name)).toEqual(['next']);
   });
 
   it('yields the name, the runner directory, and both offsets for each runner form', () => {
-    expect(runnerNames('scripts/run.mjs check-diff')).toEqual([
+    expect(namesInCode('scripts/run.mjs check-diff')).toEqual([
       { name: 'check-diff', offset: 16, directory: 'scripts/', runnerOffset: 0 },
     ]);
-    expect(runnerNames('`./scripts/run.mjs check-diff --quiet`')).toEqual([
+    expect(namesInCode('`./scripts/run.mjs check-diff --quiet`')).toEqual([
       { name: 'check-diff', offset: 19, directory: './scripts/', runnerOffset: 1 },
     ]);
-    expect(runnerNames('node $janissary/scripts/run.mjs e2e/session.mjs')).toEqual([
+    expect(namesInCode('node $janissary/scripts/run.mjs e2e/session.mjs')).toEqual([
       { name: 'e2e/session.mjs', offset: 32, directory: '$janissary/scripts/', runnerOffset: 5 },
     ]);
   });
 
   it('yields every name on a line in text order', () => {
-    expect(runnerNames('scripts/run.mjs one && scripts/run.mjs two')).toEqual([
+    expect(namesInCode('scripts/run.mjs one && scripts/run.mjs two')).toEqual([
       { name: 'one', offset: 16, directory: 'scripts/', runnerOffset: 0 },
       { name: 'two', offset: 39, directory: 'scripts/', runnerOffset: 23 },
     ]);
   });
 
   it('starts each runner directory immediately after an adjacent ampersand operator', () => {
-    expect(runnerNames('true&scripts/run.mjs one')).toEqual([
+    expect(namesInCode('true&scripts/run.mjs one')).toEqual([
       { name: 'one', offset: 21, directory: 'scripts/', runnerOffset: 5 },
     ]);
-    expect(runnerNames('true&&./scripts/run.mjs two')).toEqual([
+    expect(namesInCode('true&&./scripts/run.mjs two')).toEqual([
       { name: 'two', offset: 24, directory: './scripts/', runnerOffset: 6 },
     ]);
   });
 
   it('reads a name after several spaces and tabs', () => {
-    expect(runnerNames('scripts/run.mjs \t name')).toEqual([
+    expect(namesInCode('scripts/run.mjs \t name')).toEqual([
       { name: 'name', offset: 18, directory: 'scripts/', runnerOffset: 0 },
     ]);
   });
 
   it('reads a name that starts with a digit or holds an underscore whole', () => {
-    expect(runnerNames('scripts/run.mjs 2fa')).toEqual([
+    expect(namesInCode('scripts/run.mjs 2fa')).toEqual([
       { name: '2fa', offset: 16, directory: 'scripts/', runnerOffset: 0 },
     ]);
-    expect(runnerNames('scripts/run.mjs my_script')).toEqual([
+    expect(namesInCode('scripts/run.mjs my_script')).toEqual([
       { name: 'my_script', offset: 16, directory: 'scripts/', runnerOffset: 0 },
     ]);
   });
 
   it('yields nothing for a name that starts with a period, an underscore, or a slash', () => {
-    expect(runnerNames('scripts/run.mjs ./name')).toEqual([]);
-    expect(runnerNames('scripts/run.mjs _name')).toEqual([]);
-    expect(runnerNames('scripts/run.mjs /name')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs ./name')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs _name')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs /name')).toEqual([]);
   });
 
   it('reads a name after a runner path in double or single quotes', () => {
-    expect(runnerNames('"$janissary/scripts/run.mjs" name')).toEqual([
+    expect(namesInCode('"$janissary/scripts/run.mjs" name')).toEqual([
       { name: 'name', offset: 29, directory: '$janissary/scripts/', runnerOffset: 1 },
     ]);
-    expect(runnerNames("'scripts/run.mjs' name")).toEqual([
+    expect(namesInCode("'scripts/run.mjs' name")).toEqual([
       { name: 'name', offset: 18, directory: 'scripts/', runnerOffset: 1 },
     ]);
   });
 
   it('yields nothing when the closing quote does not pair with one directly before the runner', () => {
-    expect(runnerNames('bash -c "node scripts/run.mjs" name')).toEqual([]);
-    expect(runnerNames('\'scripts/run.mjs" name')).toEqual([]);
+    expect(namesInCode('bash -c "node scripts/run.mjs" name')).toEqual([]);
+    expect(namesInCode('\'scripts/run.mjs" name')).toEqual([]);
   });
 
   it('leaves the periods at the end of a name out and keeps the ones inside it', () => {
-    expect(runnerNames('scripts/run.mjs name.')).toEqual([
+    expect(namesInCode('scripts/run.mjs name.')).toEqual([
       { name: 'name', offset: 16, directory: 'scripts/', runnerOffset: 0 },
     ]);
-    expect(runnerNames('scripts/run.mjs name... then')).toEqual([
+    expect(namesInCode('scripts/run.mjs name... then')).toEqual([
       { name: 'name', offset: 16, directory: 'scripts/', runnerOffset: 0 },
     ]);
-    expect(runnerNames('scripts/run.mjs e2e/session.mjs.')).toEqual([
+    expect(namesInCode('scripts/run.mjs e2e/session.mjs.')).toEqual([
       { name: 'e2e/session.mjs', offset: 16, directory: 'scripts/', runnerOffset: 0 },
     ]);
   });
@@ -174,35 +178,83 @@ describe('runnerNames', () => {
     const periods = '.'.repeat(100_000);
     const name = `a${periods}b`;
     const expected = [{ name, offset: 16, directory: 'scripts/', runnerOffset: 0 }];
-    expect(runnerNames(`scripts/run.mjs ${name}`)).toEqual(expected);
-    expect(runnerNames(`scripts/run.mjs ${name}${periods}`)).toEqual(expected);
+    expect(namesInCode(`scripts/run.mjs ${name}`)).toEqual(expected);
+    expect(namesInCode(`scripts/run.mjs ${name}${periods}`)).toEqual(expected);
   });
 
   it('yields nothing for a bare runner, a comment, a flag, or a quoted name', () => {
-    expect(runnerNames('scripts/run.mjs')).toEqual([]);
-    expect(runnerNames('`scripts/run.mjs` name')).toEqual([]);
-    expect(runnerNames('scripts/run.mjs   # lists all scripts')).toEqual([]);
-    expect(runnerNames('scripts/run.mjs --help')).toEqual([]);
-    expect(runnerNames('scripts/run.mjs "name"')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs')).toEqual([]);
+    expect(namesInCode('`scripts/run.mjs` name')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs   # lists all scripts')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs --help')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs "name"')).toEqual([]);
   });
 
   it('yields nothing for a name that is or ends in a placeholder or variable', () => {
-    expect(runnerNames('scripts/run.mjs <name>')).toEqual([]);
-    expect(runnerNames('scripts/run.mjs name-<x>')).toEqual([]);
-    expect(runnerNames('scripts/run.mjs $NAME')).toEqual([]);
-    expect(runnerNames('scripts/run.mjs name-$NAME')).toEqual([]);
-    expect(runnerNames('scripts/run.mjs name-"$NAME"')).toEqual([]);
-    expect(runnerNames("scripts/run.mjs name-'<x>'")).toEqual([]);
+    expect(namesInCode('scripts/run.mjs <name>')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs name-<x>')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs $NAME')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs name-$NAME')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs name-"$NAME"')).toEqual([]);
+    expect(namesInCode("scripts/run.mjs name-'<x>'")).toEqual([]);
   });
 
   it('yields nothing for a name whose period runs into a placeholder or variable', () => {
-    expect(runnerNames('scripts/run.mjs name.<x>')).toEqual([]);
-    expect(runnerNames('scripts/run.mjs name.$NAME')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs name.<x>')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs name.$NAME')).toEqual([]);
+  });
+
+  it.each(['check-*', 'check-?', 'check-{diff,plan}', 'check-}', 'check-<', 'check->'])(
+    'yields nothing for the name %s, which a placeholder character directly follows',
+    (name) => {
+      expect(namesInCode(`scripts/run.mjs ${name}`)).toEqual([]);
+    },
+  );
+
+  it.each([
+    'check-diff:fast', 'a+b', 'a@b', 'a=b', 'a~b', 'a%b', 'a#b', 'a!b', 'a,b', 'café', 'école', 'cafe\u0301s',
+  ])('reads the name %s whole', (name) => {
+    expect(namesInCode(`scripts/run.mjs ${name} next`)).toEqual([
+      { name, offset: 16, directory: 'scripts/', runnerOffset: 0 },
+    ]);
+  });
+
+  it.each([
+    ['an escaped space', String.raw`my\ dir/x.sh`, 'my dir/x.sh'],
+    ['an escaped ampersand', String.raw`a\&b`, 'a&b'],
+    ['an escaped dollar sign', String.raw`a\$b`, 'a$b'],
+  ])('reads a name that holds %s without its backslash', (_, written, name) => {
+    expect(namesInCode(`scripts/run.mjs ${written} next`).map((found) => found.name)).toEqual([name]);
+  });
+
+  it.each([
+    ['a colon', 'name: then'],
+    ['a comma', 'name, then'],
+    ['an exclamation mark', 'name!'],
+    ['a dash', 'name\u2014then'],
+    ['a curly quote', 'name\u201D'],
+    ['a line break written as an escape', String.raw`name\n`],
+    ['an operator', 'name;then'],
+    ['a closing parenthesis', 'name)'],
+    ['the quote that closes a JSON value', 'name"}'],
+  ])('leaves %s after a name out of it', (_, rest) => {
+    expect(namesInCode(`scripts/run.mjs ${rest}`).map(({ name }) => name)).toEqual(['name']);
+  });
+
+  it('yields nothing for a name that is quoted in part', () => {
+    expect(namesInCode('scripts/run.mjs check-"diff"')).toEqual([]);
+    expect(namesInCode("scripts/run.mjs check-'diff'")).toEqual([]);
+  });
+
+  it('reads the directory of a quoted runner whose path holds an ampersand', () => {
+    expect(namesInCode('"a&b/scripts/run.mjs" name')).toEqual([
+      { name: 'name', offset: 22, directory: 'a&b/scripts/', runnerOffset: 1 },
+    ]);
   });
 
   it('yields nothing for a name on the next line', () => {
-    expect(runnerNames('scripts/run.mjs\nname')).toEqual([]);
-    expect(runnerNames('scripts/run.mjs \r\nname')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs\nname')).toEqual([]);
+    expect(namesInCode('scripts/run.mjs \r\nname')).toEqual([]);
   });
 
   it.each([
@@ -214,7 +266,7 @@ describe('runnerNames', () => {
     ['a continuation after a quoted runner', '"scripts/run.mjs" \\\n  ', 'name'],
     ['a continuation in an open quote', 'bash -c "scripts/run.mjs \\\n  ', 'name"'],
   ])('reads a name after %s', (_, lead, rest) => {
-    const names = runnerNames(lead + rest);
+    const names = namesInCode(lead + rest);
     expect(names.map(({ name, offset }) => ({ name, offset }))).toEqual([
       { name: 'name', offset: lead.length },
     ]);
@@ -227,26 +279,28 @@ describe('runnerNames', () => {
     ['a comment after a continuation', 'scripts/run.mjs \\\n  # name'],
     ['a continuation when the runner is an operand', 'git add scripts/run.mjs \\\n  name'],
   ])('yields nothing for %s', (_, text) => {
-    expect(runnerNames(text)).toEqual([]);
+    expect(namesInCode(text)).toEqual([]);
   });
 
   it('reads a name after 100,000 continued lines', () => {
     const lead = 'scripts/run.mjs ' + '\\\n  '.repeat(100_000);
-    expect(runnerNames(lead + 'name')).toEqual([
+    expect(namesInCode(lead + 'name')).toEqual([
       { name: 'name', offset: lead.length, directory: 'scripts/', runnerOffset: 0 },
     ]);
   });
 
   it('rejects a directory that only ends in scripts', () => {
-    expect(runnerNames('my-scripts/run.mjs name')).toEqual([]);
+    expect(namesInCode('my-scripts/run.mjs name')).toEqual([]);
   });
 
   it('reads the first word of a sentence that starts with the runner as a name', () => {
-    expect(runnerNames('scripts/run.mjs is the runner').map(({ name }) => name)).toEqual(['is']);
+    expect(namesInCode('scripts/run.mjs is the runner').map(({ name }) => name)).toEqual(['is']);
   });
 
   it.each([
     ['a subcommand', 'git add scripts/run.mjs name'],
+    ['a sentence that says run earlier', 'Run git add scripts/run.mjs name'],
+    ['a word that ends in a hash', 'git add a# scripts/run.mjs name'],
     ['an unknown prefix', 'sudo ./scripts/run.mjs name'],
     ['a nested substitution', 'cp $(dirname $(pwd)) scripts/run.mjs name'],
     ['a flag of another command', 'wc -l scripts/run.mjs name'],
@@ -262,15 +316,15 @@ describe('runnerNames', () => {
     ['an escaped operator', String.raw`find . -exec cat \; scripts/run.mjs name`],
     ['a quoted operator in an open quote', `bash -c "git commit -m 'a && -b c' scripts/run.mjs name"`],
   ])('yields nothing when the runner is an operand after %s', (_, text) => {
-    expect(runnerNames(text)).toEqual([]);
+    expect(namesInCode(text)).toEqual([]);
   });
 
   it('yields nothing when a quoted runner is an operand', () => {
-    expect(runnerNames('git add "scripts/run.mjs" name')).toEqual([]);
+    expect(namesInCode('git add "scripts/run.mjs" name')).toEqual([]);
   });
 
   it('reads only the first name when a runner is an argument of another runner', () => {
-    expect(runnerNames('scripts/run.mjs one scripts/run.mjs two').map(({ name }) => name)).toEqual([
+    expect(namesInCode('scripts/run.mjs one scripts/run.mjs two').map(({ name }) => name)).toEqual([
       'one',
     ]);
   });
@@ -278,7 +332,7 @@ describe('runnerNames', () => {
   it.each(['if', 'else', 'while', 'until', 'do', 'env', 'exec', 'time', '!', '{'])(
     'reads a runner name directly after %s',
     (prefix) => {
-      const names = runnerNames(`${prefix} scripts/run.mjs name`);
+      const names = namesInCode(`${prefix} scripts/run.mjs name`);
       expect(names.map(({ name }) => name)).toEqual(['name']);
     },
   );
@@ -296,6 +350,7 @@ describe('runnerNames', () => {
     ['a semicolon', 'git add a; scripts/run.mjs name'],
     ['an open substitution', 'echo $(scripts/run.mjs name)'],
     ['an open quote', 'bash -c "node scripts/run.mjs name"'],
+    ['a single quote', "bash -c 'node scripts/run.mjs name'"],
     ['a single quote left open on its line', "bash -c 'node scripts/run.mjs name\necho done'"],
     ['a shell keyword', 'if true; then scripts/run.mjs name; fi'],
     ['a prompt', '$ scripts/run.mjs name'],
@@ -308,6 +363,6 @@ describe('runnerNames', () => {
     ['a comment ending in run', 'git add a # then run scripts/run.mjs name'],
     ['a sentence ending in run', 'Then run scripts/run.mjs name'],
   ])('reads a name when the runner is run after %s', (_, text) => {
-    expect(runnerNames(text).map(({ name }) => name)).toEqual(['name']);
+    expect(namesInCode(text).map(({ name }) => name)).toEqual(['name']);
   });
 });

@@ -1,12 +1,13 @@
 import { JANISSARY_PREFIX, reportMissingReferences } from '../../fs/missing-references.js';
 import type { FileReference } from '../../fs/missing-references.js';
-import { maskCode } from '../../markdown/mask-code.js';
-import { hasPlaceholder, isScriptDelimiter, referencedPaths } from '../../markdown/referenced-paths.js';
+import { hasPlaceholder, referencedPaths } from '../../markdown/referenced-paths.js';
 import type { ReferencedPath } from '../../markdown/referenced-paths.js';
+import { unquoteBlocks } from '../../markdown/unquote-blocks.js';
 import type { Rule, RuleOptions } from '../../rule.js';
-import { createJoinedPrefix, JOINED_SHELL_CHARS } from './joined-prefix.js';
+import { createScriptDelimiter } from './ampersands.js';
+import { createJoinedPrefix, createShellValueCheck, followsBracketGlob } from './joined-prefix.js';
 import { runsIntoValue } from './joined-suffix.js';
-import { isCheckedCodePath } from './module-import.js';
+import { createEvaluationCheck, isImportPath } from './module-import.js';
 import { runnerCandidates, scanRunners } from './runner-names.js';
 import type { RunnerName } from './runner-names.js';
 import { createSpacedPath } from './spaced-path.js';
@@ -64,12 +65,17 @@ function createJoinCheck(text: string) {
     prose: createJoinedPrefix(text, false),
     runner: codePrefix,
   };
+  const holdsShellValue = createShellValueCheck(text);
+  const isEvaluated = createEvaluationCheck(text, holdsShellValue);
   return (offset: number, context: keyof typeof prefixes): boolean => {
-    const prefix = prefixes[context](offset);
-    if (context === 'code') {
-      return !prefix.includes('$') && isCheckedCodePath(text, offset, prefix);
+    const { start, outerStart } = prefixes[context](offset);
+    if (context !== 'prose' && followsBracketGlob(text, start)) {
+      return false;
     }
-    return !JOINED_SHELL_CHARS.test(prefix);
+    if (context === 'code' && isImportPath(text, offset)) {
+      return isEvaluated(offset, outerStart);
+    }
+    return !holdsShellValue(start, offset);
   };
 }
 
@@ -85,7 +91,7 @@ function nameReference({ name, offset, directory }: RunnerName): FileReference {
   };
 }
 
-function spacedReference(spaced: SpacedPath, { token, offset }: ReferencedPath): FileReference {
+function spacedReference(spaced: SpacedPath, token: string, offset: number): FileReference {
   const { path, reading } = spaced;
   if (reading === 'last word') {
     const candidates = isRelativeLiteral(path) ? [token, path] : [token];
@@ -95,23 +101,25 @@ function spacedReference(spaced: SpacedPath, { token, offset }: ReferencedPath):
   return { written: path, offset: spaced.offset, candidates };
 }
 
-function scriptReferences(text: string, extensions: string[]): FileReference[] {
-  const masked = maskCode(text);
+function scriptReferences(source: string, extensions: string[]): FileReference[] {
+  const { text, masked } = unquoteBlocks(source);
   const isCode = (offset: number): boolean => masked[offset] === ' ';
-  const { names, argumentOffsets } = scanRunners(text, isCode);
+  const delimiter = createScriptDelimiter(text, isCode);
+  const { names, argumentOffsets } = scanRunners(text, isCode, delimiter);
   const isUnjoinedAt = createJoinCheck(text);
   const spacedPath = { code: createSpacedPath(text, true), prose: createSpacedPath(text, false) };
 
   function pathReference(found: ReferencedPath, index: number, all: ReferencedPath[]): FileReference[] {
-    const { token, offset } = found;
-    const end = offset + token.length;
+    const { offset } = found;
+    const end = offset + found.token.length;
+    const context = isCode(offset) ? 'code' : 'prose';
+    const token = context === 'code' ? found.token.replaceAll(String.raw`\&`, '&') : found.token;
     if (argumentOffsets.has(offset) || hasSecondSuffix(text, end) || isExtensionList(token, extensions)) {
       return [];
     }
-    const context = isCode(offset) ? 'code' : 'prose';
     const spaced = spacedPath[context](offset, end, all[index - 1]?.offset ?? -1);
     const start = spaced?.offset ?? offset;
-    const reference = spaced ? spacedReference(spaced, found) : { written: token, offset, candidates: [token] };
+    const reference = spaced ? spacedReference(spaced, token, offset) : { written: token, offset, candidates: [token] };
     const isChecked =
       spaced?.reading !== 'joined' &&
       !argumentOffsets.has(start) &&
@@ -123,7 +131,7 @@ function scriptReferences(text: string, extensions: string[]): FileReference[] {
 
   const paths = referencedPaths(text, {
     extensions,
-    delimiter: isScriptDelimiter,
+    delimiter,
     ending: 'adjoining',
   }).flatMap(pathReference);
   const runnerScripts = names

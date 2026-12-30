@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -899,6 +900,200 @@ describe('missing-script-reference rule', () => {
     expect(err).toEqual([]);
     expect(violations).toEqual([
       violation('main.md', 1, column, `Script not found: ${missing}`),
+    ]);
+  });
+
+  it.each([
+    ['an input and an output redirect', '`bash missing/x.sh<in.txt >out.log`', 7],
+    ['a redirect that names a file descriptor', '`bash missing/x.sh<in.txt 2>err.log`', 7],
+    ['a redirect of both streams', '`bash missing/x.sh<in.txt &>out.log`', 7],
+    ['a spaced input redirect', '`bash missing/x.sh< in.txt>out.log`', 7],
+    ['an input redirect and a later code span', '`bash missing/x.sh<in.txt` and `sort a>b`', 7],
+  ])('reports the missing path before %s', (_, text, column) => {
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([violation('main.md', 1, column, 'Script not found: missing/x.sh')]);
+  });
+
+  it.each([
+    ['a space', '`bash missing/x.sh.<your env>`'],
+    ['a choice', '`bash missing/x.sh.<dev|prod>`'],
+    ['a number at its end', '`bash missing/x.sh.<step 2>`'],
+  ])('does not report a path that runs into a placeholder holding %s', (_, text) => {
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it.each([
+    ['in a quoted option value', '`tool --log="out/a&missing/x.sh"`'],
+    ['in a quoted option value that holds a space', '`tool --log="my out/a&missing/x.sh"`'],
+    ['in a single-quoted option value', "`tool --log='out/a&missing/x.sh'`"],
+    ['in a web address in code', '`curl https://example.org/a?b=1&missing/x.sh`'],
+    ['in a web address in plain text', 'See https://example.org/a?b=1&missing/x.sh here.'],
+  ])('does not report the text after an ampersand %s', (_, text) => {
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it.each([
+    ['in a double-quoted path', '`bash "missing/a&b/x.sh"`', 8, 'missing/a&b/x.sh'],
+    ['in a single-quoted path', "`cp 'missing/a&b/x.sh' .`", 6, 'missing/a&b/x.sh'],
+    ['in a quoted path in plain text', 'Run "missing/a&b/x.sh" now.', 6, 'missing/a&b/x.sh'],
+    ['in a JSON value', '`{"file":"missing/a&b/x.sh"}`', 11, 'missing/a&b/x.sh'],
+    ['after a backslash in code', String.raw`${'`'}bash missing/a\&b/x.sh${'`'}`, 7, 'missing/a&b/x.sh'],
+    ['in a command string', '`bash -c "true&missing/x.sh"`', 16, 'missing/x.sh'],
+    ['in a quoted command that holds a space', '`ssh host "sleep 1&missing/x.sh"`', 20, 'missing/x.sh'],
+    ['in a quoted path in a command string', `\`bash -c "node 'missing/a&b/x.sh'"\``, 17, 'missing/a&b/x.sh'],
+    ['twice after a web address', '`curl https://example.org/a&&missing/x.sh`', 30, 'missing/x.sh'],
+  ])('reports the whole word that an ampersand is part of, or the command after it, %s', (_, text, column, missing) => {
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([violation('main.md', 1, column, `Script not found: ${missing}`)]);
+  });
+
+  it.each([
+    ['a single-quoted option value', `\`node -e "0" -- --log='require("./missing/x.mjs")'\``],
+    ['a double-quoted option value', `\`node -e "0" -- --log="require('./missing/x.mjs')"\``],
+    ['a single-quoted option value holding an assignment', `\`node -e "0" --log='x = require("./missing/x.mjs")'\``],
+  ])('does not report an import in %s after the evaluated code', (_, text) => {
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it.each([
+    ['after a flag', `\`node --eval 'const x = require("./missing/x.mjs")'\``, 34],
+    ['attached to a flag', `\`node --eval='const x = require("./missing/x.mjs")'\``, 34],
+  ])('reports an import assigned in single-quoted code %s', (_, text, column) => {
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([violation('main.md', 1, column, 'Script not found: ./missing/x.mjs')]);
+  });
+
+  it.each([
+    ['a path', '`bash scripts/[ab]tool/gone.sh`'],
+    ['a quoted path', '`bash scripts/[ab]"tool/gone.sh"`'],
+    ['the directory of a runner', '`[ab]tool/scripts/run.mjs check-dif`'],
+  ])('does not report %s joined to a bracket glob before it in code', (_, text) => {
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it.each([
+    ['a test command', '`[ -f missing/x.sh ]`', 7, 'missing/x.sh'],
+    ['a bracket that holds a space', '`echo [1 2]missing/x.sh`', 12, 'missing/x.sh'],
+    ['a bracket that holds nothing', '`echo []missing/x.sh`', 9, 'missing/x.sh'],
+    ['a bracket in plain text', 'See [ab]missing/x.sh here.', 9, 'missing/x.sh'],
+    ['a bracket with a space after the path', '`bash scripts/gone.sh[1 2]`', 7, 'scripts/gone.sh'],
+  ])('reports a missing path beside %s', (_, text, column, missing) => {
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([violation('main.md', 1, column, `Script not found: ${missing}`)]);
+  });
+
+  it('does not report a quoted option value joined with an equals sign in plain text', () => {
+    const text = 'Pass --log="missing/x.sh" to it.';
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it.each([
+    ['a colon', 'check-diff:fast'],
+    ['an escaped space', String.raw`my\ dir/x.sh`, 'my dir/x.sh'],
+    ['a comma before a path', 'check-diff,e2e/gone.mjs'],
+  ])('reports a missing runner name that holds %s once and whole', (_, written, name = written) => {
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => `\`./scripts/run.mjs ${written}\``);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([violation('main.md', 1, 20, `Script not found: ${name}`)]);
+  });
+
+  describe('beside a path that git refuses to check', () => {
+    let dir: string;
+
+    beforeEach(() => {
+      dir = mkdtempSync(path.join(tmpdir(), 'agent-lint-refused-path-'));
+      execFileSync('git', ['init', '--quiet'], { cwd: dir });
+      mkdirSync(path.join(dir, 'real'));
+      symlinkSync('real', path.join(dir, 'linked'));
+      writeFileSync(path.join(dir, '.gitignore'), 'temp/*\n!temp/kept.mjs\n');
+      writeFileSync(
+        path.join(dir, 'agent-lint.config.json'),
+        JSON.stringify({ files: ['main.md'], rules: { 'missing-script-reference': { severity: 'error' } } }),
+      );
+    });
+
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    function messages(text: string) {
+      writeFileSync(path.join(dir, 'main.md'), text);
+      const { violations, err } = run([], dir);
+      expect(err).toEqual([]);
+      return violations.map(({ message }) => message);
+    }
+
+    it('skips ignored paths before and after paths beneath a symbolic link', () => {
+      const text = '`temp/a.mjs` `linked/gone.sh` `linked/sub/gone.sh` `temp/viewer.mjs` `temp/kept.mjs`';
+      expect(messages(text)).toEqual([
+        'Script not found: linked/gone.sh',
+        'Script not found: linked/sub/gone.sh',
+        'Script not found: temp/kept.mjs',
+      ]);
+    });
+
+    it('skips an ignored path after a path in a submodule', () => {
+      const commit = '1'.repeat(40);
+      execFileSync('git', ['update-index', '--add', '--cacheinfo', `160000,${commit},module`], { cwd: dir });
+      expect(messages('`module/gone.sh` `temp/viewer.mjs`')).toEqual(['Script not found: module/gone.sh']);
+    });
+  });
+
+  it.each([
+    ['a backtick fence', '> ```bash\n> ./scripts/run.mjs check-dif\n> ```', 2, 21],
+    ['a tilde fence', '> ~~~bash\n> ./scripts/run.mjs check-dif\n> ~~~', 2, 21],
+    ['a fence quoted twice', '> > ```bash\n> > ./scripts/run.mjs check-dif\n> > ```', 2, 23],
+    ['a fence whose markers have no space', '>```bash\n>./scripts/run.mjs check-dif\n>```', 2, 20],
+    ['a continued line', '> ```bash\n> ./scripts/run.mjs \\\n>   check-dif\n> ```', 3, 5],
+  ])('reports a missing runner name in a blockquote in %s', (_, text, line, column) => {
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([violation('main.md', line, column, 'Script not found: check-dif')]);
+  });
+
+  it.each([
+    ['an existing runner name shaped like a path', '> ```bash\n> ./scripts/run.mjs e2e/session.mjs\n> ```'],
+    ['a side-effect import', "> ```js\n> import './setup.mjs';\n> ```"],
+    ['an import of several lines', "> ```js\n> import {\n>   first,\n> } from './names.mjs';\n> ```"],
+    ['a runner name in plain text after the quote ends its fence', '> ~~~bash\n> node tools/build.mjs\n\nUse ./scripts/run.mjs check-dif here.'],
+    ['a line that starts with a redirect in a fence that is not quoted', '```bash\n> ./scripts/run.mjs check-dif\n```'],
+  ])('does not report %s', (_, text) => {
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it.each([
+    ['imports on one line', "import('./missing/x.mjs') "],
+    ['imports joined to a shell value on one line', "x=import('./missing/x.mjs') "],
+  ])('skips 30,000 %s', (_, statement) => {
+    const text = '```js\n' + statement.repeat(30_000) + '\n```';
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it('checks 30,000 evaluated imports on one line and reports only the missing one', () => {
+    const existing = `node -e "x = import('./tools/build.mjs')" `;
+    const text = '`' + existing.repeat(30_000) + `node -e "x = import('./missing/x.mjs')"\``;
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, existing.length * 30_000 + 23, 'Script not found: ./missing/x.mjs'),
     ]);
   });
 
