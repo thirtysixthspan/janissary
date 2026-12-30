@@ -211,6 +211,15 @@ closed and compact views. Expanded context remains during periodic refresh and i
 tab closes or changes directory. The current scroll position is restored when the full-file view
 arrives. Added, deleted, binary, and mode-only entries have no additional full-file context to reveal.
 
+Left and a header double-click collapse an expanded file while keeping its full context. Right or
+another double-click then reopens the full view. Cycling an open full view with Right or the button
+closes the file and requests compact context for the next opening. While the request is pending,
+the button is disabled and Right leaves the file as it is. A refused request shows **Context expansion failed**
+and the reason next to that file's button, even when the file is closed.
+
+A manual choice to open or close a file follows it through refreshes. Changing directory or source,
+or removing the entry from the list, clears that choice and any request failure for the entry.
+
 ### Empty and failure states
 
 - A directory outside a git repository shows **This directory is not a git repository**.
