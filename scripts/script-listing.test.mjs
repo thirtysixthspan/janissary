@@ -41,6 +41,10 @@ describe('runnableScriptNames', () => {
 });
 
 describe('runnerCandidates', () => {
+  it('keeps a literal trailing period in each runner candidate', () => {
+    expect(runnerCandidates('publish.')).toEqual(['publish..mjs', 'publish..sh', 'publish.']);
+  });
+
   it('lists candidates in the same order as the missing-script-reference lint rule', () => {
     const order = ['publish.mjs', 'publish.sh', 'publish'];
     expect(runnerCandidates('publish')).toEqual(order);

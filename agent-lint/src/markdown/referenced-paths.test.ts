@@ -58,6 +58,7 @@ describe('referencedPaths', () => {
   });
 
   it('yields at most one token per run through the first qualifying .md', () => {
+    expect(tokens('a/b.md.md')).toEqual(['a/b.md']);
     expect(tokens('a/b.md:x/y.md')).toEqual(['a/b.md']);
     expect(tokens('a/b.md/c.md')).toEqual(['a/b.md/c.md']);
   });
@@ -126,6 +127,14 @@ describe('referencedPaths', () => {
     for (const extensions of [['.sh', '.mjs'], ['.mjs', '.sh']]) {
       expect(referencedPaths('a/one.sh.mjs', extensions)).toEqual([
         { token: 'a/one.sh.mjs', offset: 0 },
+      ]);
+    }
+  });
+
+  it('follows repeated overlapping endings in either order and stops at a gap', () => {
+    for (const extensions of [['.ts', '.d.ts'], ['.d.ts', '.ts']]) {
+      expect(referencedPaths('types/x.d.ts.d.ts.map.ts', extensions)).toEqual([
+        { token: 'types/x.d.ts.d.ts', offset: 0 },
       ]);
     }
   });

@@ -1,6 +1,6 @@
 const IMPORT_CALL = /(?<![\w$-])(?:import|require)\($/;
 const IMPORT_STATEMENT = /(?:^|[\n`;])[ \t]*(?:(?:import|export)\b[\w$*{},\s]*\bfrom|import)$/;
-const NODE_OR_FLAG = /\bnode\b|(\s(?:-[ep]+|--eval|--print))(?=\s)|[\r\u2028\u2029]/g;
+const NODE_OR_FLAG = /\bnode\b|(\s(?:-[ep]+(?=\s)|--(?:eval|print)(?:=|(?=\s))))|[\r\u2028\u2029]/g;
 
 function evaluationEnd(line: string): number | undefined {
   let sawNode = false;
@@ -22,7 +22,7 @@ export function isCheckedCodePath(text: string, offset: number, prefix: string):
     return !joinedAssignment;
   }
   const before = text.slice(0, offset - 1);
-  const line = before.slice(before.lastIndexOf('\n') + 1);
+  const line = before.slice(Math.max(before.lastIndexOf('\n'), before.lastIndexOf('`')) + 1);
   const flagEnd = evaluationEnd(line);
   if (flagEnd !== undefined && !joinedAssignment) {
     return true;
@@ -32,9 +32,10 @@ export function isCheckedCodePath(text: string, offset: number, prefix: string):
   if (!joinedAssignment) {
     return !isImport;
   }
-  if (!isImport || flagEnd === undefined || !prefix.startsWith('"')) {
+  if (!isImport || flagEnd === undefined) {
     return false;
   }
   const afterFlag = line.slice(flagEnd).trimStart();
-  return afterFlag === prefix.slice(0, -1);
+  const argument = prefix.replace(/^--(?:eval|print)=/, '');
+  return argument.startsWith('"') && afterFlag === argument.slice(0, -1);
 }

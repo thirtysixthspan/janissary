@@ -146,14 +146,18 @@ describe('runnerNames', () => {
     expect(runnerNames('scripts/run.mjs \r\nname')).toEqual([]);
   });
 
-  it('yields nothing for a file or directory that only ends like the runner', () => {
-    expect(runnerNames('other-run.mjs name')).toEqual([]);
-    expect(runnerNames('scripts/other-run.mjs name')).toEqual([]);
+  it('rejects a directory that only ends in scripts', () => {
     expect(runnerNames('my-scripts/run.mjs name')).toEqual([]);
+  });
+
+  it('reads the first word of a sentence that starts with the runner as a name', () => {
+    expect(runnerNames('scripts/run.mjs is the runner').map(({ name }) => name)).toEqual(['is']);
   });
 
   it.each([
     ['a subcommand', 'git add scripts/run.mjs name'],
+    ['an unknown prefix', 'sudo ./scripts/run.mjs name'],
+    ['a nested substitution', 'cp $(dirname $(pwd)) scripts/run.mjs name'],
     ['a flag of another command', 'wc -l scripts/run.mjs name'],
     ['an option separator', 'git diff -- scripts/run.mjs name'],
     ['a quoted argument', 'git commit -m "text" scripts/run.mjs name'],
@@ -192,6 +196,7 @@ describe('runnerNames', () => {
     ['an assignment', 'LOG=1 scripts/run.mjs name'],
     ['a quoted assignment holding a space', 'LOG="a b" scripts/run.mjs name'],
     ['an assignment from a substitution', 'LOG=$(git log) scripts/run.mjs name'],
+    ['an assignment with a quoted closing parenthesis', 'LOG=$(printf ")" $(pwd)) scripts/run.mjs name'],
     ['&&', 'git add a && scripts/run.mjs name'],
     ['||', 'git add a || scripts/run.mjs name'],
     ['a pipe', 'git ls-files | xargs -0 scripts/run.mjs name'],

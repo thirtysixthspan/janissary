@@ -1,5 +1,5 @@
 const VALUE_AFTER = /^["']?[\w.-]*(?:\$|<(?!\/|br\b)[^<>\n]+>)/;
-const GLOB_AFTER = /^["']?[\w.-]*(?:[?{]|\*(?!\/))/;
+const GLOB_AFTER = /^["']?[\w.-]*(?:[?{]|\*(?!\/)|\[[^\s\x60\]]+\])/;
 
 export function runsIntoValue(text: string, end: number, isCode: boolean): boolean {
   const newline = text.indexOf('\n', end);

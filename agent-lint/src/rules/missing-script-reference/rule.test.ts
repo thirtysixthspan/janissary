@@ -552,6 +552,47 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it.each([
+    ['existing scripts', 'Run `./scripts/run.mjs check-diff`, `./scripts/run.mjs pr-commit`, and `scripts/check-diff.mjs`.'],
+    ['a runner in prose', 'Use ./scripts/run.mjs whenever you can.'],
+    ['nonliteral references', 'See `scripts/<name>.mjs`, `$root/scripts/x.mjs`, `~/x.sh`, `--log=logs/x.sh`, `origin/master:scripts/x.mjs`, `x.mjs`, and `./scripts/run.mjs <name>`.'],
+    ['a missing quoted runner argument', '`./scripts/run.mjs "missing/x.sh"`'],
+    ['a bracket glob in code', '`bash scripts/gone.sh[12]`'],
+    ['a sample import in a separate span', `\`node -e "0"\` followed by \`import './missing/x.mjs'\``],
+  ])('exits 0 with the rule enabled for %s', (_, text) => {
+    const { code, out, err } = run(['--file', 'main.md', '--rule', 'missing-script-reference'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it.each([
+    ['a repeated ending', '`scripts/setup.sh.sh`', 2, 'scripts/setup.sh.sh'],
+    ['a repeated ending after another', '`tools/x.sh.mjs.sh`', 2, 'tools/x.sh.mjs.sh'],
+    ['two default endings', '`a/x.sh.mjs`', 2, 'a/x.sh.mjs'],
+    ['a bracket in prose', 'scripts/gone.sh[12]', 1, 'scripts/gone.sh'],
+    ['an unclosed bracket in code', '`bash scripts/gone.sh[12`', 7, 'scripts/gone.sh'],
+    ['a nested substitution', `\`LOG=$(basename "$(pwd)") ./scripts/run.mjs check-dif\``, 45, 'check-dif'],
+    ['an attached eval value', `\`node --eval="import('./missing/x.mjs')"\``, 23, './missing/x.mjs'],
+    ['an attached print value with an assignment', `\`node --print="const x = require('./missing/x.mjs')"\``, 35, './missing/x.mjs'],
+  ])('reports the full missing reference for %s', (_, text, column, missing) => {
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, column, `Script not found: ${missing}`),
+    ]);
+  });
+
+  it('reports an installation-only case mismatch without a hint', () => {
+    vi.stubEnv('janissary', fixtureDir);
+    const text = '`$janissary/tools/Build.mjs`';
+    const { code, violations, err } = run(['--file', 'page.md', '--rule', 'missing-script-reference'], path.join(fixtureDir, 'sub'), () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('page.md', 1, 2, 'Script not found: $janissary/tools/Build.mjs'),
+    ]);
+  });
+
   it('checks .mjs and .sh paths by default', () => {
     expect(run(['--file', 'extensions.md']).violations).toEqual([
       violation('extensions.md', 1, 18, 'Script not found: missing/b.mjs'),

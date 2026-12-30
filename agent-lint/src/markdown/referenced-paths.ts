@@ -40,31 +40,17 @@ function isPathChar(char: string): boolean {
   );
 }
 
-function extensionEnd(run: string, extension: string): number {
-  let from = 0;
-  for (;;) {
-    const at = run.indexOf(extension, from);
-    if (at === -1) {
-      return -1;
-    }
-    const end = at + extension.length;
-    const after = run[end] ?? '';
-    if (after === '' || !isPathChar(after)) {
-      return end;
-    }
-    from = at + 1;
-  }
-}
-
 function tokenEnd(run: string, extensions: readonly string[]): number {
-  const matches = extensions
-    .map((extension) => ({ end: extensionEnd(run, extension), length: extension.length }))
-    .filter(({ end }) => end !== -1)
-    .sort((a, b) => a.end - b.end);
-  let last = matches[0]?.end ?? -1;
-  for (const { end, length } of matches) {
-    if (end - length <= last) {
-      last = end;
+  let last = -1;
+  for (let at = run.indexOf('.'); at !== -1; at = run.indexOf('.', at + 1)) {
+    if (last !== -1 && (at > last || extensions === DEFAULT_EXTENSIONS)) {
+      break;
+    }
+    for (const extension of extensions) {
+      const end = at + extension.length;
+      if (run.startsWith(extension, at) && !isPathChar(run[end] ?? '')) {
+        last = Math.max(last, end);
+      }
     }
   }
   return last;
