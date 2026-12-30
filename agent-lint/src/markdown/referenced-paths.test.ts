@@ -63,6 +63,26 @@ describe('referencedPaths', () => {
     expect(tokens('a/b.md/c.md')).toEqual(['a/b.md/c.md']);
   });
 
+  it('ends an explicit .md list at the first match, as the default does', () => {
+    expect(referencedPaths('a/b.md.md', { extensions: ['.md'] })).toEqual([
+      { token: 'a/b.md', offset: 0 },
+    ]);
+  });
+
+  it('still ends at the first match when another extension is listed', () => {
+    for (const extensions of [['.md', '.sh'], ['.sh', '.md']]) {
+      expect(referencedPaths('a/b.md.sh', { extensions })).toEqual([
+        { token: 'a/b.md', offset: 0 },
+      ]);
+    }
+  });
+
+  it('runs on through a repeated .md when asked for adjoining extensions', () => {
+    expect(referencedPaths('a/b.md.md', { extensions: ['.md'], ending: 'adjoining' })).toEqual([
+      { token: 'a/b.md.md', offset: 0 },
+    ]);
+  });
+
   it('skips an inline link destination immediately and across one line break', () => {
     expect(tokens('[link](a/b.md)')).toEqual([]);
     expect(tokens('[link](   a/b.md)')).toEqual([]);
@@ -106,7 +126,7 @@ describe('referencedPaths', () => {
 
   it('ends the token at the earliest qualifying extension of several, whatever their order', () => {
     const several = (text: string, extensions: string[]): string[] =>
-      referencedPaths(text, extensions).map((path) => path.token);
+      referencedPaths(text, { extensions, ending: 'adjoining' }).map((path) => path.token);
     for (const extensions of [['.mjs', '.sh'], ['.sh', '.mjs']]) {
       expect(several('a/one.mjs b/two.sh c/three.md', extensions)).toEqual(['a/one.mjs', 'b/two.sh']);
       expect(several('a/one.sh:b/two.mjs', extensions)).toEqual(['a/one.sh']);
@@ -116,7 +136,7 @@ describe('referencedPaths', () => {
 
   it('ends the token at the longer of two extensions that begin together, whatever their order', () => {
     for (const extensions of [['.sh', '.sh.template'], ['.sh.template', '.sh']]) {
-      expect(referencedPaths('a/one.sh.template b/two.sh', extensions)).toEqual([
+      expect(referencedPaths('a/one.sh.template b/two.sh', { extensions, ending: 'adjoining' })).toEqual([
         { token: 'a/one.sh.template', offset: 0 },
         { token: 'b/two.sh', offset: 18 },
       ]);
@@ -125,7 +145,7 @@ describe('referencedPaths', () => {
 
   it('runs the token on through an extension that directly follows another', () => {
     for (const extensions of [['.sh', '.mjs'], ['.mjs', '.sh']]) {
-      expect(referencedPaths('a/one.sh.mjs', extensions)).toEqual([
+      expect(referencedPaths('a/one.sh.mjs', { extensions, ending: 'adjoining' })).toEqual([
         { token: 'a/one.sh.mjs', offset: 0 },
       ]);
     }
@@ -133,7 +153,7 @@ describe('referencedPaths', () => {
 
   it('follows repeated overlapping endings in either order and stops at a gap', () => {
     for (const extensions of [['.ts', '.d.ts'], ['.d.ts', '.ts']]) {
-      expect(referencedPaths('types/x.d.ts.d.ts.map.ts', extensions)).toEqual([
+      expect(referencedPaths('types/x.d.ts.d.ts.map.ts', { extensions, ending: 'adjoining' })).toEqual([
         { token: 'types/x.d.ts.d.ts', offset: 0 },
       ]);
     }

@@ -120,7 +120,11 @@ function scriptReferences(text: string, extensions: string[]): FileReference[] {
     return isChecked ? [reference] : [];
   }
 
-  const paths = referencedPaths(text, extensions, isScriptDelimiter).flatMap(pathReference);
+  const paths = referencedPaths(text, {
+    extensions,
+    delimiter: isScriptDelimiter,
+    ending: 'adjoining',
+  }).flatMap(pathReference);
   const runnerScripts = names
     .filter(({ directory, runnerOffset }) => isRelativeLiteral(directory) && isUnjoinedAt(runnerOffset, 'runner'))
     .map(nameReference);

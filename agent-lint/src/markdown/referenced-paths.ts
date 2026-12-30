@@ -5,9 +5,19 @@ export interface ReferencedPath {
   offset: number;
 }
 
+/**
+ * How to read paths from text. A token ends at the first listed extension that no path
+ * character follows. With the `adjoining` ending it then runs on through each listed
+ * extension that overlaps or directly follows, so `a/x.sh.mjs` is one token.
+ */
+export interface ReferencedPathOptions {
+  extensions?: readonly string[];
+  delimiter?: (char: string) => boolean;
+  ending?: 'first' | 'adjoining';
+}
+
 const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]{1,31}:/;
 const PLACEHOLDER_CHARS = '<>*?{}';
-const DEFAULT_EXTENSIONS = ['.md'];
 const RUN_DELIMITERS = '`()`[]"\',;|';
 
 function isWhitespace(char: string): boolean {
@@ -40,10 +50,13 @@ function isPathChar(char: string): boolean {
   );
 }
 
-function tokenEnd(run: string, extensions: readonly string[]): number {
+function tokenEnd(
+  run: string,
+  { extensions, ending }: Required<ReferencedPathOptions>,
+): number {
   let last = -1;
   for (let at = run.indexOf('.'); at !== -1; at = run.indexOf('.', at + 1)) {
-    if (last !== -1 && (at > last || extensions === DEFAULT_EXTENSIONS)) {
+    if (last !== -1 && (at > last || ending === 'first')) {
       break;
     }
     for (const extension of extensions) {
@@ -87,10 +100,10 @@ function tokenFromRun(
   text: string,
   start: number,
   end: number,
-  extensions: readonly string[],
+  options: Required<ReferencedPathOptions>,
 ): ReferencedPath | null {
   const run = text.slice(start, end);
-  const runTokenEnd = tokenEnd(run, extensions);
+  const runTokenEnd = tokenEnd(run, options);
   if (runTokenEnd === -1) {
     return null;
   }
@@ -112,8 +125,7 @@ function tokenFromRun(
 
 export function referencedPaths(
   text: string,
-  extensions: readonly string[] = DEFAULT_EXTENSIONS,
-  delimiter = isDelimiter,
+  { extensions = ['.md'], delimiter = isDelimiter, ending = 'first' }: ReferencedPathOptions = {},
 ): ReferencedPath[] {
   const paths: ReferencedPath[] = [];
   let index = 0;
@@ -126,7 +138,7 @@ export function referencedPaths(
     while (index < text.length && !delimiter(text[index] ?? '')) {
       index += 1;
     }
-    const token = tokenFromRun(text, start, index, extensions);
+    const token = tokenFromRun(text, start, index, { extensions, delimiter, ending });
     if (token !== null) {
       paths.push(token);
     }
