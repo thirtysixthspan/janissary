@@ -67,6 +67,16 @@ The existing `runner-names.test.ts` stays unedited and pins the scanner's result
 
 ## Verification
 
+### Read-only review
+
+Use the source and tests as evidence. Leave the review checkout untouched and run no commands there. The fixture, rule and tests below are under `agent-lint/src/rules/missing-script-reference/`.
+
+`scanRunners` in `runner-names.ts` records the first argument past its opening quote. `scriptReferences` in `rule.ts` excludes that offset from ordinary paths. In `fixtures/main.md` lines 42 and 45, `rule.test.ts` expects no finding for the quoted name and reports the later `missing/x.sh` paths at columns 31 and 74.
+
+### Testing in a trusted disposable checkout
+
+Run the following checks only in a separate, trusted disposable checkout with dependencies prepared. Keep all scratch files and temporary edits there. Discard that checkout after testing, including if interrupted.
+
 - Run `$janissary/scripts/run.mjs check-diff`, then the agent-lint package's `test`, `typecheck` and `lint` scripts.
 - Run `npm run lint:agents` from the repository root. It prints no findings and exits 0.
 - Write a fenced block holding `./scripts/run.mjs "e2e/session.mjs"` and `./scripts/run.mjs check-diff scripts/gone.sh` to `ai/script-check.md` and run `node agent-lint/dist/cli.js --file ai/script-check.md --rule missing-script-reference`. Only `scripts/gone.sh` is reported. A finding for `e2e/session.mjs` means the fix is wrong. Delete the file afterwards.

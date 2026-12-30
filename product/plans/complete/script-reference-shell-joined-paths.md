@@ -69,6 +69,16 @@ Every step uses `$janissary/scripts/run.mjs check-diff` as its build command. Th
 
 ## Verification
 
+### Read-only review
+
+Use the source and tests as evidence. Leave the review checkout untouched and run no commands there. The fixture, rule and tests below are under `agent-lint/src/rules/missing-script-reference/`.
+
+`joinedPrefix` in `joined-prefix.ts` follows quoted words and substitutions. `isCheckedAt` in `rule.ts` skips a code path joined to a shell value. In `fixtures/main.md` lines 37, 40 and 57, `rule.test.ts` reports a separate quoted path and a path after `-x`, but skips paths joined to a variable or substitution.
+
+### Testing in a trusted disposable checkout
+
+Run the following checks only in a separate, trusted disposable checkout with dependencies prepared. Keep all scratch files and temporary edits there. Discard that checkout after testing, including if interrupted.
+
 - Run `$janissary/scripts/run.mjs check-diff`, then the agent-lint package's `test`, `typecheck` and `lint` scripts.
 - Run `npm run lint:agents` from the repository root. It prints no findings and exits 0.
 - Write a fenced block holding `bash "$dir"/x.sh`, `bash $(pwd)/x.sh`, and `bash -x scripts/gone.sh` to `ai/script-check.md` and run `node agent-lint/dist/cli.js --file ai/script-check.md --rule missing-script-reference`. Only `scripts/gone.sh` is reported. A finding for `/x.sh` means the fix is wrong. Delete the file afterwards.

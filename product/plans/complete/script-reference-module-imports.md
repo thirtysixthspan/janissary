@@ -71,6 +71,16 @@ Requirement 8 is a check of the current files, so the comparison in Verification
 
 ## Verification
 
+### Read-only review
+
+Use the source and tests as evidence. Leave the review checkout untouched and run no commands there. The fixture, rule and tests below are under `agent-lint/src/rules/missing-script-reference/`.
+
+`isCheckedCodePath` in `module-import.ts` distinguishes import syntax from a quoted command argument. In `fixtures/main.md` lines 73 and 89, `rule.test.ts` skips the import and expects `./missing/x.mjs` at column 7. Lines 95–97 show the Node evaluation exception. The configured extension list in `rule.ts` selects paths before this check. The two corpus comparisons require a run.
+
+### Testing in a trusted disposable checkout
+
+Run the following checks only in a separate, trusted disposable checkout with dependencies prepared. Keep all scratch files and temporary edits there. Discard that checkout after testing, including if interrupted.
+
 - Run `$janissary/scripts/run.mjs check-diff`, then the agent-lint package's `test`, `typecheck` and `lint` scripts.
 - Run `npm run lint:agents` from the repository root. It prints no findings and exits 0.
 - List the script paths and runner names checked in `ai/**/*.md` and `AGENTS.md` before and after the change, with the default extensions and with `.js` and `.ts` added. The default lists are the same, and the wider ones differ only by paths of imports.

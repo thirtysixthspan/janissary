@@ -52,6 +52,16 @@ The `missing-task-reference` tests stay unedited.
 
 ## Verification
 
+### Read-only review
+
+Use the source and tests as evidence. Leave the review checkout untouched and run no commands there. The fixture, rule and tests below are under `agent-lint/src/rules/missing-script-reference/`.
+
+The fixture contains `scripts/pr-commit.sh` and `scripts/plain`. Lines 60 and 61 of `fixtures/main.md` differ from those names in case. The assertions in `rule.test.ts` expect both on-disk paths in the hints. `runnerCandidates` in `runner-names.ts` puts those choices after `.mjs`, and `pendingReport` in `agent-lint/src/fs/missing-references.ts` retains the first mismatch across candidates.
+
+### Testing in a trusted disposable checkout
+
+Run the following checks only in a separate, trusted disposable checkout with dependencies prepared. Keep all scratch files and temporary edits there. Discard that checkout after testing, including if interrupted.
+
 - Run `$janissary/scripts/run.mjs check-diff`, then the agent-lint package's `test`, `typecheck` and `lint` scripts.
 - Run `npm run lint:agents` from the repository root. It prints no findings and exits 0.
 - In `pendingReport`, take the hint from the first candidate only and run the package's tests. Only the new test fails, with both messages missing their hints. If every test passes, the cases don't reach the choice of hint. Restore the code afterwards.

@@ -75,6 +75,16 @@ Requirement 7 is a check of the current files, so the comparison in Verification
 
 ## Verification
 
+### Read-only review
+
+Use the source and tests as evidence. Leave the review checkout untouched and run no commands there. The fixture, rule and tests below are under `agent-lint/src/rules/missing-script-reference/`.
+
+`isCommandStart` in `command-position.ts` distinguishes operands from commands. `runner-names.test.ts` covers `git add`, `wc -l` and `node`. In `fixtures/main.md` lines 68–70, `rule.test.ts` expects silence for existing operands, reports missing paths beside an operand and reports `check-dif` when the runner is invoked. The full name comparison requires a run.
+
+### Testing in a trusted disposable checkout
+
+Run the following checks only in a separate, trusted disposable checkout with dependencies prepared. Keep all scratch files and temporary edits there. Discard that checkout after testing, including if interrupted.
+
 - Run `$janissary/scripts/run.mjs check-diff`, then the agent-lint package's `test`, `typecheck` and `lint` scripts.
 - Run `npm run lint:agents` from the repository root. It prints no findings and exits 0.
 - List the runner names read in `ai/**/*.md` and `AGENTS.md` before and after the change. The two lists are the same.

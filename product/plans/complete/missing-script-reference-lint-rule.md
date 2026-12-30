@@ -152,6 +152,20 @@ The existing `missing-task-reference` tests stay unedited and cover the shared c
 
 ## Verification
 
+### Read-only review
+
+Use the source and tests as evidence. Leave the review checkout untouched and run no commands there. The fixture, rule and tests below are under `agent-lint/src/rules/missing-script-reference/`.
+
+The root `agent-lint.config.json` lists 15 rules at error severity. The README and `product/specs/agent-lint.md` describe the same messages and `.mjs` and `.sh` defaults as `rule.ts`. The examples in `ai/guidelines/running-scripts.md` and `ai/guidelines/task-modules.md` distinguish runner names from module scripts. The root `package.json` shows that the lint command builds the CLI. A clean result requires a run.
+
+The assertions for `fixtures/main.md` lines 4, 21, 22 and 31 in `rule.test.ts` cover missing paths, the existing `pr-commit` name, the missing `check-dif` name and mixed findings in text order. `runCli` in `agent-lint/src/run-cli.ts` returns 1 for errors. `pendingReport` in `agent-lint/src/fs/missing-references.ts` checks all candidates, including the installation fallback for `$janissary/`. With that fallback absent, losing `scripts/pr-commit.sh` leaves the runner name unresolved wherever no other candidate exists.
+
+The scratch example combines the two missing-reference cases. `scripts/old.mjs` has no tracked file at the root or under `ai/`. The `--file` option in `run-cli.ts` selects the scratch input while keeping the root configuration. The `.gitignore` entry for `temp/` matters because `reportMissingReferences` suppresses a finding when Git ignores any candidate. For the rename example, `ai/tasks/workspace/merge-change-to-master.md` contains a `pr-commit` command. `runnerCandidates` in `runner-names.ts` tries `.mjs`, `.sh` and the bare name in order.
+
+### Testing in a trusted disposable checkout
+
+Run the following checks only in a separate, trusted disposable checkout with dependencies prepared. Keep all scratch files and temporary edits there. Discard that checkout after testing, including if interrupted.
+
 - Run `$janissary/scripts/run.mjs check-diff`, then the agent-lint package's `test`, `typecheck` and `lint` scripts.
 - Run `npm run lint:agents` from the repository root. It prints no findings and exits 0.
 - Copy a task file to `ai/script-check.md`, a scratch copy to delete afterwards. Don't use `temp/`: git ignores it, so a missing relative path in a file there is silent, because one of its candidate paths is ignored. Change one runner name to `check-dif` and one script path to `scripts/old.mjs`, then run `node agent-lint/dist/cli.js --file ai/script-check.md --rule missing-script-reference`. Both are reported at the right line and column and the run exits 1. Missing or extra findings mean the rule is wrong.

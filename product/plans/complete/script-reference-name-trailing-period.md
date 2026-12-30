@@ -62,6 +62,16 @@ Every step uses `$janissary/scripts/run.mjs check-diff` as its build command. Th
 
 ## Verification
 
+### Read-only review
+
+Use the source and tests as evidence. Leave the review checkout untouched and run no commands there. The fixture, rule and tests below are under `agent-lint/src/rules/missing-script-reference/`.
+
+`nameAt` in `runner-names.ts` trims trailing periods. `runner-names.test.ts` checks that periods inside `e2e/session.mjs` survive. In `fixtures/main.md` lines 49–50, `rule.test.ts` expects only `Script not found: check-dif` at line 50, column 30.
+
+### Testing in a trusted disposable checkout
+
+Run the following checks only in a separate, trusted disposable checkout with dependencies prepared. Keep all scratch files and temporary edits there. Discard that checkout after testing, including if interrupted.
+
 - Run `$janissary/scripts/run.mjs check-diff`, then the agent-lint package's `test`, `typecheck` and `lint` scripts.
 - Run `npm run lint:agents` from the repository root. It prints no findings and exits 0.
 - Write a fenced block holding `# Then run ./scripts/run.mjs check-diff.` and `# Then run ./scripts/run.mjs check-dif.` to `ai/script-check.md` and run `node agent-lint/dist/cli.js --file ai/script-check.md --rule missing-script-reference`. Only `check-dif` is reported, without a period. A finding for `check-diff.` means the fix is wrong. Delete the file afterwards.

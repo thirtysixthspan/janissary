@@ -96,6 +96,16 @@ The extractor and `missing-task-reference` tests stay unedited, which covers req
 
 ## Verification
 
+### Read-only review
+
+Use the source and tests as evidence. Leave the review checkout untouched and run no commands there. The fixture, rule and tests below are under `agent-lint/src/rules/missing-script-reference/`.
+
+The `referencedPaths` tests in `agent-lint/src/markdown/referenced-paths.test.ts` cover token offsets and fence masking. In `fixtures/main.md` lines 62, 64 and 65, `rule.test.ts` expects the missing name `check-dif`, accepts `e2e/session.mjs` beside the runner and skips `config/setup.sh.template`. `rule.ts` applies the second-suffix check to paths and resolves runner names separately. The corpus comparison requires a run.
+
+### Testing in a trusted disposable checkout
+
+Run the following checks only in a separate, trusted disposable checkout with dependencies prepared. Keep all scratch files and temporary edits there. Discard that checkout after testing, including if interrupted.
+
 - Run `$janissary/scripts/run.mjs check-diff`, then the agent-lint package's `test`, `typecheck` and `lint` scripts.
 - Run `npm run lint:agents` from the repository root. It prints no findings and exits 0.
 - Compare `referencedPaths` tokens and offsets before and after over `ai/**/*.md` and `AGENTS.md`, raw and fence-masked. Any difference means the fix is wrong.

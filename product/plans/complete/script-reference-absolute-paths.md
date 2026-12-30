@@ -63,6 +63,16 @@ The `missing-task-reference` tests stay unedited.
 
 ## Verification
 
+### Read-only review
+
+Use the source and tests as evidence. Leave the review checkout untouched and run no commands there. The fixture, rule and tests below are under `agent-lint/src/rules/missing-script-reference/`.
+
+The absolute path guard in `isCheckedAt` in `rule.ts` applies to both paths and runner directories. In `fixtures/main.md` lines 53 and 56, `rule.test.ts` expects only the relative `missing/x.sh` on each line. The absolute install script and the name after the absolute runner produce no findings.
+
+### Testing in a trusted disposable checkout
+
+Run the following checks only in a separate, trusted disposable checkout with dependencies prepared. Keep all scratch files and temporary edits there. Discard that checkout after testing, including if interrupted.
+
 - Run `$janissary/scripts/run.mjs check-diff`, then the agent-lint package's `test`, `typecheck` and `lint` scripts.
 - Run `npm run lint:agents` from the repository root. It prints no findings and exits 0.
 - Write a fenced block holding `bash /tmp/install.sh`, `/opt/tool/scripts/run.mjs gone`, and `bash scripts/gone.sh` to `ai/script-check.md` and run `node agent-lint/dist/cli.js --file ai/script-check.md --rule missing-script-reference`. Only `scripts/gone.sh` is reported. A finding for `/tmp/install.sh` or `gone` means the fix is wrong. Delete the file afterwards.

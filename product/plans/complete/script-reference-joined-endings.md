@@ -92,6 +92,16 @@ Requirement 9 is a property of a single extension and is also checked over the l
 
 ## Verification
 
+### Read-only review
+
+Use the source and tests as evidence. Leave the review checkout untouched and run no commands there. The fixture, rule and tests below are under `agent-lint/src/rules/missing-script-reference/`.
+
+`tokenEnd` in `agent-lint/src/markdown/referenced-paths.ts` extends overlapping or adjacent matches. Its tests in `referenced-paths.test.ts` cover both cases and fence masking. `rule.ts` applies `runsIntoValue` from `joined-suffix.ts` after extraction. In `fixtures/main.md`, `rule.test.ts` expects silence for the joined values on lines 34, 36 and 100, but reports the separate quoted path on line 105. The full before-and-after comparison requires a run.
+
+### Testing in a trusted disposable checkout
+
+Run the following checks only in a separate, trusted disposable checkout with dependencies prepared. Keep all scratch files and temporary edits there. Discard that checkout after testing, including if interrupted.
+
 - Run `$janissary/scripts/run.mjs check-diff`, then the agent-lint package's `test`, `typecheck` and `lint` scripts.
 - Run `npm run lint:agents` from the repository root. It prints no findings and exits 0.
 - Compare `referencedPaths` tokens and offsets before and after over `ai/**/*.md` and `AGENTS.md`, raw and fence-masked. Any difference means the fix is wrong. Compare the script paths and runner names the rule checks in the same files, and account for each one that is no longer checked.

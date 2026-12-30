@@ -51,6 +51,16 @@ The `missing-task-reference` tests stay unedited.
 
 ## Verification
 
+### Read-only review
+
+Use the source and tests as evidence. Leave the review checkout untouched and run no commands there. The fixture, rule and tests below are under `agent-lint/src/rules/missing-script-reference/`.
+
+`scanRunners` in `runner-names.ts` records the name separately from the runner directory. In `rule.ts`, `isLiteral` rejects the placeholder in that directory before `nameReference` runs. The assertion for `fixtures/main.md` line 59 in `rule.test.ts` expects only `missing/x.sh` at column 39. An extra `check-dif` would break that assertion.
+
+### Testing in a trusted disposable checkout
+
+Run the following checks only in a separate, trusted disposable checkout with dependencies prepared. Keep all scratch files and temporary edits there. Discard that checkout after testing, including if interrupted.
+
 - Run `$janissary/scripts/run.mjs check-diff`, then the agent-lint package's `test`, `typecheck` and `lint` scripts.
 - Run `npm run lint:agents` from the repository root. It prints no findings and exits 0.
 - Remove `&& !hasPlaceholder(rest)` from `isLiteral` and run the package's tests. Only the new test fails, with an extra `Script not found: check-dif`. If every test passes, the case doesn't reach the filter. Restore the check afterwards.
