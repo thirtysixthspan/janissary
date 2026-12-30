@@ -3,12 +3,6 @@
 # pull-request
 
 
-* The runner name's trailing-period regex can consume quadratic CPU on one literal name.
-Severity: 5/10, Risk: 5/10
-The plan `product/plans/complete/script-reference-name-trailing-period.md` says "A period inside a name stays". In `agent-lint/src/rules/missing-script-reference/runner-names.ts`, nameAt accepts internal runs of periods and then calls replace with an unanchored run of periods followed by an end anchor. When a long run is followed by a letter, the match fails at the end anchor and retries from each successive period. runnerNames runs this before scriptReferences in `agent-lint/src/rules/missing-script-reference/rule.ts` filters for code. `agent-lint/src/rules/missing-script-reference/runner-names.test.ts` covers short internal and trailing periods and `agent-lint/src/rules/missing-script-reference/rule.test.ts` covers sentence endings. Neither covers a long internal run.
-An instruction containing a single unusually long name can monopolize the lint process even in prose, where the rule eventually discards the name.
-
-
 * The runner scanner repeatedly processes the entire preceding document for each runner occurrence.
 Severity: 4/10, Risk: 4/10
 The plan `product/plans/complete/script-reference-runner-operand.md` says "The test splits one line at operators and spaces and does no more." In `agent-lint/src/rules/missing-script-reference/command-position.ts`, commandWordsBefore applies the line-continuation replacement to the entire prefix before isolating the last line. In `agent-lint/src/rules/missing-script-reference/runner-names.ts`, runnerCommands calls isCommandStart for each occurrence with a following space. In `agent-lint/src/rules/missing-script-reference/rule.ts`, scriptReferences calls both runnerNames and runnerArgumentOffsets, each of which repeats that scan. `agent-lint/src/rules/missing-script-reference/runner-names.test.ts` covers two runners and continued lines, and `agent-lint/src/rules/missing-script-reference/rule.test.ts` covers command positions. Neither exercises a large document with many short independent lines.

@@ -65,7 +65,14 @@ function nameAt(text: string, offset: number): string | null {
   }
   const end = offset + name.length;
   const isLiteral = !hasPlaceholder(text[end] ?? '') && !runsIntoValue(text, end, true);
-  return isLiteral ? name.replace(/\.+$/, '') : null;
+  if (!isLiteral) {
+    return null;
+  }
+  let length = name.length;
+  while (name[length - 1] === '.') {
+    length -= 1;
+  }
+  return name.slice(0, length);
 }
 
 export function runnerCandidates(name: string): string[] {

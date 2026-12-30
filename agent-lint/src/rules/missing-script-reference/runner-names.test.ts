@@ -77,6 +77,14 @@ describe('runnerNames', () => {
     ]);
   });
 
+  it('keeps a long internal run of periods and removes only trailing periods', () => {
+    const periods = '.'.repeat(100_000);
+    const name = `a${periods}b`;
+    const expected = [{ name, offset: 16, directory: 'scripts/', runnerOffset: 0 }];
+    expect(runnerNames(`scripts/run.mjs ${name}`)).toEqual(expected);
+    expect(runnerNames(`scripts/run.mjs ${name}${periods}`)).toEqual(expected);
+  });
+
   it('yields nothing for a bare runner, a comment, a flag, or a quoted name', () => {
     expect(runnerNames('scripts/run.mjs')).toEqual([]);
     expect(runnerNames('`scripts/run.mjs` name')).toEqual([]);
