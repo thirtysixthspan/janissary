@@ -876,6 +876,9 @@ describe('missing-script-reference rule', () => {
     ['a missing quoted runner argument', '`./scripts/run.mjs "missing/x.sh"`'],
     ['a bracket glob in code', '`bash scripts/gone.sh[12]`'],
     ['a sample import in a separate span', `\`node -e "0"\` followed by \`import './missing/x.mjs'\``],
+    ['a sample import on the line after a Node evaluation', '```bash\nnode -e "0"\nimport \'./missing/x.mjs\'\n```'],
+    ['an import on a later line of the code passed to node -e', '```bash\nnode -e "\nimport(\'./missing/x.mjs\')"\n```'],
+    ['an import evaluated by a command other than Node', `\`deno --eval "import('./missing/x.mjs')"\``],
   ])('exits 0 with the rule enabled for %s', (_, text) => {
     const { code, out, err } = run(['--file', 'main.md', '--rule', 'missing-script-reference'], fixtureDir, () => text);
     expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
