@@ -405,6 +405,42 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('skips 30,000 independent side-effect imports in a fence', () => {
+    const imports = 'import "./missing/x.mjs";\n'.repeat(30_000);
+    const text = '```js\n' + imports + '```';
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it('reports only the missing command after 30,000 quoted script paths', () => {
+    const commands = 'node "./tools/build.mjs"\n'.repeat(30_000);
+    const text = '```bash\n' + commands + 'node "./missing/x.mjs"\n```';
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 30_002, 7, 'Script not found: ./missing/x.mjs'),
+    ]);
+  });
+
+  it('skips a multiline re-export but checks a later standalone from clause', () => {
+    const text = [
+      '```js',
+      'export {',
+      '  first, second',
+      '} from',
+      '  "./missing/exports.mjs";',
+      'from "./missing/standalone.mjs"',
+      '```',
+    ].join('\n');
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 6, 7, 'Script not found: ./missing/standalone.mjs'),
+    ]);
+  });
+
   it('reports the path of an import passed to node on the command line', () => {
     expect(atLines('main.md', 94, 98)).toEqual([
       violation('main.md', 95, 18, 'Script not found: ./missing/x.mjs'),

@@ -3,12 +3,6 @@
 # pull-request
 
 
-* The module import check scans the entire preceding document for each quoted code path.
-Severity: 5/10, Risk: 5/10
-In `agent-lint/src/rules/missing-script-reference/rule.ts`, scriptReferences calls isCheckedAt for each literal code path. In `agent-lint/src/rules/missing-script-reference/module-import.ts`, isCheckedCodePath limits evaluationEnd to a line or span but applies IMPORT_STATEMENT to the entire trimmed prefix when there is no evaluation flag and IMPORT_CALL fails. The start-of-statement alternatives search from the beginning of that prefix. Independent lines of quoted side-effect imports therefore incur quadratic work even though each is excluded before filesystem checks. `product/plans/complete/linear-node-evaluation-scan.md` specifies "For one quoted path" and `agent-lint/src/rules/missing-script-reference/rule.test.ts` exercises 100,000 Node words before one path and short groups of imports. Neither covers many independent quoted imports. The same search repeats for ordinary quoted commands such as `node "./tools/build.mjs"` in a fence. The tests cover ordinary quoted paths and multiline imports, with no series of independent quoted paths without imports. `product/plans/complete/linear-node-evaluation-scan.md` calls for a "forward scan in `evaluationEnd`".
-A large code sample can stall the lint process without generating diagnostics. The repository enables this rule in `agent-lint.config.json` and runs it in the agent-lint job in `.github/workflows/ci.yml`. Doubling the number of short lines roughly quadruples the text searched for import statements, even when every referenced script exists.
-
-
 * The quoted-path prefix scanner repeatedly walks a growing line for each separate path.
 Severity: 4/10, Risk: 4/10
 The spec in `product/specs/agent-lint.md` says "A quoted path that is its own word is still checked". In `agent-lint/src/rules/missing-script-reference/rule.ts`, scriptReferences calls isCheckedAt before filtering joined endings. In `agent-lint/src/rules/missing-script-reference/joined-prefix.ts`, joinedPrefix starts at the last newline for every quoted path and wordStartOnLine walks the entire prefix even across earlier code spans. A single line containing many separate quoted option values therefore incurs quadratic work even when each value is discarded because its prefix contains a dollar sign. `agent-lint/src/rules/missing-script-reference/rule.test.ts` covers quoted values, apostrophes and separate spans but has no long series of independently skipped values.

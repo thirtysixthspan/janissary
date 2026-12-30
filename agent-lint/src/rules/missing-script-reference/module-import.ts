@@ -1,5 +1,6 @@
 const IMPORT_CALL = /(?<![\w$-])(?:import|require)\($/;
-const IMPORT_STATEMENT = /(?:^|[\n`;])[ \t]*(?:(?:import|export)\b[\w$*{},\s]*\bfrom|import)$/;
+const IMPORT_START = /(?:^|[\n`;])[ \t]*(?:import|export)\b/;
+const IMPORT_NAMES = /[\w$*{},\s]/;
 const NODE_OR_FLAG = /\bnode\b|(\s(?:-[ep]+(?=\s)|--(?:eval|print)(?:=|(?=\s))))|[\r\u2028\u2029]/g;
 
 function evaluationEnd(line: string): number | undefined {
@@ -15,20 +16,46 @@ function evaluationEnd(line: string): number | undefined {
   return end;
 }
 
+function isImportStatement(text: string, end: number): boolean {
+  if (text.endsWith('import', end)) {
+    let start = end - 'import'.length;
+    while (text[start - 1] === ' ' || text[start - 1] === '\t') {
+      start -= 1;
+    }
+    return start === 0 || '\n`;'.includes(text[start - 1]);
+  }
+  if (!text.endsWith('from', end) || /\w/.test(text[end - 5] ?? '')) {
+    return false;
+  }
+  let start = end - 'from'.length;
+  while (start > 0 && IMPORT_NAMES.test(text[start - 1])) {
+    start -= 1;
+  }
+  return IMPORT_START.test(text.slice(Math.max(0, start - 1), end));
+}
+
+function isModuleImport(text: string, end: number): boolean {
+  while (end > 0 && /\s/.test(text[end - 1])) {
+    end -= 1;
+  }
+  const call = text.slice(Math.max(0, end - 'require('.length - 1), end);
+  return IMPORT_CALL.test(call) || isImportStatement(text, end);
+}
+
 export function isCheckedCodePath(text: string, offset: number, prefix: string): boolean {
   const joinedAssignment = prefix.includes('=');
   const quote = text[offset - 1];
   if (quote !== '"' && quote !== "'") {
     return !joinedAssignment;
   }
-  const before = text.slice(0, offset - 1);
-  const line = before.slice(Math.max(before.lastIndexOf('\n'), before.lastIndexOf('`')) + 1);
+  const beforeQuote = offset - 1;
+  const linePrefix = text.slice(text.lastIndexOf('\n', beforeQuote) + 1, beforeQuote);
+  const line = linePrefix.slice(linePrefix.lastIndexOf('`') + 1);
   const flagEnd = evaluationEnd(line);
   if (flagEnd !== undefined && !joinedAssignment) {
     return true;
   }
-  const code = before.trimEnd();
-  const isImport = IMPORT_CALL.test(code) || IMPORT_STATEMENT.test(code);
+  const isImport = isModuleImport(text, beforeQuote);
   if (!joinedAssignment) {
     return !isImport;
   }
