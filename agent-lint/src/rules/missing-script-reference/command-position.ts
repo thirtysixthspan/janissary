@@ -10,6 +10,7 @@ export interface CommandWords {
   next?: 'script' | 'command';
 }
 
+const NO_WORDS: CommandWords = { hasComment: false, leadIn: true };
 const WORD_BREAK = /^(?:\s|\\\r?\n)$/;
 const ASSIGNMENT = /^[A-Za-z_]\w*=/;
 const LIST_NUMBER = /^\d+[.)]$/;
@@ -72,10 +73,13 @@ function startsCommand({ first = '', last = '', hasComment, leadIn }: CommandWor
   return leadIn || (isSentence && last.toLowerCase() === 'run');
 }
 
-/** Reads the words of the command at `start` up to an offset, which must not decrease between calls. */
+/**
+ * Reads the words of the command at `start` up to an offset. Offsets can come in any order,
+ * and text order reads the text once.
+ */
 export function createCommandReader(text: string, start: number) {
   const scanner = createShellScanner(text, true, start);
-  let words: CommandWords = { hasComment: false, leadIn: true };
+  let words = NO_WORDS;
   let word = '';
 
   function readNext(): void {
@@ -96,6 +100,11 @@ export function createCommandReader(text: string, start: number) {
   }
 
   return (offset: number): CommandWords => {
+    if (scanner.hasPassed(offset)) {
+      scanner.restart();
+      words = NO_WORDS;
+      word = '';
+    }
     while (scanner.index < offset) {
       readNext();
     }
@@ -112,8 +121,8 @@ export function kept<T>(readers: Map<number, T>, start: number, create: (start: 
 /**
  * Finds the start of the shell word at an offset, or nothing when that word isn't the
  * command being run. `closesQuote` says that the word ends at a `"` opened before the
- * offset. Offsets must not decrease between calls, so each reader is kept and continues
- * where its last call ended.
+ * offset. Offsets can come in any order. Each reader is kept and continues where its last
+ * call ended, so text order reads the text once.
  */
 export function createCommandWordStart(text: string) {
   const line = createShellScanner(text, true);

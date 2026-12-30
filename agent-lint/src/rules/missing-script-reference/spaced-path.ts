@@ -38,7 +38,8 @@ function escapedPath(word: string, offset: number): SpacedPath {
 /**
  * Finds the whole path that a script path ends when the space before it was quoted or
  * escaped, or nothing when the path stands as a word of its own. `previous` is the offset
- * of the script path before it. Offsets must not decrease between calls.
+ * of the script path before it. Offsets can come in any order, and text order reads the
+ * text once.
  */
 export function createSpacedPath(text: string, isCode: boolean) {
   const line = createShellScanner(text, isCode);

@@ -391,6 +391,12 @@ describe('missing-script-reference rule', () => {
     expect(atLines('main.md', 58)).toEqual([]);
   });
 
+  it('does not report a runner name in a quoted option value before a joined path on one line', () => {
+    const text = '`LOG="scripts/run.mjs check-dif" $dir"missing/x.sh"`';
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
   it.each([
     ['a quoted variable', '"$janissary"/scripts/run.mjs e2e/gone.mjs'],
     ['a quoted variable and slash', '"$dir/"scripts/run.mjs e2e/gone.mjs'],

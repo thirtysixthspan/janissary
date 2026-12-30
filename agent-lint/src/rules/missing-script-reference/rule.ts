@@ -58,10 +58,11 @@ function isRelativeLiteral(token: string): boolean {
 }
 
 function createJoinCheck(text: string) {
+  const codePrefix = createJoinedPrefix(text, true);
   const prefixes = {
-    code: createJoinedPrefix(text, true),
+    code: codePrefix,
     prose: createJoinedPrefix(text, false),
-    runner: createJoinedPrefix(text, true),
+    runner: codePrefix,
   };
   return (offset: number, context: keyof typeof prefixes): boolean => {
     const prefix = prefixes[context](offset);

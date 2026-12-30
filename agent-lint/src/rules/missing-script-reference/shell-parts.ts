@@ -109,10 +109,22 @@ function partAfter(text: string, index: number, part: ShellPart, isCode: boolean
  */
 export function createShellScanner(text: string, isCode: boolean, start = 0) {
   let index = start;
+  let lastStep = -1;
   let part = lineStart(start);
+
+  function hasPassed(offset: number): boolean {
+    return offset <= lastStep;
+  }
+
+  function restart(): void {
+    index = start;
+    lastStep = -1;
+    part = lineStart(start);
+  }
 
   function step(): void {
     const char = text[index];
+    lastStep = index;
     if (char === '\n' || char === '`') {
       index += 1;
       part = lineStart(index);
@@ -137,14 +149,22 @@ export function createShellScanner(text: string, isCode: boolean, start = 0) {
 
   return {
     step,
+    hasPassed,
+    restart,
     get index() {
       return index;
     },
     get part() {
       return part;
     },
-    /** The innermost part open at an offset. Offsets must not decrease between calls. */
+    /**
+     * The innermost part open at an offset. Offsets can come in any order, but one behind
+     * the last step reads again from `start`, so ask in text order to read the text once.
+     */
     partAt(offset: number): ShellPart {
+      if (hasPassed(offset)) {
+        restart();
+      }
       while (index < offset) {
         step();
       }
