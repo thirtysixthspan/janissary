@@ -3,12 +3,6 @@
 # pull-request
 
 
-* The pull request's verification instructions ask the reviewer to install dependencies, build the branch and edit its checkout.
-Severity: 5/10, Risk: 6/10
-The "How to verify" setup in PR 2857 says "Run `npm ci --prefix agent-lint`, then `npm run build:agent-lint`" and "Create the scratch file `ai/script-check.md` in each step below with exactly the contents given, and delete it after the last step." The happy paths then direct the reader to run the lint and the branch's CLI. These are instructions in the description. The CLI tests in `agent-lint/src/rules/missing-script-reference/rule.test.ts` cover the reported behavior and do not establish that running the branch is safe for a read-only review.
-A reviewer following the setup would give branch-controlled install and build code execution rights and could overwrite or delete an existing file in the review checkout.
-
-
 * The completed plans' verification sections direct readers to execute checkout code and alter files during verification.
 Severity: 4/10, Risk: 5/10
 The verification steps in `product/plans/complete/missing-script-reference-lint-rule.md`, `product/plans/complete/runner-name-case-hint-tests.md`, `product/plans/complete/script-reference-absolute-paths.md`, `product/plans/complete/script-reference-joined-endings.md`, `product/plans/complete/script-reference-minor-findings.md`, `product/plans/complete/script-reference-module-imports.md`, `product/plans/complete/script-reference-name-trailing-period.md`, `product/plans/complete/script-reference-placeholder-runner-test.md`, `product/plans/complete/script-reference-runner-argument-paths.md`, `product/plans/complete/script-reference-runner-operand.md`, `product/plans/complete/script-reference-shell-joined-paths.md` each say "Run `npm run lint:agents` from the repository root." The feature plan also says "Temporarily rename `scripts/pr-commit.sh`" and the placeholder test plan says "Remove `&& !hasPlaceholder(rest)` from `isLiteral` and run the package's tests." These are verification instructions in the reviewed plans. The tests in `agent-lint/src/rules/missing-script-reference/rule.test.ts` and `agent-lint/src/rules/missing-script-reference/runner-names.test.ts` cover the rule and scanner, with no protection for a reviewer following the plan steps.
