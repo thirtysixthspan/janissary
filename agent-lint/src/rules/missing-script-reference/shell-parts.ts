@@ -1,4 +1,5 @@
 import { isScriptDelimiter } from '../../markdown/referenced-paths.js';
+import { skipSpacesAndTabs } from '../../markdown/spaces.js';
 
 /** One open level of shell text: a line, a quoted part, or a parenthesized command. */
 export interface ShellPart {
@@ -48,6 +49,17 @@ function opensSingleQuote(text: string, index: number, isCode: boolean): boolean
 function continuationEnd(text: string, index: number): number | undefined {
   CONTINUATION.lastIndex = index;
   return CONTINUATION.test(text) ? CONTINUATION.lastIndex : undefined;
+}
+
+/** Skips the spaces and tabs at an offset and, in code, the line continuations among them. */
+export function skipWordGap(text: string, start: number, isCode: boolean): number {
+  let index = skipSpacesAndTabs(text, start);
+  let nextLine = isCode ? continuationEnd(text, index) : undefined;
+  while (nextLine !== undefined) {
+    index = skipSpacesAndTabs(text, nextLine);
+    nextLine = continuationEnd(text, index);
+  }
+  return index;
 }
 
 function escapeEnd(text: string, index: number, part: ShellPart): number {

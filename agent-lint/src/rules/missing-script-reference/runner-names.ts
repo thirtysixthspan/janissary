@@ -1,7 +1,7 @@
 import { hasPlaceholder, isScriptDelimiter } from '../../markdown/referenced-paths.js';
-import { skipSpacesAndTabs } from '../../markdown/spaces.js';
 import { createCommandWordStart } from './command-position.js';
 import { runsIntoValue } from './joined-suffix.js';
+import { skipWordGap } from './shell-parts.js';
 
 export interface RunnerName {
   name: string;
@@ -27,7 +27,7 @@ function closesSubstitutionQuote(text: string, start: number, pathEnd: number): 
   return text[start - 1] === ')' && text[pathEnd] === '"';
 }
 
-function* runnerPositions(text: string) {
+function* runnerPositions(text: string, isCode: (offset: number) => boolean) {
   let start = 0;
   for (let at = 0; at < text.length; at += 1) {
     if (isScriptDelimiter(text[at])) {
@@ -44,7 +44,7 @@ function* runnerPositions(text: string) {
     const isQuoted = hasOwnQuotes(text, start, pathEnd);
     const closesQuote = closesSubstitutionQuote(text, start, pathEnd);
     const end = isQuoted || closesQuote ? pathEnd + 1 : pathEnd;
-    const argumentOffset = skipSpacesAndTabs(text, end);
+    const argumentOffset = skipWordGap(text, end, isCode(at));
     if (argumentOffset > end) {
       const runnerStart = isQuoted ? start - 1 : start;
       yield { start, at, argumentOffset, runnerStart, closesQuote };
@@ -56,7 +56,7 @@ export function scanRunners(text: string, isCode: (offset: number) => boolean) {
   const names: RunnerName[] = [];
   const argumentOffsets = new Set<number>();
   const commandWordStart = createCommandWordStart(text);
-  for (const { start, at, argumentOffset, runnerStart, closesQuote } of runnerPositions(text)) {
+  for (const { start, at, argumentOffset, runnerStart, closesQuote } of runnerPositions(text, isCode)) {
     const inCode = isCode(argumentOffset);
     const wordStart = inCode ? commandWordStart(runnerStart, closesQuote) : undefined;
     if (inCode && wordStart === undefined) {

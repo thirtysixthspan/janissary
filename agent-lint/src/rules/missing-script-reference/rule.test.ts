@@ -207,6 +207,44 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it.each([
+    ['a missing name', 'check-dif'],
+    ['a missing name shaped like a path', 'e2e/gone.mjs'],
+  ])('reports %s on the line after a continued runner', (_, name) => {
+    const text = '```bash\n./scripts/run.mjs \\\n  ' + name + ' \\\n  --quiet\n```';
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 3, 3, `Script not found: ${name}`),
+    ]);
+  });
+
+  it.each([
+    ['an existing name', 'check-diff'],
+    ['an existing name shaped like a path', 'e2e/session.mjs'],
+    ['a quoted path', '"missing/x.sh"'],
+    ['a quoted path that holds a space', '"my dir/x.sh"'],
+    ['a path that runs into a variable', 'missing/x.sh$SUFFIX'],
+  ])('does not report %s on the line after a continued runner', (_, argument) => {
+    const text = '```bash\n./scripts/run.mjs \\\n  ' + argument + '\n```';
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it.each([
+    ['a continued runner and its name', '```bash\n./scripts/run.mjs \\\n  check-diff \\\n  missing/x.sh\n```', 4, 3],
+    ['a continued runner that is an operand', '```bash\ngit add scripts/run.mjs \\\n  missing/x.sh\n```', 3, 3],
+    ['a runner and a Markdown line break in prose', 'Use ./scripts/run.mjs \\\nmissing/x.sh', 2, 1],
+  ])('reports a missing path on the line after %s', (_, text, line, column) => {
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', line, column, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
   it('adds the on-disk path after the written runner prefix when a name differs only in case', () => {
     expect(atLines('main.md', 29, 30)).toEqual([
       violation(

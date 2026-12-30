@@ -205,6 +205,38 @@ describe('runnerNames', () => {
     expect(runnerNames('scripts/run.mjs \r\nname')).toEqual([]);
   });
 
+  it.each([
+    ['an LF continuation', 'scripts/run.mjs \\\n  ', 'name'],
+    ['a CRLF continuation', 'scripts/run.mjs \\\r\n  ', 'name'],
+    ['a continuation with no indent', 'scripts/run.mjs \\\n', 'name'],
+    ['a continuation with no space before it', 'scripts/run.mjs\\\n  ', 'name'],
+    ['a line that holds only a continuation', 'scripts/run.mjs \\\n  \\\n\t', 'name'],
+    ['a continuation after a quoted runner', '"scripts/run.mjs" \\\n  ', 'name'],
+    ['a continuation in an open quote', 'bash -c "scripts/run.mjs \\\n  ', 'name"'],
+  ])('reads a name after %s', (_, lead, rest) => {
+    const names = runnerNames(lead + rest);
+    expect(names.map(({ name, offset }) => ({ name, offset }))).toEqual([
+      { name: 'name', offset: lead.length },
+    ]);
+  });
+
+  it.each([
+    ['an escaped backslash before the line break', 'scripts/run.mjs \\\\\nname'],
+    ['a space between the backslash and the line break', 'scripts/run.mjs \\ \nname'],
+    ['a blank line after a continuation', 'scripts/run.mjs \\\n\nname'],
+    ['a comment after a continuation', 'scripts/run.mjs \\\n  # name'],
+    ['a continuation when the runner is an operand', 'git add scripts/run.mjs \\\n  name'],
+  ])('yields nothing for %s', (_, text) => {
+    expect(runnerNames(text)).toEqual([]);
+  });
+
+  it('reads a name after 100,000 continued lines', () => {
+    const lead = 'scripts/run.mjs ' + '\\\n  '.repeat(100_000);
+    expect(runnerNames(lead + 'name')).toEqual([
+      { name: 'name', offset: lead.length, directory: 'scripts/', runnerOffset: 0 },
+    ]);
+  });
+
   it('rejects a directory that only ends in scripts', () => {
     expect(runnerNames('my-scripts/run.mjs name')).toEqual([]);
   });
