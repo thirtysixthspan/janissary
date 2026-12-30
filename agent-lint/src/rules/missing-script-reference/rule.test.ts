@@ -126,6 +126,33 @@ describe('missing-script-reference rule', () => {
     expect(atLines('main.md', 13)).toEqual([]);
   });
 
+  it.each([
+    ['in plain text', 'Filter to files with .mjs/.sh extensions'],
+    ['at the end of a sentence', 'The rule checks .mjs/.sh.'],
+    ['in a code span', 'Filter to `.mjs/.sh` files'],
+    ['in reverse order in a fence', '```bash\n# lists .sh/.mjs files\n```'],
+    ['at the end of a quoted phrase', 'It says "files with .mjs/.sh" there.'],
+    ['that starts with an unchecked extension', 'Lint the .js/.cjs/.mjs files'],
+  ])('does not report a list of extensions %s', (_, text) => {
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it.each([
+    ['a named folder before a bare extension', 'missing/.sh'],
+    ['a dot folder before a bare extension', './.sh'],
+    ['a named script in a hidden folder', '.config/x.sh'],
+    ['a hidden script in a hidden folder', '.config/.setup.sh'],
+  ])('reports only %s after a list of extensions', (_, missing) => {
+    const text = `Of the .mjs/.sh files, run ${missing} first.`;
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, 28, `Script not found: ${missing}`),
+    ]);
+  });
+
   it('does not report a path holding a placeholder or glob character', () => {
     expect(atLines('main.md', 14)).toEqual([]);
   });
@@ -924,6 +951,15 @@ describe('missing-script-reference rule', () => {
     const text = `\`missing/a.mjs\`\n\`${missingPath}\`\n`;
     const finding = violation('main.md', 2, 2, `Script not found: ${missingPath}`);
     expect(runWithRuleSetting({ extensions: [extension] }, text)).toEqual({
+      code: 1,
+      out: [`${JSON.stringify(finding)}\n`],
+      err: [],
+    });
+  });
+
+  it('does not report a list of configured extensions that ends in one with two parts', () => {
+    const finding = violation('main.md', 2, 1, 'Script not found: missing/a.d.ts');
+    expect(runWithRuleSetting({ extensions: ['.ts', '.d.ts'] }, 'The .ts/.d.ts files\nmissing/a.d.ts\n')).toEqual({
       code: 1,
       out: [`${JSON.stringify(finding)}\n`],
       err: [],

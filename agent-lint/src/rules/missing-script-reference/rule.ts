@@ -33,6 +33,11 @@ function extensionList(value: unknown): string[] | undefined {
   return extensions.length === value.length ? extensions : undefined;
 }
 
+function isExtensionList(token: string, extensions: string[]): boolean {
+  const parts = token.split('/');
+  return extensions.includes(parts.at(-1) ?? '') && parts.every((part) => isExtension(part));
+}
+
 function validateScriptOptions(options: RuleOptions): string | undefined {
   const unknown = Object.keys(options).find((key) => key !== 'extensions');
   if (unknown !== undefined) {
@@ -99,7 +104,7 @@ function scriptReferences(text: string, extensions: string[]): FileReference[] {
   function pathReference(found: ReferencedPath, index: number, all: ReferencedPath[]): FileReference[] {
     const { token, offset } = found;
     const end = offset + token.length;
-    if (argumentOffsets.has(offset) || hasSecondSuffix(text, end)) {
+    if (argumentOffsets.has(offset) || hasSecondSuffix(text, end) || isExtensionList(token, extensions)) {
       return [];
     }
     const context = isCode(offset) ? 'code' : 'prose';
