@@ -389,6 +389,22 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('reports a missing require assigned inside a double-quoted Node evaluation', () => {
+    expect(atLines('main.md', 111)).toEqual([
+      violation('main.md', 111, 29, 'Script not found: ./missing/x.mjs'),
+    ]);
+  });
+
+  it('ignores an import-shaped option value after the Node evaluation argument', () => {
+    expect(atLines('main.md', 112)).toEqual([]);
+  });
+
+  it('reports an assigned dynamic import in an inline Node evaluation', () => {
+    expect(atLines('main.md', 114)).toEqual([
+      violation('main.md', 114, 29, 'Script not found: ./missing/y.mjs'),
+    ]);
+  });
+
   it('reports the path of an import written in plain text', () => {
     expect(atLines('main.md', 99)).toEqual([
       violation('main.md', 99, 24, 'Script not found: ./missing/x.mjs'),

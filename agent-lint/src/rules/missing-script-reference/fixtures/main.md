@@ -107,3 +107,8 @@ Don't set "$dir" or 'missing/x.sh' and don't quote $dir or "missing/x.sh" in pla
 `bash "$dir/my files/"missing/x.sh` joins a path to a quoted directory with a space.
 `echo "$dir` opens a quote, and `node "missing/x.mjs"` is another span.
 Don't put "users' $dir" before "missing/x.sh".
+```bash
+node -e "const x = require('./missing/x.mjs')"
+node -e "run()" --log="require('./missing/option.mjs')"
+```
+`node -p "const x = import('./missing/y.mjs')"`
