@@ -4,6 +4,7 @@
 
 import type { TabView, ConnectionView, AcpRef } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
+import { openConnectionRow } from '../shared/status-windows/open-connection-row';
 import { statusButton, type StatusWindowButtonProps } from '../shared/status-windows/status-button';
 import { useStatusWindows } from '../shared/status-windows/useStatusWindows';
 
@@ -21,14 +22,7 @@ export function useEditorConnections(client: JanusClient, tab: TabView): EditorC
     client.send({ method: 'openAcpTranscript', params: { acpRef } });
   };
 
-  const openRow = (row: ConnectionView) => {
-    if (row.recordId !== undefined) {
-      client.send({ method: 'openConnectionRecord', params: { tab: tab.label, recordId: row.recordId } });
-      return;
-    }
-    if (row.acpRef?.scope !== 'tab' || row.acpRef.label !== tab.label) return;
-    client.send({ method: 'openConnectionRecord', params: { tab: tab.label, acpRef: row.acpRef } });
-  };
+  const openRow = (row: ConnectionView) => openConnectionRow(client, tab.label, row);
 
   const connectionsButton = statusButton(tab.connections.length > 0, windows.connections);
 

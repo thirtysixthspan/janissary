@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { JanusClient } from '../shared/ws/ws';
-import { harnessTabIntents, openConnectionRow } from './harness-tab-intents';
+import { harnessTabIntents } from './harness-tab-intents';
 
 function fakeClient() {
   const send = vi.fn();
@@ -29,31 +29,6 @@ describe('harnessTabIntents', () => {
     intents.onOpenAcpTranscript(acpRef);
 
     expect(send).toHaveBeenCalledWith({ method: 'openAcpTranscript', params: { acpRef } });
-  });
-
-  it('opens a record row and this tab\'s tab-scoped ACP row through the record RPC', () => {
-    const { client, send } = fakeClient();
-
-    openConnectionRow(client, 'agent2', { text: 'Agent: task.md', kind: 'acp', recordId: 'record-1' });
-    openConnectionRow(client, 'agent2', { text: 'acp:tell:opencode', kind: 'acp', acpRef: { scope: 'tab', label: 'agent2', role: 'tell' } });
-
-    expect(send).toHaveBeenNthCalledWith(1, {
-      method: 'openConnectionRecord', params: { tab: 'agent2', recordId: 'record-1' },
-    });
-    expect(send).toHaveBeenNthCalledWith(2, {
-      method: 'openConnectionRecord', params: { tab: 'agent2', acpRef: { scope: 'tab', label: 'agent2', role: 'tell' } },
-    });
-  });
-
-  it.each([
-    ['monitor', { scope: 'monitor' as const, name: 'watch' }],
-    ['another tab', { scope: 'tab' as const, label: 'other', role: 'ask' as const }],
-  ])('leaves a %s row snapshot-only', (_case, acpRef) => {
-    const { client, send } = fakeClient();
-
-    openConnectionRow(client, 'agent2', { text: 'row', kind: 'acp', acpRef });
-
-    expect(send).not.toHaveBeenCalled();
   });
 
   it('sends the transcript method its caller supplied', () => {
