@@ -399,6 +399,22 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('skips a module import after 100,000 node words without an evaluation flag', () => {
+    const text = `\`${'node '.repeat(100_000)}require('./missing/x.mjs')\``;
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it('checks an assigned import after adjacent evaluation flags on a long line', () => {
+    const text = `\`${'node '.repeat(100_000)}-p --eval "const x = require('./missing/x.mjs')"\``;
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, 500_032, 'Script not found: ./missing/x.mjs'),
+    ]);
+  });
+
   it('reports a missing require assigned inside a double-quoted Node evaluation', () => {
     expect(atLines('main.md', 111)).toEqual([
       violation('main.md', 111, 29, 'Script not found: ./missing/x.mjs'),

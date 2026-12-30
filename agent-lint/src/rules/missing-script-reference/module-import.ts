@@ -1,6 +1,19 @@
 const IMPORT_CALL = /(?<![\w$-])(?:import|require)\($/;
 const IMPORT_STATEMENT = /(?:^|[\n`;])[ \t]*(?:(?:import|export)\b[\w$*{},\s]*\bfrom|import)$/;
-const NODE_EVAL = /\bnode\b.*\s(?:-[ep]+|--eval|--print)\s/;
+const NODE_OR_FLAG = /\bnode\b|(\s(?:-[ep]+|--eval|--print))(?=\s)|[\r\u2028\u2029]/g;
+
+function evaluationEnd(line: string): number | undefined {
+  let sawNode = false;
+  let end: number | undefined;
+  for (const match of line.matchAll(NODE_OR_FLAG)) {
+    if (match[1] === undefined) {
+      sawNode = match[0] === 'node';
+    } else if (sawNode) {
+      end = match.index + match[0].length;
+    }
+  }
+  return end;
+}
 
 export function isCheckedCodePath(text: string, offset: number, prefix: string): boolean {
   const joinedAssignment = prefix.includes('=');
@@ -10,8 +23,8 @@ export function isCheckedCodePath(text: string, offset: number, prefix: string):
   }
   const before = text.slice(0, offset - 1);
   const line = before.slice(before.lastIndexOf('\n') + 1);
-  const evaluation = NODE_EVAL.exec(line);
-  if (evaluation && !joinedAssignment) {
+  const flagEnd = evaluationEnd(line);
+  if (flagEnd !== undefined && !joinedAssignment) {
     return true;
   }
   const code = before.trimEnd();
@@ -19,9 +32,9 @@ export function isCheckedCodePath(text: string, offset: number, prefix: string):
   if (!joinedAssignment) {
     return !isImport;
   }
-  if (!isImport || !evaluation || !prefix.startsWith('"')) {
+  if (!isImport || flagEnd === undefined || !prefix.startsWith('"')) {
     return false;
   }
-  const afterFlag = line.slice(evaluation.index + evaluation[0].length).trimStart();
+  const afterFlag = line.slice(flagEnd).trimStart();
   return afterFlag === prefix.slice(0, -1);
 }

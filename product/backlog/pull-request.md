@@ -3,12 +3,6 @@
 # pull-request
 
 
-* The module-import exception can consume quadratic CPU on a single line of Markdown.
-Severity: 5/10, Risk: 5/10
-The description says "The path of a module import in code, such as `import './x.mjs'`, is skipped". In `agent-lint/src/rules/missing-script-reference/rule.ts`, scriptReferences calls isModuleImport for quoted code paths. In `agent-lint/src/rules/missing-script-reference/module-import.ts`, NODE_EVAL starts at each word-boundary match of node, scans the remaining line with a greedy wildcard and backtracks looking for an eval or print flag. A line with many node words, no such flag and one quoted script path causes repeated scans of overlapping suffixes. `agent-lint/src/rules/missing-script-reference/rule.test.ts` checks imports and short Node commands without a long negative match.
-A single untrusted instruction file can stall the synchronous lint run and delay the repository's agent-lint CI job.
-
-
 * The runner name's trailing-period regex can consume quadratic CPU on one literal name.
 Severity: 5/10, Risk: 5/10
 The plan `product/plans/complete/script-reference-name-trailing-period.md` says "A period inside a name stays". In `agent-lint/src/rules/missing-script-reference/runner-names.ts`, nameAt accepts internal runs of periods and then calls replace with an unanchored run of periods followed by an end anchor. When a long run is followed by a letter, the match fails at the end anchor and retries from each successive period. runnerNames runs this before scriptReferences in `agent-lint/src/rules/missing-script-reference/rule.ts` filters for code. `agent-lint/src/rules/missing-script-reference/runner-names.test.ts` covers short internal and trailing periods and `agent-lint/src/rules/missing-script-reference/rule.test.ts` covers sentence endings. Neither covers a long internal run.
