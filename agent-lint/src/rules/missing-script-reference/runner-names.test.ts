@@ -48,6 +48,18 @@ describe('scanRunners', () => {
       text.indexOf('example.sh'),
     ]);
   });
+
+  it.each([
+    ['a quoted variable', '"$dir"/scripts/run.mjs e2e/x.mjs; '],
+    ['a substitution in the same quotes', '"$(pwd)/scripts/run.mjs" e2e/x.mjs; '],
+  ])('records the first argument and no name for 8,000 runners joined to %s on one line', (_, command) => {
+    const { names, argumentOffsets } = scanRunners(command.repeat(8000), () => true);
+    const argument = command.indexOf('e2e/x.mjs');
+    expect(names).toEqual([]);
+    expect([...argumentOffsets]).toEqual(
+      Array.from({ length: 8000 }, (_, index) => index * command.length + argument),
+    );
+  });
 });
 
 describe('runnerNames', () => {

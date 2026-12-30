@@ -1,6 +1,6 @@
 import { hasPlaceholder, isScriptDelimiter } from '../../markdown/referenced-paths.js';
 import { skipSpacesAndTabs } from '../../markdown/spaces.js';
-import { createCommandStartCheck } from './command-position.js';
+import { createCommandWordStart } from './command-position.js';
 import { runsIntoValue } from './joined-suffix.js';
 
 export interface RunnerName {
@@ -18,9 +18,13 @@ function isQuote(char: string): boolean {
   return char === '"' || char === "'";
 }
 
-function runnerEnd(text: string, start: number, pathEnd: number): number {
+function hasOwnQuotes(text: string, start: number, pathEnd: number): boolean {
   const before = text[start - 1] ?? '';
-  return isQuote(before) && text[pathEnd] === before ? pathEnd + 1 : pathEnd;
+  return isQuote(before) && text[pathEnd] === before;
+}
+
+function closesSubstitutionQuote(text: string, start: number, pathEnd: number): boolean {
+  return text[start - 1] === ')' && text[pathEnd] === '"';
 }
 
 function* runnerPositions(text: string) {
@@ -37,11 +41,13 @@ function* runnerPositions(text: string) {
       continue;
     }
     const pathEnd = at + RUNNER.length;
-    const end = runnerEnd(text, start, pathEnd);
+    const isQuoted = hasOwnQuotes(text, start, pathEnd);
+    const closesQuote = closesSubstitutionQuote(text, start, pathEnd);
+    const end = isQuoted || closesQuote ? pathEnd + 1 : pathEnd;
     const argumentOffset = skipSpacesAndTabs(text, end);
     if (argumentOffset > end) {
-      const commandOffset = end === pathEnd ? start : start - 1;
-      yield { start, at, argumentOffset, commandOffset };
+      const runnerStart = isQuoted ? start - 1 : start;
+      yield { start, at, argumentOffset, runnerStart, closesQuote };
     }
   }
 }
@@ -49,14 +55,15 @@ function* runnerPositions(text: string) {
 export function scanRunners(text: string, isCode: (offset: number) => boolean) {
   const names: RunnerName[] = [];
   const argumentOffsets = new Set<number>();
-  const isCommandStart = createCommandStartCheck(text);
-  for (const { start, at, argumentOffset, commandOffset } of runnerPositions(text)) {
+  const commandWordStart = createCommandWordStart(text);
+  for (const { start, at, argumentOffset, runnerStart, closesQuote } of runnerPositions(text)) {
     const inCode = isCode(argumentOffset);
-    if (inCode && !isCommandStart(commandOffset)) {
+    const wordStart = inCode ? commandWordStart(runnerStart, closesQuote) : undefined;
+    if (inCode && wordStart === undefined) {
       continue;
     }
     argumentOffsets.add(isQuote(text[argumentOffset] ?? '') ? argumentOffset + 1 : argumentOffset);
-    const name = inCode ? nameAt(text, argumentOffset) : null;
+    const name = wordStart === runnerStart ? nameAt(text, argumentOffset) : null;
     if (name !== null) {
       const directory = text.slice(start, at + RUNNER_DIRECTORY.length);
       names.push({ name, offset: argumentOffset, directory, runnerOffset: start });

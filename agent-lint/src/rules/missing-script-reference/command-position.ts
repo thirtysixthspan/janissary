@@ -94,24 +94,44 @@ function kept<T>(readers: Map<number, T>, start: number, create: (start: number)
 }
 
 /**
- * Tells whether a command starts at an offset. Offsets must not decrease between calls,
- * so each reader is kept and continues where its last call ended.
+ * Finds the start of the shell word at an offset, or nothing when that word isn't the
+ * command being run. `closesQuote` says that the word ends at a `"` opened before the
+ * offset. Offsets must not decrease between calls, so each reader is kept and continues
+ * where its last call ended.
  */
-export function createCommandStartCheck(text: string) {
+export function createCommandWordStart(text: string) {
   const line = createShellScanner(text, true);
   const quotes = new Map<number, ReturnType<typeof createShellScanner>>();
   const commands = new Map<number, ReturnType<typeof createCommandReader>>();
 
   // The text inside an open `"` is a command of its own, as in `bash -c "…"`, so it
   // is read again from the quote, where the quotes it holds count.
-  function commandStartAt(offset: number): number {
-    let part: ShellPart = line.partAt(offset);
-    while (part.opener === '"') {
-      part = kept(quotes, part.start, (start) => createShellScanner(text, true, start)).partAt(offset);
-    }
-    return part.commandStart;
+  function partInQuote(quote: ShellPart, offset: number): ShellPart {
+    return kept(quotes, quote.start, (start) => createShellScanner(text, true, start)).partAt(offset);
   }
 
-  return (offset: number): boolean =>
-    kept(commands, commandStartAt(offset), (start) => createCommandReader(text, start))(offset);
+  function innermostPart(offset: number): ShellPart {
+    let part: ShellPart = line.partAt(offset);
+    while (part.opener === '"') {
+      part = partInQuote(part, offset);
+    }
+    return part;
+  }
+
+  function partAroundQuotedWord(offset: number): ShellPart | undefined {
+    const quote = line.partAt(offset);
+    const isOneWord = quote.opener === '"' && partInQuote(quote, offset).wordStart === quote.start;
+    return isOneWord ? quote.outer : undefined;
+  }
+
+  return (offset: number, closesQuote: boolean): number | undefined => {
+    const part = closesQuote ? partAroundQuotedWord(offset) : innermostPart(offset);
+    if (part === undefined) {
+      return undefined;
+    }
+    const { commandStart } = part;
+    const wordStart = Math.max(commandStart, part.wordStart);
+    const isCommandStart = kept(commands, commandStart, (start) => createCommandReader(text, start));
+    return isCommandStart(wordStart) ? wordStart : undefined;
+  };
 }

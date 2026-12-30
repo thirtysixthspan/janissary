@@ -326,6 +326,39 @@ describe('missing-script-reference rule', () => {
     expect(atLines('main.md', 58)).toEqual([]);
   });
 
+  it.each([
+    ['a quoted variable', '"$janissary"/scripts/run.mjs e2e/gone.mjs'],
+    ['a quoted variable and slash', '"$dir/"scripts/run.mjs e2e/gone.mjs'],
+    ['a substitution', '$(pwd)/scripts/run.mjs e2e/gone.mjs'],
+    ['a quoted substitution', '"$(dirname "$0")"/scripts/run.mjs e2e/gone.mjs'],
+    ['a substitution in the same quotes', '"$(dirname "$0")/scripts/run.mjs" e2e/gone.mjs'],
+    ['a quoted variable before its own quotes', '"$dir"/"scripts/run.mjs" e2e/gone.mjs'],
+    ['a quoted variable after node', 'node "$dir"/scripts/run.mjs e2e/gone.mjs'],
+    ['a quoted variable in a single-quoted command', `bash -c '"$dir"/scripts/run.mjs e2e/gone.mjs'`],
+    ['a substitution in a double-quoted command', 'bash -c "$(pwd)/scripts/run.mjs e2e/gone.mjs"'],
+    ['a quoted literal directory', '"my dir/"scripts/run.mjs check-dif'],
+  ])('does not check the first argument after a runner joined to %s', (_, command) => {
+    const text = '`' + command + '`';
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it.each([
+    ['a joined runner that is an operand', 'git add "$dir"/scripts/run.mjs missing/x.sh', 33],
+    ['a runner joined to a substitution that is an operand', 'cp $(pwd)/scripts/run.mjs missing/x.sh', 28],
+    ['a quoted joined runner that is an operand', 'cp "$(pwd)/scripts/run.mjs" missing/x.sh', 30],
+    ['a quoted command ending in a joined runner', 'bash -c "node $(pwd)/scripts/run.mjs" missing/x.sh', 40],
+    ['the first argument of a joined runner', '"$dir"/scripts/run.mjs e2e/gone.mjs missing/x.sh', 38],
+  ])('reports a missing path after %s', (_, command, column) => {
+    const text = '`' + command + '`';
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, column, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
   it('does not report a name after a runner path holding a placeholder, and reports a later path', () => {
     expect(atLines('main.md', 59)).toEqual([
       violation('main.md', 59, 39, 'Script not found: missing/x.sh'),
