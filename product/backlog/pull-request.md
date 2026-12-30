@@ -3,12 +3,6 @@
 # pull-request
 
 
-* The runner command-position tests leave several explicitly supported command prefixes untested.
-Severity: 4/10, Risk: 3/10
-This misses *Covers boundaries*. In `agent-lint/src/rules/missing-script-reference/runner-names.test.ts`, "reads a name when the runner is run after a shell keyword" checks `then`, and "reads a name when the runner is run after a pipe" checks `xargs -0`. `product/specs/agent-lint.md` lists "a shell word (`if`, `then`, `else`, `while`, `until`, `do`, `env`, `exec`, `time`, `xargs`, `!`, or `{`)". No case checks the name after `if`, `else`, `while`, `until`, `do`, `env`, `exec`, `time`, `!` or `{` as the leading word. For example, `exec scripts/run.mjs name` must yield `name`. The `if true; then` input discards everything before the semicolon in commandWordsBefore in `agent-lint/src/rules/missing-script-reference/command-position.ts`. runnerNames in `agent-lint/src/rules/missing-script-reference/runner-names.ts` depends on each separate entry in LEADING_WORDS.
-Dropping `exec` or `env` from the set would silently skip real runner commands without failing the current table.
-
-
 * The lookup-order test compares candidate lists without checking which script the runner executes when several exist.
 Severity: 4/10, Risk: 3/10
 This misses *Covers boundaries*. In `scripts/script-listing.test.mjs`, "tries .mjs, then .sh, then the exact name, as the missing-script-reference lint rule does" compares the arrays returned by runnerCandidates in `scripts/script-listing.mjs` and `agent-lint/src/rules/missing-script-reference/runner-names.ts`. `product/specs/script-runner.md` says the runner "runs the first that exists". The no-argument test checks listing, and `scripts/pr-commit-research.test.mjs` invokes a single named script. No test gives `scripts/run.mjs` both `publish.mjs` and `publish.sh` and checks that only `publish.mjs` runs, or gives it `publish.sh` and `publish` and checks that only `publish.sh` runs.

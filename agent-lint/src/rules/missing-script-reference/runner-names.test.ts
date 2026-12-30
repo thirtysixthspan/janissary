@@ -178,6 +178,14 @@ describe('runnerNames', () => {
     ]);
   });
 
+  it.each(['if', 'else', 'while', 'until', 'do', 'env', 'exec', 'time', '!', '{'])(
+    'reads a runner name directly after %s',
+    (prefix) => {
+      const names = runnerNames(`${prefix} scripts/run.mjs name`);
+      expect(names.map(({ name }) => name)).toEqual(['name']);
+    },
+  );
+
   it.each([
     ['node', 'node scripts/run.mjs name'],
     ['node and a flag', 'node --no-warnings scripts/run.mjs name'],
