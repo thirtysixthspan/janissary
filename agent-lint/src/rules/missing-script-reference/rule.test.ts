@@ -469,6 +469,19 @@ describe('missing-script-reference rule', () => {
     expect(atLines('main.md', 101)).toEqual([]);
   });
 
+  it.each([
+    ['an opening brace in prose', 'missing/x.sh{', 1],
+    ['a closing brace in code', '`missing/x.sh}`', 2],
+    ['a closing HTML tag', 'missing/x.sh</em>', 1],
+  ])('reports only the missing path before %s', (_, text, column) => {
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, column, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
   it('reports a path followed by emphasis, a question mark, or a line break in plain text', () => {
     expect(atLines('main.md', 102)).toEqual([
       violation('main.md', 102, 7, 'Script not found: missing/x.sh'),

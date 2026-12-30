@@ -3,12 +3,6 @@
 # pull-request
 
 
-* The joined-ending tests omit a plain-text opening brace and two closing marks that must preserve a finding.
-Severity: 4/10, Risk: 3/10
-This misses *Covers boundaries*. In `agent-lint/src/rules/missing-script-reference/rule.test.ts`, "does not report a path in code that runs into a brace or a glob character" checks `{` in code. "reports a path followed by emphasis, a question mark, or a line break in plain text" covers `*`, `?` and `<br>`. "reports a path in code followed by a redirect or the end of a comment" covers redirects and `*/`. `product/specs/agent-lint.md` says "in plain text those are read as emphasis or punctuation and the path is checked" and "`}` closes a group, a `*` before `/` closes a comment, and `<br>` or a closing tag is HTML, so the path is checked before each of them." No case expects `Script not found: missing/x.sh` for plain `missing/x.sh{`, code ending in `missing/x.sh}`, or `missing/x.sh</em>`. These boundaries belong to runsIntoValue in `agent-lint/src/rules/missing-script-reference/joined-suffix.ts`, called by scriptReferences in `agent-lint/src/rules/missing-script-reference/rule.ts`.
-Treating every brace as a code glob or every closed angle pair as a placeholder would hide missing paths next to punctuation or markup.
-
-
 * The extension tests accept custom spellings without checking that those spellings select paths.
 Severity: 4/10, Risk: 3/10
 This misses *Covers boundaries*. The five "accepts an extension" cases in `agent-lint/src/rules/missing-script-reference/rule.test.ts` use "of several parts", "holding a digit", "holding a capital", "holding an underscore" and "holding a hyphen". Their runWithRuleSetting helper writes only `missing/a.mjs` and expects exit 0 with empty streams. The positive matching cases use `.ts`, `.sh` and `.sh.template`. `product/specs/agent-lint.md` says "A path is checked when it ends in one of the configured extensions". With each of `.d.ts`, `.ps1`, `.R`, `.my_ext` and `.x-y` configured, a missing path ending in that extension must produce a finding naming the full path. No test passes those endings through scriptReferences in `agent-lint/src/rules/missing-script-reference/rule.ts` and referencedPaths in `agent-lint/src/markdown/referenced-paths.ts`.
