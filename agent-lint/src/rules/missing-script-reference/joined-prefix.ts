@@ -1,5 +1,6 @@
 import { createShellScanner } from './shell-parts.js';
 
+export const JOINED_SHELL_CHARS = /[$=]/;
 const JOINING_CHARS = '"\')';
 
 export function createJoinedPrefix(text: string, isCode: boolean) {

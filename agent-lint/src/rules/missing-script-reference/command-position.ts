@@ -1,11 +1,13 @@
 import { createShellScanner } from './shell-parts.js';
 import type { ShellPart } from './shell-parts.js';
 
-interface CommandWords {
+export interface CommandWords {
   first?: string;
   last?: string;
   hasComment: boolean;
   leadIn: boolean;
+  // What the words so far say the next one is: a script to run or a command string.
+  next?: 'script' | 'command';
 }
 
 const WORD_BREAK = /^(?:\s|\\\r?\n)$/;
@@ -28,6 +30,8 @@ const LEADING_WORDS = new Set([
   'xargs',
   'node',
 ]);
+const INTERPRETERS = new Set(['node', 'bash', 'sh', 'zsh', 'source', '.', 'python', 'python3']);
+const COMMAND_STRING_FLAG = /^-[A-Za-z]*c$/;
 
 function leadsIntoCommand(word: string): boolean {
   return (
@@ -37,6 +41,16 @@ function leadsIntoCommand(word: string): boolean {
     ASSIGNMENT.test(word) ||
     LIST_NUMBER.test(word)
   );
+}
+
+function nextWord(word: string, next: CommandWords['next']): CommandWords['next'] {
+  if (INTERPRETERS.has(word)) {
+    return 'script';
+  }
+  if (word === 'eval' || COMMAND_STRING_FLAG.test(word)) {
+    return 'command';
+  }
+  return word.startsWith('-') ? next : undefined;
 }
 
 function addWord(words: CommandWords, word: string): CommandWords {
@@ -49,6 +63,7 @@ function addWord(words: CommandWords, word: string): CommandWords {
     last: word,
     hasComment: words.hasComment || isComment,
     leadIn: isComment || (words.leadIn && leadsIntoCommand(word)),
+    next: nextWord(word, words.next),
   };
 }
 
@@ -57,7 +72,8 @@ function startsCommand({ first = '', last = '', hasComment, leadIn }: CommandWor
   return leadIn || (isSentence && last.toLowerCase() === 'run');
 }
 
-function createCommandReader(text: string, start: number) {
+/** Reads the words of the command at `start` up to an offset, which must not decrease between calls. */
+export function createCommandReader(text: string, start: number) {
   const scanner = createShellScanner(text, true, start);
   let words: CommandWords = { hasComment: false, leadIn: true };
   let word = '';
@@ -79,15 +95,15 @@ function createCommandReader(text: string, start: number) {
     }
   }
 
-  return (offset: number): boolean => {
+  return (offset: number): CommandWords => {
     while (scanner.index < offset) {
       readNext();
     }
-    return startsCommand(addWord(words, word));
+    return addWord(words, word);
   };
 }
 
-function kept<T>(readers: Map<number, T>, start: number, create: (start: number) => T): T {
+export function kept<T>(readers: Map<number, T>, start: number, create: (start: number) => T): T {
   const reader = readers.get(start) ?? create(start);
   readers.set(start, reader);
   return reader;
@@ -131,7 +147,7 @@ export function createCommandWordStart(text: string) {
     }
     const { commandStart } = part;
     const wordStart = Math.max(commandStart, part.wordStart);
-    const isCommandStart = kept(commands, commandStart, (start) => createCommandReader(text, start));
-    return isCommandStart(wordStart) ? wordStart : undefined;
+    const wordsBefore = kept(commands, commandStart, (start) => createCommandReader(text, start));
+    return startsCommand(wordsBefore(wordStart)) ? wordStart : undefined;
   };
 }

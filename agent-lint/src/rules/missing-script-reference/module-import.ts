@@ -49,18 +49,14 @@ export function isCheckedCodePath(text: string, offset: number, prefix: string):
     return !joinedAssignment;
   }
   const beforeQuote = offset - 1;
+  if (!isModuleImport(text, beforeQuote)) {
+    return !joinedAssignment;
+  }
   const linePrefix = text.slice(text.lastIndexOf('\n', beforeQuote) + 1, beforeQuote);
   const line = linePrefix.slice(linePrefix.lastIndexOf('`') + 1);
   const flagEnd = evaluationEnd(line);
-  if (flagEnd !== undefined && !joinedAssignment) {
-    return true;
-  }
-  const isImport = isModuleImport(text, beforeQuote);
-  if (!joinedAssignment) {
-    return !isImport;
-  }
-  if (!isImport || flagEnd === undefined) {
-    return false;
+  if (flagEnd === undefined || !joinedAssignment) {
+    return flagEnd !== undefined;
   }
   const afterFlag = line.slice(flagEnd).trimStart();
   const argument = prefix.replace(/^--(?:eval|print)=/, '');

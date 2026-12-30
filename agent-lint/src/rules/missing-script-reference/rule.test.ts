@@ -673,6 +673,101 @@ describe('missing-script-reference rule', () => {
     expect(atLines('main.md', 107)).toEqual([]);
   });
 
+  it.each([
+    ['double quotes', '`node "docs/my tools/release.mjs"`'],
+    ['single quotes', "`node 'docs/my tools/release.mjs'`"],
+    ['an escaped space', '`node docs/my\\ tools/release.mjs`'],
+    ['quotes inside a quoted command', `\`bash -c "node 'docs/my tools/release.mjs'"\``],
+    ['quotes around its last part', '`node docs/"my tools/release.mjs"`'],
+    ['an operand of another command', '`cp "docs/my tools/release.mjs" .`'],
+    ['no slash before the space', '`cd docs && cp "my docs/release.mjs" .`'],
+    ['a JSON value', '`{"file":"docs/my tools/release.mjs"}`'],
+    ['plain text', 'Read "docs/my tools/release.mjs" first.'],
+  ])('passes an existing script whose path holds a space in %s', (_, text) => {
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it.each([
+    ['in double quotes', '`node "docs/my tools/gone.mjs"`', 8, 'docs/my tools/gone.mjs'],
+    ['in single quotes', "`node 'docs/my tools/gone.mjs'`", 8, 'docs/my tools/gone.mjs'],
+    ['with an escaped space', '`bash my\\ dir/x.sh`', 7, 'my dir/x.sh'],
+    ['with an escaped apostrophe', "`bash bob\\'s\\ dir/x.sh`", 7, "bob's dir/x.sh"],
+    ['with an apostrophe in its quotes', `\`bash "bob's dir/x.sh"\``, 8, "bob's dir/x.sh"],
+    ['quoted from its second part', '`node docs/"my tools/gone.mjs"`', 7, 'docs/my tools/gone.mjs'],
+    ['given to another command', '`cp "docs/my tools/gone.mjs" .`', 6, 'docs/my tools/gone.mjs'],
+    ['in plain text', 'Read "docs/my tools/gone.mjs" first.', 7, 'docs/my tools/gone.mjs'],
+    ['in an import that Node evaluates', `\`node -e "import('./my dir/x.mjs')"\``, 19, './my dir/x.mjs'],
+    ['whose tail exists, after node', '`node "docs/my tools/build.mjs"`', 8, 'docs/my tools/build.mjs'],
+    ['whose tail exists, after node and a flag', '`node --no-warnings "my tools/build.mjs"`', 22, 'my tools/build.mjs'],
+    ['whose tail exists, with an escaped space', '`cp my\\ tools/build.mjs .`', 5, 'my tools/build.mjs'],
+  ])('reports the whole missing path that holds a space %s', (_, text, column, missing) => {
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, column, `Script not found: ${missing}`),
+    ]);
+  });
+
+  it.each([
+    ['a variable in the same quotes', '`bash "$dir/my files/x.sh"`'],
+    ['a variable in the same quotes of an operand', '`cp "$dir/my files/x.sh" .`'],
+    ['a substitution that holds a space', '`cp "$(git rev-parse --show-toplevel)/my files/x.sh" .`'],
+    ['a joined variable', '`bash "$janissary"/"my files/x.sh"`'],
+    ['a joined variable and an escaped space', '`bash "$janissary"/my\\ files/x.sh`'],
+    ['a variable and an escaped space', '`bash $dir/my\\ files/x.sh`'],
+    ['an option joined with an equals sign', '`tool --log="my logs/x.sh"`'],
+    ['an option joined with an equals sign in plain text', 'Pass --log="my logs/x.sh" to it.'],
+    ['a leading slash', '`bash "/opt/my tools/x.sh"`'],
+    ['a placeholder before the space', '`bash "<dir>/my tools/x.sh"`'],
+    ['the position of a runner name', '`./scripts/run.mjs "my dir/x.sh"`'],
+    ['the position of a runner name in plain text', 'Use ./scripts/run.mjs my\\ dir/x.sh here.'],
+    ['a module import', "`import x from './my dir/x.mjs'`"],
+  ])('does not report a path that holds a space and has %s', (_, text) => {
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it.each([
+    ['a command string', '`bash -c "node missing/x.sh"`', 16],
+    ['a command string that starts with a path', '`bash -lc "./bin/tool missing/x.sh"`', 23],
+    ['a command string that starts with a variable', '`eval "$dir/tool missing/x.sh"`', 18],
+    ['a command given to another command', '`ssh host "node $flags missing/x.sh"`', 24],
+    ['a command after an operator in quotes', '`ssh host "cd a/b; node missing/x.sh"`', 25],
+    ['quotes that go on after the path', '`ssh host "a/tool missing/x.sh --all"`', 19],
+    ['quotes that start with a script', '`ssh host "tools/build.mjs missing/x.sh"`', 28],
+    ['a JSON command', '`{"run":"node missing/x.sh"}`', 15],
+    ['a quoted sentence in plain text', 'It says "run missing/x.sh" there.', 14],
+  ])('reports only the last word of %s', (_, text, column) => {
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, column, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
+  it('passes a quoted command that starts with a path and runs an existing script', () => {
+    const text = '`ssh host "./bin/tool tools/build.mjs"`';
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it.each([
+    ['in quotes of its own', '"docs/my tools/release.mjs" '],
+    ['with an escaped space', String.raw`docs/my\ tools/release.mjs `],
+    ['inside one open quote', `'docs/my tools/release.mjs' `, `bash -c "`],
+  ])('reports only the missing path after 30,000 paths that hold a space %s on one line', (_, path, lead = '') => {
+    const text = '`' + lead + path.repeat(30_000) + "'my dir/gone.sh'`";
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, lead.length + path.length * 30_000 + 6, 'Script not found: dir/gone.sh'),
+    ]);
+  });
+
   it('reports a quoted path in a span after one that leaves a quote open', () => {
     expect(atLines('main.md', 108)).toEqual([
       violation('main.md', 108, 40, 'Script not found: missing/x.mjs'),
