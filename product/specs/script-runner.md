@@ -6,6 +6,8 @@
 
 The runner tries `<name>.mjs`, then `<name>.sh`, then `<name>` exactly, and runs the first that exists. A `.sh` file runs under `bash`; anything else runs under `node`. The runner exits with the script's exit status. When nothing matches, it prints `run: script not found: <name>` to stderr and exits 1.
 
+If both `publish.mjs` and `publish.sh` exist, asking for `publish` runs only `publish.mjs`. If `publish.mjs` is absent and both `publish.sh` and `publish` exist, the same request runs only `publish.sh`.
+
 ### Listing scripts
 
 Run with no name, the runner prints `Available scripts:` and then one two-space-indented name per line, sorted alphabetically and without the `.mjs` or `.sh` extension. `runnableScriptNames` in `scripts/script-listing.mjs` decides what appears.

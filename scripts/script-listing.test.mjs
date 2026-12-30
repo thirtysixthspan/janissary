@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runnerCandidates as checkedCandidates } from '../agent-lint/src/rules/missing-script-reference/runner-names.ts';
 import { runnableScriptNames, runnerCandidates } from './script-listing.mjs';
 
@@ -39,10 +41,40 @@ describe('runnableScriptNames', () => {
 });
 
 describe('runnerCandidates', () => {
-  it('tries .mjs, then .sh, then the exact name, as the missing-script-reference lint rule does', () => {
+  it('lists candidates in the same order as the missing-script-reference lint rule', () => {
     const order = ['publish.mjs', 'publish.sh', 'publish'];
     expect(runnerCandidates('publish')).toEqual(order);
     expect(checkedCandidates('publish')).toEqual(order);
+  });
+});
+
+describe('scripts/run.mjs with competing scripts', () => {
+  let scriptsDir;
+
+  beforeEach(() => {
+    scriptsDir = mkdtempSync(path.join(os.tmpdir(), 'script-runner-'));
+    for (const fileName of ['run.mjs', 'script-listing.mjs']) {
+      copyFileSync(path.join(import.meta.dirname, fileName), path.join(scriptsDir, fileName));
+    }
+    writeFileSync(path.join(scriptsDir, 'publish.sh'), 'echo publish.sh\n');
+  });
+
+  afterEach(() => {
+    rmSync(scriptsDir, { recursive: true, force: true });
+  });
+
+  function runPublish() {
+    return execFileSync(process.execPath, [path.join(scriptsDir, 'run.mjs'), 'publish'], { encoding: 'utf8' });
+  }
+
+  it('runs only publish.mjs when publish.sh also exists', () => {
+    writeFileSync(path.join(scriptsDir, 'publish.mjs'), 'console.log("publish.mjs")\n');
+    expect(runPublish()).toBe('publish.mjs\n');
+  });
+
+  it('runs only publish.sh when the extensionless publish also exists', () => {
+    writeFileSync(path.join(scriptsDir, 'publish'), 'console.log("publish")\n');
+    expect(runPublish()).toBe('publish.sh\n');
   });
 });
 
