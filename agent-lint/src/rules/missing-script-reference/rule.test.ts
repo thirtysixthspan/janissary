@@ -413,6 +413,16 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('reports a missing require path passed to node --print', () => {
+    const text = `\`node --print "require('./missing/x.mjs')"\``;
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, 25, 'Script not found: ./missing/x.mjs'),
+    ]);
+  });
+
   it('skips a module import after 100,000 node words without an evaluation flag', () => {
     const text = `\`${'node '.repeat(100_000)}require('./missing/x.mjs')\``;
     const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);

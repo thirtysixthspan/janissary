@@ -3,12 +3,6 @@
 # pull-request
 
 
-* The command-line import test omits the long form of Node's print flag.
-Severity: 4/10, Risk: 3/10
-This misses *Covers boundaries*. "reports the path of an import passed to node on the command line" in `agent-lint/src/rules/missing-script-reference/rule.test.ts` checks the three findings for `-e`, `-p` and `--eval` in `agent-lint/src/rules/missing-script-reference/fixtures/main.md`. `product/plans/complete/script-reference-module-imports.md` requires "An import in code passed to `node -e`, `-p`, `--eval`, or `--print` on the same line is still reported". No test checks that `node --print "require('./missing/x.mjs')"` in code yields `Script not found: ./missing/x.mjs`. The NODE_EVAL expression in isModuleImport in `agent-lint/src/rules/missing-script-reference/module-import.ts` has a separate alternative for `--print`, used by scriptReferences in `agent-lint/src/rules/missing-script-reference/rule.ts`.
-Removing that alternative would silently exempt imports in print commands while all three tested forms still report.
-
-
 * The joined-ending tests omit a plain-text opening brace and two closing marks that must preserve a finding.
 Severity: 4/10, Risk: 3/10
 This misses *Covers boundaries*. In `agent-lint/src/rules/missing-script-reference/rule.test.ts`, "does not report a path in code that runs into a brace or a glob character" checks `{` in code. "reports a path followed by emphasis, a question mark, or a line break in plain text" covers `*`, `?` and `<br>`. "reports a path in code followed by a redirect or the end of a comment" covers redirects and `*/`. `product/specs/agent-lint.md` says "in plain text those are read as emphasis or punctuation and the path is checked" and "`}` closes a group, a `*` before `/` closes a comment, and `<br>` or a closing tag is HTML, so the path is checked before each of them." No case expects `Script not found: missing/x.sh` for plain `missing/x.sh{`, code ending in `missing/x.sh}`, or `missing/x.sh</em>`. These boundaries belong to runsIntoValue in `agent-lint/src/rules/missing-script-reference/joined-suffix.ts`, called by scriptReferences in `agent-lint/src/rules/missing-script-reference/rule.ts`.
