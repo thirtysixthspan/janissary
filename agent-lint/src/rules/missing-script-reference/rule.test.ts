@@ -534,6 +534,35 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it.each([
+    ['one code span', '`' + '$dir"missing/x.sh" '.repeat(30_000) + '`'],
+    ['separate code spans', '`$dir"missing/x.sh"` '.repeat(30_000)],
+  ])('skips 30,000 independent quoted values in %s on one line', (_, text) => {
+    const { code, out, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect({ code, out, err }).toEqual({ code: 0, out: [], err: [] });
+  });
+
+  it('checks a separate quoted path after joined values in prose', () => {
+    const text = '$dir"missing/a.sh" $dir\'missing/b.sh\' "missing/c.sh"';
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, 40, 'Script not found: missing/c.sh'),
+    ]);
+  });
+
+  it('restores the outer word only after the single-quoted part closes', () => {
+    const text = `\`$dir' a "missing/x.sh" '"missing/y.sh" "missing/z.sh"\``;
+    const { code, violations, err } = run(['--file', 'main.md'], fixtureDir, () => text);
+    expect(code).toBe(1);
+    expect(err).toEqual([]);
+    expect(violations).toEqual([
+      violation('main.md', 1, 11, 'Script not found: missing/x.sh'),
+      violation('main.md', 1, 42, 'Script not found: missing/z.sh'),
+    ]);
+  });
+
   it('reports a quoted path after a double quote held in single quotes', () => {
     expect(atLines('main.md', 105)).toEqual([
       violation('main.md', 105, 17, 'Script not found: missing/x.sh'),

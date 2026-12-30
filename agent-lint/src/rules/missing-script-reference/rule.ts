@@ -3,7 +3,7 @@ import type { FileReference } from '../../fs/missing-references.js';
 import { maskCode } from '../../markdown/mask-code.js';
 import { hasPlaceholder, isScriptDelimiter, referencedPaths } from '../../markdown/referenced-paths.js';
 import type { Rule, RuleOptions } from '../../rule.js';
-import { joinedPrefix } from './joined-prefix.js';
+import { createJoinedPrefix } from './joined-prefix.js';
 import { runsIntoValue } from './joined-suffix.js';
 import { isCheckedCodePath } from './module-import.js';
 import { runnerCandidates, scanRunners } from './runner-names.js';
@@ -47,15 +47,22 @@ function isLiteral(token: string): boolean {
   return !SHELL_CHARS.test(rest) && !hasPlaceholder(rest);
 }
 
-function isCheckedAt(text: string, token: string, offset: number, context: 'code' | 'prose' | 'runner'): boolean {
-  if (token.startsWith('/') || !isLiteral(token)) {
-    return false;
-  }
-  const prefix = joinedPrefix(text, offset, context !== 'prose');
-  if (context === 'code') {
-    return !prefix.includes('$') && isCheckedCodePath(text, offset, prefix);
-  }
-  return !JOINED_SHELL_CHARS.test(prefix);
+function createPathCheck(text: string) {
+  const prefixes = {
+    code: createJoinedPrefix(text, true),
+    prose: createJoinedPrefix(text, false),
+    runner: createJoinedPrefix(text, true),
+  };
+  return (token: string, offset: number, context: keyof typeof prefixes): boolean => {
+    if (token.startsWith('/') || !isLiteral(token)) {
+      return false;
+    }
+    const prefix = prefixes[context](offset);
+    if (context === 'code') {
+      return !prefix.includes('$') && isCheckedCodePath(text, offset, prefix);
+    }
+    return !JOINED_SHELL_CHARS.test(prefix);
+  };
 }
 
 function hasSecondSuffix(text: string, tokenEnd: number): boolean {
@@ -74,13 +81,14 @@ function scriptReferences(text: string, extensions: string[]): FileReference[] {
   const masked = maskCode(text);
   const isCode = (offset: number): boolean => masked[offset] === ' ';
   const { names, argumentOffsets } = scanRunners(text, isCode);
+  const isCheckedAt = createPathCheck(text);
   const paths = referencedPaths(text, extensions, isScriptDelimiter)
-    .filter(({ token, offset }) => !argumentOffsets.has(offset) && isCheckedAt(text, token, offset, isCode(offset) ? 'code' : 'prose'))
+    .filter(({ token, offset }) => !argumentOffsets.has(offset) && isCheckedAt(token, offset, isCode(offset) ? 'code' : 'prose'))
     .filter(({ token, offset }) => !hasSecondSuffix(text, offset + token.length))
     .filter(({ token, offset }) => !runsIntoValue(text, offset + token.length, isCode(offset)))
     .map(({ token, offset }) => ({ written: token, offset, candidates: [token] }));
   const runnerScripts = names
-    .filter(({ directory, runnerOffset }) => isCheckedAt(text, directory, runnerOffset, 'runner'))
+    .filter(({ directory, runnerOffset }) => isCheckedAt(directory, runnerOffset, 'runner'))
     .map(nameReference);
   return [...paths, ...runnerScripts].sort((a, b) => a.offset - b.offset);
 }
