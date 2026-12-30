@@ -1,6 +1,7 @@
 import { subscribeBackgroundReplies } from './background-replies';
 import { subscribePendingAcpReplyNames } from './pending-acp-reply-names';
 import { resourceUrl } from '../shared/ws/session-url';
+import { openConnectionRow } from '../shared/status-windows/open-connection-row';
 import { copyText as systemCopyText } from '../shared/system-clipboard';
 import { openTranscriptLink } from '../shared/transcript/open-link';
 import { transcriptIntents } from '../shared/transcript/transcript-intents';
@@ -41,14 +42,7 @@ export function createPluginClientCapabilities(
       const acpRef: AcpRef = { scope: 'tab', label, role: 'ask' };
       client.send({ method: 'openAcpTranscript', params: { acpRef } });
     },
-    openConnection: (row) => {
-      if (row.recordId !== undefined) {
-        client.send({ method: 'openConnectionRecord', params: { tab: label, recordId: row.recordId } });
-        return;
-      }
-      if (row.acpRef?.scope !== 'tab' || row.acpRef.label !== label) return;
-      client.send({ method: 'openConnectionRecord', params: { tab: label, acpRef: row.acpRef } });
-    },
+    openConnection: (row) => openConnectionRow(client, label, row),
     registerDirtyHandle: onDirtyHandle,
     resourceUrl,
     copyText: (text: string) => { systemCopyText(text); },

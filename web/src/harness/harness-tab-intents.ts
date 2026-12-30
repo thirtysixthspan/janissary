@@ -1,4 +1,4 @@
-import type { AcpRef, ConnectionView } from '@shared/protocol';
+import type { AcpRef } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 
 // Which transcript RPC the metadata row's clipboard button sends. Supplied by the caller rather
@@ -22,18 +22,6 @@ export type AgentTabIntents = {
   // row reads to draw the Memory flag as a control rather than a picture.
   onOpenMemory?: () => void;
 };
-
-// A popup row opens its connection tab through the connections command, with this tab as the
-// owner. Only a durable record id or a tab-scoped ACP reference has a record tab to open; monitor
-// and editor rows stay snapshot-only.
-export function openConnectionRow(client: JanusClient, label: string, row: ConnectionView): void {
-  if (row.recordId !== undefined) {
-    client.send({ method: 'openConnectionRecord', params: { tab: label, recordId: row.recordId } });
-    return;
-  }
-  if (row.acpRef?.scope !== 'tab' || row.acpRef.label !== label) return;
-  client.send({ method: 'openConnectionRecord', params: { tab: label, acpRef: row.acpRef } });
-}
 
 export function harnessTabIntents(
   client: JanusClient,

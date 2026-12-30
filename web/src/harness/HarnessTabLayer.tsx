@@ -8,7 +8,7 @@ import { StatusPanels } from '../shared/status-windows/StatusPanels';
 import { useStatusWindows } from '../shared/status-windows/useStatusWindows';
 import { MountedTabBody, mountedTabBodyState } from '../shared/tab/MountedTabBody';
 import { statusButton } from '../shared/status-windows/status-button';
-import { openConnectionRow } from './harness-tab-intents';
+import { openConnectionRow } from '../shared/status-windows/open-connection-row';
 import { NestedHarnessStrip } from './NestedHarnessStrip';
 import type { NestedStripEntriesView } from './nested-strip-entries';
 
