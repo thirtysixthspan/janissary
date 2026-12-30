@@ -44,4 +44,14 @@ Changes to the lookup algorithm, other review entries and the PR description.
 
 ## Verification
 
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+The `.gitignore` in `agent-lint/src/rules/missing-script-reference/fixtures/` lists only `scripts/generated.sh` among the three candidates. The fixture has none of those files. The `generated` case in `rule.test.ts` beside `fixtures/` expects exit 0 and two empty streams. In `agent-lint/src/fs/missing-references.ts`, `reportMissingReferences` suppresses a finding if any candidate is ignored.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
 Run `$janissary/scripts/run.mjs check-diff` and the agent-lint tests. From the repository root run `git check-ignore -v agent-lint/src/rules/missing-script-reference/fixtures/scripts/generated.mjs agent-lint/src/rules/missing-script-reference/fixtures/scripts/generated.sh agent-lint/src/rules/missing-script-reference/fixtures/scripts/generated`. Only the shell script should appear. An empty result or an additional path would invalidate the test.

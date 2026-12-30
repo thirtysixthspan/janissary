@@ -48,4 +48,14 @@ Runner scanning, module imports and other review entries.
 
 ## Verification
 
-Run the diff check, the agent-lint tests, typecheck and lint. Compare the regression with the original checker to confirm the extra finding disappears. Read the shared spec against both reference rules.
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+In `agent-lint/src/fs/missing-references.ts`, `pendingReport` skips NUL-bearing candidates before `gitIgnoredPaths` joins the remaining paths with NUL separators. The NUL test in `agent-lint/src/rules/missing-script-reference/rule.test.ts` expects only `missing/a\0/outside.sh` at line 1, column 1. The fixture’s `.gitignore` covers `ignored/b.mjs`. Both reference rules call the shared checker, as described in `product/specs/agent-lint.md`.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
+Run the diff check with `$janissary/scripts/run.mjs check-diff`, the agent-lint tests, typecheck and lint. Compare the regression with the original checker in a disposable copy. The extra finding for `ignored/b.mjs` should disappear while the NUL path remains. Read the shared spec against both reference rules.

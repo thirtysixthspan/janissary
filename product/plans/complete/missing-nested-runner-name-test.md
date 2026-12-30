@@ -42,4 +42,14 @@ Changes to the rule, runner and other backlog entries.
 
 ## Verification
 
-Run `$janissary/scripts/run.mjs check-diff` and `npm --prefix agent-lint run test`. After `npm run build:agent-lint`, run `node agent-lint/dist/cli.js --file main.md --rule missing-script-reference` in a scratch project with a runner file and the inline command above as the only line of Markdown. Expect exit 1 and one finding at line 1, column 20. An empty result, duplicate or wrong position fails the check.
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+The nested-name test in `agent-lint/src/rules/missing-script-reference/rule.test.ts` supplies the inline command directly and expects one `Script not found: e2e/gone.mjs` at line 1, column 20. In `rule.ts` beside it, `scriptReferences` excludes the runner argument offset from ordinary paths and adds the name once. `runCli` in `agent-lint/src/run-cli.ts` returns 1 for an error.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
+Run `$janissary/scripts/run.mjs check-diff` and `npm --prefix agent-lint run test`. After `npm run build:agent-lint`, create a fresh scratch project inside the disposable checkout with `scripts/run.mjs` and a `main.md` containing only the inline command above, including backticks. From the scratch project run the built CLI with `--file main.md --rule missing-script-reference` using the path to `agent-lint/dist/cli.js` in the disposable checkout. Expect exit 1 and one finding at line 1, column 20. An empty result, duplicate or wrong position fails the check.

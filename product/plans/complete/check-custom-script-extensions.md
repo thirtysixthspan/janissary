@@ -45,4 +45,14 @@ Changes to the matcher, configuration grammar, CLI output and runner lookup.
 
 ## Verification
 
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+The five rows in `agent-lint/src/rules/missing-script-reference/rule.test.ts` pair `.d.ts`, `.ps1`, `.R`, `.my_ext` and `.x-y` with their full missing paths. Each row configures one extension and expects exit 1, empty standard error and one finding on line 2, column 2. The first line, `missing/a.mjs`, stays silent. Compare `extensionList` in `rule.ts` beside the test with the replacement rule in `product/specs/agent-lint.md`.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
 Run `$janissary/scripts/run.mjs check-diff` and `npm --prefix agent-lint run test -- src/rules/missing-script-reference/rule.test.ts`. Check the five table rows against the spec and confirm that the expected output names the second line's complete path. An empty result, a shortened suffix or an extra finding for the first line fails the check.

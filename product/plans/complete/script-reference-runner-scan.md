@@ -51,4 +51,14 @@ Shell grammar changes, optimizing many commands on one logical line, and other r
 
 ## Verification
 
-Run `$janissary/scripts/run.mjs check-diff` and the agent-lint package's test, typecheck and lint scripts. Run `npm run lint:agents` and expect no findings. Compare the names and offsets for tracked instruction files against the original scan. In Node, call the built `runnerNames` with `"node scripts/run.mjs build\n"` repeated 2,000, 4,000, 8,000 and 16,000 times. Expect one name per line and a final name offset of 431994 for the largest input. A fourfold increase in elapsed time on each doubling would indicate the original problem.
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+In `agent-lint/src/rules/missing-script-reference/command-position.ts`, `logicalLineStart` stops at a backtick or uncontinued newline. The adjacent `runner-names.test.ts` checks mixed LF and CRLF continuations and every offset across 16,000 independent lines. Each line has 27 characters and the name starts at offset 21, so the last offset is 431994. The mixed code and prose case checks both outputs of `scanRunners`. In `rule.ts` one call supplies both. The timing comparison requires execution.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
+Run `$janissary/scripts/run.mjs check-diff` and the agent-lint package's test, typecheck and lint scripts. Run `npm run lint:agents` and expect no findings. Compare the names and offsets for tracked instruction files against the original scan from the parent of `d78591a63`, using the same inputs for both versions. In Node, call the built `runnerNames` with `"node scripts/run.mjs build\n"` repeated 2,000, 4,000, 8,000 and 16,000 times. Expect one name per line and a final name offset of 431994 for the largest input. A fourfold increase in elapsed time on each doubling would indicate the original problem.

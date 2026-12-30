@@ -48,4 +48,14 @@ Other review entries, runner parsing and shared path extraction.
 
 ## Verification
 
-Run `$janissary/scripts/run.mjs check-diff`, the agent-lint package's test, typecheck and lint scripts, and `npm run lint:agents`. From the fixture directory run `node ../../../../dist/cli.js --file main.md --rule missing-script-reference`. Expect exit 1 and exactly one finding on the new line at column 33. A missing finding or a different column fails the check.
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+In `agent-lint/src/rules/missing-script-reference/joined-prefix.ts`, `singleQuotedEnd` skips a prose apostrophe after a word character. Compare `fixtures/main.md` line 109 with the contraction and possessive assertion in `rule.test.ts` beside `fixtures/`. It expects exactly `Script not found: missing/x.sh` at column 33. Lines 106–108 cover other prose quotes, a joined directory and separate spans.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
+Run `$janissary/scripts/run.mjs check-diff`, the agent-lint package's test, typecheck and lint scripts, and `npm run lint:agents`. From `agent-lint/src/rules/missing-script-reference/fixtures/` run `node ../../../../dist/cli.js --file main.md --rule missing-script-reference`. Expect exit 1 and exactly one finding on line 109 at column 33. A missing finding or a different column fails the check.

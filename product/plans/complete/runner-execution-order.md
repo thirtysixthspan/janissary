@@ -46,4 +46,14 @@ Changes to the runner, lint rule, help pages or PR description.
 
 ## Verification
 
-Run `$janissary/scripts/run.mjs check-diff` and `npm run test:server -- scripts/script-listing.test.mjs`. In a disposable directory, copy the launcher and listing module and give all three candidates distinct output. Run `node run.mjs publish` there. Expect only `publish.mjs`. Remove the module and repeat for `publish.sh`. A different line or extra output signals a failure. Reverse the search in the disposable copy and confirm the two collision cases would select the wrong script.
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+`scripts/script-listing.mjs` lists the module, shell script and bare name in that order. `scripts/run.mjs` selects the first existing candidate. In `scripts/script-listing.test.mjs`, the two collision tests capture actual output. The first expects only `publish.mjs` followed by a newline and the second only `publish.sh` followed by a newline.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
+Run `$janissary/scripts/run.mjs check-diff` and `npm run test:server -- scripts/script-listing.test.mjs`. In a fresh directory inside the disposable checkout, copy the launcher and listing module and give all three candidates distinct output. Run `node run.mjs publish` there. Expect only `publish.mjs`. Remove the module and repeat for `publish.sh`. A different line or extra output signals a failure. Reverse the search in the disposable copy and confirm the two collision cases would select the wrong script.

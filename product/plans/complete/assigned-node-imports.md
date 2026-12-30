@@ -52,4 +52,14 @@ Multiline evaluations, new flag spellings and other review entries.
 
 ## Verification
 
-Run $janissary/scripts/run.mjs check-diff, the agent-lint package tests, typecheck and lint, and `npm run lint:agents`. Invoke `node agent-lint/dist/cli.js --file main.md` from the rule's fixture directory using the built CLI's relative path. Expect the two new findings at the paths and none for the shell option. A missing finding or a report for the option fails the check.
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+In `agent-lint/src/rules/missing-script-reference/fixtures/main.md`, compare lines 111, 112 and 114 with the three assigned import and option assertions in `rule.test.ts` beside `fixtures/`. The assigned `require` and dynamic `import` yield `./missing/x.mjs` and `./missing/y.mjs` at column 29. The separate `--log` word yields nothing. `isCheckedCodePath` in `module-import.ts` checks whether the assignment belongs to the evaluation argument.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
+Run `$janissary/scripts/run.mjs check-diff`, the agent-lint package tests, typecheck and lint, and `npm run lint:agents`. From `agent-lint/src/rules/missing-script-reference/fixtures/`, run `node ../../../../dist/cli.js --file main.md --rule missing-script-reference`. Expect exit 1. On lines 111–114, check only the assigned import cases and the option. Expect the two new findings at the paths and none for the shell option. A missing finding or a report for the option fails the check.

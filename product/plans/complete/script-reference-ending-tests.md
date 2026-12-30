@@ -46,4 +46,14 @@ Changes to path matching and other review entries.
 
 ## Verification
 
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+The three rows in `agent-lint/src/rules/missing-script-reference/rule.test.ts` cover a prose opening brace, an inline closing brace and a closing HTML tag. Each expects exit 1, empty standard error and only `Script not found: missing/x.sh` at columns 1, 2 and 1 respectively. Compare the adjacent glob and placeholder cases with `product/specs/agent-lint.md` and the code-only glob check in `joined-suffix.ts` beside the test.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
 Run `$janissary/scripts/run.mjs check-diff` and `npm --prefix agent-lint run test -- src/rules/missing-script-reference/rule.test.ts`. Compare the three inputs and expected columns with the spec and the adjacent code glob and placeholder tests. A missing finding, an extra finding or punctuation in the message fails the check.

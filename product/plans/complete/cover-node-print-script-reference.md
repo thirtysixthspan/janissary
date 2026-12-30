@@ -43,4 +43,14 @@ Changes to flag recognition or other review entries.
 
 ## Verification
 
-Run `$janissary/scripts/run.mjs check-diff` and `npm --prefix agent-lint test`. Run `npm run lint:agents -- --file print-check.md --rule missing-script-reference` with the inline command from requirement 1 as the only line of a scratch file at the project root. Expect exit 1 and the missing path at column 25. A clean exit or a different location signals a failure. Keep the file outside ignored directories so the missing path is eligible for reporting.
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+The `node --print` case in `agent-lint/src/rules/missing-script-reference/rule.test.ts` includes the opening backtick in the column count. The assertion expects exit 1, empty standard error and only `Script not found: ./missing/x.mjs` at line 1, column 25. The `NODE_OR_FLAG` pattern in `module-import.ts` beside the test includes `print`.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
+Run `$janissary/scripts/run.mjs check-diff` and `npm --prefix agent-lint test`. Run `npm run lint:agents -- --file print-check.md --rule missing-script-reference` with the backtick-delimited inline command from requirement 1 as the only line of a scratch file at the project root. Expect exit 1 and the missing path at column 25. A clean exit or a different location signals a failure. Keep the file outside ignored directories so the missing path is eligible for reporting. Use a fresh file and delete it afterwards.

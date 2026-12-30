@@ -45,4 +45,14 @@ Changes to the parser, script lookup order and other review findings.
 
 ## Verification
 
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+Compare the ten prefixes in `agent-lint/src/rules/missing-script-reference/runner-names.test.ts` with `LEADING_WORDS` in `command-position.ts` beside it and the shell words in `product/specs/agent-lint.md`. Each row expects only `name`. The separate `sudo` case expects no name. The test for `then` follows a semicolon that starts a new command.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
 Run `$janissary/scripts/run.mjs check-diff` through `npm --silent run check:diff -- --quiet` and `npm --prefix agent-lint test -- src/rules/missing-script-reference/runner-names.test.ts`. Check the ten cases against the shell words in the spec. In memory, omit each word from the scanner in turn and check that its input loses the name. A retained name would expose a case that bypasses the prefix check.

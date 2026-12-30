@@ -56,4 +56,14 @@ Shell parsing beyond these boundaries and other review entries.
 
 ## Verification
 
-Run `$janissary/scripts/run.mjs check-diff`, the agent lint package tests, typecheck and lint, then `npm run lint:agents`. From the fixture directory run `node ../../../../dist/cli.js --file main.md --rule missing-script-reference`. Inspect the appended lines for silence on the valid command and five findings at the written paths and names. An operator in a message, an extra runner finding or a missing second path signals failure.
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+Compare `agent-lint/src/rules/missing-script-reference/fixtures/main.md` lines 116–120 with the assertions in `rule.test.ts` beside `fixtures/`. Line 116 is silent. Lines 117 and 118 report `gone` at columns 22 and 23. Line 119 reports `scripts/a.sh` and `scripts/b.sh` at columns 1 and 15. Line 120 reports `missing/x.sh` at column 9. `runner-names.test.ts` checks both offsets and the directory. `agent-lint/src/markdown/referenced-paths.test.ts` keeps the ampersand in `guides/a&b.md`.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
+Run `$janissary/scripts/run.mjs check-diff`, the agent lint package tests, typecheck and lint, then `npm run lint:agents`. From `agent-lint/src/rules/missing-script-reference/fixtures/` run `node ../../../../dist/cli.js --file main.md --rule missing-script-reference`. Inspect lines 116–120 for silence on the valid command and five findings at the written paths and names. An operator in a message, an extra runner finding or a missing second path signals failure.

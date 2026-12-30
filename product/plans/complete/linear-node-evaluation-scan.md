@@ -50,4 +50,14 @@ Runner scanning, flag spelling changes, and other review entries.
 
 ## Verification
 
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+In `agent-lint/src/rules/missing-script-reference/module-import.ts`, `evaluationEnd` scans the line once and tracks whether it saw `node` before a flag. The two 100,000-word cases in `rule.test.ts` beside it expect empty streams and exit 0 without a flag, then one finding at column 500032 for the assigned import after `-p --eval`. These assertions establish the results. Timing requires a run.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
 Run `$janissary/scripts/run.mjs check-diff`, then `npm --prefix agent-lint run test` and `npm run lint:agents`. After the build, run `node --input-type=module -e "import {isCheckedCodePath} from './agent-lint/dist/rules/missing-script-reference/module-import.js'; const line = 'node '.repeat(100000) + 'require(\"'; console.log(isCheckedCodePath(line, line.length, '\"'))"`. Expect false for the import. A true result or a prolonged stall indicates a regression.

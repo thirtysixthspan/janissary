@@ -83,4 +83,16 @@ Shell execution, changes to runner lookup, and changes to the application UI.
 
 ## Verification
 
-Run `$janissary/scripts/run.mjs check-diff`, the agent-lint tests, lint and typecheck, then `npm run lint:agents`. In a scratch file under ai, repeat the examples above with the CLI and select missing-script-reference. Expect the full paths, the misspelled name and the evaluated imports. A bracket glob or a sample import in another span must produce no finding. Remove the scratch file and compare the live description with the assertions.
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+Compare the published PR 2857 description with the assertions in `agent-lint/src/rules/missing-script-reference/rule.test.ts`. The full-reference table covers repeated endings, `check-dif` after a nested substitution and imports with attached evaluation flags. The clean cases select the rule explicitly and check both streams and exit 0 for the bracket glob, separate span and quoted argument. The installation-only mismatch has no case hint.
+
+The neighboring `runner-names.test.ts` covers the sentence and unknown prefix. `scripts/script-listing.test.mjs` keeps the literal period in each candidate. Compare the baseline claim with the registry on master. The branch registry, `agent-lint/src/cli.ts`, `agent-lint.config.json` and `.github/workflows/ci.yml` establish the entry point, rule selection and CI command. The published run result is separate evidence.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
+Run `$janissary/scripts/run.mjs check-diff`, the agent-lint tests, lint and typecheck, then `npm run lint:agents`. In a fresh scratch file under `ai/`, repeat the examples above with the CLI and select `missing-script-reference`. Expect the full paths, the misspelled name and the evaluated imports. A bracket glob or a sample import in another span must produce no finding. Remove the scratch file from the disposable checkout and compare the live description with the assertions.

@@ -47,4 +47,14 @@ Command position scanning, repeated document scans and other review entries.
 
 ## Verification
 
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+In `agent-lint/src/rules/missing-script-reference/runner-names.ts`, `nameAt` walks back from the end of the match and stops at the first non-period. The long-period test in `runner-names.test.ts` beside it compares the entire name, directory and offsets with and without 100,000 trailing periods. Both results keep all 100,000 internal periods. The test has no timing threshold.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
 Run `$janissary/scripts/run.mjs check-diff`, then run the agent-lint package's test, typecheck and lint scripts and `npm run lint:agents`. In a Node module session import `runnerNames` from `./agent-lint/dist/rules/missing-script-reference/runner-names.js`. Time `runnerNames('scripts/run.mjs a' + '.'.repeat(n) + 'b...')` with `performance.now()` for 8,000, 16,000 and 32,000 periods. Expect the full name through the final letter and no repeated fourfold growth when doubling the run.

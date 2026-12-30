@@ -48,4 +48,16 @@ The lint rule, fixtures, functional spec, help pages, feature plan and other rev
 
 ## Verification
 
-Run `$janissary/scripts/run.mjs check-diff`. Read the published How to verify section alongside `agent-lint/src/rules/missing-script-reference/rule.test.ts`, its `fixtures/main.md` and `agent-lint/src/run-cli.ts`. Check that a reviewer can trace the missing runner name and the empty extension list through the assertions. The repair is incomplete if read-only review requires execution or file edits, if optional execution can use the review checkout, or if a case or its proof disappears.
+### Read-only review
+
+Read the evidence without running commands or changing files in the review checkout.
+
+Read the published How to verify section of PR 2857 alongside `agent-lint/src/rules/missing-script-reference/rule.test.ts`, its `fixtures/main.md` and `agent-lint/src/run-cli.ts`. Check that a reviewer can trace the missing runner name and the empty extension list through the assertions. The repair is incomplete if read-only review requires execution or file edits, if optional execution can use the review checkout, or if a case or its proof disappears.
+
+The ten examples retain their inputs, expected results and proof. Fixture line 22 places `check-dif` at column 20. The four characters in `Run ` shift it to column 24 in step 3. The empty-list row passes `[]` to `runWithRuleSetting` and `configError` expects exit 2, empty standard output and one error on standard error.
+
+### Testing in a trusted disposable checkout
+
+Run checks only in a separate, trusted disposable checkout with dependencies prepared. Keep the review checkout read-only. Keep all scratch files and temporary edits in the disposable checkout and discard it after testing, including if interrupted.
+
+Run `$janissary/scripts/run.mjs check-diff`. For optional execution, follow the published How to verify section in this disposable checkout only. Match all ten inputs and expected results to their proof paragraphs, including the missing runner name and empty extension list.
