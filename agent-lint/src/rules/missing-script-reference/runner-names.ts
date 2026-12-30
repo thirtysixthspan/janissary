@@ -18,23 +18,22 @@ function isQuote(char: string): boolean {
   return char === '"' || char === "'";
 }
 
-function runStart(text: string, index: number): number {
-  let start = index;
-  while (start > 0 && !isScriptDelimiter(text[start - 1] ?? '')) {
-    start -= 1;
-  }
-  return start;
-}
-
 function runnerEnd(text: string, start: number, pathEnd: number): number {
   const before = text[start - 1] ?? '';
   return isQuote(before) && text[pathEnd] === before ? pathEnd + 1 : pathEnd;
 }
 
 function* runnerPositions(text: string) {
-  for (let at = text.indexOf(RUNNER); at !== -1; at = text.indexOf(RUNNER, at + RUNNER.length)) {
-    const start = runStart(text, at);
+  let start = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    if (isScriptDelimiter(text[at])) {
+      start = at + 1;
+      continue;
+    }
     if (at !== start && text[at - 1] !== '/') {
+      continue;
+    }
+    if (!text.startsWith(RUNNER, at)) {
       continue;
     }
     const pathEnd = at + RUNNER.length;

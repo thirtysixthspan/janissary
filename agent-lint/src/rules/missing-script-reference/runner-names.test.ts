@@ -2,6 +2,36 @@ import { describe, expect, it } from 'vitest';
 import { runnerNames, scanRunners } from './runner-names.js';
 
 describe('scanRunners', () => {
+  it('skips repeated runner substrings inside one word even before a possible argument', () => {
+    const word = 'x' + 'scripts/run.mjs'.repeat(100_000);
+    expect(scanRunners(word + ' build', () => false)).toEqual({
+      names: [],
+      argumentOffsets: new Set(),
+    });
+  });
+
+  it('skips repeated slash-separated runner segments without arguments', () => {
+    const path = 'scripts/run.mjs/'.repeat(100_000);
+    expect(scanRunners(path, () => true)).toEqual({
+      names: [],
+      argumentOffsets: new Set(),
+    });
+  });
+
+  it('keeps the full directory and offsets of a nested runner after a long word', () => {
+    const prefix = 'x' + 'scripts/run.mjs'.repeat(100_000) + '\n';
+    const text = prefix + './tools/scripts/run.mjs build';
+    expect(scanRunners(text, () => true)).toEqual({
+      names: [{
+        name: 'build',
+        offset: prefix.length + 24,
+        directory: './tools/scripts/',
+        runnerOffset: prefix.length,
+      }],
+      argumentOffsets: new Set([prefix.length + 24]),
+    });
+  });
+
   it('collects code names and the paths to skip across code and prose', () => {
     const code = [
       'scripts/run.mjs build',
