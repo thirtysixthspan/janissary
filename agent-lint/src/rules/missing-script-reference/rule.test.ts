@@ -39,10 +39,10 @@ function atLines(file: string, first: number, last = first): Violation[] {
   );
 }
 
-function runWithRuleSetting(setting: Record<string, unknown>) {
+function runWithRuleSetting(setting: Record<string, unknown>, text = '`missing/a.mjs`\n') {
   const dir = mkdtempSync(path.join(tmpdir(), 'agent-lint-missing-script-reference-'));
   try {
-    writeFileSync(path.join(dir, 'main.md'), '`missing/a.mjs`\n');
+    writeFileSync(path.join(dir, 'main.md'), text);
     writeFileSync(
       path.join(dir, 'agent-lint.config.json'),
       JSON.stringify({
@@ -590,13 +590,19 @@ describe('missing-script-reference rule', () => {
   });
 
   it.each([
-    ['of several parts', '.d.ts'],
-    ['holding a digit', '.ps1'],
-    ['holding a capital', '.R'],
-    ['holding an underscore', '.my_ext'],
-    ['holding a hyphen', '.x-y'],
-  ])('accepts an extension %s', (_, extension) => {
-    expect(runWithRuleSetting({ extensions: [extension] })).toEqual({ code: 0, out: [], err: [] });
+    ['.d.ts', 'missing/a.d.ts'],
+    ['.ps1', 'missing/a.ps1'],
+    ['.R', 'missing/a.R'],
+    ['.my_ext', 'missing/a.my_ext'],
+    ['.x-y', 'missing/a.x-y'],
+  ])('reports only the full missing path with the configured %s extension', (extension, missingPath) => {
+    const text = `\`missing/a.mjs\`\n\`${missingPath}\`\n`;
+    const finding = violation('main.md', 2, 2, `Script not found: ${missingPath}`);
+    expect(runWithRuleSetting({ extensions: [extension] }, text)).toEqual({
+      code: 1,
+      out: [`${JSON.stringify(finding)}\n`],
+      err: [],
+    });
   });
 
   it('is a config error for an unknown option', () => {
