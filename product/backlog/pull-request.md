@@ -3,12 +3,6 @@
 # pull-request
 
 
-* The runner scanner repeatedly processes the entire preceding document for each runner occurrence.
-Severity: 4/10, Risk: 4/10
-The plan `product/plans/complete/script-reference-runner-operand.md` says "The test splits one line at operators and spaces and does no more." In `agent-lint/src/rules/missing-script-reference/command-position.ts`, commandWordsBefore applies the line-continuation replacement to the entire prefix before isolating the last line. In `agent-lint/src/rules/missing-script-reference/runner-names.ts`, runnerCommands calls isCommandStart for each occurrence with a following space. In `agent-lint/src/rules/missing-script-reference/rule.ts`, scriptReferences calls both runnerNames and runnerArgumentOffsets, each of which repeats that scan. `agent-lint/src/rules/missing-script-reference/runner-names.test.ts` covers two runners and continued lines, and `agent-lint/src/rules/missing-script-reference/rule.test.ts` covers command positions. Neither exercises a large document with many short independent lines.
-A file of repeated short commands causes quadratic work even with valid names and no unusual regex input. The lint process can tie up a CI worker or local terminal.
-
-
 * The pull request's verification instructions ask the reviewer to install dependencies, build the branch and edit its checkout.
 Severity: 5/10, Risk: 6/10
 The "How to verify" setup in PR 2857 says "Run `npm ci --prefix agent-lint`, then `npm run build:agent-lint`" and "Create the scratch file `ai/script-check.md` in each step below with exactly the contents given, and delete it after the last step." The happy paths then direct the reader to run the lint and the branch's CLI. These are instructions in the description. The CLI tests in `agent-lint/src/rules/missing-script-reference/rule.test.ts` cover the reported behavior and do not establish that running the branch is safe for a read-only review.

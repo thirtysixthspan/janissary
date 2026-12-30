@@ -10,13 +10,6 @@ export interface RunnerName {
   runnerOffset: number;
 }
 
-interface RunnerCommand {
-  directory: string;
-  runnerOffset: number;
-  argumentOffset: number;
-  isRun: boolean;
-}
-
 const RUNNER_DIRECTORY = 'scripts/';
 const RUNNER = `${RUNNER_DIRECTORY}run.mjs`;
 const NAME = /[A-Za-z0-9][A-Za-z0-9._/-]*/y;
@@ -38,8 +31,7 @@ function runnerEnd(text: string, start: number, pathEnd: number): number {
   return isQuote(before) && text[pathEnd] === before ? pathEnd + 1 : pathEnd;
 }
 
-function runnerCommands(text: string): RunnerCommand[] {
-  const commands: RunnerCommand[] = [];
+function* runnerPositions(text: string) {
   for (let at = text.indexOf(RUNNER); at !== -1; at = text.indexOf(RUNNER, at + RUNNER.length)) {
     const start = runStart(text, at);
     if (at !== start && text[at - 1] !== '/') {
@@ -49,12 +41,28 @@ function runnerCommands(text: string): RunnerCommand[] {
     const end = runnerEnd(text, start, pathEnd);
     const argumentOffset = skipSpacesAndTabs(text, end);
     if (argumentOffset > end) {
-      const directory = text.slice(start, at + RUNNER_DIRECTORY.length);
-      const isRun = isCommandStart(text, end === pathEnd ? start : start - 1);
-      commands.push({ directory, runnerOffset: start, argumentOffset, isRun });
+      const commandOffset = end === pathEnd ? start : start - 1;
+      yield { start, at, argumentOffset, commandOffset };
     }
   }
-  return commands;
+}
+
+export function scanRunners(text: string, isCode: (offset: number) => boolean) {
+  const names: RunnerName[] = [];
+  const argumentOffsets = new Set<number>();
+  for (const { start, at, argumentOffset, commandOffset } of runnerPositions(text)) {
+    const inCode = isCode(argumentOffset);
+    if (inCode && !isCommandStart(text, commandOffset)) {
+      continue;
+    }
+    argumentOffsets.add(isQuote(text[argumentOffset] ?? '') ? argumentOffset + 1 : argumentOffset);
+    const name = inCode ? nameAt(text, argumentOffset) : null;
+    if (name !== null) {
+      const directory = text.slice(start, at + RUNNER_DIRECTORY.length);
+      names.push({ name, offset: argumentOffset, directory, runnerOffset: start });
+    }
+  }
+  return { names, argumentOffsets };
 }
 
 function nameAt(text: string, offset: number): string | null {
@@ -80,25 +88,5 @@ export function runnerCandidates(name: string): string[] {
 }
 
 export function runnerNames(text: string): RunnerName[] {
-  const names: RunnerName[] = [];
-  for (const { directory, runnerOffset, argumentOffset, isRun } of runnerCommands(text)) {
-    const name = isRun ? nameAt(text, argumentOffset) : null;
-    if (name !== null) {
-      names.push({ name, offset: argumentOffset, directory, runnerOffset });
-    }
-  }
-  return names;
-}
-
-export function runnerArgumentOffsets(
-  text: string,
-  isCode: (offset: number) => boolean,
-): Set<number> {
-  return new Set(
-    runnerCommands(text)
-      .filter(({ argumentOffset, isRun }) => isRun || !isCode(argumentOffset))
-      .map(({ argumentOffset }) =>
-        isQuote(text[argumentOffset] ?? '') ? argumentOffset + 1 : argumentOffset,
-      ),
-  );
+  return scanRunners(text, () => true).names;
 }

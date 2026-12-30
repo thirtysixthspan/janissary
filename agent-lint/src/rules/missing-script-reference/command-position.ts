@@ -31,9 +31,23 @@ function leadsIntoCommand(word: string): boolean {
   );
 }
 
+function logicalLineStart(text: string, offset: number): number {
+  for (let index = offset - 1; index >= 0; index -= 1) {
+    if (text[index] === '`') {
+      return index + 1;
+    }
+    if (text[index] === '\n') {
+      const before = text[index - 1] === '\r' ? index - 2 : index - 1;
+      if (text[before] !== '\\') {
+        return index + 1;
+      }
+    }
+  }
+  return 0;
+}
+
 function commandWordsBefore(text: string, offset: number): string[] {
-  const joined = text.slice(0, offset).replace(LINE_CONTINUATION, ' ');
-  const line = joined.slice(Math.max(joined.lastIndexOf('\n'), joined.lastIndexOf('`')) + 1);
+  const line = text.slice(logicalLineStart(text, offset), offset).replace(LINE_CONTINUATION, ' ');
   const command = line.replace(WHOLE_PART, '_').split(COMMAND_BREAK).at(-1) ?? '';
   return command.split(/\s+/).filter((word) => word !== '');
 }

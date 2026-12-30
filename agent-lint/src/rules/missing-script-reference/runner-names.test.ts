@@ -1,7 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { runnerNames } from './runner-names.js';
+import { runnerNames, scanRunners } from './runner-names.js';
+
+describe('scanRunners', () => {
+  it('collects code names and the paths to skip across code and prose', () => {
+    const code = [
+      'scripts/run.mjs build',
+      'scripts/run.mjs "quoted.sh"',
+      'git add scripts/run.mjs ordinary.sh',
+    ].join('\n');
+    const text = code + '\nSee scripts/run.mjs example.sh';
+    const { names, argumentOffsets } = scanRunners(text, (offset) => offset < code.length);
+
+    expect(names).toEqual([{ name: 'build', offset: 16, directory: 'scripts/', runnerOffset: 0 }]);
+    expect([...argumentOffsets]).toEqual([
+      text.indexOf('build'),
+      text.indexOf('quoted.sh'),
+      text.indexOf('example.sh'),
+    ]);
+  });
+});
 
 describe('runnerNames', () => {
+  it('keeps every name and absolute offset across 16,000 independent lines', () => {
+    const line = 'node scripts/run.mjs build\n';
+    const count = 16_000;
+    const names = runnerNames(line.repeat(count));
+    expect(names).toHaveLength(count);
+    expect(names.every(({ name, offset, runnerOffset }, index) =>
+      name === 'build' && offset === index * line.length + 21 && runnerOffset === index * line.length + 5
+    )).toBe(true);
+  });
+
+  it('keeps an operand across consecutive LF and CRLF continuations until the next command', () => {
+    const text = 'git \\\n  add \\\r\n  scripts/run.mjs operand\r\nscripts/run.mjs next';
+    expect(runnerNames(text).map(({ name }) => name)).toEqual(['next']);
+  });
+
   it('yields the name, the runner directory, and both offsets for each runner form', () => {
     expect(runnerNames('scripts/run.mjs check-diff')).toEqual([
       { name: 'check-diff', offset: 16, directory: 'scripts/', runnerOffset: 0 },

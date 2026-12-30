@@ -6,7 +6,7 @@ import type { Rule, RuleOptions } from '../../rule.js';
 import { joinedPrefix } from './joined-prefix.js';
 import { runsIntoValue } from './joined-suffix.js';
 import { isCheckedCodePath } from './module-import.js';
-import { runnerArgumentOffsets, runnerCandidates, runnerNames } from './runner-names.js';
+import { runnerCandidates, scanRunners } from './runner-names.js';
 import type { RunnerName } from './runner-names.js';
 
 const DEFAULT_EXTENSIONS = ['.mjs', '.sh'];
@@ -73,8 +73,7 @@ function nameReference({ name, offset, directory }: RunnerName): FileReference {
 function scriptReferences(text: string, extensions: string[]): FileReference[] {
   const masked = maskCode(text);
   const isCode = (offset: number): boolean => masked[offset] === ' ';
-  const names = runnerNames(text).filter(({ offset }) => isCode(offset));
-  const argumentOffsets = runnerArgumentOffsets(text, isCode);
+  const { names, argumentOffsets } = scanRunners(text, isCode);
   const paths = referencedPaths(text, extensions, isScriptDelimiter)
     .filter(({ token, offset }) => !argumentOffsets.has(offset) && isCheckedAt(text, token, offset, isCode(offset) ? 'code' : 'prose'))
     .filter(({ token, offset }) => !hasSecondSuffix(text, offset + token.length))
