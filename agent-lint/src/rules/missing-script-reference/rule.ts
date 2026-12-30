@@ -47,11 +47,11 @@ function isLiteral(token: string): boolean {
   return !SHELL_CHARS.test(rest) && !hasPlaceholder(rest);
 }
 
-function isCheckedAt(text: string, token: string, offset: number): boolean {
+function isCheckedAt(text: string, token: string, offset: number, isCode: boolean): boolean {
   return (
     !token.startsWith('/') &&
     isLiteral(token) &&
-    !JOINED_SHELL_CHARS.test(joinedPrefix(text, offset))
+    !JOINED_SHELL_CHARS.test(joinedPrefix(text, offset, isCode))
   );
 }
 
@@ -73,13 +73,13 @@ function scriptReferences(text: string, extensions: string[]): FileReference[] {
   const names = runnerNames(text).filter(({ offset }) => isCode(offset));
   const argumentOffsets = runnerArgumentOffsets(text, isCode);
   const paths = referencedPaths(text, extensions)
-    .filter(({ token, offset }) => isCheckedAt(text, token, offset) && !argumentOffsets.has(offset))
+    .filter(({ token, offset }) => isCheckedAt(text, token, offset, isCode(offset)) && !argumentOffsets.has(offset))
     .filter(({ token, offset }) => !hasSecondSuffix(text, offset + token.length))
     .filter(({ token, offset }) => !runsIntoValue(text, offset + token.length, isCode(offset)))
     .filter(({ offset }) => !(isCode(offset) && isModuleImport(text, offset)))
     .map(({ token, offset }) => ({ written: token, offset, candidates: [token] }));
   const runnerScripts = names
-    .filter(({ directory, runnerOffset }) => isCheckedAt(text, directory, runnerOffset))
+    .filter(({ directory, runnerOffset }) => isCheckedAt(text, directory, runnerOffset, true))
     .map(nameReference);
   return [...paths, ...runnerScripts].sort((a, b) => a.offset - b.offset);
 }

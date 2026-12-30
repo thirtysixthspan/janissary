@@ -433,6 +433,12 @@ describe('missing-script-reference rule', () => {
     ]);
   });
 
+  it('reports a separate quoted path after a contraction and a quoted possessive in prose', () => {
+    expect(atLines('main.md', 109)).toEqual([
+      violation('main.md', 109, 33, 'Script not found: missing/x.sh'),
+    ]);
+  });
+
   it('does not report a path joined to a quoted directory that holds a space', () => {
     expect(atLines('main.md', 107)).toEqual([]);
   });

@@ -106,3 +106,4 @@ In plain text, import './missing/x.mjs' is checked.
 Don't set "$dir" or 'missing/x.sh' and don't quote $dir or "missing/x.sh" in plain text.
 `bash "$dir/my files/"missing/x.sh` joins a path to a quoted directory with a space.
 `echo "$dir` opens a quote, and `node "missing/x.mjs"` is another span.
+Don't put "users' $dir" before "missing/x.sh".
