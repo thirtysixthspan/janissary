@@ -6,7 +6,9 @@
 
 * update improve-namespacing.md to handle prefix-* directories as well as prefix-* files.
 
-* update build-a-feature to removve complexity limits
+* update build-a-feature to remove complexity limits
+
+* prevent browser permission popup when copying text.
 
 ## deferred
 
