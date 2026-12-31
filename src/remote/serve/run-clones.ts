@@ -3,7 +3,7 @@ import { errorText } from '../../error-text.js';
 import { sameLaunchName } from '../../launch-name/check.js';
 import { invalidNameRefusal } from '../../launch-name/messages.js';
 import type { ProjectTokens } from '../../project/tokens.js';
-import { AGENT_CLONE_DEPTH, workspaceCloneOptions } from '../../workspace/clone-depth.js';
+import { AGENT_CLONE_DEPTH } from '../../workspace/clone-depth.js';
 import { workspacePath, workspaceTempPath } from '../../workspace/index.js';
 import { workspaceLabelError } from '../../workspace/label.js';
 import type { ProvisioningWorkspace, WorkspaceManager } from '../../workspace/manager.js';
@@ -119,7 +119,7 @@ export class RemoteRunClones {
     }
     let handle: ProvisioningWorkspace;
     try {
-      const result = this.workspaces.create(entry.label, this.tokens.github, workspaceCloneOptions(AGENT_CLONE_DEPTH));
+      const result = this.workspaces.create(entry.label, this.tokens.github, { depth: AGENT_CLONE_DEPTH });
       if ('error' in result) {
         this.forget(entry);
         entry.done.resolve({ error: result.error });

@@ -97,13 +97,13 @@ describe('provisionRemoteWorkspace', () => {
     now.mockRestore();
   });
 
-  it('clones as shallow as the launch asked, keeping every branch', async () => {
+  it('clones as shallow as the launch asked', async () => {
     const { context, workspaces } = harness();
 
     await provisionRemoteWorkspace(context, 'alpha', {}, {}, undefined, 1);
 
     expect(workspaces.create.mock.calls[0]?.[0]).toBe('alpha');
-    expect(workspaces.create.mock.calls[0]?.[2]).toEqual({ depth: 1, allBranches: true });
+    expect(workspaces.create.mock.calls[0]?.[2]).toEqual({ depth: 1 });
   });
 
   it('clones the full history when the launch names no depth', async () => {
@@ -310,7 +310,7 @@ describe('provisionRemoteWorkspace — run clone service', () => {
   it.each([undefined, 1, 10])('clones run clones at the agent depth regardless of main depth %s', async (depth) => {
     const { owner, workspaces } = await provisionedOwner({ github: 'forwarded-github' }, depth);
     await owner.runClones.create('run-1');
-    expect(workspaces.create.mock.calls[1][2]).toEqual({ depth: AGENT_CLONE_DEPTH, allBranches: true });
+    expect(workspaces.create.mock.calls[1][2]).toEqual({ depth: AGENT_CLONE_DEPTH });
   });
 
   it('creates and releases a run clone on the shared manager without changing the main owner', async () => {

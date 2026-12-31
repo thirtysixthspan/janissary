@@ -50,15 +50,23 @@ describe('startGitClone', () => {
     expect(existsSync(path.join(target, 'README.md'))).toBe(true);
   });
 
-  it('creates a shallow clone that still fetches every branch', async () => {
-    const target = path.join(tmpDir, 'all-branches-clone');
-    await startGitClone(`file://${bareDir}`, target, { depth: 1, allBranches: true }).ready;
+  it('creates a shallow clone of the primary branch alone', async () => {
+    const target = path.join(tmpDir, 'shallow-clone');
+    await startGitClone(`file://${bareDir}`, target, { depth: 1 }).ready;
     const call = spawnSpy.calls.at(-1)!;
     expect(call.args).toContain('--depth=1');
-    expect(call.args).toContain('--no-single-branch');
     const git = (command: string) => execSync(command, { cwd: target, stdio: 'pipe' }).toString().trim();
     expect(git('git rev-parse --is-shallow-repository')).toBe('true');
-    expect(git('git rev-list --count origin/feature')).toBe('1');
+    expect(git('git rev-list --count HEAD')).toBe('1');
+    expect(git('git branch --remotes --list origin/feature')).toBe('');
+  });
+
+  it('keeps every branch when no depth is given', async () => {
+    const target = path.join(tmpDir, 'full-clone');
+    await startGitClone(`file://${bareDir}`, target).ready;
+    const git = (command: string) => execSync(command, { cwd: target, stdio: 'pipe' }).toString().trim();
+    expect(git('git rev-parse --is-shallow-repository')).toBe('false');
+    expect(git('git branch --remotes --list origin/feature')).toBe('origin/feature');
   });
 
   it('rejects with git\'s first stderr line when stderr is kept', async () => {

@@ -26,7 +26,7 @@ A prompt from your caller that is neither a review request for this service's pu
 **For every later request,** put your clone at the named commit first:
 
 1. Confirm that the pull request number is this service's own, and that `gh pr view <number> --json state,headRefOid` shows it `OPEN`.
-2. Run `git fetch origin master`, and `git fetch` with no arguments, which uses the upstream `gh pr checkout` configured. When `git rev-parse --is-shallow-repository` prints `true`, also run `git fetch --unshallow origin`.
+2. Run `git fetch origin master '<branch>'`. When `git rev-parse --is-shallow-repository` prints `true`, also run `git fetch --unshallow origin master '<branch>'`.
 3. Discard whatever an earlier request left behind. Run `git checkout --force '<branch>'`, `git reset --hard '<head>'`, and `git clean -fd`. `ai/tasks/feature/review-pull-request/task.md` doesn't list these commands, and this file allows them here only. The clone belongs to this run alone, so nobody's work is lost. The reset also covers a branch that your caller's side rebased between requests.
 4. Confirm that `git rev-parse HEAD` prints the `head:` SHA, and that `headRefOid` from item 1 is the same SHA. When only `headRefOid` differs, read it again every 10 seconds, at most three times, as Step 3 of `ai/tasks/feature/review-pull-request/task.md` allows for a slow GitHub update.
 

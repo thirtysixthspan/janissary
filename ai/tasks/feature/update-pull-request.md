@@ -54,7 +54,7 @@ State the pull request you are updating and how you identified it, in one senten
 
 1. Confirm the working tree is clean with `git status`. The commit in Step 9 stages everything, so a stray file present now would ride along. If the tree is not clean, stop and report what is there.
 2. Run `gh pr checkout <number>`. Do not create a new branch.
-3. Run `git pull --rebase` to bring the branch up to date through the upstream `gh pr checkout` configured.
+3. Run `git pull --rebase origin '<branch>'` to bring the branch up to date.
 4. Confirm `git branch --show-current` is the head branch recorded in Step 0. If the checkout or pull cannot complete, report the error and stop.
 5. Execute only Steps 2 and 3 of `ai/tasks/workspace/prepare-workspace.md`, the supply-chain audit, the install, and the native rebuilds, with its gate verdicts as written: only an audit exit of `0` permits the install. Do not execute its Step 1, which would switch back to `master`.
 
@@ -74,7 +74,7 @@ The description has to describe the code that will merge. So before reading anyt
 3. **CI build.** Run `$janissary/scripts/run.mjs pr-wait-checks '<branch>' <owner/repo>`. It blocks until every check on the head finishes.
    - Exit `0` → the checks passed, or none are configured. The helper reads "no checks reported" as a pass, so when a subagent has just pushed and it reports none configured, re-run it once in case the new head had not registered its checks yet. Note which of the two outcomes it was for the report.
    - Exit `1` → a check failed. Delegate `ai/tasks/workspace/fix-build.md` to a fresh subagent with the recorded pull request number. Preserve every rule of that task: it diagnoses the root cause, repairs only implementation and tests, proves the local build, pushes, and confirms GitHub's checks pass on the pushed head. When it reports anything but `Status: complete; PR open`, the blocker stands.
-4. **After each subagent returns,** confirm `git branch --show-current` is still the head branch recorded in Step 0 and `git status` shows a clean tree. Then run `git pull --rebase` to pick up anything it pushed. A dirty tree means the subagent left work behind: stop and report what is there.
+4. **After each subagent returns,** confirm `git branch --show-current` is still the head branch recorded in Step 0 and `git status` shows a clean tree. Then run `git pull --rebase origin '<branch>'` to pick up anything it pushed. A dirty tree means the subagent left work behind: stop and report what is there.
 5. **Repeat from item 2 after any delegation,** because a rebase reruns CI and `master` can move while a build repair runs. Stop repeating once a pass delegates nothing. Make at most **3** passes. A blocker still standing after the third pass is unresolved.
 6. **When a blocker is unresolved,** the code is not settled and describing it would be premature. Skip Steps 3 to 11 and go straight to Step 12's report, naming the blocker. The pull request stays open.
 

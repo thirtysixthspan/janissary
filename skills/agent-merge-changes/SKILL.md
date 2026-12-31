@@ -16,7 +16,6 @@ Prefix each command with a backtick to run it through the persistent shell.
 First, detect the primary branch name:
 
 ```text
-`git fetch origin
 `PRIMARY=$(git remote show origin | grep "HEAD branch" | awk '{print $NF}')
 ```
 
@@ -104,7 +103,6 @@ committer pushed to `$PRIMARY` while you were working). If rejected:
 ## Full script (copy‑paste)
 
 ```text
-`git fetch origin
 `PRIMARY=$(git remote show origin | grep "HEAD branch" | awk '{print $NF}')
 `BRANCH="$JANUS_AGENT_NAME-$(openssl rand -hex 4)"
 `git checkout -b $BRANCH

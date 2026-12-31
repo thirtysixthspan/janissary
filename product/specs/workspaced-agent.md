@@ -10,7 +10,9 @@ A workspaced tab is a shell or harness tab with its own cloned workspace. This w
 
 Shell and harness launches create a fresh clone of the project origin by default under `.janissary/workspace/<name>/`. A shell without a usable repository opens unsandboxed and explains the fallback. Shell input queues until its first prompt; harness schedules wait for readiness. Failed provisioning is reported and closes the tab.
 
-The clone is shallow so it lands quickly on a large repository. A shell's clone holds only the newest commit of each branch, and a harness's holds the newest ten commits of each branch. Every branch of `origin` is present, as in a full clone; only older history is left out. Running `git fetch --unshallow` inside the workspace fetches the rest of the history when it is needed.
+The clone is shallow and holds only the primary branch, the one `HEAD` names on `origin`, so it lands quickly on a large repository. A shell's clone holds only that branch's newest commit, and a harness's holds its newest ten. No other branch is downloaded.
+
+The workspace still tracks every branch of `origin`. Running `git fetch origin <branch>` and `git checkout <branch>` inside it brings in another branch with its upstream set, and `gh pr checkout` works. A branch pushed from the workspace gets its `origin/<branch>`, so `git push --force-with-lease` works too. A `git fetch` or `git pull` that names no branch downloads every branch. Running `git fetch --unshallow origin <primary branch>` fetches the rest of that branch's history when it is needed.
 
 Provisioning records the clone as trusted in Claude's user configuration. A missing configuration is
 created, and a valid configuration keeps all unrelated fields and per-project settings. If the file
@@ -48,7 +50,7 @@ and the harness PTY starts there. `-w`/`--workspace` explicitly confirms the def
 except the workspace lives under the **remote** host's project root rather than this machine's, and
 is governed entirely by that host: its sandbox policy (so isolation is active where the remote is
 macOS and inactive otherwise, and the notice shown in the tab is the remote's) and its own
-repository's `origin` transport. The clone's depth is the exception to that, because the launch sends it: a remote shell's clone holds the newest commit of each branch and a remote harness's the newest ten, exactly as on this machine. The credentials are the other exception: this project's
+repository's `origin` transport. The clone's depth is the exception to that, because the launch sends it: a remote shell's clone holds the primary branch's newest commit and a remote harness's its newest ten, exactly as on this machine. The credentials are the other exception: this project's
 `.janissary/github-token`, `.janissary/claude-token`, `.janissary/opencode-token`, `.janissary/kilo-token`,
 `.janissary/gemini-token`, `.janissary/tavily-token`, `.janissary/tinyfish-token`, and `.janissary/elevenlabs-token` are all forwarded on the provisioning frame, each falling back to the
 remote project's own file when nothing is sent. A remote tab records

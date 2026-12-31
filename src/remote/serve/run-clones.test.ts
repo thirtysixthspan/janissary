@@ -80,11 +80,11 @@ describe('RemoteRunClones — create and lookup', () => {
     await result;
   });
 
-  it('creates one shallow all-branch clone with the merged GitHub credential', async () => {
+  it('creates one shallow clone with the merged GitHub credential', async () => {
     const f = fixture('main', { github: 'merged', claude: 'ignored' });
     const result = f.service.create('alpha');
     await pending(f);
-    expect(f.createCalls).toEqual([{ label: 'alpha', github: 'merged', options: { depth: AGENT_CLONE_DEPTH, allBranches: true } }]);
+    expect(f.createCalls).toEqual([{ label: 'alpha', github: 'merged', options: { depth: AGENT_CLONE_DEPTH } }]);
     expect(f.workspaces.create).toHaveBeenCalledOnce();
     f.handles[0].settle.resolve();
     await result;

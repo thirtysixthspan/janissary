@@ -3,7 +3,6 @@ import { LocalFileSystemPort } from '../../file/navigator/filesystem-port.js';
 import { getProjectTokens, type ProjectTokens } from '../../project/tokens.js';
 import { setGitIdentity, type GitIdentity } from '../../git/identity.js';
 import { sandboxNotice } from '../../sandbox/index.js';
-import { workspaceCloneOptions } from '../../workspace/clone-depth.js';
 import { workspacePath } from '../../workspace/index.js';
 import type { WorkspaceManager } from '../../workspace/manager.js';
 import { workspaceLabelError } from '../../workspace/label.js';
@@ -87,7 +86,7 @@ export async function provisionRemoteWorkspace(
   const startedAt = performance.now();
   const result = depth === undefined
     ? workspaces.create(label, tokens.github)
-    : workspaces.create(label, tokens.github, workspaceCloneOptions(depth));
+    : workspaces.create(label, tokens.github, { depth });
   if ('error' in result) { emit({ type: 'workspace-failed', message: result.error }); return; }
   try {
     await result.ready;

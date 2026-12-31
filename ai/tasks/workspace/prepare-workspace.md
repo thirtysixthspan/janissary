@@ -5,7 +5,22 @@
 1. Run `git checkout master` to switch to the primary branch.
 2. Run `git pull origin master` to fetch the latest commits.
 
-A workspace clone that Janissary makes for a shell, a harness, or an agent run is shallow. A shell's clone holds only the newest commit of each branch (depth 1). A harness's or an agent run's holds the newest 10 commits of each branch (depth 10). Every branch is there, but history past that point is not. Run `git rev-parse --is-shallow-repository` to check whether the current checkout is shallow. When research or debugging needs older history, such as `git log`, `git blame`, or `git bisect` reaching past the cut-off, run `git fetch --unshallow` first to fetch the rest.
+### What a workspace clone holds
+
+A workspace clone that Janissary makes for a shell, a harness, or an agent run holds only the primary branch, so that it starts quickly. It is also shallow. A shell's clone has the newest commit (depth 1). A harness's or an agent run's has the newest 10 commits (depth 10). Other branches and older history stay on `origin` until you fetch them.
+
+**To work on another branch,** fetch it by name and check it out:
+
+```bash
+git fetch origin <branch>
+git checkout <branch>
+```
+
+For a pull request, `gh pr checkout <number>` does both. To see which branches exist, run `git ls-remote --heads origin`. A missing `origin/<branch>` means only that you haven't fetched it, not that the branch doesn't exist.
+
+**Name the branch in every fetch and pull,** as in `git pull --rebase origin <branch>`. A `git fetch` or `git pull` that names no branch downloads every branch with its history, which undoes the quick start.
+
+**To read older history,** run `git rev-parse --is-shallow-repository`. When it prints `true`, run `git fetch --unshallow origin master`. Do this before `git log`, `git blame`, or `git bisect` has to reach past the cut-off. Do it too before you compare another branch with `master`, as `git merge-base` and `git diff origin/master...HEAD` do, because the commit where the branch started may be past the cut-off.
 
 ---
 

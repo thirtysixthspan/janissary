@@ -136,7 +136,7 @@ The clone is silent. While it runs, the placeholder shows `Cloning <url> into <p
 
 Two clones happen, and they use the token differently. The project clone uses only the GitHub token you forward, and only when the `origin` is on `github.com`, in which case it fetches the HTTPS form of the `origin`. The workspace clone that follows uses the forwarded token too, but falls back to the remote's own `github-token` when you forward none. Neither clone writes the token to the remote host, puts it in a URL, or keeps it in git's config. With no token, or an `origin` on another host, a clone uses the git access the host already has. Your machine's other git credentials, such as a credential helper or SSH keys, are never used. An `origin` that git would read as an option (it starts with `-`) or as a command (`ext::` or `fd::`) is refused at once, and nothing is created.
 
-A workspace clone is shallow, the same as a local one. A shell takes the newest commit of each branch, and a harness takes the newest ten. Every branch is there either way, and `git fetch --unshallow` inside the workspace fetches the rest of the history.
+A workspace clone is shallow, the same as a local one. A shell takes the newest commit of the primary branch, and a harness takes its newest ten. To work on another branch, run `git fetch origin <branch>` and then `git checkout <branch>` inside the workspace. `git fetch --unshallow origin <primary branch>` fetches the rest of the history.
 
 #### When two launches want the same clone
 
