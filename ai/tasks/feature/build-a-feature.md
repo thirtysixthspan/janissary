@@ -1,6 +1,6 @@
 # Build a Feature
 
-Your job: pick the simplest available plan from `./product/plans/ready/`, implement it end to end, update the functional specs, promote the plan to `./product/plans/complete/`, and open a pull request. Then review the pull request and resolve every finding at or above that review's risk bar, reviewing again after repairs only while they change production code, and finish by updating the pull request to match its final code. You change source code, tests, spec files, and the plan file's location — nothing else. In Step 8 you also remove findings below the risk bar from `./product/backlog/pull-request.md`. The review, repair, and update tasks you delegate keep their own edit scopes.
+Your job: pick a plan at any complexity from `./product/plans/ready/`, implement it end to end, update the functional specs, promote the plan to `./product/plans/complete/`, and open a pull request. Then review the pull request and resolve every finding at or above that review's risk bar, reviewing again after repairs only while they change production code, and finish by updating the pull request to match its final code. You change source code, tests, spec files, and the plan file's location — nothing else. In Step 8 you also remove findings below the risk bar from `./product/backlog/pull-request.md`. The review, repair, and update tasks you delegate keep their own edit scopes.
 
 **Documentation scope.** User and developer documentation is owned by `update-documentation.md`, not by a feature PR or plan. A feature plan names only the specs and help pages it touches and nothing under `documentation/user-documentation/` or `documentation/developer-documentation/`. A user-documentation gap found while building is a separate feature candidate, not an item on the plan's checklist.
 
@@ -8,7 +8,7 @@ Your job: pick the simplest available plan from `./product/plans/ready/`, implem
 
 Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
-Read `ai/shared/agents.md` in full and follow the “Run autonomously” section at this point. Only stop early for the conditions explicitly listed under "Forbidden" below (e.g. no plans available, only 7+ complexity plans, discovering out-of-scope file edits), or for a review, repair, or update that is blocked in Steps 8 and 9.
+Read `ai/shared/agents.md` in full and follow the “Run autonomously” section at this point. Only stop early for the conditions explicitly listed under "Forbidden" below (e.g. no plans available, discovering out-of-scope file edits), or for a review, repair, or update that is blocked in Steps 8 and 9.
 
 Read `ai/shared/agents.md` in full and follow the “Stay within the project directory” section at this point.
 
@@ -23,8 +23,7 @@ Read any file in the repo. Edit source, tests, CSS, and spec files as the plan d
 1. **Editing files the plan does not touch.** Stay inside the plan's scope. If you discover the plan missed a file, stop and report — do not silently expand scope. This binds your own implementation; each repair in Step 8 follows `work-pull-request-issue.md`'s scope rules under its own fix plan. When called by another task to implement a decomposed subplan, Forbidden 1 allows expanding the subplan's scope only as far as needed to deliver its own requirements or reach a green diff-scoped check, after updating the subplan plan first.
 2. **Running `npm run check`.** That is the human's end-of-work gate. Use `npm --silent run check:diff -- --quiet` during development.
 3. **Skipping tests.** If the plan specifies tests, write them. If it does not, still verify with `npm --silent run check:diff -- --quiet`.
-4. **Choosing a plan at complexity 7 or above.** If every plan in `./product/plans/ready/` is rated 7+, stop and report — do not pick one anyway.
-5. **Merging or closing the PR.** `ai/tasks/workspace/open-feature-pull-request.md` opens it, and the review, repairs, and update all leave it open; merging is the human's decision.
+4. **Merging or closing the PR.** `ai/tasks/workspace/open-feature-pull-request.md` opens it, and the review, repairs, and update all leave it open. Merging is the human's decision.
 
 ---
 
@@ -39,8 +38,8 @@ Steps 8 and 9 launch harness children, so first confirm the `harness` tool is av
 1. List every `.md` file in `./product/plans/ready/`.
 2. If no plans exist, report "No plans in `./product/plans/ready/`" and stop.
 3. Pick the plan to implement:
-   - **If a specific plan is named in the task invocation** (e.g. `execute ai/tasks/feature/build-a-feature.md "<plan name>"`), implement that one. Find the file in `./product/plans/ready/` it refers to — the argument may be the filename, a paraphrase of its title, or a position such as "the second one". If no file matches, report that no matching plan was found and stop. Read its complexity rating line (`**Complexity: N/10**`); if it is **7 or above**, report the rating and stop — do not implement it.
-   - **Otherwise**, for each file, use the `Read` tool to read the first few lines and find the complexity rating line: `**Complexity: N/10**`. Do not use a shell loop to do this. If the lowest complexity found is **7 or above**, report the list with ratings and stop — do not pick one. Otherwise, pick the plan with the **lowest** complexity number. On a tie, pick whichever plan name comes first alphabetically.
+   - **If a specific plan is named in the task invocation** (e.g. `execute ai/tasks/feature/build-a-feature.md "<plan name>"`), implement that one. Find the file in `./product/plans/ready/` it refers to — the argument may be the filename, a paraphrase of its title, or a position such as "the second one". If no file matches, report that no matching plan was found and stop. Read its complexity rating for the report.
+   - **Otherwise**, for each file, use the `Read` tool to read the first few lines and find the complexity rating line: `**Complexity: N/10**`. Do not use a shell loop to do this. Pick the plan with the **lowest** complexity number. On a tie, pick whichever plan name comes first alphabetically.
 
 State your pick and its complexity in one sentence.
 
