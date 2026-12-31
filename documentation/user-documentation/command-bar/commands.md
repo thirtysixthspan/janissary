@@ -2,7 +2,7 @@
 
 <img class="agent-float" src="/agents/mahir-south-west.png" alt="" />
 
-These commands manage the app itself — the current tab's transcript and name, the syntax theme, and quitting. For creating tabs see [Agents](/user-documentation/getting-started/agents); for opening files and pages see [Opening files and pages](/user-documentation/tab-types/opening-files).
+These commands manage the app itself — the current tab's transcript and name, the syntax theme, and quitting. For creating tabs see [Tabs in depth](/user-documentation/in-depth/tabs#creating-shell-tabs); for opening files and pages see [Opening files and pages](/user-documentation/tab-types/opening-files).
 
 | Command | What it does |
 |---|---|
@@ -17,7 +17,7 @@ These commands manage the app itself — the current tab's transcript and name, 
 | `create script <name>` | Make an empty runscript and open it in an editor; see [Runscripts](#edit-and-execute-runscripts) |
 | `scripts` | Open a list of the project's runscripts. Use a row's buttons to run, duplicate, or delete one, or **+** to create one. |
 | `clear` | Empty the current tab's transcript; other tabs are unaffected. In a shell tab, `clear` clears the terminal, even when `clear` is disabled; use `/clear` to empty the transcript |
-| `rename [newname]` | Set (or, bare, clear) the tab's display alias, or rename the file in an editor tab — see [Tabs](/user-documentation/getting-started/tabs#renaming-a-tab) |
+| `rename [newname]` | Set (or, bare, clear) the tab's display alias, or rename the file in an editor tab — see [Tabs in depth](/user-documentation/in-depth/tabs#renaming-a-tab) |
 | `tab` | `focus <name>`, `move <tab> <position>`, `pane <tab> left\|right`, `split <tab>`, `color <tab> <#rrggbb>`, `group <tab> <id\|name>`, `dock <tab> left\|right`, `undock <tab>` arrange tabs |
 | `theme [name]` | Switch the application color theme; bare form opens a picker |
 | `syntax theme [name]` | Switch the editor and diff syntax theme; bare form opens a picker |
@@ -192,7 +192,7 @@ Cancelling closes the dialog, changes nothing, and puts the cursor back in the c
 
 A `quit` nobody typed is not asked about. A [schedule](/user-documentation/automation/scheduling) that fires a `quit`, or another tab telling this one to `quit`, exits the app outright, with no dialog and no unsaved-changes guard.
 
-Don't reach for `exit` to leave the app: `exit` is an alias of `close` and closes the current *tab*. The one overlap is the last tab — closing it exits the app, so `close`, `exit`, the tab strip's × and `Cmd+W`/`Ctrl+W` all show the same confirmation dialog there (see [Tabs](/user-documentation/getting-started/tabs)). Docked sidebar tabs and the `system` shell tab, hidden or revealed, don't count as remaining tabs.
+Don't reach for `exit` to leave the app: `exit` is an alias of `close` and closes the current *tab*. The one overlap is the last tab — closing it exits the app, so `close`, `exit`, the tab strip's × and `Cmd+W`/`Ctrl+W` all show the same confirmation dialog there (see [Closing tabs](/user-documentation/in-depth/tabs#closing-tabs)). Docked sidebar tabs and the `system` shell tab, hidden or revealed, don't count as remaining tabs.
 
 ### Quitting with unsaved work
 

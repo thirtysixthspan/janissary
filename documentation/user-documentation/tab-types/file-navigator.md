@@ -72,17 +72,17 @@ tree straight into that sidebar; a directory literally named `left` or `right` i
 with a path form, e.g. `files ./left`.
 
 While docked, the tree leaves the tab strip and appears in its sidebar instead. Drag the
-left-right arrow button in the sidebar's tab strip to resize it (see [Tabs](/user-documentation/getting-started/tabs) for the limits). Only one tree can be docked per sidebar — docking a
+left-right arrow button in the sidebar's tab strip to resize it (see [Tabs in depth](/user-documentation/in-depth/tabs#docking-tabs-in-a-sidebar) for the limits). Only one tree can be docked per sidebar — docking a
 second one into an occupied side sends the first back to the center strip rather than
 closing it. A docked tree is never the active tab; `files <same path>` (no `left`/`right`) brings
-it back to center and focuses it. See [Tabs](/user-documentation/getting-started/tabs) for more on sidebars.
+it back to center and focuses it. See [Tabs in depth](/user-documentation/in-depth/tabs#docking-tabs-in-a-sidebar) for more on sidebars.
 
 The sidebars are shared with the [notifications](/user-documentation/tab-types/notifications) feed and the
 [schedules](/user-documentation/automation/scheduling) tab, which dock the same way — a sidebar can hold a
 tree together with a notifications feed and/or a schedules tab, all at once, side by side in that
 sidebar's own tab strip. Docking a second tree into an already-occupied side displaces the first
 tree back to center; it never displaces a different kind. See
-[Tabs](/user-documentation/getting-started/tabs) for how a shared sidebar's strip works.
+[Tabs in depth](/user-documentation/in-depth/tabs#docking-tabs-in-a-sidebar) for how a shared sidebar's strip works.
 
 ![A file navigator docked in the left sidebar, with its resize divider on the right edge.](/screenshots/file-navigator-sidebar.png)
 
@@ -218,7 +218,7 @@ put your cursor back in the tree.
 
 A navigator is a quiet tab. Opening or editing a file from the tree records nothing in any transcript and nothing in command history, and it never queues behind a busy agent or interrupts one: it does its own filesystem work and leaves your agent to its turn. Typing `files` is the one thing that does leave a trace, and only in the tab you typed it in: your command appears there as the input, with no output.
 
-Files opened from the tree land in the same [group](/user-documentation/getting-started/groups) as the tree tab —
+Files opened from the tree land in the same [group](/user-documentation/in-depth/tabs#tab-groups) as the tree tab —
 including while the tree is docked to a sidebar; opened files still land in that group.
 
 If a file type has no built-in opener, double-clicking the file shows a picker with **Edit as text**

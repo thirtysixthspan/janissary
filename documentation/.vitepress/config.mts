@@ -63,8 +63,6 @@ export default defineConfig({
             { text: "Starting the app", link: "/user-documentation/getting-started/startup" },
             { text: "App configuration", link: "/user-documentation/getting-started/configuration" },
             { text: "Tabs", link: "/user-documentation/getting-started/tabs" },
-            { text: "Tab groups", link: "/user-documentation/getting-started/groups" },
-            { text: "Tab names", link: "/user-documentation/getting-started/agents" },
             { text: "Keyboard shortcuts", link: "/user-documentation/getting-started/keyboard" },
             { text: "Right-click menus", link: "/user-documentation/getting-started/context-menus" },
             { text: "Activity log", link: "/user-documentation/getting-started/activity-log" },
@@ -157,6 +155,12 @@ export default defineConfig({
             { text: "Review a pull request", link: "/user-documentation/workflows/pull-request-review" },
             { text: "Test a pull request", link: "/user-documentation/workflows/testing-a-pull-request" },
             { text: "Update a pull request", link: "/user-documentation/workflows/updating-a-pull-request" },
+          ],
+        },
+        {
+          text: "In-depth documentation",
+          items: [
+            { text: "Tabs in depth", link: "/user-documentation/in-depth/tabs" },
           ],
         },
       ],

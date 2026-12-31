@@ -92,7 +92,7 @@ harness opencode as quality   → tab "quality"
 harness opencode as quality   → refused: Cannot launch "quality": a tab named "quality" is already open.
 ```
 
-A default label walks past everything in use to the next free `-2`, `-3`, and so on. A label is in use when an open tab has it, when the [sessions](/user-documentation/tab-types/sessions) tab holds a harness or shell row with it that is provisioning, active, reconnecting, or detached, or when something with that name is already running on the host a remote launch targets. A terminated, ssh, or file-navigator row never takes a label, and labels compare without regard to case. [Agents](/user-documentation/getting-started/agents#tab-names) covers the refusal lines and what happens when the name pool runs out.
+A default label walks past everything in use to the next free `-2`, `-3`, and so on. A label is in use when an open tab has it, when the [sessions](/user-documentation/tab-types/sessions) tab holds a harness or shell row with it that is provisioning, active, reconnecting, or detached, or when something with that name is already running on the host a remote launch targets. A terminated, ssh, or file-navigator row never takes a label, and labels compare without regard to case. [Tab names](/user-documentation/in-depth/tabs#tab-names) covers the refusal lines and what happens when the name pool runs out.
 
 Two cases change the rule for a label you typed. The reserved name `system` is always refused with `Cannot use "system": that name is reserved for the system tab.` And a `harness` line that a [system schedule](/user-documentation/automation/scheduling) delivers from its runscript keeps its label when it is free and takes the smallest free number when it isn't, so `as quality` can become `quality-2`. Only that scheduled delivery gets this. Typing the same line yourself, in the `system` tab or anywhere else, or running it through `execute`, `send`, `queue`, or a timer on a tab, still gets the refusal. So does a scheduled line you edit while it waits in the [system shell's queue](/user-documentation/command-bar/queue#edit-queued-commands), because an edited row is no longer a scheduled one. The reserved name `system` is refused even then.
 
@@ -141,13 +141,13 @@ harness opencode --model opencode-go/deepseek-v4-pro --effort high
 
 `--model` and `--effort` can be combined with each other and with `as <label>`, `-w`, and `-y` in any order.
 
-Whichever of `--model` and `--effort` you set show up as small chips in the harness tab's metadata row, next to the working directory — see [the tab metadata row](/user-documentation/getting-started/tabs#the-tab-metadata-row). A launch with `--role` shows the role as a chip ahead of those, beside the model and effort of the role entry serving the tab. A launch with neither flag and no role shows no chips. The model chip shows only the part of the model id after the last `/`. Hover a chip to see its name and value, `Role: <value>`, `Model: <full model id>`, or `Effort: <value>`.
+Whichever of `--model` and `--effort` you set show up as small chips in the harness tab's metadata row, next to the working directory — see [the tab metadata row](/user-documentation/in-depth/tabs#the-tab-metadata-row). A launch with `--role` shows the role as a chip ahead of those, beside the model and effort of the role entry serving the tab. A launch with neither flag and no role shows no chips. The model chip shows only the part of the model id after the last `/`. Hover a chip to see its name and value, `Role: <value>`, `Model: <full model id>`, or `Effort: <value>`.
 
 ## Workspaces
 
 Harnesses start inside a disposable clone by default — the same isolation agents get. `-w`/`--workspace` explicitly confirms the default, and `--no-workspace` opts out. See [Workspaced agents](/user-documentation/advanced-agents/workspaced-agent) for how the clone, sandboxing, and GitHub authentication work.
 
-A harness tab joins the same [group](/user-documentation/getting-started/groups) as the tab you launched it from by default. Add `in group <name|id>` to join a group by its name or number; an unknown name or positive number creates a group. Names match without regard to case. Each new tab gets its own dot color and takes part in reordering like any other tab.
+A harness tab joins the same [group](/user-documentation/in-depth/tabs#tab-groups) as the tab you launched it from by default. Add `in group <name|id>` to join a group by its name or number; an unknown name or positive number creates a group. Names match without regard to case. Each new tab gets its own dot color and takes part in reordering like any other tab.
 
 A codex tab always runs its session in its own process rather than handing it to the shared background server recent codex releases start, which a workspace sandbox can't run at all and which would otherwise run a workspaced session with another codex's environment and credentials. The app checks whether the installed codex offers the switch before asking for it, so a release from before the shared server launches exactly as it did. This holds for a remote codex tab too, checked against the codex on that host.
 
@@ -217,7 +217,7 @@ There's no test runner here and no pass/fail reporting. The two variables are th
 
 The browser is always headless, each tab gets its own, and it works for every harness, with or without a workspace. Combine the flags with the other options in any order.
 
-A harness launched with its browser shows a 🌐 flag in its [metadata row](/user-documentation/getting-started/tabs), next to 📦 and ⚡. Hover it for "E2E browser". The flag is lit from launch, whether or not a browser has been started yet. Once your harness connects and a browser is running, the flag turns green and its tooltip reads "E2E browser in use", so you can tell at a glance which tabs are actually driving a browser.
+A harness launched with its browser shows a 🌐 flag in its [metadata row](/user-documentation/in-depth/tabs#the-tab-metadata-row), next to 📦 and ⚡. Hover it for "E2E browser". The flag is lit from launch, whether or not a browser has been started yet. Once your harness connects and a browser is running, the flag turns green and its tooltip reads "E2E browser in use", so you can tell at a glance which tabs are actually driving a browser.
 
 ::: warning A browser endpoint is powerful, so this one is contained
 Anything holding a browser endpoint can normally read your files through `file://` URLs. The address your harness gets belongs to a guard that refuses `file:` URLs and drops the connection outright. It also refuses a request to close the browser itself. The browser belongs to the tab, not to the script driving it, so a script can't close it out from under the tab — asking just ends that script's own connection. When macOS workspace isolation is active, the harness is also blocked from connecting to any e2e browser's private port — its own tab's and every other tab's — so it can't route around that guard, and the browser itself is sandboxed to an empty scratch directory.
@@ -263,7 +263,7 @@ A tab parked on a scheduled [auto-resume](#resuming-after-a-usage-limit) is idle
 
 The flag means the harness is waiting, so it goes away on its own once the harness starts working again. Say auto-approval stood down on a prompt and the tab got flagged, and then the harness carried on anyway. The flag clears as the dot starts blinking, and you won't come back to a flag on a tab that's busy. If the harness stops again, it gets flagged again.
 
-See [Tabs](/user-documentation/getting-started/tabs) for what the dot and the flag mean everywhere else. A harness type added later with no way to recognize its state gets the older, coarser rule: the dot blinks for as long as its process is alive, and nothing settles it early. All three launchable harnesses have a signal today, so that only applies to a harness added after them.
+See [Tabs in depth](/user-documentation/in-depth/tabs#reading-the-tab-strip) for what the dot and the flag mean everywhere else. A harness type added later with no way to recognize its state gets the older, coarser rule: the dot blinks for as long as its process is alive, and nothing settles it early. All three launchable harnesses have a signal today, so that only applies to a harness added after them.
 
 ## Starting with a prompt
 
@@ -576,7 +576,7 @@ asciinema play .janissary/recordings/devbox-2026-07-10T18-30-05-123Z.cast
 
 If the recording can't be opened or written, the SSH session carries on while recording stops. The once-per-tab `ssh recording failed` message follows the [recording failure rules](#when-recording-fails).
 
-The ssh tab closes as soon as the `ssh` process exits, whether that's a normal logout, a dropped connection, or an immediate failure. Closing the [last remaining tab](/user-documentation/getting-started/tabs#closing-tabs) quits the app, same as any other tab.
+The ssh tab closes as soon as the `ssh` process exits, whether that's a normal logout, a dropped connection, or an immediate failure. Closing the [last remaining tab](/user-documentation/in-depth/tabs#closing-tabs) quits the app, same as any other tab.
 
 Typing `!ssh <host>` runs SSH through the current tab's captured shell; it does not open an inline terminal card. Use a bare `ssh …` command to open a dedicated tab.
 
