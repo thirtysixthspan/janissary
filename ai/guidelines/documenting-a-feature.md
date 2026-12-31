@@ -49,7 +49,7 @@ Put the video directly under the title, before any text. Every feature page has 
 - Run it as one continuous tour, without chapters.
 - Cover every aspect that has a subsection on the page.
 
-Write the demo script for the [recording task](../tasks/documentation/record-demo-from-script/task.md). Then add the finished video by following "Videos" in the [contributor documentation](../../documentation/developer-documentation/documentation.md). The docs build fails on a video name that isn't in the site's list, so add the `DocVideo` tag in the same change that lists the video.
+Make the video with the [create-a-demo task](../tasks/documentation/create-a-demo/task.md), which goes from the topic to this page and asks the user to approve each step. To do it by hand, write the demo script for the [recording task](../tasks/documentation/record-demo-from-script/task.md), then add the finished video by following "Videos" in the [contributor documentation](../../documentation/developer-documentation/documentation.md). The docs build fails on a video name that isn't in the site's list, so add the `DocVideo` tag in the same change that lists the video.
 
 ## Overview
 
