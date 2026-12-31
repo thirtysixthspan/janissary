@@ -1,5 +1,7 @@
 # Tabs
 
+<DocVideo name="use-tabs" />
+
 A tab is a place to do one thing in Janissary: run a terminal, talk to a coding agent, edit a file, or look at a web page. Every tab lives in the same window, listed in a strip along the top.
 
 Tabs are independent. A long-running command in one doesn't hold up the others, and each is as you left it when you switch back. That lets you keep several agents and tools going at once and move between them as they need you.
