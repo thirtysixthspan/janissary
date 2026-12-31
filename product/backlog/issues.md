@@ -4,8 +4,6 @@
 
 ## ready
 
-* disable claude code session recaps via configuration.
-
 ## deferred
 
 ## declined
