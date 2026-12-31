@@ -19,6 +19,12 @@ export const videos: Record<string, Video> = {
     still: "/videos/use-tabs.jpg",
     commit: "57bf5579b6ae958a9e8adf71143c95e8cd1602d2",
   },
+  "use-text-editor": {
+    title: "Open, Edit and Rename Files in a Text Editor with AI Edits",
+    youtubeId: "zHg0_7oDDHU",
+    still: "/videos/use-text-editor.jpg",
+    commit: "f2ff679eba5aca16e4ca658416e5fd58420b6811",
+  },
 };
 
 export function findVideo(name: string): Video {

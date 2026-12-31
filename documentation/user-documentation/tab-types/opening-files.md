@@ -2,6 +2,8 @@
 
 <img class="agent-float" src="/agents/selim-south-west.png" alt="" />
 
+This page covers everything `open` and `edit` can do. If you're new to working with files here, start with [Text Editor](/user-documentation/getting-started/text-editor).
+
 The `open` command views a file or web page in a new tab:
 
 ```
