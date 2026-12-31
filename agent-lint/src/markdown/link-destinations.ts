@@ -1,4 +1,5 @@
 import { positionAt } from './position.js';
+import { isSpaceTabOrReturn } from './spaces.js';
 
 export interface LinkDestination {
   line: number;
@@ -17,10 +18,6 @@ function isWhitespace(char: string): boolean {
   return char.charCodeAt(0) <= 32;
 }
 
-function isSpaceOrTab(char: string): boolean {
-  return char === ' ' || char === '\t' || char === '\r';
-}
-
 function skipWhile(text: string, from: number, accept: (char: string) => boolean): number {
   let index = from;
   while (index < text.length && accept(text[index] ?? '')) {
@@ -30,9 +27,9 @@ function skipWhile(text: string, from: number, accept: (char: string) => boolean
 }
 
 function skipLimitedWhitespace(text: string, from: number): number {
-  const afterFirstRun = skipWhile(text, from, isSpaceOrTab);
+  const afterFirstRun = skipWhile(text, from, isSpaceTabOrReturn);
   const afterLineEnding = text[afterFirstRun] === '\n' ? afterFirstRun + 1 : afterFirstRun;
-  const index = skipWhile(text, afterLineEnding, isSpaceOrTab);
+  const index = skipWhile(text, afterLineEnding, isSpaceTabOrReturn);
   return text[index] === '\n' ? -1 : index;
 }
 
@@ -152,7 +149,7 @@ function parseInlineDestination(text: string, close: number): ParsedDestination 
 }
 
 function endsReferenceDefinition(text: string, afterDestination: number): boolean {
-  const index = skipWhile(text, afterDestination, isSpaceOrTab);
+  const index = skipWhile(text, afterDestination, isSpaceTabOrReturn);
   if (index >= text.length || text[index] === '\n') {
     return true;
   }
@@ -160,7 +157,7 @@ function endsReferenceDefinition(text: string, afterDestination: number): boolea
     return false;
   }
   const titleEnd = parseTitle(text, index);
-  const end = skipWhile(text, titleEnd, isSpaceOrTab);
+  const end = skipWhile(text, titleEnd, isSpaceTabOrReturn);
   return titleEnd !== -1 && (end >= text.length || text[end] === '\n');
 }
 

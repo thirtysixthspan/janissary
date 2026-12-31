@@ -1,5 +1,9 @@
 const SCRIPT_EXTENSION = /\.(mjs|sh)$/;
 
+export function runnerCandidates(name) {
+  return [`${name}.mjs`, `${name}.sh`, name];
+}
+
 export function runnableScriptNames(entries) {
   const names = entries
     .filter((entry) => entry.isFile() && SCRIPT_EXTENSION.test(entry.name))

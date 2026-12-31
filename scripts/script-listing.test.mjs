@@ -1,7 +1,10 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { runnableScriptNames } from './script-listing.mjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { runnerCandidates as checkedCandidates } from '../agent-lint/src/rules/missing-script-reference/runner-names.ts';
+import { runnableScriptNames, runnerCandidates } from './script-listing.mjs';
 
 const file = (name) => ({ name, isFile: () => true });
 const directory = (name) => ({ name, isFile: () => false });
@@ -34,6 +37,71 @@ describe('runnableScriptNames', () => {
   it('returns names without extensions, sorted', () => {
     const entries = [file('pr-merge.sh'), file('check-diff.mjs'), file('lint-files.mjs')];
     expect(runnableScriptNames(entries)).toEqual(['check-diff', 'lint-files', 'pr-merge']);
+  });
+});
+
+describe('runnerCandidates', () => {
+  it('keeps a literal trailing period in each runner candidate', () => {
+    expect(runnerCandidates('publish.')).toEqual(['publish..mjs', 'publish..sh', 'publish.']);
+  });
+
+  it('lists candidates in the same order as the missing-script-reference lint rule', () => {
+    const order = ['publish.mjs', 'publish.sh', 'publish'];
+    expect(runnerCandidates('publish')).toEqual(order);
+    expect(checkedCandidates('publish')).toEqual(order);
+  });
+});
+
+describe('scripts/run.mjs with competing scripts', () => {
+  let scriptsDir;
+
+  beforeEach(() => {
+    scriptsDir = mkdtempSync(path.join(os.tmpdir(), 'script-runner-'));
+    for (const fileName of ['run.mjs', 'script-listing.mjs']) {
+      copyFileSync(path.join(import.meta.dirname, fileName), path.join(scriptsDir, fileName));
+    }
+    writeFileSync(path.join(scriptsDir, 'publish.sh'), 'echo publish.sh\n');
+  });
+
+  afterEach(() => {
+    rmSync(scriptsDir, { recursive: true, force: true });
+  });
+
+  function runPublish() {
+    return execFileSync(process.execPath, [path.join(scriptsDir, 'run.mjs'), 'publish'], { encoding: 'utf8' });
+  }
+
+  it('runs only publish.mjs when publish.sh also exists', () => {
+    writeFileSync(path.join(scriptsDir, 'publish.mjs'), 'console.log("publish.mjs")\n');
+    expect(runPublish()).toBe('publish.mjs\n');
+  });
+
+  it('runs only publish.sh when the extensionless publish also exists', () => {
+    writeFileSync(path.join(scriptsDir, 'publish'), 'console.log("publish")\n');
+    expect(runPublish()).toBe('publish.sh\n');
+  });
+});
+
+describe('scripts/run.mjs with a name that matches nothing', () => {
+  it('names the missing script on stderr, prints nothing on stdout, and exits 1', () => {
+    const scriptsDir = mkdtempSync(path.join(os.tmpdir(), 'script-runner-'));
+    try {
+      for (const fileName of ['run.mjs', 'script-listing.mjs']) {
+        copyFileSync(path.join(import.meta.dirname, fileName), path.join(scriptsDir, fileName));
+      }
+      const { status, stdout, stderr } = spawnSync(
+        process.execPath,
+        [path.join(scriptsDir, 'run.mjs'), 'publish'],
+        { encoding: 'utf8' },
+      );
+      expect({ status, stdout, stderr }).toEqual({
+        status: 1,
+        stdout: '',
+        stderr: 'run: script not found: publish\n',
+      });
+    } finally {
+      rmSync(scriptsDir, { recursive: true, force: true });
+    }
   });
 });
 

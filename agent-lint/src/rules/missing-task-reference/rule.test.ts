@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -323,4 +324,39 @@ describe('missing-task-reference rule', () => {
       '{"error":"config","message":"invalid option for rule \\"missing-task-reference\\": unknown option \\"bogus\\""}\n',
     ]);
   });
+
+  it('keeps a NUL in a missing path from breaking ignore filtering for another path', () => {
+    const { code, messages, err } = checkText('missing/a\0/outside.md\ntemp/viewer.md\n');
+    expect({ code, err }).toEqual({ code: 1, err: [] });
+    expect(messages).toEqual(['Referenced file not found: missing/a\0/outside.md']);
+  });
+
+  it('skips an ignored path after a missing one beneath a symbolic link', () => {
+    const { code, messages, err } = checkText('linked/gone.md\ntemp/viewer.md\n');
+    expect({ code, err }).toEqual({ code: 1, err: [] });
+    expect(messages).toEqual(['Referenced file not found: linked/gone.md']);
+  });
 });
+
+function checkText(text: string) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'agent-lint-task-ignore-'));
+  const out: string[] = [];
+  const err: string[] = [];
+  try {
+    execFileSync('git', ['init', '--quiet'], { cwd: dir });
+    mkdirSync(path.join(dir, 'real'));
+    symlinkSync('real', path.join(dir, 'linked'));
+    writeFileSync(path.join(dir, '.gitignore'), 'temp/\n');
+    writeFileSync(path.join(dir, 'main.md'), text);
+    const config = { files: ['main.md'], rules: { 'missing-task-reference': { severity: 'error' } } };
+    writeFileSync(path.join(dir, 'agent-lint.config.json'), JSON.stringify(config));
+    const code = runCli([], dir, ruleRegistry, {
+      readFile: (absolutePath) => readFileSync(absolutePath, 'utf8'),
+      writeOut: (line) => out.push(line),
+      writeErr: (line) => err.push(line),
+    });
+    return { code, messages: out.map((line) => (JSON.parse(line) as Violation).message), err };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}

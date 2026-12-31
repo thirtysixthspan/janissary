@@ -15,6 +15,10 @@ describe('referencedPaths', () => {
     }
   });
 
+  it('keeps an ampersand inside a default Markdown path', () => {
+    expect(tokens('guides/a&b.md')).toEqual(['guides/a&b.md']);
+  });
+
   it('ends the token before a line suffix, a fragment, and sentence punctuation', () => {
     expect(tokens('see `a/b.md:12` now')).toEqual(['a/b.md']);
     expect(tokens('see a/b.md#section now')).toEqual(['a/b.md']);
@@ -54,8 +58,29 @@ describe('referencedPaths', () => {
   });
 
   it('yields at most one token per run through the first qualifying .md', () => {
+    expect(tokens('a/b.md.md')).toEqual(['a/b.md']);
     expect(tokens('a/b.md:x/y.md')).toEqual(['a/b.md']);
     expect(tokens('a/b.md/c.md')).toEqual(['a/b.md/c.md']);
+  });
+
+  it('ends an explicit .md list at the first match, as the default does', () => {
+    expect(referencedPaths('a/b.md.md', { extensions: ['.md'] })).toEqual([
+      { token: 'a/b.md', offset: 0 },
+    ]);
+  });
+
+  it('still ends at the first match when another extension is listed', () => {
+    for (const extensions of [['.md', '.sh'], ['.sh', '.md']]) {
+      expect(referencedPaths('a/b.md.sh', { extensions })).toEqual([
+        { token: 'a/b.md', offset: 0 },
+      ]);
+    }
+  });
+
+  it('runs on through a repeated .md when asked for adjoining extensions', () => {
+    expect(referencedPaths('a/b.md.md', { extensions: ['.md'], ending: 'adjoining' })).toEqual([
+      { token: 'a/b.md.md', offset: 0 },
+    ]);
   });
 
   it('skips an inline link destination immediately and across one line break', () => {
@@ -97,6 +122,41 @@ describe('referencedPaths', () => {
     expect(tokens('mailto:team/a/b.md')).toEqual([]);
     expect(tokens('//example.com/a/b.md')).toEqual([]);
     expect(tokens('see https://example.com/a/b.md and c/d.md')).toEqual(['c/d.md']);
+  });
+
+  it('ends the token at the earliest qualifying extension of several, whatever their order', () => {
+    const several = (text: string, extensions: string[]): string[] =>
+      referencedPaths(text, { extensions, ending: 'adjoining' }).map((path) => path.token);
+    for (const extensions of [['.mjs', '.sh'], ['.sh', '.mjs']]) {
+      expect(several('a/one.mjs b/two.sh c/three.md', extensions)).toEqual(['a/one.mjs', 'b/two.sh']);
+      expect(several('a/one.sh:b/two.mjs', extensions)).toEqual(['a/one.sh']);
+      expect(several('a/one.sh-x.mjs', extensions)).toEqual(['a/one.sh-x.mjs']);
+    }
+  });
+
+  it('ends the token at the longer of two extensions that begin together, whatever their order', () => {
+    for (const extensions of [['.sh', '.sh.template'], ['.sh.template', '.sh']]) {
+      expect(referencedPaths('a/one.sh.template b/two.sh', { extensions, ending: 'adjoining' })).toEqual([
+        { token: 'a/one.sh.template', offset: 0 },
+        { token: 'b/two.sh', offset: 18 },
+      ]);
+    }
+  });
+
+  it('runs the token on through an extension that directly follows another', () => {
+    for (const extensions of [['.sh', '.mjs'], ['.mjs', '.sh']]) {
+      expect(referencedPaths('a/one.sh.mjs', { extensions, ending: 'adjoining' })).toEqual([
+        { token: 'a/one.sh.mjs', offset: 0 },
+      ]);
+    }
+  });
+
+  it('follows repeated overlapping endings in either order and stops at a gap', () => {
+    for (const extensions of [['.ts', '.d.ts'], ['.d.ts', '.ts']]) {
+      expect(referencedPaths('types/x.d.ts.d.ts.map.ts', { extensions, ending: 'adjoining' })).toEqual([
+        { token: 'types/x.d.ts.d.ts', offset: 0 },
+      ]);
+    }
   });
 
   it('finds nothing in fenced text combined with maskFences while yielding an inline span path', () => {

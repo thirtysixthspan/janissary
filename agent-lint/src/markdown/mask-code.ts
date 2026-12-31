@@ -1,4 +1,4 @@
-interface Fence {
+export interface Fence {
   marker: string;
   length: number;
 }
@@ -57,7 +57,7 @@ function isClosingFence(line: string, fence: Fence): boolean {
   return true;
 }
 
-function nextFence(line: string, fence: Fence | null): Fence | null {
+export function nextFence(line: string, fence: Fence | null): Fence | null {
   if (fence === null) {
     return fenceRun(line);
   }

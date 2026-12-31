@@ -268,6 +268,7 @@ describe('runCli', () => {
       'filler-phrase': 'error',
       'generic-instruction': 'error',
       'missing-task-reference': 'error',
+      'missing-script-reference': 'error',
       'missing-package-script': 'error',
       'instruction-override': 'error',
       'overlong-instruction': 'error',

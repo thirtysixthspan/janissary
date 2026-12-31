@@ -1,0 +1,4 @@
+{
+  "files": ["extensions.md"],
+  "rules": { "missing-script-reference": { "severity": "error", "extensions": [".ts"] } }
+}
