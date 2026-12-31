@@ -13,6 +13,12 @@ export const videos: Record<string, Video> = {
     still: "/videos/work-an-issue.jpg",
     commit: "cadb47d5d50acbc1dd01a116241dcc892112b4e6",
   },
+  "use-tabs": {
+    title: "Work with Shells, Agents, Files and Web Pages in Tabs",
+    youtubeId: "kJeE3SN2jGg",
+    still: "/videos/use-tabs.jpg",
+    commit: "57bf5579b6ae958a9e8adf71143c95e8cd1602d2",
+  },
 };
 
 export function findVideo(name: string): Video {
