@@ -44,6 +44,8 @@ The latest attachment for a PTY receives its live output. Releasing an earlier a
 
 ### Accepted envelopes
 
+When a WebSocket frame arrives in small chunks, the server reassembles it in time proportional to the data received. It checks the RPC envelope only after the complete message arrives.
+
 Client requests are JSON objects with `t: "rpc"`, a numeric `id`, a recognized `method`, and an object-valued `params`. Methods with no arguments still send `params: {}`. Accepted requests are dispatched once, and replies that a method produces carry the request's `id`.
 
 If a request on an open socket cannot be encoded as JSON, the client rejects it with the original error before sending anything. For example, a circular plugin payload rejects with a TypeError. The client waits for no reply and starts no deadline for that request.
