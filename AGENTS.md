@@ -50,7 +50,7 @@ Read each guideline below before starting work matching its trigger, and also be
 - `security/` — `known-malicious-packages.json`, the supply-chain blocklist (see [Package updates](ai/guidelines/package.md#package-updates))
 - `.codex/` and `.claude/` — agent configuration and scoped command permissions, copied by `janus init`
 - `.github/` — issue, pull-request, and contribution templates
-- `agent-images/` and `chrome-extension/` — documentation sprites and the optional browser integration
+- `chrome-extension/` — the optional browser integration
 - `fta/` — FTA code-quality baselines (regenerate with `npm run quality:snapshot`)
 - `temp/` — scratch space for captured command output; gitignored
 - `demos/` — git-ignored local shallow clone of the demo repository; no demo file is stored in this repository

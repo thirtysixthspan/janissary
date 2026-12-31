@@ -1,43 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitepress";
-import { trimAndScaleSprite } from "./sprite-trim.ts";
 import { commandReferenceSidebar } from "./command-reference.ts";
-
-// Decorative agent sprites floated in the doc pages (see .vitepress/theme/custom.css). They
-// live directly in each repo's agent-images/<character>/ directory as <facing>.png; copy the
-// used facings into public/agents/ when the config loads, so `docs:dev` and `docs:build` both
-// serve them at /agents/<name>.png without committing a second copy of the binaries
-// (public/agents/ is gitignored). Each PNG is trimmed to the figure (dropping the source's
-// transparent padding, so wrapped text sits close) with the pixels kept sharp;
-// pages show them at this natural size.
-const FACINGS = ["south", "south-east", "south-west"];
-const SPRITE_SCALE = 1;
 
 const pkg = JSON.parse(
   readFileSync(path.resolve(fileURLToPath(import.meta.url), "..", "..", "..", "package.json"), "utf-8"),
 ) as { version: string };
-
-function copyAgentImages() {
-  const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const source = path.resolve(docsRoot, "..", "agent-images");
-  if (!existsSync(source)) return;
-  const target = path.join(docsRoot, "public", "agents");
-  mkdirSync(target, { recursive: true });
-  for (const character of readdirSync(source)) {
-    const characterDir = path.join(source, character);
-    if (!statSync(characterDir).isDirectory()) continue;
-    for (const facing of FACINGS) {
-      const rotation = path.join(characterDir, `${facing}.png`);
-      if (!existsSync(rotation)) continue;
-      const sprite = trimAndScaleSprite(readFileSync(rotation), SPRITE_SCALE);
-      writeFileSync(path.join(target, `${character}-${facing}.png`), sprite);
-    }
-  }
-}
-
-copyAgentImages();
 
 export default defineConfig({
   base: "/janissary/",
