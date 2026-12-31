@@ -76,7 +76,6 @@ function createFailingLintRepo() {
   return repo;
 }
 
-// Every path below is Markdown outside `help/`, so no check applies and nothing spawns npm.
 describe('check-diff base ref', () => {
   let repo;
 
@@ -106,6 +105,21 @@ describe('check-diff base ref', () => {
     const result = run(repo, ['--base=HEAD']);
     expect(result.status).toBe(0);
     expect(result.stdout.trim()).toBe('check:diff: no changes against HEAD');
+  });
+
+  it('passes committed and untracked instructions to one agent lint check', () => {
+    writeFile(repo, 'agent-lint.config.json', JSON.stringify({ files: ['ai/**/*.md', 'AGENTS.md'] }));
+    commitFiles(repo, ['ai/guide.md', 'ai/obsolete.md'], 'docs: add instructions');
+    git(repo, ['rm', '--quiet', 'ai/obsolete.md']);
+    writeFile(repo, 'AGENTS.md');
+    writeFile(repo, '.gitignore', 'bin/\n');
+    shim(path.join(repo, 'bin', 'npm'), String.raw`printf '%s\n' "$@" >&2;exit 1`);
+
+    const result = run(repo, ['--base', 'master'], shimEnv(repo));
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('check:diff: running agent-lint\n');
+    expect(result.stdout).toContain('run\nlint:agents\n--\n--file\nai/guide.md\n--file\nAGENTS.md\n');
+    expect(result.stdout).toContain('agent-lint ✗ exit 1');
   });
 
   it('fails on a base git cannot resolve', () => {

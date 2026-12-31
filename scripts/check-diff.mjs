@@ -9,6 +9,7 @@
 //   npm run check:diff -- --quiet  # one status line per check, with logs on failure
 //   npm run check:diff -- --base origin/master  # also the changes committed since that ref
 
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBaseRef } from './base-ref.mjs';
@@ -73,7 +74,17 @@ export async function main(argv = process.argv.slice(2)) {
     return 0;
   }
 
-  const checks = selectChecks(files, base, quiet);
+  let checks;
+  try {
+    const configPath = 'agent-lint.config.json';
+    const agentConfig = existsSync(configPath) ? JSON.parse(readFileSync(configPath, 'utf8')) : undefined;
+    // A file committed on the branch can have since been deleted in the working tree.
+    const presentFiles = base === undefined ? files : files.filter((file) => existsSync(file));
+    checks = selectChecks(presentFiles, base, quiet, agentConfig);
+  } catch (error) {
+    console.log(`check:diff: cannot select checks: ${error.message}`);
+    return 1;
+  }
 
   if (checks.length === 0) {
     console.log('check:diff: no checks apply to the changed files');

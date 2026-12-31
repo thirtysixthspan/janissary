@@ -33,7 +33,30 @@ describe('selectChecks', () => {
 
   it('selects no checks for files no check covers', () => {
     expect(selectChecks(['product/plans/ready/x.md'], 'origin/master')).toEqual([]);
-    expect(selectChecks(['ai/tasks/documentation/demo/task.md'], 'origin/master')).toEqual([]);
+    expect(selectChecks(['ai/tasks/example.md'])).toEqual([]);
+  });
+
+  it('lints only changed files covered by the agent configuration', () => {
+    const config = { files: ['ai/**/*.md', 'AGENTS.md'], ignores: ['ai/ignored.md'] };
+    const changed = ['ai/tasks/example.md', 'ai/ignored.md', 'AGENTS.md', 'notes.md', 'ai/sample.json'];
+    expect(selectChecks(changed, 'origin/master', true, config)).toEqual([{
+      name: 'agent-lint',
+      executable: 'npm',
+      args: ['run', 'lint:agents', '--', '--file', 'ai/tasks/example.md', '--file', 'AGENTS.md'],
+      display: 'npm run lint:agents -- --file ai/tasks/example.md --file AGENTS.md',
+    }]);
+  });
+
+  it('skips agent lint when only ignored files change', () => {
+    const config = { files: ['ai/**/*.md'], ignores: ['ai/templates/**'] };
+    expect(selectChecks(['ai/templates/example.md'], undefined, false, config)).toEqual([]);
+  });
+
+  it('keeps a filename with spaces and brackets as one literal target', () => {
+    const config = { files: ['ai/**/*.md'] };
+    const [check] = selectChecks(['ai/[draft] notes.md'], undefined, false, config);
+    expect(check.args).toEqual(['run', 'lint:agents', '--', '--file', 'ai/[[]draft] notes.md']);
+    expect(check.display).toBe("npm run lint:agents -- --file 'ai/[[]draft] notes.md'");
   });
 
   it('selects lint and the server tests for a script inside a task module', () => {

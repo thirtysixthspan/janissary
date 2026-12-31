@@ -17,12 +17,15 @@ $janissary/scripts/run.mjs check-diff
 | A change to | Runs |
 |---|---|
 | A lintable file (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, or a path with no extension) | `lint` |
+| A file covered by the project's `agent-lint.config.json` | `agent-lint` |
 | Anything under `src/` or `web/` | `tsc` |
 | Anything under `src/` or `scripts/` | `test:server` |
 | Anything under `web/` | `test:web` |
 | A Markdown file under `help/` | `test:help` |
 
-A check the diff does not need never runs. On a clean tree the script prints `check:diff: no changes` and exits 0. When files changed but no check applies it prints `check:diff: no checks apply to the changed files` and exits 0 too. Otherwise it prints a start line naming the checks in run order:
+In a Janissary checkout, `agent-lint` checks changes to `AGENTS.md` and Markdown under `ai/` except `ai/AGENTS_TEMPLATE.md`. Install the linter's dependencies once with `npm ci --prefix agent-lint`. The diff check passes only the changed files to `npm run lint:agents`, including matches added by `--base`.
+
+On a clean tree the script prints `check:diff: no changes` and exits 0. When files changed but no check applies it prints `check:diff: no checks apply to the changed files` and exits 0 too. Otherwise it prints a start line naming the checks in run order:
 
 ```
 check:diff: running lint, tsc, test:server
