@@ -4,7 +4,7 @@ Your job: take the first item from the `ready` section of `product/backlog/docum
 
 The backlog is a general documentation work queue, not a single-source gap list. A `ready` item may have been added by [`find-user-documentation-gaps.md`](find-user-documentation-gaps.md) (a Work Item with fact counts and file references), by some other task, or typed directly by a human — it may be as terse as one sentence. Work whatever the bullet says; don't assume it has every field. If a human-written item is missing information you need (which file, which command), do your own research in Step 3 rather than skipping it for vagueness alone — only skip per the "Blocked work" rules below.
 
-This task edits **documentation files only**. You will never touch application source code, specs, or tests, with one narrow exception: adding a `data-doc-shot` attribute to an existing JSX element in `web/src/` so a screenshot has something to crop to (see Step 4b) — nothing else in source ever changes. The only non-markdown files you may edit are the docs sidebar (and, if a new sprite facing is needed, the `FACINGS` array) in `documentation/.vitepress/config.mts`, the screenshot manifest `scripts/docs-screenshots/manifest.mjs` when a page needs a new or updated screenshot (see Step 4b), and that one-attribute `data-doc-shot` addition in `web/src/`. There is no test suite to run for this task.
+This task edits **documentation files only**. You will never touch application source code, specs, or tests, with one narrow exception: adding a `data-doc-shot` attribute to an existing JSX element in `web/src/` so a screenshot has something to crop to (see Step 4b) — nothing else in source ever changes. The only non-markdown files you may edit are the docs sidebar in `documentation/.vitepress/config.mts`, the screenshot manifest `scripts/docs-screenshots/manifest.mjs` when a page needs a new or updated screenshot (see Step 4b), and that one-attribute `data-doc-shot` addition in `web/src/`. There is no test suite to run for this task.
 
 Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
@@ -20,13 +20,13 @@ Only these, ever:
 
 - `documentation/**/**/*.md` (edit existing pages, or add a new page in the folder that matches its topic)
 - `help/commands.md`, `help/keys.md`, and `help/<command>.md` (the in-app command list, key-binding reference, and detailed command help pages)
-- `documentation/.vitepress/config.mts` (**only** the `sidebar` entries to register a new page you created — the build won't fail on an unregistered page, it just becomes unreachable in the site nav, so this registration is part of adding a page, not optional — and **only** the `FACINGS` array when a sprite you're placing needs a facing not yet listed there)
+- `documentation/.vitepress/config.mts` (**only** the `sidebar` entries to register a new page you created — the build won't fail on an unregistered page, it just becomes unreachable in the site nav, so this registration is part of adding a page, not optional)
 - `scripts/docs-screenshots/manifest.mjs` (**only** to add or update the entry for a screenshot your page references — see Step 4b)
 - `documentation/public/screenshots/*.png` (generated output of `./scripts/run.mjs docs-screenshots` — commit the PNGs the capture produces; never hand-edit them)
 - `web/src/**/*.tsx` (**only** to add a single `data-doc-shot="<name>"` attribute to an existing JSX element, so a new screenshot has something to crop to — see Step 4b. Never add, remove, or restructure markup, never touch component logic, styles, or any other attribute)
 - `product/backlog/documentation.md` (only to move the item you completed from `ready` to `resolved` — see Step 6)
 
-Never commit anything under `documentation/public/agents/` — it is gitignored build output; the sprite sources live in `agent-images/` and are copied at build time.
+Never add, change, or remove anything under `documentation/public/agents/` — it holds the finished sprites, and this task only references them.
 
 Never edit `product/specs/`, `src/`, `ai/`, or any other config file. In `web/src/`, the single `data-doc-shot` attribute addition above is the only change ever allowed — everything else in that tree is off limits.
 
@@ -156,7 +156,7 @@ npm run docs:build 2>&1
 ```
 
 1. Must still finish with **no errors**. If it fails and the fix is obviously in the file you just edited (typo, bad link, bad frontmatter), fix it and rerun. If you can't get it clean quickly, revert your changes (`git checkout -- <files you touched>`, and `rm` any new page you created) and report what blocked you.
-2. Run `git status` and confirm every changed file is one the "Files you may touch" list allows — nothing else should appear yet (the backlog edit comes in Step 6). If anything else changed, revert it before moving on. In particular, nothing under `documentation/public/agents/` may be staged. If a `web/src/` file changed, `git diff` it and confirm the only change is the single `data-doc-shot` attribute you added — revert and drop the screenshot if anything else crept in.
+2. Run `git status` and confirm every changed file is one the "Files you may touch" list allows — nothing else should appear yet (the backlog edit comes in Step 6). If anything else changed, revert it before moving on. In particular, nothing under `documentation/public/agents/` may be changed. If a `web/src/` file changed, `git diff` it and confirm the only change is the single `data-doc-shot` attribute you added — revert and drop the screenshot if anything else crept in.
 3. If you created a new page, confirm its sidebar entry: the `link` value must match the new file's path under `documentation/` without the `.md` extension, or the page builds fine but never appears in the nav. A dead sidebar link fails the build (caught in point 1); a missing sidebar entry fails silently — this manual check is the only thing that catches it.
 4. Check every image on the page(s) you touched: each `/screenshots/<name>.png` reference has a matching committed file in `documentation/public/screenshots/`, each sprite `src` uses one of the seventeen allowed characters and three allowed facings, and the Step 4b count/placement rules hold. A missing image does **not** fail the docs build — this manual check is what catches it.
 5. Re-read the page(s) you changed once, straight through, as if you'd never seen them. Confirm the first sentence states the goal, there's no leftover implementation detail, and every command, flag, and key chord on the page is one you verified in Step 3 — if you spot one you never confirmed, go back and confirm it now rather than shipping it.

@@ -121,7 +121,7 @@ A capture can lose a race on a loaded machine, and one retry settles that. Whate
 git status --short
 ```
 
-1. Every changed or added path must be under `documentation/public/screenshots/` and end in `.png`. Anything else is not this run's output — revert a tracked file with `git checkout -- <path>` and remove an untracked one with `git clean -f -- <path>` before going on. Nothing under `documentation/public/agents/` may appear; that directory is gitignored build output.
+1. Every changed or added path must be under `documentation/public/screenshots/` and end in `.png`. Anything else is not this run's output — revert a tracked file with `git checkout -- <path>` and remove an untracked one with `git clean -f -- <path>` before going on. Nothing under `documentation/public/agents/` may appear; that directory holds the finished agent sprites, which this task never changes.
 2. Count the changed PNGs and note it for the report. A full run rewriting most of them is ordinary — they are generated images and small rendering differences are expected — and saying the number is what tells a reviewer the diff size was the run rather than a bug.
 3. Confirm the run's scratch directory did not survive it. The pipeline removes it in a `finally`, so a leftover means the run itself was killed part-way:
 

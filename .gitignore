@@ -10,7 +10,6 @@ demos/
 .claude/scheduled_tasks.lock
 documentation/.vitepress/dist
 documentation/.vitepress/cache
-documentation/public/agents/
 .DS_Store
 chrome-extension/_metadata/
 .eslintcache
