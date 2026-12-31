@@ -5,7 +5,7 @@
 ## ready
 
 * create a Text Editor page following the feature documentation format, deriving content from the 
-Opening files and pages and Editor pages. Refer to these two pages as the more detail pages.
+Opening files and pages and Editor pages. Refer to these two pages as the more detail pages. Place the new page after the Tabs page.
 
 * create an Agents page following the feature documentation format, deriving content from the Harness tab page, Workspacing, Workspaced tabs and Remote shells and harnesses pages. refer to these pages for the more details links at the end of the page. Place the new Agents page after the Tabs page. The focus of this feature page should be running agents in harness tabs, not ACP in shell tabs. 
 
