@@ -1,16 +1,18 @@
 # Improve Code Namespacing (one directory namespace per run)
 
-Your job: make **one** safe, mechanical change that improves the codebase's organization by **moving a cohesive group of related files that share a naming prefix out of a flat directory and into a new or existing sub-directory that gives them a logical namespace** — renaming each file to drop the now-redundant prefix, and updating every import that points at or out of those files so nothing breaks. Do exactly one namespace, then verify.
+Make **one** safe, mechanical change. Move a cohesive group of sibling files, directories or both that share a naming prefix into a new or existing namespace. Drop the prefix from each moved item's name, update imports and verify the result.
 
 For example, the flat files `src/acp-loop.ts`, `src/acp-manager.ts`, `src/acp-runner.ts`, `src/acp-tools.ts` all share the `acp-` prefix and belong together. They can move into `src/acp/` as `loop.ts`, `manager.ts`, `runner.ts`, `tools.ts` — the directory now carries the namespace, so the prefix is dropped from each filename. The same opportunity exists in `web/src/` and at any depth under either source tree: `src/remote/channel-capture.ts` → `src/remote/channel/capture.ts`, or `web/src/editor/search-panel.tsx` → `web/src/editor/search/panel.tsx`.
 
-Throughout this task, **`<base>` is the selected parent directory**, such as `src`, `web/src`, `src/remote`, or `web/src/editor`. A group is identified by **both `<base>` and `<prefix>`** and moves only immediate sibling files into `<base>/<prefix>/`. Never combine matching prefixes from different parents or move files between the server and web trees. Preserve each file's `.ts` or `.tsx` extension. For web groups, follow [`react-code-organization.md`](../../guidelines/react-code-organization.md) and preserve feature boundaries.
+For example, `src/widget-panel/`, `src/widget-tools/` and `src/widget-runner.ts` can move together to `src/widget/panel/`, `src/widget/tools/` and `src/widget/runner.ts`. The file `src/widget-panel/widget-view.ts` becomes `src/widget/panel/widget-view.ts`. Strip the prefix only from the selected sibling's name.
 
-**A file's colocated test moves with it — always.** Every existing `<base>/<prefix>-name.test.ts` or `.test.tsx` moves into the namespace beside its source as `<base>/<prefix>/name.test.ts` or `.test.tsx`. Tests are part of the group, not a separate concern: `src/acp-loop.test.ts` → `src/acp/loop.test.ts`. A namespace move that relocates the source files but leaves their `.test.ts(x)` files behind in `<base>/` is **wrong and incomplete** — the tests keep the prefix while the code they exercise does not, and the colocation the codebase relies on is broken. Move source and test together, every time.
+**`<base>` is the selected parent directory**, such as `src`, `web/src`, `src/remote` or `web/src/editor`. Identify a group by **both `<base>` and `<prefix>`**. Select only immediate siblings of that parent. Keep each directory's entire subtree together, including tests and assets. Preserve extensions and keep each item in its original source tree. For web groups, follow [React code organization](../../guidelines/react-code-organization.md) and preserve feature boundaries.
+
+**A file's colocated test moves with it — always.** Every existing `<base>/<prefix>-name.test.ts` or `.test.tsx` moves into the namespace beside its source as `<base>/<prefix>/name.test.ts` or `.test.tsx`. Tests are part of the group, not a separate concern: `src/acp-loop.test.ts` → `src/acp/loop.test.ts`.
 
 Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
-This is a **pure move-and-rewire refactor**: relocate whole files and fix the import paths that point at or out of them. Never change what any file *does* — no logic edits, no signature changes, no reformatting of code that only moved. The **only** edits you make inside any file are to the **strings in its import/export statements**. If you find yourself changing anything else, stop.
+This is a **pure move-and-rewire refactor**: relocate whole files and directories and fix the import paths that point at or out of them. Never change what any file *does* — no logic edits, no signature changes, no reformatting of code that only moved. The **only** edits you make inside any file are to the **strings in its import/export statements**. If you find yourself changing anything else, stop.
 
 Moving files rewires real code, so the rule is simple: **the tests must pass before you start and still pass after. If you cannot keep them passing, put the files back the way they were** (the exact undo command is in Step 5).
 
@@ -20,13 +22,13 @@ Read `ai/shared/agents.md` in full and follow the “Run autonomously” section
 
 ## The work item: named, handed over, or your own pick
 
-This task moves one prefix group. Which group comes from one of three places:
+1. **Named by the user at invocation** — e.g. `execute ai/tasks/hygiene/improve-namespacing.md "src/remote/channel-*"`. Accept a bare prefix, a glob, a source file (`src/remote/channel-capture.ts`), a prefixed directory (`src/remote/channel-tools/`), a target directory (`src/remote/channel/`) or a paraphrase such as "the monitor files". Resolve exactly one parent and prefix under `src/` or `web/src/`. For a directory path, check whether it names a sibling to move or a namespace to receive siblings. For a bare prefix, survey both trees recursively. Use the supplied context to resolve multiple matches. If ambiguity remains, report the matching groups and stop. If no group matches, report that and stop.
 
-1. **Named by the user at invocation** — e.g. `execute ai/tasks/hygiene/improve-namespacing.md "<prefix>"`. The argument may be a bare prefix (`widget`), a glob (`src/remote/channel-*` or `web/src/editor/search-*`), a source file (`src/remote/channel-capture.ts`), a target directory (`src/remote/channel/`), or a paraphrase such as "the monitor files". Resolve it to exactly one parent-and-prefix group under `src/` or `web/src/`. A path fixes the parent directory; for a bare prefix, survey both trees recursively. If several parents match, use the supplied context to resolve one; if it remains ambiguous, report the matching groups and stop. If no matching sibling files exist, report that no matching group was found and stop. Do not fall back to picking your own.
+1. **Named by the user at invocation** — e.g. `execute ai/tasks/hygiene/improve-namespacing.md "<prefix>"`. The argument may be a bare prefix (`widget`), a glob (`src/remote/channel-*` or `web/src/editor/search-*`), a source file (`src/remote/channel-capture.ts`), a prefixed directory (`src/remote/channel-tools/`), a target directory (`src/remote/channel/`), or a paraphrase such as "the monitor files". Resolve it to exactly one parent-and-prefix group under `src/` or `web/src/`. A source path fixes the parent directory. For a directory path, check both the named sibling and the possible namespace it would receive. for a bare prefix, survey both trees recursively. If several parents match, use the supplied context to resolve one; if it remains ambiguous, report the matching groups and stop. If no matching siblings exist, report that no matching group was found and stop. Do not fall back to picking your own.
 2. **Handed over with a backlog item** — [`resolve-technical-debt.md`](../resolve-technical-debt.md) runs this task against the prefix a `./product/backlog/technical-debt.md` entry names (its Step 2A). Entries written by [`find-namespaces.md`](../research/find-namespaces.md) name that prefix explicitly; treat it exactly like a user-named one.
 3. **Neither** — you choose the group yourself, from the cluster survey in Step 2 and the ranking in Step 3, as written.
 
-A named or handed-over group replaces **only** the selection in Step 3. Everything else runs unchanged: Step 1's baseline gates, Step 3's file listing (you still enumerate the group's exact files and its bare entry), the **Blocked work** rules below, the Step 5 recipe, and the Step 6 compiler loop. If the named group is blocked by one of those rules — a name collision, a needed logic edit, a config file hard-coding a path — say which rule blocked it and stop; never silently substitute a different group. The fewer-than-3-files rule does not block a named group: when the request names it, move it however small it is.
+A named or handed-over group replaces **only** the selection in Step 3. Everything else runs unchanged: Step 1's baseline gates, Step 3's file listing (you still enumerate the group's exact files and directories and its bare entry), the **Blocked work** rules below, the Step 5 recipe, and the Step 6 compiler loop. If the named group is blocked by one of those rules — a name collision, a needed logic edit, a config file hard-coding a path — say which rule blocked it and stop; never silently substitute a different group. The three-item minimum rule does not block a named group: when the request names it, move it however small it is.
 
 ## What you may and may not do
 
@@ -34,15 +36,16 @@ A named or handed-over group replaces **only** the selection in Step 3. Everythi
 
 When your plan is **only** safe work, you **must carry it out yourself, start to finish, without stopping.** Do **not** ask "Do you want me to proceed?". Do **not** pause to show the plan for approval. Do **not** wait for confirmation. Just make the change and verify it.
 
-Safe work is exactly this: **move one cohesive prefix group of files into a new or existing namespace directory, drop the redundant prefix from each filename, and update every import path that points at or out of those files** — done by the Recipe in Step 5, and nothing else. When the namespace directory already exists, preserve its existing files and add only flat files that are clearly related to the code already in that namespace; an existing namespace may receive any number of related files. Because the whole namespace moves as a unit, this **includes moving and re-pathing the group's colocated `*.test.ts(x)` files** — that is expected here, and is *not* the forbidden "editing a test" from other tasks, because you change only their location and import paths, never their assertions or logic.
+Move the selected siblings and any related bare entry by the recipe in Step 5. Keep existing namespace contents in place. Update only import paths in moved files and their callers. A selected directory moves as a unit, including every tracked descendant.
 
 ### Blocked work — skip and pick a different group
 
 If doing the move would require any of the following, **go back to Step 3** and pick the next-best group instead. Never ask the user — just skip and move on.
 
 1. Changing any file's **behavior, logic, exports' shapes, or call signatures** — a namespace move only relocates files and rewrites import *paths*. If a group can't be moved without a logic edit, it's blocked.
-2. A **new** group too small to be a namespace — fewer than **3** source files sharing the prefix. Two files don't justify creating a directory; an existing namespace may receive any number of clearly related flat files. This rule governs your *own* pick only — a group named at invocation or handed over with a backlog item is never blocked by its size (see "The work item" above).
-3. A **name collision**: dropping the prefix would make a moved file collide with an existing file in `<base>/<prefix>/` or with another moved file (e.g. both `acp-loop.ts` and some `acp/loop.ts` would land on `src/acp/loop.ts`). An existing target directory is not blocked; inspect it and add only files that belong to that namespace.
+2. A **new** group with fewer than **3** related items. Count each prefixed source file and each prefixed directory containing at least one source file once. Tests and bare entries add nothing to the count. This minimum applies only to your own pick when the namespace does not yet exist.
+3. A **name collision**. Compare every destination against the other moves and the existing namespace, including tests and the bare entry. A directory must have a free destination. For example, `widget-panel/` cannot move to `widget/panel/` if that directory already exists, even when its files have different names. Never merge directories or let `git mv` nest one inside another.
+4. A hard-coded path in configuration, a build script or other code that would need an edit beyond an import path. Check paths to directories and descendants as well as individual files.
 
 If every remaining candidate group is blocked, report which groups you considered and why each was blocked, and stop without moving any files.
 
@@ -80,49 +83,52 @@ Always run these fresh. Do not trust earlier output in the conversation. If any 
 
 ## Step 2 — Find the prefix clusters
 
-You are looking for a group of flat files that share a leading `prefix-` and clearly form one concern. Also list the namespace directories that already exist, because a flat prefix may belong in an existing namespace rather than a newly-created one:
-
-Survey both trees recursively, counting source files by their **parent directory and leading prefix**. Exclude colocated tests from the source count:
+Survey both trees recursively. For each non-test TypeScript source, count its own prefixed filename and each prefixed ancestor directory once per path. This gives each directory one vote regardless of how many sources it holds. List existing directories separately to identify targets.
 
 ```bash
 rg --files src web/src -g '*.ts' -g '*.tsx' | awk '
   /\.test\.tsx?$/ { next }
   {
-    parent = $0; sub(/\/[^/]+$/, "", parent)
-    name = $0; sub(/^.*\//, "", name)
-    if (name !~ /-/) next
-    sub(/-.*/, "", name)
-    print parent "/" name
+    item = $0
+    while (item != "src" && item != "web/src") {
+      parent = item; sub(/\/[^\/]+$/, "", parent)
+      name = item; sub(/^.*\//, "", name)
+      if (name ~ /^[^-]+-.+/ && !seen[item]++) {
+        sub(/-.*/, "", name)
+        print parent "/" name
+      }
+      item = parent
+    }
   }
 ' | sort | uniq -c | sort -rn
 find src web/src -type d -print | sort
 ```
 
-Each row identifies a separate candidate namespace, with its source count and target directory. For example, `src/remote/channel` counts only `channel-*.ts(x)` siblings in `src/remote/`, not files elsewhere. Rows with **3 or more** source files are opportunities for a new namespace. Rows with 1–2 files are eligible for your own pick only when that exact target directory already exists and the files clearly belong there. Named or handed-over groups remain eligible regardless of size.
+Each row gives the combined count and target directory. For example, `src/remote/channel` counts `channel-*.ts(x)` files and `channel-*/` directories directly under `src/remote/`. A nested prefix belongs to its own parent. Named or handed-over groups remain eligible regardless of size.
 
 ---
 
 ## Step 3 — Pick exactly one group to namespace
 
-**A named or handed-over group skips sub-steps 1–4 below** — it is already chosen. Check it against **Blocked work**, then continue at "Now list the **exact flat files** in the group" further down this step, which you still do in full.
+**A named or handed-over group skips sub-steps 1–4 below** — it is already chosen. Check it against **Blocked work**, then continue at "Now list the **exact siblings**" further down this step, which you still do in full.
 
-1. From the counts, list every parent-and-prefix group under `src/` or `web/src/` with **3+ source files**, plus any prefix whose target directory `<base>/<prefix>/` already exists and has clearly related code. An existing namespace may qualify with any number of related flat files; do not reject it solely because it has fewer than three.
-2. For each existing namespace candidate, read the directory's files and the flat `<base>/<prefix>-*.ts(x)` files together. Include only files that are related to the code already in the namespace; leave coincidental or unrelated prefix matches flat.
-3. **Cross out** any group that is blocked by **What you may and may not do** (a new group with fewer than 3 source files, a name collision, would need a logic edit), already fully namespaced, or only *coincidentally* shares a prefix (unrelated files that happen to start with the same word — a namespace must be one real concern).
-4. From what remains, prefer an existing namespace with a clearly related set of files or a new group of **3 to 6 source files**. A moderate group is the least error-prone; that is the goal here. Only pick a larger one if no moderate one is available. Among eligible groups, pick the one whose files most obviously belong together.
+1. List every group with **3 or more items** and every smaller group whose target directory already exists.
+2. Read the candidate files and directory contents together. Check the existing namespace when present. Keep only siblings that belong to the same concern. Exclude unrelated siblings and their tests. If only part of a directory belongs, leave the whole directory in place.
+3. Recount after exclusions. Cross out blocked groups, groups already fully namespaced and groups that share a prefix by coincidence.
+4. Prefer a clearly related group for an existing namespace or a new group of **3 to 6 items**. Pick a larger group only if no moderate group qualifies. Choose the most cohesive group.
 
-State your pick in one short sentence: the parent directory, prefix, and how many source and test files it has. Write those into your report draft.
+State the parent, prefix and counts of directories, source files and tests. Include descendants in the file counts.
 
-Now list the **exact flat files** in the group so nothing is guessed later. For an existing namespace, this list may contain any number of related source files and their colocated tests:
+Now list the **exact siblings** for any group, including a named one:
 
 ```bash
-find <base> -maxdepth 1 -type f \( -name '<prefix>-*.ts' -o -name '<prefix>-*.tsx' \) -print | sort
+find <base> -maxdepth 1 \( -type d -name '<prefix>-*' -o -type f \( -name '<prefix>-*.ts' -o -name '<prefix>-*.tsx' \) \) -print | sort
 ```
 
-Use this listing to build your definitive move list, **including every existing `*.test.ts(x)` companion** of each selected source. Check both test extensions; a `.tsx` source may have a `.test.ts` companion or vice versa. Move all existing companions together; do not invent tests where none exist. Exclude unrelated prefix matches from both the source and test move lists. Existing namespace files are not move targets; they remain in place. Also check for a **bare** entry file that matches the prefix exactly:
+For each selected directory, list its tracked contents recursively with `git ls-files -- <base>/<prefix>-name/`. Check `git status --short --ignored -- <directory>` for local files. If the move would carry unrelated local files, treat the directory as blocked. For each selected flat source, include every colocated test, checking both test extensions. Then check for a bare entry and its tests:
 
 ```bash
-find <base> -maxdepth 1 -type f \( -name '<prefix>.ts' -o -name '<prefix>.tsx' \) -print
+find <base> -maxdepth 1 -type f \( -name '<prefix>.ts' -o -name '<prefix>.tsx' -o -name '<prefix>.test.ts' -o -name '<prefix>.test.tsx' \) -print
 ```
 
 If a related `<base>/<prefix>.ts` or `.tsx` exists, it is part of the move and becomes `<base>/<prefix>/index.ts` or `.tsx`, preserving the extension. Include any existing colocated bare-entry tests as `index.test.ts(x)` too. If neither exists, there is no bare entry — do **not** create one. We never invent a barrel `index.ts` where none existed; callers import files directly (see [`../../guidelines/imports-and-barrel-files.md`](../../guidelines/imports-and-barrel-files.md)).
@@ -133,27 +139,28 @@ If a related `<base>/<prefix>.ts` or `.tsx` exists, it is part of the move and b
 
 Before touching anything, write down — for yourself, not as a message to send — the complete inventory. This is what keeps a large move from losing track:
 
-**A. The move list.** One line per file, `old → new`, prefix dropped:
+**A. The move list.** Write `old → new` for each selected sibling and each descendant of a selected directory. Mark which entries need their own `git mv`:
 
 ```
 <base>/<prefix>-loop.ts        → <base>/<prefix>/loop.ts
 <base>/<prefix>-loop.test.ts   → <base>/<prefix>/loop.test.ts
 <base>/<prefix>-manager.ts     → <base>/<prefix>/manager.ts
-...
+<base>/<prefix>-tools/         → <base>/<prefix>/tools/
+<base>/<prefix>-tools/util.ts  → <base>/<prefix>/tools/util.ts  (moves with tools/)
 <base>/<prefix>.ts             → <base>/<prefix>/index.ts     (only if a bare entry exists)
 ```
 
-Drop **only** the leading `<prefix>-` segment; keep the rest (`harness-recording-file.ts` → `recording-file.ts`).
+Drop **only** the leading `<prefix>-` from the selected sibling. Keep the rest (`harness-recording-file.ts` becomes `recording-file.ts`). Check every destination before moving anything, including the directory roots.
 
-**B. The inbound importer list.** Every file that imports one of the moved files. Find them all:
+**B. The importer list.** Search both trees for references to the moved files and directories. Also read every moved file for outbound imports, including imports that never mention the prefix:
 
 ```bash
-rg -n -F '<prefix>' src web/src -g '*.ts' -g '*.tsx'
+rg -n -F '<prefix>' src web/src
 ```
 
-Read each hit. The ones that matter are **import/require/mock paths** — lines like `from '.../<prefix>-name.js'`, `import('.../<prefix>-name.js')`, or `vi.mock('.../<prefix>-name.js')`. (Hits that are string literals, comments, or command names — not module paths — do not move; leave them.) Resolve each path to its actual old target and match it against the move inventory. A matching prefix alone is insufficient: the same prefix can exist in another parent directory. Include references to the bare entry, exports, dynamic imports, requires, mocks, and configured aliases such as `@shared/`. Note which files contain such paths. These, plus the moved files themselves, are the only files you will edit.
+Read each hit. The ones that matter are **import/require/mock paths** — lines like `from '.../<prefix>-name.js'`, `import('.../<prefix>-name.js')`, or `vi.mock('.../<prefix>-name.js')`. (Hits that are string literals, comments, or command names — not module paths — do not move; leave them.) Resolve each path to its actual old target and match it against the move inventory. A matching prefix alone is insufficient: the same prefix can exist in another parent directory. Include references to the bare entry, exports, dynamic imports, requires, mocks, and configured aliases such as `@shared/`. Note which files contain such paths. Resolve directory imports to their actual entry files. Record the original importer and target for each path before moving either one.
 
-Re-check the plan against **What you may and may not do**. If any blocked-work rule applies → go back to Step 3. Otherwise → go to Step 5 and make the change **now, on your own, without asking.**
+Recheck the inventory against **Blocked work**. If a rule blocks a named or handed-over group, report the rule and paths and stop. For your own pick, return to Step 3 and choose the next eligible group. Otherwise proceed to Step 5.
 
 ---
 
@@ -163,7 +170,7 @@ Do the three sub-steps **in order**: move, then rewire, then let the compiler ca
 
 ### 5a — Move every file with `git mv`
 
-Create the directory only when it does not already exist, then move each file from your inventory on its own line. Existing namespace files stay where they are:
+Create the directory only when it does not already exist, then move each selected sibling on its own line. Existing namespace files stay where they are:
 
 ```bash
 mkdir -p <base>/<prefix>
@@ -171,9 +178,10 @@ git mv <base>/<prefix>-loop.ts <base>/<prefix>/loop.ts
 git mv <base>/<prefix>-loop.test.ts <base>/<prefix>/loop.test.ts
 git mv <base>/<prefix>-manager.ts <base>/<prefix>/manager.ts
 git mv <base>/<prefix>-manager.test.ts <base>/<prefix>/manager.test.ts
+git mv <base>/<prefix>-tools <base>/<prefix>/tools
 ```
 
-Follow each source `git mv` with moves for all its existing `.test.ts(x)` companions. Preserve extensions; use `.tsx` in the commands for `.tsx` files. Repeat for every line in your move list, source and test alike. If a bare entry exists, move it to `index.ts` or `index.tsx` and move its existing test companions to `index.test.ts(x)`.
+Move each directory once. Its descendants travel with it. Follow each flat source move with its existing test companions, preserving extensions. If a related bare entry exists, move it to `index.ts` or `index.tsx` and move its existing test companions to `index.test.ts(x)`.
 
 Then sanity-check that the moves match your inventory exactly:
 
@@ -181,27 +189,28 @@ Then sanity-check that the moves match your inventory exactly:
 git status
 ```
 
-You should see one rename per file in your list — **including a rename for every selected `.test.ts(x)` file** — and nothing else. Repeat the Step 3 listing and confirm no selected source or test remains at its old path. Unrelated prefix matches that were excluded from the inventory stay in place. If any source or test file is missing from the renames, you skipped it — move it now.
+You should see one rename per file in your list — **including every tracked descendant and every selected `.test.ts(x)` file** — and nothing else. Repeat the Step 3 listing and confirm no selected file or directory remains at its old path. Unrelated prefix matches that were excluded from the inventory stay in place. If any source or test file is missing from the renames, you skipped it — move it now.
 
-### 5b — Rewire import paths using two mechanical rules
+### 5b — Rewire imports from the inventory
 
-Use the old-to-new inventory to identify module targets, then apply these two rules. Rewrite only references to files that actually moved, even when another directory contains the same prefix.
+For each import, export, require or mock path, look up the **original** importer and target in the inventory. Use the new location for each that moved and its original location otherwise. Change only the path string.
 
-> **Rule IN — inbound (files that did NOT move).** In every import/export/require/mock **path string** that resolves to a moved file, replace its filename segment **`<prefix>-name` with `<prefix>/name`**. That's the whole edit; the number of leading `../` never changes.
-> - `from '../acp-loop.js'` → `from '../acp/loop.js'`
-> - `from './acp-manager.js'` → `from './acp/manager.js'`
-> - `vi.mock('../acp-tools.js')` → `vi.mock('../acp/tools.js')`
-> - Bare entry only: rewrite a path resolving to the moved bare entry to `<prefix>/index`, preserving its import extension (e.g. `from './acp.js'` → `from './acp/index.js'`).
+- **Relative paths.** Start at the importer's new parent and follow the shortest relative path to the target. Add `./` for a sibling or descendant. If both files moved together inside one directory, the relative path stays the same.
+- **Aliases.** Keep the alias base, such as `@shared/`. Update the part after it only when the target moved.
+- **Packages and built-ins.** Leave specifiers such as `react` and `node:fs` alone.
 
-> **Rule OUT — outbound (imports written INSIDE a moved file).** Each moved file dropped one directory level deeper, so classify every import line in it:
-> 1. **Package / built-in specifier** (e.g. `'react'`, `'node:fs'`): **leave it unchanged.** Configured aliases such as `@shared/` are module paths, not packages: if their target moved, apply Rule IN to the target segment; otherwise leave them unchanged. Moving the importer does not change an alias's base.
-> 2. **Relative path resolving to another file in the move inventory**: rewrite to a sibling — drop the leading `./` or `../` depth and the prefix, leaving `./<name>.js`. E.g. `./acp-manager.js` → `./manager.js`.
-> 3. **Relative path resolving to the moved bare entry** (`./<prefix>.js`, or its existing web import form): → `./index.js`.
-> 4. **Any other relative path** (`./x.js`, `../y.js`, `./sub/z.js`): **add one parent level, replacing an initial `./` with `../` or an initial `../` with `../../`.** E.g. `./config.js` → `../config.js`; `../util.js` → `../../util.js`; `./sub/z.js` → `../sub/z.js`.
+For the example in Step 4, these paths illustrate the different cases:
 
-Apply Rule IN to each inbound importer from your list, and Rule OUT to each moved file. Under `src/`, preserve NodeNext runtime extensions on relative paths (`.js` for `.ts`, `.jsx` for `.tsx`, and `.json` where applicable). Under `web/src/`, preserve the existing import style, including extensionless paths; do not append `.js` to extensionless web imports. Apply the examples above with each path's existing extension. For example, `src/remote/channel-capture.ts` moves to `src/remote/channel/capture.ts`, so an inbound `./remote/channel-capture.js` becomes `./remote/channel/capture.js`; `web/src/editor/search-panel.tsx` moves to `web/src/editor/search/panel.tsx`, so an inbound `./search-panel` becomes `./search/panel`. Change **nothing** else in any file.
+| Original importer | Before | After |
+| --- | --- | --- |
+| `src/main.ts` | `./widget-tools/util.js` | `./widget/tools/util.js` |
+| `src/widget-tools/util.ts` | `./helper.js` | `./helper.js` |
+| `src/widget-tools/util.ts` | `../widget-loop.js` | `../loop.js` |
+| `src/widget-loop.ts` | `./widget-tools/util.js` | `./tools/util.js` |
+| `src/widget-tools/util.ts` | `../config.js` | `../../config.js` |
+| `src/widget-loop.ts` | `./widget.js` | `./index.js` |
 
-If you are ever unsure which `../` count Rule OUT needs, make your best guess and move on — Step 6 (the compiler) will name the exact file and unresolved path, and you fix it then. Do not agonize; the compiler is your safety net.
+Preserve NodeNext extensions under `src/` (`.js` for `.ts`, `.jsx` for `.tsx`, `.json` for JSON). Keep extensionless web imports extensionless and retain stylesheet extensions. For example, a caller of `./search-panel` that resolves to `search-panel/index.tsx` now imports `./search/panel`. Check that each path still resolves to the intended file.
 
 ### If you need to undo
 
@@ -226,7 +235,7 @@ npm run typecheck 2>&1
 
 **The fix loop:**
 
-1. Read each error. A namespace-move error is always a module-resolution error — TypeScript names the file it's in and the import path it can't resolve. It is one of exactly two mistakes: an **inbound** path where you didn't apply Rule IN, or an **outbound** path in a moved file with the wrong number of `../` (Rule OUT case 4). Fix the path string; touch nothing else.
+1. Read each error. Resolve the reported path against the original target in the inventory. Check the new importer depth and the new target path, including directory names. Fix only the path string.
 2. Re-run `npm run typecheck 2>&1`.
 3. Repeat until it reports **no errors**.
 
@@ -244,13 +253,13 @@ npm run quality 2>&1
 - **Lint is no worse.** The `✖ … problems (… errors, … warnings)` line must match Step 1 — **errors 0**, warnings the **same** count. A new finding is usually a dropped `.js` extension or an import left unused/misordered by a re-path — fix it in the source. Never silence with `eslint-disable`.
 - **Quality did not regress.** FTA scores and line counts should be **unchanged** (files only moved). If a score changed, you edited more than a path — find and revert that stray edit.
 
-Finally, confirm no old path survives. For **each** old filename stem in your move list, grep and inspect:
+Finally, confirm no old path survives. For **each** old filename stem and directory name in your move list, grep and inspect:
 
 ```bash
 rg -n '<prefix>-loop' src web/src -g '*.ts' -g '*.tsx'
 ```
 
-(substitute each stem: `<prefix>-manager`, `<prefix>-runner`, …; also search for the old bare entry if one moved). Resolve hits against the inventory so identically named files in other directories remain untouched. Any hit that is an **import/require/mock path** is a straggler — fix it with Rule IN and re-run typecheck. Hits that are plain strings, comments, or unrelated identifiers are fine; leave them.
+Repeat for each old name, including `<prefix>-manager`, `<prefix>-tools` and any moved bare entry. Resolve each hit against the inventory. If an import, export, require or mock still points at an old path, apply Step 5b and rerun typecheck. Leave unrelated matches alone.
 
 ---
 
@@ -260,7 +269,8 @@ Give the user a short report in this exact shape:
 
 ```
 Namespace:        <base>/<prefix>/   (from <base>/<prefix>-*)
-Files moved:      <n> source + <n> test   (old -> new, one per line)
+Directories:      <n> (old -> new, one per line, or none)
+Files moved:      <n> source + <n> test + <n> other (include descendants)
 Bare entry:       <base>/<prefix>.ts(x) -> <base>/<prefix>/index.ts(x)   (or: none; list tests too)
 Imports rewired:  <n> inbound files, <n> moved files re-pathed
 Typecheck loop:   clean after <n> pass(es)
