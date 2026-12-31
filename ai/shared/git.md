@@ -16,7 +16,7 @@ Guidance extracted from duplicated blocks. Read it in full at the point of refer
 
 ## Retry a rejected push
 
-If the push is rejected because the remote branch advanced, run `git pull --rebase`, resolve any conflicts preserving both sides, and retry the push. Repeat at most **3 times**. Never resolve a rejection with a force-push.
+If the push is rejected because the remote branch advanced, run `git pull --rebase origin '<branch>'`, resolve any conflicts preserving both sides, and retry the push. Repeat at most **3 times**. Never resolve a rejection with a force-push.
 
 ## Read `OWNER_REPO BRANCH GH_URL` from the output
 

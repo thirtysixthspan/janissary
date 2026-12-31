@@ -68,7 +68,7 @@ The workspace is prepared from the primary branch first, so `node_modules/` star
 2. Run `git checkout master` and `git pull origin master`. That is the preparation task's Step 1.
 3. Read `./ai/tasks/workspace/prepare-workspace.md` from this `master` checkout, or the installation's `$janissary/ai/tasks/workspace/prepare-workspace.md` when `master` has none, and follow its Steps 2 and 3. Its gate verdicts apply here as written. A stop there stops this run before any branch code is checked out.
 4. Run `gh pr checkout <number>`. Do not create a new branch.
-5. Run `git pull --rebase`.
+5. Run `git pull --rebase origin '<branch>'`.
 6. Confirm `git branch --show-current` is the head branch recorded in Step 0.
 7. Confirm the working tree is still clean with `git status`. An install on `master` that rewrote a tracked file shows up here. If the tree is not clean, stop and report what is there.
 8. Record `git rev-parse HEAD`, and its short form, as the tested commit.
@@ -248,7 +248,7 @@ The body names the pull request, the tested commit, the step counts by source, a
 $janissary/scripts/run.mjs pr-push-branch origin '<branch>'
 ```
 
-If the push is rejected because the remote branch advanced, run `git pull --rebase`, resolve any conflicts preserving both sides, and retry. Repeat at most **3 times**, and never force-push. If the third attempt fails, leave the local commit intact and report the failure.
+If the push is rejected because the remote branch advanced, run `git pull --rebase origin '<branch>'`, resolve any conflicts preserving both sides, and retry. Repeat at most **3 times**, and never force-push. If the third attempt fails, leave the local commit intact and report the failure.
 
 ---
 

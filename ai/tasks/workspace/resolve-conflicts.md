@@ -44,7 +44,7 @@ State the pull request you are working and how you identified it, in one sentenc
 ## Step 1 — Get onto the pull request's branch
 
 1. Run `gh pr checkout <number>`. Do not create a new branch.
-2. Run `git pull --rebase` to bring the checked-out branch up to date through the upstream `gh pr checkout` configured.
+2. Run `git pull --rebase origin '<branch>'` to bring the checked-out branch up to date.
 3. Confirm `git branch --show-current` is the head branch recorded in Step 0. If the checkout or pull cannot complete, report the error and stop rather than working on another branch.
 4. Execute only Steps 2 and 3 of `ai/tasks/workspace/prepare-workspace.md` so dependencies match this branch. Do not execute its Step 1 — that would switch back to `master`.
 
@@ -158,7 +158,7 @@ Then push through the upstream `gh pr checkout` configured:
 $janissary/scripts/run.mjs pr-push-branch origin '<branch>'
 ```
 
-If the push is rejected because the remote branch advanced, run `git pull --rebase`, resolve any conflicts preserving both sides, re-run `$janissary/scripts/run.mjs pr-check-gate --quiet`, and retry the push. Repeat at most **3 times**. Never resolve a rejection with a bare force-push. If the third attempt fails, leave the local commit intact and report the failure.
+If the push is rejected because the remote branch advanced, run `git pull --rebase origin '<branch>'`, resolve any conflicts preserving both sides, re-run `$janissary/scripts/run.mjs pr-check-gate --quiet`, and retry the push. Repeat at most **3 times**. Never resolve a rejection with a bare force-push. If the third attempt fails, leave the local commit intact and report the failure.
 
 ---
 

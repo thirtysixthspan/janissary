@@ -42,7 +42,7 @@ Read any file in the repo. Run read-only `git` and `gh` commands. Execute `ai/ta
 
 1. The pull request number comes from the invocation (e.g. `execute ai/tasks/feature/screen-shot-feature.md 232`). Without one, report "No pull request named" and stop.
 2. Run `gh pr view <number> --json state,number,headRefName,url`. If the lookup fails or the state is not `OPEN`, stop.
-3. Confirm `git branch --show-current` is that head branch. When you were called by another task, the caller already checked it out. When you run on your own and it isn't checked out, confirm `git status` is clean, then run `gh pr checkout <number>` and `git pull --rebase`. Never create a new branch.
+3. Confirm `git branch --show-current` is that head branch. When you were called by another task, the caller already checked it out. When you run on your own and it isn't checked out, confirm `git status` is clean, then run `gh pr checkout <number>` and `git pull --rebase origin '<branch>'`. Never create a new branch.
 4. Run `git fetch origin master` and read `git diff origin/master...HEAD` to learn what the pull request changes in the web UI. List the existing images with `git ls-files product/screenshots/<number>/`.
 
 ---
@@ -109,7 +109,7 @@ $janissary/scripts/run.mjs pr-commit "docs: refresh screenshots for #<number>"
 $janissary/scripts/run.mjs pr-push-branch origin '<branch>'
 ```
 
-Never force-push. If the push is rejected because the branch moved, run `git pull --rebase` and retry, at most **3** times.
+Never force-push. If the push is rejected because the branch moved, run `git pull --rebase origin '<branch>'` and retry, at most **3** times.
 
 ---
 
