@@ -49,6 +49,22 @@ describe('scaffoldProject', () => {
     }
   });
 
+  it.each([
+    ['new', []],
+    ['existing', ['{"env":{"CLAUDE_CODE_ENABLE_AWAY_SUMMARY":"1"}}']],
+  ])('disables Claude Code session recaps in a %s project', (_state, existing) => {
+    const settingsPath = path.join(projectDir, '.claude', 'settings.json');
+    for (const text of existing) {
+      mkdirSync(path.dirname(settingsPath), { recursive: true });
+      writeFileSync(settingsPath, text);
+    }
+
+    scaffoldProject(projectDir);
+
+    const settings = JSON.parse(readFileSync(settingsPath, 'utf8'));
+    expect(settings.env?.CLAUDE_CODE_ENABLE_AWAY_SUMMARY).toBe('0');
+  });
+
   it('installs a Codex configuration that keeps the GitHub token visible to codex', () => {
     scaffoldProject(projectDir);
     const config = readFileSync(path.join(projectDir, '.codex/config.toml'), 'utf8');
