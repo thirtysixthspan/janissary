@@ -73,7 +73,7 @@ Don't use the same character on consecutive pages in the sidebar order when you 
 
 1. Pick the character and facing from `documentation/public/agents/<name>-<facing>.png`.
 2. Reference it as `/agents/<name>-<facing>.png` in the markdown.
-3. To add or redraw a character, follow `agent-images/agent-generation-query.md` in the `janissary-demos` repository and commit the prompt and renders there. Then crop the transparent padding from each finished sprite with `magick <source>.png -trim +repage <name>-<facing>.png` and commit only the cropped file here.
+3. To add or redraw a character, follow the [generation instructions](https://github.com/thirtysixthspan/janissary-demos/blob/master/agent-images/agent-generation-query.md) in the `janissary-demos` repository and commit the prompt and renders there. Then crop the transparent padding from each finished sprite with `magick <source>.png -trim +repage <name>-<facing>.png` and commit only the cropped file here.
 4. Place the `<img>` tag following the placement rules above.
 
 ## Build pipeline
