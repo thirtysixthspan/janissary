@@ -1,5 +1,7 @@
 # Editor
 
+This page covers every shortcut, rule, and exception in the editor. If you're new to it, start with [Text Editor](/user-documentation/getting-started/text-editor).
+
 `edit <file>` opens a plain-text editor in its own tab:
 
 ```
