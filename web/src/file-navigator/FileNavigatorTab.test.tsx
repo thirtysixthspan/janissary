@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
+import { stubSystemClipboard } from '../shared/clipboard.test.fixture';
 import type { FileNavigatorRestoreHint, FileNavigatorView, TabView } from '@shared/protocol';
 import type { JanusClient, RequestResult } from '../shared/ws/ws';
 import { FileNavigatorTab } from './FileNavigatorTab';
@@ -26,13 +27,6 @@ function makeFiles(overrides: Partial<FileNavigatorView> = {}): FileNavigatorVie
     ],
     ...overrides,
   };
-}
-
-// jsdom gives `navigator` no async clipboard at all, so it is defined rather than spied on.
-function stubSystemClipboard() {
-  const writeText = vi.fn().mockResolvedValue(undefined);
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-  return writeText;
 }
 
 describe('FileNavigatorTab', () => {
@@ -1231,7 +1225,6 @@ describe('FileNavigatorTab', () => {
   describe('copy, cut, and paste', () => {
     afterEach(() => {
       clearClipboard();
-      Reflect.deleteProperty(navigator, 'clipboard');
     });
 
     it('Ctrl+C then Ctrl+V on a directory row sends the RPC with the expected params', () => {
@@ -2235,7 +2228,6 @@ describe('FileNavigatorTab', () => {
       fireEvent.click(screen.getByText('Copy'));
       expect(getClipboardSnapshot()).toEqual({ mode: 'copy', paths: ['/home/user/project/README.md'] });
       expect(writeText).toHaveBeenCalledWith('README.md');
-      Reflect.deleteProperty(navigator, 'clipboard');
     });
 
     it('choosing Copy file path writes navigator-relative paths, newline-separated, without arming the file clipboard', () => {
@@ -2248,7 +2240,6 @@ describe('FileNavigatorTab', () => {
       fireEvent.click(screen.getByText('Copy file path'));
       expect(writeText).toHaveBeenCalledWith('src\nREADME.md');
       expect(getClipboardSnapshot()).toBeNull();
-      Reflect.deleteProperty(navigator, 'clipboard');
     });
 
     it('choosing Duplicate copies the clicked row into its own directory', () => {

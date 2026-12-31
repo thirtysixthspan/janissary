@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { stubSystemClipboard } from '../shared/clipboard.test.fixture';
 import { act } from 'react';
 import { renderHook } from '@testing-library/react';
 import { useEditor } from './useEditor';
@@ -199,24 +200,20 @@ describe('useEditor', () => {
     expect(undoBuffer.redo).toHaveBeenCalledExactlyOnceWith(loaded);
   });
 
-  it('apply with copy calls navigator.clipboard.writeText', () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+  it('apply with copy writes the selection to the clipboard', () => {
+    const writeText = stubSystemClipboard();
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'copy' }, 20); });
     expect(writeText).toHaveBeenCalledWith('selected');
-    vi.unstubAllGlobals();
   });
 
-  it('apply with cut calls navigator.clipboard.writeText and edits', () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+  it('apply with cut writes the selection to the clipboard and edits', () => {
+    const writeText = stubSystemClipboard();
     const { result } = renderHook(() => useEditor(() => {}));
     act(() => { result.current.load('test'); });
     act(() => { result.current.apply({ kind: 'cut' }, 20); });
     expect(writeText).toHaveBeenCalledWith('selected');
-    vi.unstubAllGlobals();
   });
 
   it('apply with insert kind calls insert', () => {

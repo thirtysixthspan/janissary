@@ -1,14 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { stubSystemClipboard } from '../../shared/clipboard.test.fixture';
 import { copyFilePaths, copySelectionToClipboards } from './navigator-copy';
 import { clearClipboard, getClipboardSnapshot, setClipboard } from './navigator-clipboard';
-
-// jsdom implements no async clipboard, so `navigator` is stood up with just the one method
-// `copyText` reaches for.
-function stubSystemClipboard() {
-  const writeText = vi.fn().mockResolvedValue(undefined);
-  vi.stubGlobal('navigator', { clipboard: { writeText } });
-  return writeText;
-}
 
 let writeText: ReturnType<typeof stubSystemClipboard>;
 
@@ -17,7 +10,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   clearClipboard();
 });
 

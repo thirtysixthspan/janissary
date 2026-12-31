@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stubSystemClipboard } from '../shared/clipboard.test.fixture';
 import { DefaultContextMenu } from './DefaultContextMenu';
 import type { RequestResult } from '../shared/ws/ws';
 import type { DefaultMenuEntry } from '@shared/protocol';
@@ -8,12 +9,6 @@ import { registerTerminalSelection } from '../shared/terminal/terminal/selection
 
 function stubSelection(text: string) {
   vi.spyOn(globalThis, 'getSelection').mockReturnValue({ toString: () => text } as Selection);
-}
-
-function stubClipboard() {
-  const writeText = vi.fn().mockResolvedValue(undefined);
-  vi.stubGlobal('navigator', { clipboard: { writeText, readText: () => Promise.resolve('') } });
-  return writeText;
 }
 
 // A surface with a menu of its own answers the right-click before this one sees it, which is what
@@ -108,9 +103,9 @@ describe('DefaultContextMenu', () => {
 
   it('keeps clipboard actions working on subsequent menus after a contribution becomes unavailable', async () => {
     stubSelection('selected text');
-    const writeText = vi.fn().mockResolvedValue(undefined);
+    const writeText = stubSystemClipboard();
     const readText = vi.fn().mockResolvedValue('clipboard text');
-    vi.stubGlobal('navigator', { clipboard: { writeText, readText } });
+    vi.stubGlobal('navigator', { clipboard: { readText } });
     const client = {
       request: vi.fn().mockResolvedValueOnce({ ok: true, value: [chat] }).mockResolvedValue({ ok: true, value: [] }),
       send: vi.fn(),
@@ -135,9 +130,9 @@ describe('DefaultContextMenu', () => {
     ['Paste', ['ArrowDown']],
   ])('retains keyboard-selected %s when the contribution arrives', async (label, keys) => {
     stubSelection('selected text');
-    const writeText = vi.fn().mockResolvedValue(undefined);
+    const writeText = stubSystemClipboard();
     const readText = vi.fn().mockResolvedValue('clipboard text');
-    vi.stubGlobal('navigator', { clipboard: { writeText, readText } });
+    vi.stubGlobal('navigator', { clipboard: { readText } });
     const reply = deferredContribution();
     const client = { request: vi.fn(() => reply.promise), send: vi.fn() };
     render(<DefaultContextMenu client={client as never} />);
@@ -323,7 +318,7 @@ describe('DefaultContextMenu', () => {
 
   it('writes the selected text to the clipboard when Copy is activated', () => {
     stubSelection('selected text');
-    const writeText = stubClipboard();
+    const writeText = stubSystemClipboard();
     render(<DefaultContextMenu />);
     rightClick(field());
     fireEvent.click(screen.getByText('Copy'));
@@ -346,7 +341,7 @@ describe('DefaultContextMenu', () => {
       clear,
     });
     try {
-      const writeText = stubClipboard();
+      const writeText = stubSystemClipboard();
       render(<DefaultContextMenu />);
       rightClick(terminal);
       fireEvent.click(screen.getByText('Copy'));
@@ -359,7 +354,7 @@ describe('DefaultContextMenu', () => {
 
   it('leaves a dom selection alone once Copy is activated', () => {
     stubSelection('selected text');
-    const writeText = stubClipboard();
+    const writeText = stubSystemClipboard();
     render(<DefaultContextMenu />);
     rightClick(field());
     fireEvent.click(screen.getByText('Copy'));

@@ -25,7 +25,7 @@ describe('clipboard writes', () => {
   it('all reach the one capture seam', () => {
     const bypasses = sourceFiles('web/src')
       .filter((file) => !file.endsWith('.test.ts') && !file.endsWith('.test.tsx'))
-      .filter((file) => readFileSync(file, 'utf8').includes('navigator.clipboard.writeText'))
+      .filter((file) => /navigator\.clipboard\.writeText|execCommand\(\s*['"]copy['"]/.test(readFileSync(file, 'utf8')))
       .filter((file) => file !== WRITER_ALLOWED_TO_BYPASS);
 
     expect(bypasses).toEqual([]);

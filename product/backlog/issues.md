@@ -4,8 +4,6 @@
 
 ## ready
 
-* prevent browser permission popup when copying text.
-
 * disable claude code session recaps via configuration.
 
 ## deferred

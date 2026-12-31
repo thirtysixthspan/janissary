@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { stubSystemClipboard } from '../shared/clipboard.test.fixture';
 import type { EditorState } from './model';
 import { UndoBuffer } from './undo';
 import { applyKeyAction, type EditSurface } from './applyKeyAction';
@@ -44,30 +45,26 @@ describe('applyKeyAction', () => {
   });
 
   it('copy writes the selection to the clipboard without changing state', () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const writeText = stubSystemClipboard();
     const surface = makeSurface({ lines: ['abc'], cursor: { line: 0, col: 3 }, anchor: { line: 0, col: 0 } });
     applyKeyAction(surface, { kind: 'copy' }, 20);
     expect(writeText).toHaveBeenCalledWith('abc');
     expect(surface.get().lines).toEqual(['abc']);
-    vi.unstubAllGlobals();
   });
 
   it('cut removes the selection and writes it to the clipboard', () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const writeText = stubSystemClipboard();
     const surface = makeSurface({ lines: ['abc'], cursor: { line: 0, col: 3 }, anchor: { line: 0, col: 0 } });
     applyKeyAction(surface, { kind: 'cut' }, 20);
     expect(writeText).toHaveBeenCalledWith('abc');
     expect(surface.get().lines).toEqual(['']);
-    vi.unstubAllGlobals();
   });
 
   // The clipboard-history popup sees a copy only if every writer reaches the one seam, so each site
   // is pinned here rather than trusted: a future editor copy that writes to the clipboard directly
   // would otherwise be silently missing from the history.
   it.each([['copy'], ['cut']] as const)('%s publishes to the clipboard-captures seam', (kind) => {
-    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    stubSystemClipboard();
     const seen: string[] = [];
     const unsubscribe = subscribeClipboardCopies((text) => { seen.push(text); });
     const surface = makeSurface({ lines: ['abc'], cursor: { line: 0, col: 3 }, anchor: { line: 0, col: 0 } });
@@ -76,7 +73,6 @@ describe('applyKeyAction', () => {
 
     expect(seen).toEqual(['abc']);
     unsubscribe();
-    vi.unstubAllGlobals();
   });
 
   it('undo/redo round-trip through the surface undo buffer', () => {
@@ -191,21 +187,17 @@ describe('applyKeyAction — several selections', () => {
   });
 
   it('copies every selection joined by newlines, in document order', () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const writeText = stubSystemClipboard();
     applyKeyAction(makeSurface(threeFoos()), { kind: 'copy' }, 20);
     expect(writeText).toHaveBeenCalledWith('foo\nfoo\nfoo');
-    vi.unstubAllGlobals();
   });
 
   it('cuts every selection, writing the same text it would have copied', () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const writeText = stubSystemClipboard();
     const surface = makeSurface(threeFoos());
     applyKeyAction(surface, { kind: 'cut' }, 20);
     expect(writeText).toHaveBeenCalledWith('foo\nfoo\nfoo');
     expect(surface.get().lines).toEqual(['  ']);
-    vi.unstubAllGlobals();
   });
 
   it('distributes a paste whose line count matches the selection count', () => {

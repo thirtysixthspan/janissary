@@ -1,22 +1,29 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { copyText, tryCopyText } from './system-clipboard';
 import { captureCopiedText, subscribeClipboardCopies } from './clipboard-captures';
+import { stubSystemClipboard } from './clipboard.test.fixture';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(document, 'execCommand');
 });
+
+function stubAsyncClipboard(state: PermissionState) {
+  const query = vi.fn().mockResolvedValue({ state });
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', { permissions: { query }, clipboard: { writeText } });
+  return { query, writeText };
+}
 
 describe('copyText', () => {
   it('writes the text to the system clipboard', () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const writeText = stubSystemClipboard();
     copyText('selected text');
     expect(writeText).toHaveBeenCalledWith('selected text');
   });
 
   it('writes nothing when there is no text', () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const writeText = stubSystemClipboard();
     copyText('');
     expect(writeText).not.toHaveBeenCalled();
   });
@@ -27,7 +34,7 @@ describe('copyText', () => {
   });
 
   it('publishes the copied text to a clipboard-captures subscriber', () => {
-    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    stubSystemClipboard();
     const seen: string[] = [];
     const unsubscribe = subscribeClipboardCopies((text) => { seen.push(text); });
 
@@ -40,8 +47,7 @@ describe('copyText', () => {
   });
 
   it('publishes nothing for an empty copy', () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    stubSystemClipboard();
     const seen: string[] = [];
     const unsubscribe = subscribeClipboardCopies((text) => { seen.push(text); });
 
@@ -52,7 +58,7 @@ describe('copyText', () => {
   });
 
   it('gives every subscriber the copy even when one throws', () => {
-    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    stubSystemClipboard();
     const seen: string[] = [];
     const first = subscribeClipboardCopies(() => { throw new Error('subscriber is broken'); });
     const second = subscribeClipboardCopies((text) => { seen.push(text); });
@@ -78,9 +84,89 @@ describe('copyText', () => {
 });
 
 describe('tryCopyText', () => {
-  it('resolves true after writing the text to the system clipboard', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
+  it('copies plain text without a permission check or disturbing the focused selection', async () => {
+    const { query, writeText } = stubAsyncClipboard('prompt');
+    const copied = stubSystemClipboard();
+    const field = document.createElement('textarea');
+    document.body.append(field);
+    onTestFinished(() => { field.remove(); });
+    field.value = 'unrelated selection';
+    field.focus();
+    field.setSelectionRange(2, 6);
+
+    await expect(tryCopyText('a\tb\n<c>')).resolves.toBe(true);
+
+    expect(copied).toHaveBeenCalledExactlyOnceWith('a\tb\n<c>');
+    expect(query).not.toHaveBeenCalled();
+    expect(writeText).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field);
+    expect([field.selectionStart, field.selectionEnd]).toEqual([2, 6]);
+  });
+
+  it.each(['prompt', 'denied'] as const)('skips the async write when permission is %s', async (state) => {
+    const { query, writeText } = stubAsyncClipboard(state);
+    Object.defineProperty(document, 'execCommand', { value: () => false, configurable: true });
+
+    await expect(tryCopyText('background copy')).resolves.toBe(false);
+
+    expect(query).toHaveBeenCalledExactlyOnceWith({ name: 'clipboard-write' });
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('does not request access when the browser cannot check permission', async () => {
+    const writeText = vi.fn();
     vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await expect(tryCopyText('background copy')).resolves.toBe(false);
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('skips the write when the permission query rejects', async () => {
+    const { query, writeText } = stubAsyncClipboard('granted');
+    query.mockRejectedValue(new TypeError('unsupported permission'));
+    await expect(tryCopyText('background copy')).resolves.toBe(false);
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('uses an existing grant when the copy command is unavailable', async () => {
+    const { writeText } = stubAsyncClipboard('granted');
+    await expect(tryCopyText('terminal output')).resolves.toBe(true);
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('terminal output');
+  });
+
+  it('leaves the next browser copy alone after the command throws', async () => {
+    stubAsyncClipboard('prompt');
+    Object.defineProperty(document, 'execCommand', {
+      value: () => { throw new Error('copy unavailable'); },
+      configurable: true,
+    });
+    await expect(tryCopyText('stale text')).resolves.toBe(false);
+
+    const event = new Event('copy', { bubbles: true, cancelable: true });
+    const setData = vi.fn();
+    Object.defineProperty(event, 'clipboardData', { value: { setData } });
+    expect(document.dispatchEvent(event)).toBe(true);
+    expect(setData).not.toHaveBeenCalled();
+  });
+
+  it('reports failure when the command succeeds without delivering a copy event', async () => {
+    stubAsyncClipboard('denied');
+    Object.defineProperty(document, 'execCommand', { value: () => true, configurable: true });
+    await expect(tryCopyText('unhandled')).resolves.toBe(false);
+  });
+
+  it('records copies in order when an earlier permission check is pending', async () => {
+    stubAsyncClipboard('denied');
+    const seen: string[] = [];
+    onTestFinished(subscribeClipboardCopies((text) => { seen.push(text); }));
+
+    const first = tryCopyText('first');
+    copyText('second');
+    await expect(first).resolves.toBe(false);
+    expect(seen).toEqual(['first', 'second']);
+  });
+
+  it('resolves true after writing the text to the system clipboard', async () => {
+    const writeText = stubSystemClipboard();
     await expect(tryCopyText('selected text')).resolves.toBe(true);
     expect(writeText).toHaveBeenCalledWith('selected text');
   });
@@ -91,12 +177,14 @@ describe('tryCopyText', () => {
   });
 
   it('resolves false when the clipboard refuses the write', async () => {
-    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
+    const { writeText } = stubAsyncClipboard('granted');
+    writeText.mockRejectedValue(new Error('denied'));
     await expect(tryCopyText('selected text')).resolves.toBe(false);
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('selected text');
   });
 
   it('publishes the copied text exactly once on a successful write', async () => {
-    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    stubSystemClipboard();
     const seen: string[] = [];
     const unsubscribe = subscribeClipboardCopies((text) => { seen.push(text); });
 
@@ -107,7 +195,7 @@ describe('tryCopyText', () => {
   });
 
   it('publishes the copied text exactly once even when the clipboard refuses the write', async () => {
-    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
+    vi.stubGlobal('navigator', { permissions: { query: vi.fn().mockResolvedValue({ state: 'denied' }) } });
     const seen: string[] = [];
     const unsubscribe = subscribeClipboardCopies((text) => { seen.push(text); });
 
@@ -118,8 +206,7 @@ describe('tryCopyText', () => {
   });
 
   it('resolves false and publishes nothing for an empty copy', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const writeText = stubSystemClipboard();
     const seen: string[] = [];
     const unsubscribe = subscribeClipboardCopies((text) => { seen.push(text); });
 

@@ -204,12 +204,13 @@ the chord copies that selection from there. When the command line holds a select
 chord is left to the command line, so `Cmd+C` copies the command line's text as in any text field.
 With nothing selected in either, the chord does nothing. Text selected in a rendered Markdown reply
 is copied the same way, from the terminal or the command bar. Both chords use the shared clipboard
-writer, so the text is available from the system clipboard and the clipboard-history popup.
+writer. The text is available in [[clipboard-history]] even if the browser blocks the system copy.
 
 A program running in the shell can copy too, by sending the terminal an OSC 52 request, which is how a
 program on a remote or SSH host reaches the clipboard of the machine the tab is shown on. The text goes
-through the same shared clipboard writer, exactly as it does in a harness tab. A request to read the
-clipboard back is answered with nothing.
+through the same shared clipboard writer, exactly as it does in a harness tab. If the browser needs
+permission for a background write, the text stays in clipboard history without a prompt. A request
+to read the clipboard back is answered with nothing.
 
 `Shift+↑`/`Shift+↓` and `Ctrl+↑`/`Ctrl+↓` scroll the terminal with acceleration. `Page Up` and
 `Page Down` move by half a terminal screen. `Escape` returns to the bottom of the scrollback when

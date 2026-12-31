@@ -78,13 +78,13 @@ Press `Cmd+T`, or the new-shell button in the metadata row, to open another zsh 
 
 With the command bar focused, `Ctrl+C` sends an interrupt to zsh, unless text is selected in the bar, when it copies that text. `Ctrl+D` sends end-of-input, and `Ctrl+Z` suspends the running command. See [Keyboard shortcuts](/user-documentation/getting-started/keyboard) for these keys and the other shell-tab shortcuts.
 
-Select text in the terminal or a rendered reply, then press `Ctrl+Shift+C` to copy it. On macOS, press `Cmd+C`. The copied text is available from your system clipboard and the clipboard-history popup.
+Select text in the terminal or a rendered reply, then press `Ctrl+Shift+C` to copy it. On macOS, press `Cmd+C`. If the browser blocks the system copy, you can still paste the text from [clipboard history](/user-documentation/command-bar/clipboard).
 
 To select text in a rendered reply, such as `help` output, drag over it. The selection stays highlighted when you let go and the keyboard stays in the command bar, so the copy chord works from there. Dragging past the top or bottom of the reply runs the selection to its start or end. A reply selection and a terminal selection can't both be held: a primary-button press anywhere in the terminal, a double-click, or a resize of the terminal clears whichever is held. A right-click keeps it, and its menu offers **Copy**. A click that ends a drag on a link doesn't follow the link.
 
 A web address in a reply opens through `open`, and a `path:line` reference opens in an editor tab at that line. A click on any other link does nothing, because a reply never navigates the Janissary window.
 
-A program running in the shell can copy too, by sending the terminal an OSC 52 request. That is how a program on a remote or SSH host reaches the clipboard of the machine you're looking at. The text goes through the same clipboard path as your own copy. A request to read the clipboard back is answered with nothing.
+A program running in the shell can copy too, by sending the terminal an OSC 52 request. That is how a program on a remote or SSH host reaches your clipboard. If the browser requires permission for a background copy, Janissary keeps the text in clipboard history without prompting you. A request to read the clipboard back returns nothing.
 
 ## Read a shell session's transcript
 
