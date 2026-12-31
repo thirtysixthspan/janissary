@@ -2,13 +2,26 @@
 
 Your job: build one demo — `<name>/script.md` in the project's demo repository — into a narrated, captioned video and release it, without asking a question on any path. You run the `demo-video` pipeline in order, write or update the driver from the script, start the app seeded, record exactly one take, stop the app, assemble and release the video, run the script's cleanup, and close with the fixed report. A failed step stops the build before the release, and the output stays in `temp/demos/<name>/`.
 
-**Invocation.** `ai/tasks/documentation/record-demo-from-script/task.md <name>`, with `<name>` optional only so the missing-name stop below is reachable. Resolve every `ai/...` path below in the project first, and use the shipped copy at `$janissary/ai/...` when the project has no copy at that path. If you can't open a file this task sends you to at either path, stop and report it, under the failure handling below.
+**Invocation.** `ai/tasks/documentation/record-demo-from-script/task.md <name> [stage]`, with `<name>` optional only so the missing-name stop below is reachable. Without a stage, do the whole build. With one, do only the part under [Stages](#stages). Resolve every `ai/...` path below in the project first, and use the shipped copy at `$janissary/ai/...` when the project has no copy at that path. If you can't open a file this task sends you to at either path, stop and report it, under the failure handling below.
 
 Read `ai/shared/agents.md` in full and follow the “Run autonomously” and “No AI attribution” sections at this point. This task runs unattended: ask no question, stop only for the conditions it names, and name no documentation page as a requirement.
 
 **Project directory.** Every path below refers to the current working directory — the project being worked on — never to the Janissary codebase's own tree, even when this task file was launched from an absolute path inside the Janissary installation.
 
 **The pipeline script.** This module holds the `demo-video` script. Wherever a step says to run `demo-video <subcommand> …`, run `node ai/tasks/documentation/record-demo-from-script/demo-video.mjs <subcommand> …` from the project root, or `node $janissary/ai/tasks/documentation/record-demo-from-script/demo-video.mjs <subcommand> …` when the project has no copy at that path. Use the same copy for the whole build. When you can't run the script, for example because approval is missing, stop and report it as a failure of that step. Never skip a subcommand or make up its result.
+
+## Stages
+
+A caller that needs approval between the parts of a build, such as `ai/tasks/documentation/create-a-demo/task.md`, runs one stage at a time. Each stage is its own run, with its own report. It asks no question, and every rule below still applies except where this section says otherwise. A stage that isn't in this list stops the run before Step 1.
+
+- **`narrate`** makes the missing clips and pushes nothing. In Step 1, confirm the `tts` tool and run `pull`, but skip preparing the workspace. In Step 2, clear nothing. Do Step 3 without its `push`, then report.
+- **`take`** makes the finished video and doesn't release it.
+  - In Step 1, skip the `tts` check.
+  - In Step 2, keep `driver.mjs` as well as `narration/` when you clear the output.
+  - In Step 3, make no clips. Run `narration` once and stop if a clip is missing, then run `push`.
+  - In Step 4, when `temp/demos/<name>/driver.mjs` is already there, start from it instead of running `demo-video driver`. Work in any changes the caller gives you.
+  - Do Steps 5 to 7. In Step 8, only `assemble`. Do Step 9 after it, then report.
+- **`release`** publishes the video that is already assembled. In Step 1, only run `pull`. In Step 2, clear nothing. Stop unless `temp/demos/<name>/` holds `<name>.mp4`, `captions.vtt`, `driver.mjs`, and a `take.json` without an `error`. Go to Step 8, skip `assemble`, run `push` and `release`, then report.
 
 ## What you may and may not do
 
@@ -20,7 +33,7 @@ Read any file in the project and in `demos/`. Execute `ai/tasks/workspace/prepar
 
 1. **Asking a question**, on the success path or on any stop.
 2. **Editing a tracked file in the project.** The only writes are the driver and the build output under `temp/demos/<name>/`, the waiting narration clips the `tts` calls write there, and whatever the prepare, start, and stop tasks themselves are allowed to write. Files in `demos/` change only through the `push` subcommand.
-3. **Retrying `record`.** One take, exactly once. A failed take is stopped, reported, and left in `temp/demos/<name>/` — never recorded again in this run.
+3. **Retrying `record`.** One take, exactly once in a run. A failed take is stopped, reported, and left in `temp/demos/<name>/` — never recorded again in this run. A caller may start a new `take` run.
 4. **Inventing a selector.** The driver uses only controls found by reading the whole script first and then the project's own code or pages for the controls the script names.
 5. **Continuing past a failed step.** No later pipeline step runs, and no release is attempted, after a failure. The stop task and the Step 9 cleanup still run as the failure handling below directs.
 6. **Printing a token.** No report line, driver, or command you copy into the report shows an app token or the GitHub token.
@@ -111,7 +124,7 @@ Video:        <duration> — <stable release URL printed by release>, or none on
 Files:        temp/demos/<name>/, or none until the clearing step of order step 2 has run
 Teardown:     complete | incomplete — <reason> (from the stop task), or complete — not started when the build stopped before the start task was invoked
 Cleanup:      complete | incomplete — <what is left and why> | none in the script | not needed — nothing was recorded
-Status:       released | stopped at <step>: <reason>
+Status:       released | narrated | recorded | stopped at <step>: <reason>
 ```
 
-The Narration counts are the first `narration` run's missing and reused totals; the confirming second run changes neither count. A missing or unknown name adds the retained `pull` listing of the demos that exist to the Status reason. Keep it brief. Done.
+`narrated` and `recorded` are the success values of the `narrate` and `take` stages. In a stage, the Video line gives the duration and `not released` after `take`, and a line for a part the stage skips says `not in this stage`. The Narration counts are the first `narration` run's missing and reused totals; the confirming second run changes neither count. A missing or unknown name adds the retained `pull` listing of the demos that exist to the Status reason. Keep it brief. Done.

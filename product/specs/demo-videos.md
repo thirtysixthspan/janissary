@@ -149,7 +149,29 @@ Video:        <duration> — <stable release URL printed by release>, or none on
 Files:        temp/demos/<name>/, or none until the clearing step of order step 2 has run
 Teardown:     complete | incomplete — <reason> (from the stop task), or complete — not started when the build stopped before the start task was invoked
 Cleanup:      complete | incomplete — <what is left and why> | none in the script | not needed — nothing was recorded
-Status:       released | stopped at <step>: <reason>
+Status:       released | narrated | recorded | stopped at <step>: <reason>
 ```
 
 The Narration counts are the first `narration` run's missing and reused totals (`0 clips made, 0 reused` before that run, and the confirming second run changes neither count). A missing or unknown name adds the list of existing demos from `pull` to the Status reason.
+
+### Building a demo in stages
+
+The recording task takes an optional stage after the demo name, so a caller can get approval between the parts of a build. Without one it does the whole build above. A stage is its own run with its own report, asks no question, and an unknown stage stops before anything runs.
+
+- `narrate` pulls, checks the script and makes the missing clips. It clears nothing and pushes nothing, and its status is `narrated`.
+- `take` prepares the workspace, stops if a clip is missing, pushes the clips, records one take, stops the app, assembles the video and carries out the script's `Cleanup`. It keeps the `driver.mjs` already in `temp/demos/<name>/` and starts from it, so a second take builds on the first. It releases nothing, and its status is `recorded`.
+- `release` pushes the captions and driver of the assembled video and releases it. It stops when the video, captions, driver or a successful `take.json` is missing. Its status is `released`.
+
+Each `take` run records exactly once. A new take is a new run.
+
+### Creating a demo with the user
+
+The `create-a-demo` task module takes a feature from a topic to a video on the documentation site. It works through the plan, script, voiceover, recording, pictures, YouTube text, release, upload and site page in that order. Each step ends by showing the work and asking the user to approve it, change it or stop, and a change to an approved step redoes the steps that depend on it. The release step asks before it publishes, and the upload step checks the user's link instead of asking for approval. The user uploads the video to YouTube themselves.
+
+The pictures and YouTube text come after the recording, because they use its frames and times. The task runs the recording task one stage at a time and never calls the `demo-video` script itself. Its working files stay in `temp/create-a-demo/<name>/`. It carries its own script, `demo-steps`, which prints each problem on a line and exits non-zero when there is one:
+
+- `demo-steps publish <name> <file>...` commits and pushes named working files to `<name>/` in the demo repository. It accepts only `script.md`, `youtube.md`, `<name>.jpg`, `<name>-youtube.jpg` and files under `data/`, and refuses links. It uses a clone of its own that it removes afterwards, so `demos/` still changes only through `demo-video`. It prints the commit, and makes none when the files are already there.
+- `demo-steps frames <name>` cuts one picture per caption into `review/`, with the screen as the caption starts on the left and as it ends on the right, and prints each caption with its times.
+- `demo-steps still <name> <seconds>` saves that moment of the video as `<name>.jpg` at 2560×1600 for the site and `<name>-youtube.jpg` at 1920×1080 for YouTube, which leaves out the bottom of the screen. A moment outside the video is refused.
+- `demo-steps check-text <name>` checks `youtube.md`, whose first line is `# ` and the title, against YouTube's limits: a title of at most 100 characters, a description of at most 5,000 bytes, no `<` or `>`, and, when there are chapters, at least three that start at 0:00 and last at least 10 seconds each.
+- `demo-steps check-upload <name> <link>` compares the video at a YouTube link with the assembled one. It reports a different title, a length more than 2 seconds apart, a private or missing video, and one that can't be embedded, and prints whether the video is public or unlisted. A length or visibility YouTube doesn't give is `unknown`, which isn't a problem.
