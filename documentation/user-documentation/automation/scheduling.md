@@ -141,7 +141,7 @@ The timer belongs to the target tab. It appears in that tab's schedule window an
 
 Harness tabs and plugin tabs that own a live terminal, including shell tabs, are valid targets. A due timer in a shell tab is typed into zsh just as if you had entered it at the terminal. The optional monitor tab for an autonomous `agent` run isn't schedulable. Other view tabs are refused with `Tab "<label>" cannot run scheduled commands.`, and a missing tab name returns `No tab named "<label>".` The `in <tab>` form is also the only way to manage a harness tab's timers, since a harness has no command bar of its own.
 
-The target is read as a single word. An alias with a space in it, like `my tab`, can't be targeted, and quoting it doesn't help. [Tab completion](/user-documentation/command-bar/tab-completion) offers spaced aliases without quotes, and `schedule` can't use them. Use the tab's label, or [rename](/user-documentation/getting-started/tabs#renaming-a-tab) the tab to a one-word alias.
+The target is read as a single word. An alias with a space in it, like `my tab`, can't be targeted, and quoting it doesn't help. [Tab completion](/user-documentation/command-bar/tab-completion) offers spaced aliases without quotes, and `schedule` can't use them. Use the tab's label, or [rename](/user-documentation/in-depth/tabs#renaming-a-tab) the tab to a one-word alias.
 
 ## How firing behaves
 

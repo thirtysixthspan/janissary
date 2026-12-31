@@ -8,7 +8,7 @@ models left
 models right
 ```
 
-Bare `models` opens the catalog in the center, or returns a docked catalog there. The catalog is a singleton, so running `models` again focuses the open tab instead of opening a second one. Add `left` or `right` to dock it in a sidebar. See [Tabs](/user-documentation/getting-started/tabs) for how sidebars work.
+Bare `models` opens the catalog in the center, or returns a docked catalog there. The catalog is a singleton, so running `models` again focuses the open tab instead of opening a second one. Add `left` or `right` to dock it in a sidebar. See [Tabs in depth](/user-documentation/in-depth/tabs#docking-tabs-in-a-sidebar) for how sidebars work.
 
 <img class="agent-float" src="/agents/ahmed-south-east.png" alt="" />
 

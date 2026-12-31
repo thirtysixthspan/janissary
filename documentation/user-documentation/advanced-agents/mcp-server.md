@@ -182,7 +182,7 @@ In the **New harness** dialog, **MCP server** is checked by default and turns un
 
 ![The New harness dialog with the MCP server checkbox checked and the Offline checkbox empty.](/screenshots/harness-launch-dialog.png)
 
-A harness tab with MCP configured shows a flag in its [metadata row](/user-documentation/getting-started/tabs#the-tab-metadata-row). It reads `MCP server` until the harness first asks a question, then turns green with the tooltip `MCP server in use`. A `memory` or `web` call leaves the flag plain.
+A harness tab with MCP configured shows a flag in its [metadata row](/user-documentation/in-depth/tabs#the-tab-metadata-row). It reads `MCP server` until the harness first asks a question, then turns green with the tooltip `MCP server in use`. A `memory` or `web` call leaves the flag plain.
 
 ## Withdrawal and cancellation
 

@@ -13,6 +13,8 @@ Choose one [Diátaxis](https://diataxis.fr) job per page before writing, based o
 | Reference | Exact syntax, options, defaults, and variants for a reader looking something up mid-task | Command syntax tables |
 | Explanation | A mental model of observable behavior | How tab grouping works |
 
+For the page that introduces a major product feature, use the [feature page template](documenting-a-feature.md).
+
 ## Lead with the goal, not the mechanism
 
 Put what the reader can do in the first sentence. Start the real task immediately, link prerequisites, and keep each page usable on its own. Put background and reasons in an explanation or clearly marked aside.

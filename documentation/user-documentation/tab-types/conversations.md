@@ -34,7 +34,7 @@ If no saved conversation has that title, Janissary creates one and sends the tit
 
 Bare `conversation` opens the list, or focuses it if it's already open.
 
-`conversations left` and `conversations right` dock the list in a sidebar. Bare `conversations` brings it back to the center. Bare `conversation` leaves a docked list where it is. The words `left` and `right` only mean docking with the plural command, even when a conversation has one of those titles. `conversation left` opens a conversation titled `left`, or starts one with `left` as its first query. See [Tabs](/user-documentation/getting-started/tabs) for shared sidebars.
+`conversations left` and `conversations right` dock the list in a sidebar. Bare `conversations` brings it back to the center. Bare `conversation` leaves a docked list where it is. The words `left` and `right` only mean docking with the plural command, even when a conversation has one of those titles. `conversation left` opens a conversation titled `left`, or starts one with `left` as its first query. See [Tabs in depth](/user-documentation/in-depth/tabs#docking-tabs-in-a-sidebar) for shared sidebars.
 
 ## Ask a question
 

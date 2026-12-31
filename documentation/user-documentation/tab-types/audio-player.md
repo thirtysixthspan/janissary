@@ -9,7 +9,7 @@ play track.mp3
 
 `open track.mp3` does the same thing, and so does `play <file>` — one file rather than a wildcard. All three queue the track into the one playlist rather than opening a second player. The tab shows the playing track's name, size, and location in a header, your platform's own audio controls below that, and the playlist filling the rest of the tab. The header carries a **Split** control at its right edge, so you can put the player in the other pane while you work.
 
-There is no command line, no transcript, and no command history here, and nothing the tab does runs through a shell. The tab lands in the same [group](/user-documentation/getting-started/groups) as the tab you ran the command from, with its own dot color, and takes focus; in the strip it reads like any other member of that band, so you can move it within the group, and the × after its label closes it without selecting it first.
+There is no command line, no transcript, and no command history here, and nothing the tab does runs through a shell. The tab lands in the same [group](/user-documentation/in-depth/tabs#tab-groups) as the tab you ran the command from, with its own dot color, and takes focus; in the strip it reads like any other member of that band, so you can move it within the group, and the × after its label closes it without selecting it first.
 
 ## One tab, one playlist
 
@@ -78,7 +78,7 @@ Select several audio files in a [file navigator](/user-documentation/tab-types/f
 
 A playing track keeps playing when you switch away, including while the audio tab sits in an unfocused split pane and while it is docked behind another sidebar entry. Sound can therefore come from a tab you can't see. To stop it, pause before you leave, or close the tab.
 
-The player also docks into a sidebar, so it can sit beside your work. Run `tab dock audio left` or `tab dock audio right`, and `tab undock audio` to bring it back to the center. A docked player has less room, so the header drops the track's location to keep the five transport buttons within reach. The key bindings answer while the player is the entry showing in its sidebar. See [Tabs](/user-documentation/getting-started/tabs) for how sidebars work.
+The player also docks into a sidebar, so it can sit beside your work. Run `tab dock audio left` or `tab dock audio right`, and `tab undock audio` to bring it back to the center. A docked player has less room, so the header drops the track's location to keep the five transport buttons within reach. The key bindings answer while the player is the entry showing in its sidebar. See [Tabs in depth](/user-documentation/in-depth/tabs#docking-tabs-in-a-sidebar) for how sidebars work.
 
 ## Open in an external player
 

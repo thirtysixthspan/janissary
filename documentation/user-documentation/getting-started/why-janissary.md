@@ -133,6 +133,6 @@ Spawn an agent in an isolated git clone of your repo. If it breaks things, your 
 - [Design principles](/user-documentation/getting-started/design-principles) — The tenets behind how Janissary is built
 - [Starting the app](/user-documentation/getting-started/startup) — Get Janissary running
 - [Tabs](/user-documentation/getting-started/tabs) — Understand how tabs work
-- [Agents](/user-documentation/getting-started/agents) — Spawn and manage AI agents
+- [Harness tabs](/user-documentation/advanced-agents/harness) — Spawn and manage AI agents
 - [Scheduling](/user-documentation/automation/scheduling) — Automate tasks with built-in timing
 - [Profiles](/user-documentation/automation/profiles) — Recreate multi-tab setups from a file
