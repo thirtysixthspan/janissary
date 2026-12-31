@@ -153,6 +153,12 @@ Only reproduced runtime divergences are recorded. New bugs go under `development
 
 The task fixes no code. It stops its scratch processes, removes scratch state, and pushes one backlog commit directly to the primary branch. A missing scratch-directory ignore rule is the only other permitted change and is committed even with no findings. It restores stashed work on early stops too. Its report names the app command and tested commit, spec scope, untested behavior, new and appended findings, unfiled observations, commit outcome, stash outcome, and completion or stop reason.
 
+### Improving code namespacing
+
+The `improve-namespacing` task moves one group of related siblings into a namespace per run. A group can contain prefixed files, prefixed directories or both. Matching prefixes under different parents form separate groups. Each moved directory loses its leading prefix and keeps its internal layout, tests and assets. The task also moves colocated tests with their source files and a related bare entry to the namespace's index. It updates imports to reach the same targets after the move.
+
+When choosing a new namespace on its own, the task requires at least three related items. Each prefixed source file counts once, as does each prefixed directory containing source code. An existing namespace can receive a single related item. A named group has no minimum size. If a named group is ambiguous or a destination would collide with an existing item, the task reports the problem and stops before moving anything.
+
 ### Listing
 
 The picker draws tasks from **two** sources: the project working directory's `ai/tasks/` and the
