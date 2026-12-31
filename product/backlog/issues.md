@@ -4,8 +4,6 @@
 
 ## ready
 
-* update build-a-feature to remove complexity limits
-
 * prevent browser permission popup when copying text.
 
 ## deferred
