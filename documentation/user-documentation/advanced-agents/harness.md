@@ -68,9 +68,10 @@ visible screen at the moment the drag started — text that has scrolled off is 
 the terminal back first and then dragging again. In an inline terminal card, scrolling its surrounding
 transcript does not clear the selection; the card has no tab identity of its own.
 
-The harness's own copy command works too, including in a tab running `on <host>`. A harness copying
-something reaches for the clipboard of the machine it is running on; when that machine is a remote
-one it asks the terminal instead, and the text arrives on the clipboard in front of you. A request to read the clipboard back is refused, so the harness gets nothing.
+The harness's own copy command works too. When you run a harness `on <host>`, it asks the terminal
+to copy text to your clipboard. If the browser requires permission for a background copy, you can
+still paste the text from [clipboard history](/user-documentation/command-bar/clipboard). The
+terminal answers a request to read the clipboard with nothing.
 
 Pasting needs nothing special: `Cmd+V` (`Ctrl+V` on Windows and Linux) types the clipboard into the
 harness. When the harness has asked for bracketed paste, the text arrives as one bracketed paste

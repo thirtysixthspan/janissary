@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubSystemClipboard } from '../../shared/clipboard.test.fixture';
 import { grid, makeCapabilities, payload, ROWS, TestDataGrid } from './fixture';
 import { selectionTo, selectionToTsv } from './grid-view';
 import { subscribeClipboardCopies } from '../../shared/clipboard-captures';
@@ -41,10 +42,6 @@ const press = (key: string, shiftKey = false) => {
   focused();
   return fireEvent.keyDown(screen.getByLabelText('Results'), { key, shiftKey });
 };
-
-function clipboardThat(write: ReturnType<typeof vi.fn>) {
-  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: write } });
-}
 
 /**
  * The clipboard keypress, the way a user with a keyboard would make it. The rows hold the focus,
@@ -284,8 +281,7 @@ describe('copying a run of rows', () => {
   // There is no copy control in this tab. The platform's chord is the one, and the window listener
   // that answers it is the whole of the copy behaviour — so these are the only route there is.
   it('writes the highlighted rows to the clipboard from the platform copy key', async () => {
-    const write = vi.fn().mockResolvedValue(undefined);
-    clipboardThat(write);
+    const write = stubSystemClipboard();
     shown();
     fireEvent.mouseDown(headers()[0] as HTMLElement);
     fireEvent.mouseDown(headers()[1] as HTMLElement, { shiftKey: true });
@@ -294,8 +290,7 @@ describe('copying a run of rows', () => {
   });
 
   it('copies one highlighted row, which is one line', async () => {
-    const write = vi.fn().mockResolvedValue(undefined);
-    clipboardThat(write);
+    const write = stubSystemClipboard();
     shown();
     fireEvent.mouseDown(headers()[1] as HTMLElement);
     copyKey();
@@ -311,7 +306,7 @@ describe('copying a run of rows', () => {
   // means it is the one copy site that cannot route through `copyText`. It still has to reach the one
   // capture seam, or SQL results would be missing from the clipboard-history popup.
   it('publishes the copied rows to the clipboard-captures seam', async () => {
-    clipboardThat(vi.fn().mockResolvedValue(undefined));
+    stubSystemClipboard();
     const seen: string[] = [];
     const unsubscribe = subscribeClipboardCopies((text) => { seen.push(text); });
     shown();
@@ -327,8 +322,7 @@ describe('copying a run of rows', () => {
   // The copy reads the page's own row array, so a run expressed in the table's numbering would point
   // past its end on every page but the first — and would highlight correctly while copying nothing.
   it('writes the same text from a page that is not the first', async () => {
-    const write = vi.fn().mockResolvedValue(undefined);
-    clipboardThat(write);
+    const write = stubSystemClipboard();
     shown({ offset: 100 });
     fireEvent.mouseDown(headers()[1] as HTMLElement);
     copyKey();
@@ -336,18 +330,17 @@ describe('copying a run of rows', () => {
   });
 
   it('says the text in the error band when the clipboard is withheld, rather than doing nothing', async () => {
-    clipboardThat(vi.fn().mockRejectedValue(new Error('denied')));
+    vi.stubGlobal('navigator', { permissions: { query: vi.fn().mockResolvedValue({ state: 'denied' }) } });
     shown();
     copyKey();
-    await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toContain('1'));
+    await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Copy is unavailable here. Select and copy this text: 1\tpaid'));
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeTruthy();
   });
 
   // A plugin tab stays mounted while another tab covers it, so a window-level listener that ignored
   // `active` would copy from a grid the user is not looking at.
   it('does not listen for the copy key while another tab covers this one', () => {
-    const write = vi.fn().mockResolvedValue(undefined);
-    clipboardThat(write);
+    const write = stubSystemClipboard();
     const { capabilities } = makeCapabilities();
     render(<TestDataGrid payload={payload()} capabilities={{ ...capabilities, active: false }} />);
     fireEvent.mouseDown(headers()[0] as HTMLElement);
@@ -358,8 +351,7 @@ describe('copying a run of rows', () => {
   // The grid's copy chord is the grid's. The window listener is there so a key pressed on a row's own
   // control still copies, and it is the focus that tells it whether the keystroke was the grid's at all.
   it('does not take the copy key while something outside the rows has the focus', () => {
-    const write = vi.fn().mockResolvedValue(undefined);
-    clipboardThat(write);
+    const write = stubSystemClipboard();
     shown();
     const outside = document.createElement('input');
     document.body.append(outside);
@@ -371,8 +363,7 @@ describe('copying a run of rows', () => {
   });
 
   it('leaves a text selection inside a cell to the browser, so Copy still gets the word', () => {
-    const write = vi.fn().mockResolvedValue(undefined);
-    clipboardThat(write);
+    const write = stubSystemClipboard();
     shown();
     fireEvent.mouseDown(headers()[0] as HTMLElement);
     fireEvent.mouseDown(headers()[1] as HTMLElement, { shiftKey: true });
@@ -389,8 +380,7 @@ describe('copying a run of rows', () => {
   // wherever the caret landed in the first to the end of the last — so standing aside for any
   // non-empty selection handed the copy key that one, and a pasted run lost its first value.
   it('copies the run whole even when a shift-click left a browser selection over the same cells', async () => {
-    const write = vi.fn().mockResolvedValue(undefined);
-    clipboardThat(write);
+    const write = stubSystemClipboard();
     shown();
     const cells = dataCells();
     fireEvent.mouseDown(headers()[0] as HTMLElement);
@@ -401,8 +391,7 @@ describe('copying a run of rows', () => {
   });
 
   it('copies the first row without a press at all, because that is what is highlighted', async () => {
-    const write = vi.fn().mockResolvedValue(undefined);
-    clipboardThat(write);
+    const write = stubSystemClipboard();
     shown();
     copyKey();
     await vi.waitFor(() => expect(write).toHaveBeenCalledWith('1\tpaid'));

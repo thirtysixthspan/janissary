@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, createEvent, fireEvent, render } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { stubSystemClipboard } from '../shared/clipboard.test.fixture';
 import type { Terminal } from '@xterm/xterm';
 import type { HarnessView, RemoteTargetView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
@@ -85,10 +86,7 @@ describe('HarnessTab', () => {
     capturedOscHandlers = new Map();
     screenLines = [];
     selection = '';
-    writeText = vi.fn(() => Promise.resolve());
-    // Defined on the real navigator rather than stubbed wholesale: jsdom ships no clipboard, but
-    // `platform` must survive for isMacPlatform and for the tests that spy on it.
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    writeText = stubSystemClipboard();
     const { Terminal: TerminalMock } = await import('@xterm/xterm');
     vi.mocked(TerminalMock).mockImplementation(function(options: Record<string, unknown>) {
       capturedOptions = options;

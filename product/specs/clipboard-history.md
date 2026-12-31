@@ -6,6 +6,8 @@ A menu of the text copied in this session, newest at the bottom, from which any 
 
 Every copy made inside the application is recorded: an editor copy or cut, a terminal's own copy chord, a copy a program in a terminal asked for through its pasteboard escape, a SQL grid's row copy, a transcript drag-selection, and the context menu's Copy. Text copied from another application is not recorded — there is no way to observe it, and the application reads no system pasteboard.
 
+Copying text does not prompt for browser permission. If the browser cannot complete the copy directly, Janissary tries another write only when the browser confirms it already has permission. A refused write leaves the system clipboard alone. The text still enters history in the order it was copied.
+
 A copy that is empty or only whitespace is not recorded. Recording begins when the application window opens, not when the popup is first opened, so the first time the popup is opened it already lists everything copied in the session so far.
 
 The history lives in the application window and is not written anywhere. Reloading the window or restarting the application clears it. That is the same lifetime every IDE clipboard history has.
