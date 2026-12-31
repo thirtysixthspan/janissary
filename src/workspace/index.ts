@@ -185,6 +185,10 @@ async function finishProvisioning(target: string, remoteUrl: string): Promise<st
   // in the Seatbelt sandbox, which denies `~/.ssh` and scrubs `SSH_AUTH_SOCK`, so SSH can't
   // authenticate there — only HTTPS + the injected `GH_TOKEN` can (see src/sandbox/index.ts).
   await runGit(['remote', 'set-url', 'origin', toHttpsUrl(remoteUrl)], target);
+  // A single-branch clone also limits what `origin` tracks to that branch. Track every branch again,
+  // without downloading any: otherwise a branch pushed from here gets no `origin/<branch>`, which
+  // `git push --force-with-lease` needs, and `gh pr checkout` fails to set up its upstream.
+  await runGit(['config', '--local', '--replace-all', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*'], target);
   // Local-only credential helper (never touches global git config) — `gh auth git-credential`
   // checks `GH_TOKEN` in its environment before falling back to its keychain-stored OAuth token,
   // so once the sandbox injects `GH_TOKEN` (see src/sandbox/index.ts), `git push` authenticates via it.

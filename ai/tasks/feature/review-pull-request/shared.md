@@ -31,7 +31,7 @@ The promises on your list are the ones in the records whose titles name your tas
 This section is only for a service reviewer, one whose launch prompt says so. It stays open and answers one request after another. The launch is the first request, and each later one comes as a prompt from the review that launched it. Each gives a request ID, a `head:` commit, the branch, and a full launch prompt. Each later one also gives your own run ID as `run:`, in case your conversation was compacted and you no longer have your run note. For each one, the first included:
 
 1. Put your own clone at the `head:` commit before you open your task or read the review memory. Do this in `commit` and `range` scopes too, and read the diff by the SHAs in the brief. Install nothing.
-   1. When `git rev-parse --is-shallow-repository` prints `true`, run `git fetch --unshallow origin`. A new clone holds only the newest ten commits of each branch.
+   1. When `git rev-parse --is-shallow-repository` prints `true`, run `git fetch --unshallow origin`. A new clone holds only the newest ten commits of the primary branch.
    2. Run `git fetch origin master` and `git fetch origin '<branch>'`.
    3. Run `git checkout --detach '<head>'`, with the full SHA. Checking out the SHA rather than the branch keeps every reviewer on the same commit when the branch moves.
    4. Confirm that `git rev-parse HEAD` prints that SHA. If it doesn't, or a step before it failed, answer `Status: blocked — checkout is not at <SHA>`.

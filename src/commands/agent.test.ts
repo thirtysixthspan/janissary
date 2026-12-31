@@ -245,7 +245,7 @@ describe('agent command', () => {
     expect(execute.mock.calls[0]?.[1]).toHaveProperty('signal', expect.any(AbortSignal));
     expect(execute.mock.calls[0]?.[1]).toMatchObject({ caller: { cwd: workspace } });
     expect(managers.workspace.create).toHaveBeenCalledOnce();
-    expect(vi.mocked(managers.workspace.create).mock.calls[0]?.[2]).toEqual({ depth: 10, allBranches: true });
+    expect(vi.mocked(managers.workspace.create).mock.calls[0]?.[2]).toEqual({ depth: 10 });
     expect(workspaceRelease).toHaveBeenCalledOnce();
   });
 

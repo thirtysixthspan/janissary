@@ -19,8 +19,9 @@ export type GitCloneOptions = {
   githubToken?: string;
   // Keep git's stderr so a failure can report git's own first error line.
   keepStderr?: boolean;
+  // How many commits to fetch. git then takes only the branch `HEAD` names on the remote; without a
+  // depth the clone holds every branch in full.
   depth?: number;
-  allBranches?: boolean;
 };
 
 export type GitCloneHandle = {
@@ -31,11 +32,8 @@ export type GitCloneHandle = {
 };
 
 function cloneCommand(url: string, target: string, options: GitCloneOptions): { args: string[]; env?: NodeJS.ProcessEnv } {
-  const { githubToken, keepStderr, depth, allBranches } = options;
-  const cloneOptions = [
-    ...(depth === undefined ? [] : [`--depth=${depth}`]),
-    ...(allBranches ? ['--no-single-branch'] : []),
-  ];
+  const { githubToken, keepStderr, depth } = options;
+  const cloneOptions = depth === undefined ? [] : [`--depth=${depth}`, '--single-branch'];
   if (githubToken === undefined || !isGitHubUrl(url)) {
     // A clone whose errors are being kept runs where no terminal can answer git, so a credential
     // prompt fails it instead of hanging it.

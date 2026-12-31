@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AGENT_CLONE_DEPTH, workspaceCloneOptions } from '../workspace/clone-depth.js';
+import { AGENT_CLONE_DEPTH } from '../workspace/clone-depth.js';
 import { workspacePath } from '../workspace/index.js';
 import type { ProvisioningWorkspace, WorkspaceManager } from '../workspace/manager.js';
 import { deferred } from '../deferred.js';
@@ -85,7 +85,7 @@ export function prepareFreshAgentWorkspace(workspace: WorkspaceManager): FreshAg
     }
     let handle: ProvisioningWorkspace | { error: string };
     try {
-      handle = workspace.create(name, undefined, workspaceCloneOptions(AGENT_CLONE_DEPTH));
+      handle = workspace.create(name, undefined, { depth: AGENT_CLONE_DEPTH });
     } catch (error) {
       rejectReadiness(error);
       endAllocation();

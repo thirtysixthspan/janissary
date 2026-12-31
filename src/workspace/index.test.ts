@@ -269,6 +269,45 @@ describe('createWorkspace', () => {
     removeWorkspace(ws);
   });
 
+  describe('with a clone depth', () => {
+    // Its own origin, so the extra branch and the pushes below never reach the shared one.
+    async function shallowWorkspace(name: string): Promise<(args: string) => string> {
+      const origin = path.join(tmpDir, `${name}.git`);
+      execSync(`git clone --bare "${repoDir}" "${origin}"`, { stdio: 'pipe' });
+      execSync('git branch topic', { cwd: origin, stdio: 'pipe' });
+      const handle = provisionWorkspace(name, `file://${origin}`, undefined, { depth: 1 });
+      await handle.ready;
+      const git = (args: string): string => execSync(`git ${args}`, { cwd: handle.dir, stdio: 'pipe' }).toString().trim();
+      git('config user.email test@test.com');
+      git('config user.name test');
+      return git;
+    }
+
+    it('holds the primary branch alone until another branch is fetched by name', async () => {
+      const git = await shallowWorkspace('shallow-fetch');
+      expect(git('branch --remotes --list origin/topic')).toBe('');
+
+      git('fetch origin topic');
+      git('checkout topic');
+
+      expect(git('rev-parse --abbrev-ref topic@{upstream}')).toBe('origin/topic');
+      removeWorkspace(workspacePath('shallow-fetch'));
+    });
+
+    it('can force-push a rewritten branch with a lease', async () => {
+      const git = await shallowWorkspace('shallow-lease');
+      git('checkout -b fresh');
+      git('commit --allow-empty -m first');
+      git('push -u origin fresh');
+      git('commit --amend --allow-empty -m second');
+
+      git('push --force-with-lease origin fresh');
+
+      expect(git('ls-remote origin refs/heads/fresh').split('\t', 1)[0]).toBe(git('rev-parse HEAD'));
+      removeWorkspace(workspacePath('shallow-lease'));
+    });
+  });
+
   it('can be cancelled mid-clone, leaving no partial target directory', async () => {
     // A real local clone can finish, or be killed before git creates its target, so drive the
     // cancellation through a git that is guaranteed to have created a partial directory first.

@@ -196,7 +196,7 @@
 // contents for local matching. A version-33 remote refuses the unknown operation after the
 // handshake has already passed, so the exact-version handshake rejects that pairing first.
 // Version 35 adds `depth` to `provision`, so a remote workspace clone is as shallow as a local one:
-// one commit of each branch for a shell, ten for a harness. A version-34 remote would drop the field
+// one commit for a shell, ten for a harness. A version-34 remote would drop the field
 // and clone the full history while both ends looked healthy.
 // Version 36 adds `resume-cancel`, which the far side sends when a limit it reported with
 // `resume-event` clears before its reset, so the client withdraws the entry it scheduled the way a

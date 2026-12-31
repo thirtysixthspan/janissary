@@ -24,7 +24,7 @@ A child runs the same harness, model, and effort as its caller. Read your own `J
 
 ## Publish before the launch
 
-A child starts in a fresh shallow clone of `origin` holding the newest ten commits of each branch, which its setup deepens to the full history before its task starts (see [Tell the child how to set up](#tell-the-child-how-to-set-up)). It sees nothing you haven't pushed. So before each launch:
+A child starts in a fresh shallow clone of `origin` holding only the newest ten commits of the primary branch, which its setup deepens to the full history before its task starts (see [Tell the child how to set up](#tell-the-child-how-to-set-up)). It sees nothing you haven't pushed. So before each launch:
 
 1. Commit and push every work file the child needs to the branch it will work on, `master` or the feature PR branch.
 2. Read that branch's full head SHA on the remote with `git ls-remote origin refs/heads/<branch>`.

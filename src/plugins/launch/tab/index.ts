@@ -3,7 +3,7 @@ import { notify } from '../../../notifications/index.js';
 import { abbreviateWorkspaceDir } from '../../../paths.js';
 import { unconfinedAgentCwd } from '../../../profile/inherited-cwd.js';
 import { sandboxNotice } from '../../../sandbox/index.js';
-import { SHELL_CLONE_DEPTH, workspaceCloneOptions } from '../../../workspace/clone-depth.js';
+import { SHELL_CLONE_DEPTH } from '../../../workspace/clone-depth.js';
 import { NO_REPO, type ProvisioningWorkspace } from '../../../workspace/manager.js';
 import { PROVISION_FAILURE_CLOSE_DELAY_MS, wireProvisioning } from '../../../workspace/provision-wire.js';
 import type {
@@ -48,7 +48,7 @@ function startClone(
   managers: Managers, label: string, request: TabPluginLaunchRequest,
 ): { clone?: ProvisioningWorkspace; fallbackReason?: string } {
   if (!request.workspace) return {};
-  const created = managers.workspace.create(label, undefined, workspaceCloneOptions(SHELL_CLONE_DEPTH));
+  const created = managers.workspace.create(label, undefined, { depth: SHELL_CLONE_DEPTH });
   if ('error' in created) return { fallbackReason: created.error === NO_REPO ? NO_REPO_REASON : NO_ORIGIN_REASON };
   return { clone: created };
 }
