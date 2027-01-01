@@ -2,12 +2,6 @@
 
 # pull-request
 
-* Two launch-teardown cases now run the identical dispatch and assertion after their acknowledgement assertions were removed.
-Severity: 1/10, Risk: 1/10
-In `src/message/handler-launch-teardown.test.ts`, the case "closes the harness launch the client names nothing about" and the case "acknowledges a teardown even when the controller records nothing" now have identical bodies: both call `dispatchCall(controller, 'closeHarnessLaunch', {})` and expect `controller.closeHarnessLaunch` to have been called with no arguments. The second formerly differed by asserting the old `rpc-reply` ok reply through `handle`; with `dispatchCall` converted to a void joined-map call that distinction is gone, while its comment still describes an acknowledgement that neither case asserts. The schedule-launch and terminal-colour cases in the same file remain distinct.
-The duplicate is harmless at runtime but presents two scenarios as covered where only one dispatch is checked, and the stale acknowledgement framing can send a reader looking for reply behaviour this file no longer contains.
-
-
 * The socket test file's new frame helpers duplicate a local helper in one case and keep a dead legacy-frame branch whose path this change deletes.
 Severity: 2/10, Risk: 1/10
 In `src/index.test.ts` this change adds a top-level `frameWithId` helper, but the pre-existing "answers an unencodable JSON-RPC result and keeps the socket open" case still defines its own local `frameWithId` with the same find-by-id logic instead of using it; the same change adds `serverEventOf` with a pass-through branch for frames carrying a string `t`, commented "Legacy reply frames (until the legacy path is deleted) still carry their `t`", although this commit deletes that legacy path in `src/client/connection.ts` and removes `RpcReply` from `src/protocol/events.ts`, so at head the server sends only JSON-RPC frames and no updated case exercises the `t` branch. The converted cases cover notification normalisation through `collectFrames`/`events()` and id replies through the top-level helper; only the circular-result case uses the duplicate local copy.

@@ -39,15 +39,6 @@ describe('launch teardown methods', () => {
 
     expect(controller.closeScheduleLaunch).toHaveBeenCalledWith();
   });
-
-  // The client is closing its own half of a launch, so neither arm waits for the child to report back.
-  it('acknowledges a teardown even when the controller records nothing', () => {
-    const controller = makeController();
-
-    dispatchCall(controller, 'closeHarnessLaunch', {});
-
-    expect(controller.closeHarnessLaunch).toHaveBeenCalledWith();
-  });
 });
 
 describe('reportTerminalColors', () => {
