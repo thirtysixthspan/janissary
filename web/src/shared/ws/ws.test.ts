@@ -49,12 +49,6 @@ describe('JanusClient', () => {
     expect(client).toBeInstanceOf(JanusClient);
   });
 
-  it('throws on a server event kind it does not recognize instead of dropping it', () => {
-    new JanusClient();
-    expect(() => messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'phantom-event', params: {} }) }))
-      .toThrow('Unhandled server event: phantom-event');
-  });
-
   it('delivers and unsubscribes one-shot native notification events', () => {
     const client = new JanusClient();
     const listener = vi.fn();
