@@ -1,5 +1,7 @@
 // The tab's own shapes. A leaf module on purpose: it imports only types other modules define,
 // never runtime code, so those definitions cannot cycle back into this file at runtime.
+import type { FSWatcher } from 'node:fs';
+import type { FileSystemPort, WatchHandle } from '../file/navigator/filesystem-port.js';
 import type { AcpRole } from '../acp/role.js';
 import type { AcpRoleRuntime } from '../acp/role-state.js';
 import type { AgentRunView } from '../agent/types.js';
@@ -152,6 +154,27 @@ export type CenterPane = 'left' | 'right';
 
 export type BusyOwner = object;
 
+// Local watch state for an editor tab's file: the directory watchers observing it, the link
+// target they were armed for, and the mtime baseline external edits are compared against.
+export type WatchState = {
+  filePath: string;
+  linkTarget: string | undefined;
+  watchers: FSWatcher[];
+  baselineMtimeMs: number;
+  debounce?: ReturnType<typeof setTimeout>;
+};
+
+// Remote watch state for a cached editor file: the filesystem it is watched through, the
+// generation counters that drop superseded reads, and the handle the host watch returned.
+export type RemoteWatchState = {
+  file: string;
+  filesystem: FileSystemPort;
+  generation: number;
+  seen?: string;
+  debounce?: ReturnType<typeof setTimeout>;
+  handle?: WatchHandle;
+};
+
 export type TabRuntime = HarnessTabRuntimeState & {
   // Host-owned id for this open tab incarnation. Unlike its label, it is never reused and survives
   // tab-array projections that shallow-copy the record when another tab closes. In-memory only.
@@ -211,6 +234,15 @@ export type TabRuntime = HarnessTabRuntimeState & {
   // rather than in a manager-side label map, so closing the tab (or reusing its label for a new
   // tab) can never resurrect a previous tree's state. In-memory only; never sent to any client.
   filesState?: FilesTabState;
+  // This tab's local editor watch (directory watchers and the mtime baseline), held here rather
+  // than in a manager-side label map, so closing the tab (or reusing its label for a new tab)
+  // can never leave a stale watcher firing into the new tab's file. In-memory only; never sent
+  // to any client.
+  editorWatch?: WatchState;
+  // This tab's remote editor watch, held here for the same reason as `editorWatch`: a remote
+  // watch granted after the tab closed is stopped by the slot identity check, never left
+  // writing into a reused label's cached copy. In-memory only; never sent to any client.
+  remoteEditorWatch?: RemoteWatchState;
 };
 
 export type Tab = {
