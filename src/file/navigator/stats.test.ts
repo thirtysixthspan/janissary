@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { markStats, readRowStat, type RowStat } from './stats.js';
-import type { FileNavigatorDetail, FileNavigatorRow } from '../../tab/types.js';
+import type { FileNavigatorDetail, FileNavigatorRow } from '../../tab/file-navigator-view.js';
 
 let roots: string[] = [];
 

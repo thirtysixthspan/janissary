@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { FileNavigatorRow } from '../../tab/types.js';
+import type { FileNavigatorRow } from '../../tab/file-navigator-view.js';
 import { readDirSorted, buildRows, hasNameConflict } from './index.js';
 import { markGitStatus } from './git-mark.js';
 

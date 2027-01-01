@@ -1,4 +1,5 @@
-import type { Tab, FileNavigatorView, RemoteTarget } from './types.js';
+import type { Tab, RemoteTarget } from './types.js';
+import type { FileNavigatorView } from './file-navigator-view.js';
 import type {
   TabPluginPayload, TabPluginResources, TabPluginTabUpdate,
   TabPluginTerminal, TabPluginTerminalOptions,
