@@ -32,6 +32,12 @@ export const videos: Record<string, Video> = {
     still: "/videos/use-database.jpg",
     commit: "17009f38329f12ae79bcb84149b71b63f0eae4e7",
   },
+  "use-agents": {
+    title: "Run Three Coding Agents on One Taco Site at the Same Time",
+    youtubeId: "kpMlkgt5JIc",
+    still: "/videos/use-agents.jpg",
+    commit: "f1437f05b6a893a120d81dc727cf432d00157d06",
+  },
 };
 
 export function findVideo(name: string): Video {
