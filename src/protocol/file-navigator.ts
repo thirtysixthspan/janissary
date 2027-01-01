@@ -1,5 +1,4 @@
 // File-navigator-domain wire types and RPCs, composed into the shared contract by ../protocol.ts.
-import type { RpcResults } from '../protocol.js';
 import type { FILE_NAVIGATOR_SCHEMAS } from '../protocol-schemas/file-navigator.js';
 import type { FILE_NAVIGATOR_RESULT_SCHEMAS } from '../protocol-schemas/file-navigator-results.js';
 import type { RpcCalls, RpcParams, RpcResult } from '../protocol-schemas/rpc-types.js';
@@ -34,11 +33,11 @@ export type RenameFileNavigatorResult = Results<'renameFileNavigatorItem'>;
 
 // The six file-navigator mutation RPCs that answer with a result. Keep the result paired with its
 // method so both the dispatcher and client request adapter can check their side of the contract.
-export type FileNavigatorMutationResults = Pick<
-  RpcResults,
-  'moveFileNavigatorItem' | 'moveFileNavigatorItems' | 'pasteFileNavigatorItems'
-  | 'renameFileNavigatorItem' | 'undoFileNavigatorItem' | 'redoFileNavigatorItem'
->;
+export type FileNavigatorMutationResults = {
+  [Method in
+    | 'moveFileNavigatorItem' | 'moveFileNavigatorItems' | 'pasteFileNavigatorItems'
+    | 'renameFileNavigatorItem' | 'undoFileNavigatorItem' | 'redoFileNavigatorItem']: Results<Method>;
+};
 
 // One navigator's client-side selection, keyed by its stable tab label rather than its position.
 // Paths are relative to that tree's root, matching the server's own `expanded` vocabulary.
