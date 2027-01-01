@@ -126,6 +126,43 @@ describe('Shift+Tab in a pending question panel', () => {
     expect(focusCenter).not.toHaveBeenCalled();
   });
 
+  it('cycles sections on Shift+Tab from the collapsed bar button instead of staying in the panel', async () => {
+    const user = userEvent.setup();
+    const focusCenter = vi.fn();
+    render(<Harness question={approve} focusCenter={focusCenter} />);
+    const yes = screen.getByRole('button', { name: 'yes' });
+
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    rollDown.focus();
+    expect(rollDown).toHaveFocus();
+
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+
+    expect(focusCenter).toHaveBeenCalledTimes(1);
+    expect(yes).not.toHaveFocus();
+    expect(rollDown).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('does not intercept Tab on the collapsed bar button', async () => {
+    const user = userEvent.setup();
+    const focusCenter = vi.fn();
+    render(<Harness question={ask} focusCenter={focusCenter} />);
+    const field = screen.getByRole('textbox', { name: 'Answer' });
+
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    rollDown.focus();
+    expect(rollDown).toHaveFocus();
+
+    await user.keyboard('{Tab}');
+
+    expect(field).not.toHaveFocus();
+    expect(rollDown).not.toHaveFocus();
+    expect(rollDown).toHaveAttribute('aria-expanded', 'false');
+    expect(focusCenter).not.toHaveBeenCalled();
+  });
+
   it('still cycles sections from the command line while a panel is pending', async () => {
     const user = userEvent.setup();
     const focusCenter = vi.fn();

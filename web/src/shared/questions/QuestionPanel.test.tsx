@@ -1730,6 +1730,36 @@ describe('QuestionPanel', () => {
     expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveFocus();
   });
 
+  it('does not intercept Tab or Shift+Tab on the collapsed bar button', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-collapsed-tab', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(
+      <>
+        <button type="button">Before panel</button>
+        <QuestionPanel question={question} client={value} />
+        <button type="button">After panel</button>
+      </>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    rollDown.focus();
+    expect(rollDown).toHaveFocus();
+    expect(rollDown).toHaveAttribute('aria-expanded', 'false');
+
+    await user.keyboard('{Tab}');
+
+    expect(screen.getByRole('button', { name: 'After panel' })).toHaveFocus();
+    expect(rollDown).toHaveAttribute('aria-expanded', 'false');
+
+    rollDown.focus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+
+    expect(screen.getByRole('button', { name: 'Before panel' })).toHaveFocus();
+    expect(rollDown).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('focuses the bar button via focusCancel while collapsed', async () => {
     const { value } = client();
     const question: PendingQuestionView = { id: 'question-focus-cancel-collapsed', tab: 'build', kind: 'ask', question: 'What port?' };
