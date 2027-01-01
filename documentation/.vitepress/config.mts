@@ -33,6 +33,7 @@ export default defineConfig({
             { text: "App configuration", link: "/user-documentation/getting-started/configuration" },
             { text: "Tabs", link: "/user-documentation/getting-started/tabs" },
             { text: "Text Editor", link: "/user-documentation/getting-started/text-editor" },
+            { text: "Databases", link: "/user-documentation/getting-started/database" },
             { text: "Keyboard shortcuts", link: "/user-documentation/getting-started/keyboard" },
             { text: "Right-click menus", link: "/user-documentation/getting-started/context-menus" },
             { text: "Activity log", link: "/user-documentation/getting-started/activity-log" },

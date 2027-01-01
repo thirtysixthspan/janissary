@@ -25,6 +25,13 @@ export const videos: Record<string, Video> = {
     still: "/videos/use-text-editor.jpg",
     commit: "f2ff679eba5aca16e4ca658416e5fd58420b6811",
   },
+  "use-database": {
+    title:
+      "Create a Database, Let an Agent Fill It, and Price Tacos from Their Ingredients",
+    youtubeId: "U4sNH8XCBz4",
+    still: "/videos/use-database.jpg",
+    commit: "17009f38329f12ae79bcb84149b71b63f0eae4e7",
+  },
 };
 
 export function findVideo(name: string): Video {
