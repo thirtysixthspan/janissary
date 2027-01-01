@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The dispatcher test fixture still stubs dozens of controller methods that no remaining case in its file exercises, left behind when the through-handle cases were deleted.
-Severity: 2/10, Risk: 1/10
-In `src/message/handler.test.ts`, `makeController` still defines `view`, `stateEvent`, the whole `managers` subtree, `dispatch`, `answerQuestion`, `updateQuestionDraft`, `launchShellFor`, `openDiffFor`, `setActiveTab`, `focusTab`, `moveTabToOtherPane`, `closeTab`, `renameTab`, the queued-command, move and reorder methods, `complete`, `resize`, the `pty*` methods, `saveFile`, `pluginIntent`, `pluginFailed`, `setDock`, the editor sync/resync/rename/commit methods, `openFileNavigatorFor`, `revealInFileNavigator`, `fileNavigatorRevealApplied`, `openTranscriptFileFor`, `openAcpTranscript`, `openConnectionRecord`, `reportLayout`, `reportBlockedCommand`, `projectFiles`, `projectFilesFallback`, `editorPersonas`, `editorSuggest` and `editorPluginFailed`, but the cases left in `describe('domain handler maps')` exercise only `remoteSession`, the four monitor methods, `closeScheduleLaunch` and a file-navigator subset through `sessionHandlers`, `monitorHandlers`, `scheduleHandlers` and `fileNavigatorHandlers`; the deleted through-`handle` cases were the last consumers of the rest, whose coverage already lives in the domain map test files. No remaining case references those stubs.
-The dead fixture suggests this file covers core, editor and plugin routing that it no longer touches, and every future change to the controller surface invites edits to or hunts through stubs that assert nothing, burying the methods the file actually tests under more than twice as many it does not.
-
-
 * Two launch-teardown cases now run the identical dispatch and assertion after their acknowledgement assertions were removed.
 Severity: 1/10, Risk: 1/10
 In `src/message/handler-launch-teardown.test.ts`, the case "closes the harness launch the client names nothing about" and the case "acknowledges a teardown even when the controller records nothing" now have identical bodies: both call `dispatchCall(controller, 'closeHarnessLaunch', {})` and expect `controller.closeHarnessLaunch` to have been called with no arguments. The second formerly differed by asserting the old `rpc-reply` ok reply through `handle`; with `dispatchCall` converted to a void joined-map call that distinction is gone, while its comment still describes an acknowledgement that neither case asserts. The schedule-launch and terminal-colour cases in the same file remain distinct.
