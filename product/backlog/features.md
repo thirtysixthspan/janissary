@@ -4,8 +4,6 @@
 
 ## ready
 
-* add a collapse button to the upper right hand corner of the question dialog that causes the dialog to roll up to just a single bar and then causes the single bar to roll back to a dialog when clicked again. The goal of the feature is to allow the user to view content in the tab behind the dialog.
-
 * launch janissary not in a repository triggers a dialog/workflow that walks the user though checking for prerequisits on the system, creating a new repository, janisary init in the repo, setting up the necessary github tokens. 
 
 
