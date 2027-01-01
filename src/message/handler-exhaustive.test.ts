@@ -19,7 +19,6 @@ vi.mock('../client/message.js', async (importOriginal) => {
 });
 
 const { handle } = await import('./handler.js');
-const { dispatchFileNavigatorMessage } = await import('./file-navigator.js');
 
 describe('dispatcher exhaustiveness', () => {
   const controller = { setActiveTab: vi.fn() } as unknown as Controller;
@@ -46,19 +45,10 @@ describe('dispatcher exhaustiveness', () => {
     expect(reply).not.toMatchObject({ result: 'ok' });
   });
 
-  // The outer switch answers this one, since a method missing from its own case list never reaches
-  // the delegate. The inner dispatcher is checked directly below.
   it('answers an unhandled file-navigator method through the outer dispatcher', () => {
     expect(repliesFor('phantomFileNavigatorItem', { index: 0 })).toEqual([
       { t: 'rpc-reply', id: 7, error: 'Unhandled client RPC method: phantomFileNavigatorItem' },
     ]);
-  });
-
-  it('throws from the file-navigator dispatcher itself rather than returning undefined', () => {
-    const message = { t: 'rpc', id: 7, method: 'phantomFileNavigatorItem', params: { index: 0 } };
-
-    expect(() => dispatchFileNavigatorMessage(controller, message as never))
-      .toThrow('Unhandled client RPC method: phantomFileNavigatorItem');
   });
 
   it('still dispatches a handled method normally', () => {

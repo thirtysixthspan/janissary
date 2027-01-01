@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CLIENT_METHOD_CONTRACTS } from '../client/message.js';
+import { RPC_HANDLERS } from '../message/handler.js';
 import { CLIENT_PARAMS_DECODERS, clientParamsValid } from './index.js';
-import type { ClientMessage } from '../protocol.js';
+import type { RpcCall } from '../protocol.js';
 
 // The six methods declaring `params: Record<string, never>`; their dispatch arms read nothing.
 const NO_PARAMS_METHODS = [
@@ -11,11 +11,11 @@ const NO_PARAMS_METHODS = [
 
 describe('the client params decoder table', () => {
   // A domain table does not report a missing method, since its `RpcCall` union is derived from it.
-  // This checks at run time that the assembled table and the contracts name the same methods.
-  it('holds exactly one decoder per contracted method', () => {
+  // This checks at run time that the assembled table and the handler maps name the same methods.
+  it('holds exactly one decoder per handled method', () => {
     const byName = (a: string, b: string) => a.localeCompare(b);
     expect(Object.keys(CLIENT_PARAMS_DECODERS).toSorted(byName))
-      .toEqual(Object.keys(CLIENT_METHOD_CONTRACTS).toSorted(byName));
+      .toEqual(Object.keys(RPC_HANDLERS).toSorted(byName));
   });
 
   it.each(NO_PARAMS_METHODS)('accepts any object for %s, which reads no params', (method) => {
@@ -36,7 +36,7 @@ describe('the client params decoder table', () => {
     ['saveFile', { url: '/open/1', content: 'x' }, { url: '/open/1', content: 7 }],
     ['editorSync', { url: '/open/1', content: '' }, { url: null, content: '' }],
     ['renameTab', { index: 2, title: 'one' }, { index: '2', title: 'one' }],
-  ] as Array<[ClientMessage['method'], Record<string, unknown>, Record<string, unknown>]>)(
+  ] as Array<[RpcCall['method'], Record<string, unknown>, Record<string, unknown>]>)(
     'accepts well-typed %s params and rejects a mistyped field',
     (method, valid, invalid) => {
       expect(clientParamsValid(method, valid)).toBe(true);
@@ -51,7 +51,7 @@ describe('the client params decoder table', () => {
     ['fileNavigatorSetDetail', { label: 'files', details: 'size' }, { label: 'files', details: 'owner' }],
     ['fileNavigatorOpen', { label: 'files', relPath: 'a', command: 'edit' }, { label: 'files', relPath: 'a', command: 'launch' }],
     ['pasteFileNavigatorItems', { label: 'files', sources: [], destinationPath: '.', mode: 'cut' }, { label: 'files', sources: [], destinationPath: '.', mode: 'move' }],
-  ] as Array<[ClientMessage['method'], Record<string, unknown>, Record<string, unknown>]>)(
+  ] as Array<[RpcCall['method'], Record<string, unknown>, Record<string, unknown>]>)(
     'holds %s to the values its literal union declares',
     (method, valid, invalid) => {
       expect(clientParamsValid(method, valid)).toBe(true);

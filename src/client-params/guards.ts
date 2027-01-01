@@ -14,8 +14,8 @@ export { isRecord } from '../value-guards.js';
 
 // One decoder per schema, under the schema's own method name. Each domain's `RpcCall` union is
 // derived from its table, so a method left out of a table drops out of the union too. Nothing here
-// catches that: a build fails only where something else still names the method, such as
-// `CLIENT_METHOD_CONTRACTS`, a dispatcher case or a caller.
+// catches that: a build fails only where something else still names the method, such as one of
+// the per-domain handler maps in `src/message/` or a caller.
 // `.validate()` answers with a boolean, so no parsed copy of the params ever leaves here.
 export function schemaDecoders<Schemas extends Record<string, z.ZodType>>(
   schemas: Schemas,
