@@ -1148,6 +1148,7 @@ describe('QuestionPanel', () => {
 
     expect(rollUp).toHaveAttribute('aria-expanded', 'true');
     expect(rollUp).toHaveAttribute('title', 'Roll up question');
+    expect(rollUp.querySelector('svg')).toHaveAttribute('data-icon', 'chevron-up');
     expect(wrapper).toHaveStyle({ display: 'contents' });
     expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
 
@@ -1157,6 +1158,7 @@ describe('QuestionPanel', () => {
     expect(rollDown).toBe(rollUp);
     expect(rollDown).toHaveAttribute('aria-expanded', 'false');
     expect(rollDown).toHaveAttribute('title', 'Roll down question');
+    expect(rollDown.querySelector('svg')).toHaveAttribute('data-icon', 'chevron-down');
     expect(wrapper).toHaveStyle({ display: 'none' });
     expect(screen.queryByRole('textbox', { name: 'Answer' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
@@ -1164,6 +1166,7 @@ describe('QuestionPanel', () => {
     await userEvent.click(rollDown);
 
     expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Roll up question' }).querySelector('svg')).toHaveAttribute('data-icon', 'chevron-up');
     expect(wrapper).toHaveStyle({ display: 'contents' });
     expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
   });
