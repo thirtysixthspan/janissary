@@ -1,6 +1,6 @@
 # Client-server communication
 
-Each method the web client calls on the server has one Zod schema for its params, and that schema gives both the server's check and the wire type. These are the rules for adding or changing a method. The [WebSocket RPC spec](../../product/specs/websocket-rpc.md) describes the envelope, reply modes and errors.
+Each method the web client calls on the server has one Zod schema for its params, and that schema gives both the server's check and the wire type. These are the rules for adding or changing a method. The [WebSocket RPC spec](../../product/specs/websocket-rpc.md) describes the envelope and errors.
 
 ## Schemas and types
 
@@ -16,10 +16,9 @@ Each method the web client calls on the server has one Zod schema for its params
 A new method needs each of these:
 
 1. A schema entry in the domain's table in `src/protocol-schemas/`.
-2. A reply mode in `CLIENT_METHOD_CONTRACTS` in `src/client/message.ts`. The build fails without it.
-3. A dispatcher case in `src/message/handler.ts`. If that case delegates, also add the method to the `Extract` list and the `switch` of the domain's dispatcher: `tabs.ts`, `editor.ts`, `plugin.ts` or `file-navigator.ts` in `src/message/`. The build fails on a missing case, except in the `plugin.ts` switch. That switch has no `unhandledClientMethod` default, so a method listed there without a case compiles, and an acknowledged one answers `ok` for work that never ran.
-4. Decoder test rows, with one accepted example and the refused ones, in the test file named after the domain's module in `src/client-params/`, so `core.test.ts` for `core.ts`. Create that file if the domain has none. Monitor rows are the exception and go in `MONITOR_CASES` in `editor.test.ts`. A method without params joins `NO_PARAMS_METHODS` in `src/client-params/index.test.ts` instead. Nothing fails if you skip this, so check it yourself.
-5. The reply's shape in `RpcResults` in `src/protocol.ts`, if the client reads a result. A file navigator mutation uses `FileNavigatorMutationResults` in `src/protocol/file-navigator.ts` instead.
+2. A handler entry named after the method in its domain's handler map in `src/message/` — `core-rpc.ts`, `editor.ts`, `plugin.ts`, `file-navigator.ts`, `monitor.ts`, `schedule.ts` or `sessions.ts` — returning the value a request answers with (`undefined` is sent as `null`) or, for a notification, simply doing the work, since notifications are never answered. `src/message/handler.ts` joins the domain maps into `rpcHandlers`, so an existing domain needs no edit there; spread a new domain map into that join if you create one. The map's `satisfies RpcHandlers<...>` over the domain's call union fails the build on a missing entry, and the decoders-equal-handlers case in `src/client-params/index.test.ts`, "holds exactly one decoder per handled method", fails at test time if the schema entry and the handler entry name different method sets.
+3. Decoder test rows, with one accepted example and the refused ones, in the test file named after the domain's module in `src/client-params/`, so `core.test.ts` for `core.ts`. Create that file if the domain has none. Monitor rows are the exception and go in `MONITOR_CASES` in `editor.test.ts`. A method without params joins `NO_PARAMS_METHODS` in `src/client-params/index.test.ts` instead. Nothing fails if you skip this, so check it yourself.
+4. The reply's shape in `RpcResults` in `src/protocol.ts`, if the client reads a result. A file navigator mutation uses `FileNavigatorMutationResults` in `src/protocol/file-navigator.ts` instead.
 
 ## JSON-RPC 2.0
 
