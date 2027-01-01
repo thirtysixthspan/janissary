@@ -3,9 +3,8 @@ import { PLUGIN_SCHEMAS } from '../protocol-schemas/plugin.js';
 import { schemaDecoders } from './guards.js';
 
 // These two were the only params guards this codebase had before the table around them existed, and
-// `src/message/plugin.ts` re-checks both inside its own dispatch arms. They stay exported
-// predicates for that reason, and that module imports them from here so both checks share one
-// definition.
+// the plugin handlers in `src/message/plugin.ts` re-check both. They stay exported predicates for
+// that reason, and that module imports them from here so both checks share one definition.
 
 export function isPluginIntentParams(
   value: unknown,

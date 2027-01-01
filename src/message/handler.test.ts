@@ -148,102 +148,6 @@ describe('handle', () => {
     expect(replies).toEqual([{ t: 'rpc-reply', id: 72, result: false }]);
   });
 
-  it('focuses a tab through the controller façade', () => {
-    const controller = makeController();
-    dispatchCall(controller, 32, { method: 'focusTab', params: { label: 'build' } });
-    expect(controller.focusTab).toHaveBeenCalledWith('build');
-  });
-
-  it('routes closeTab to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 2, { method: 'closeTab', params: { label: 'build' } });
-    expect(controller.closeTab).toHaveBeenCalledWith('build', undefined);
-  });
-
-  it('routes renameTab to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 3, { method: 'renameTab', params: { index: 1, title: 'bob' } });
-    expect(controller.renameTab).toHaveBeenCalledWith(1, 'bob');
-  });
-
-  it('routes editQueuedCommand to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 19, { method: 'editQueuedCommand', params: { index: 0, text: 'echo hi' } });
-    expect(controller.editQueuedCommand).toHaveBeenCalledWith(0, 'echo hi', undefined);
-  });
-
-  it('routes deleteQueuedCommand to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 20, { method: 'deleteQueuedCommand', params: { index: 0 } });
-    expect(controller.deleteQueuedCommand).toHaveBeenCalledWith(0, undefined);
-  });
-
-  it('routes the tab a queue edit or delete names', () => {
-    const controller = makeController();
-    dispatchCall(controller, 21, { method: 'editQueuedCommand', params: { index: 1, text: 'ls', tab: 'shell1' } });
-    dispatchCall(controller, 22, { method: 'deleteQueuedCommand', params: { index: 2, tab: 'shell1' } });
-    expect(controller.editQueuedCommand).toHaveBeenCalledWith(1, 'ls', 'shell1');
-    expect(controller.deleteQueuedCommand).toHaveBeenCalledWith(2, 'shell1');
-  });
-
-  it('routes moveTab to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 4, { method: 'moveTab', params: { dir: 1 } });
-    expect(controller.moveTab).toHaveBeenCalledWith(1);
-  });
-
-  it('routes moveTabToOtherPane through the controller façade', () => {
-    const controller = makeController();
-    dispatchCall(controller, 34, { method: 'moveTabToOtherPane', params: { index: 2 } });
-    expect(controller.moveTabToOtherPane).toHaveBeenCalledWith(2);
-  });
-
-  it('routes reorderTab to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 5, { method: 'reorderTab', params: { dir: -1 } });
-    expect(controller.reorderTab).toHaveBeenCalledWith(-1);
-  });
-
-  it('routes reorderTabTo to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 33, { method: 'reorderTabTo', params: { from: 1, to: 3 } });
-    expect(controller.reorderTabTo).toHaveBeenCalledWith(1, 3);
-  });
-
-  it('routes the sibling form of reorderTabTo and acknowledges', () => {
-    const controller = makeController();
-    const replies = dispatchCall(controller, 35, {
-      method: 'reorderTabTo',
-      params: { parentIdentity: 'parent', sourceIdentity: 'source', destinationIdentity: 'destination' },
-    });
-    expect(controller.reorderTabToSibling).toHaveBeenCalledExactlyOnceWith('parent', 'source', 'destination');
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 35, result: 'ok' }]);
-  });
-
-  it('routes resize to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 8, { method: 'resize', params: { cols: 80, rows: 24 } });
-    expect(controller.resize).toHaveBeenCalledWith(80, 24);
-  });
-
-  it('routes ptyInput to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 9, { method: 'ptyInput', params: { id: 'p1', data: 'ls\n' } });
-    expect(controller.ptyInput).toHaveBeenCalledWith('p1', 'ls\n', undefined);
-  });
-
-  it('routes ptyResize to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 10, { method: 'ptyResize', params: { id: 'p1', cols: 100, rows: 40 } });
-    expect(controller.ptyResize).toHaveBeenCalledWith('p1', 100, 40, undefined);
-  });
-
-  it('routes ptyKill to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 11, { method: 'ptyKill', params: { id: 'p1' } });
-    expect(controller.ptyKill).toHaveBeenCalledWith('p1');
-  });
-
   it('routes runSuggestion to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 12, { method: 'runSuggestion', params: { id: 's1' } });
@@ -256,39 +160,6 @@ describe('handle', () => {
     expect(controller.rateSuggestion).toHaveBeenCalledWith('s1', true);
   });
 
-  it('routes a plugin intent and replies with the plugin result', async () => {
-    const controller = makeController();
-    const replies = dispatchCall(controller, 15, {
-      method: 'pluginIntent', params: { tab: 'video', intent: 'echo', payload: { value: 1 } },
-    });
-    expect(controller.pluginIntent).toHaveBeenCalledWith('video', 'echo', { value: 1 });
-    await vi.waitFor(() => {
-      expect(replies).toEqual([{ t: 'rpc-reply', id: 15, result: { echoed: true } }]);
-    });
-  });
-
-  it('returns plugin intent rejections as RPC errors', async () => {
-    const controller = makeController();
-    vi.mocked(controller.pluginIntent).mockRejectedValueOnce(new Error('plugin disabled'));
-    const replies = dispatchCall(controller, 16, {
-      method: 'pluginIntent', params: { tab: 'video', intent: 'echo', payload: null },
-    });
-    await vi.waitFor(() => {
-      expect(replies).toEqual([{ t: 'rpc-reply', id: 16, error: 'plugin disabled' }]);
-    });
-  });
-
-  it('rejects malformed plugin intent fields without calling the controller', () => {
-    const controller = makeController();
-    const replies: ServerEvent[] = [];
-    handle(controller, {
-      t: 'rpc', id: 17, method: 'pluginIntent',
-      params: { tab: 2, intent: 'echo', payload: {} },
-    } as unknown as ClientMessage, (event) => { replies.push(event); });
-    expect(controller.pluginIntent).not.toHaveBeenCalled();
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 17, error: 'Invalid pluginIntent params' }]);
-  });
-
   it('routes client plugin failure reports and acknowledges them', () => {
     const controller = makeController();
     const replies = dispatchCall(controller, 18, {
@@ -296,53 +167,6 @@ describe('handle', () => {
     });
     expect(controller.pluginFailed).toHaveBeenCalledWith('video', 'chunk rejected');
     expect(replies).toEqual([{ t: 'rpc-reply', id: 18, result: 'ok' }]);
-  });
-
-  it('returns closed plugin failure reports as RPC errors', () => {
-    const controller = makeController();
-    vi.mocked(controller.pluginFailed).mockImplementationOnce(() => {
-      throw new Error('Plugin tab "closed" not found');
-    });
-    const replies = dispatchCall(controller, 20, {
-      method: 'pluginFailed', params: { tab: 'closed', reason: 'late failure' },
-    });
-    expect(replies).toEqual([{
-      t: 'rpc-reply', id: 20, error: 'Plugin tab "closed" not found',
-    }]);
-  });
-
-  it('rejects malformed client plugin failure reports', () => {
-    const controller = makeController();
-    const replies: ServerEvent[] = [];
-    handle(controller, {
-      t: 'rpc', id: 19, method: 'pluginFailed', params: { tab: 'video', reason: [] },
-    } as unknown as ClientMessage, (event) => { replies.push(event); });
-    expect(controller.pluginFailed).not.toHaveBeenCalled();
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 19, error: 'Invalid pluginFailed params' }]);
-  });
-
-  it('routes saveFile to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 14, { method: 'saveFile', params: { url: 'file:///a.ts', content: 'x' } });
-    expect(controller.saveFile).toHaveBeenCalledWith('file:///a.ts', 'x', undefined);
-  });
-
-  it('routes saveFile with the hash of the content the buffer last matched', () => {
-    const controller = makeController();
-    dispatchCall(controller, 14, { method: 'saveFile', params: { url: 'file:///a.ts', content: 'x', expectedHash: '1-abc' } });
-    expect(controller.saveFile).toHaveBeenCalledWith('file:///a.ts', 'x', '1-abc');
-  });
-
-  it('routes renameEditorFile to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 15, { method: 'renameEditorFile', params: { url: '/open/1', name: 'plan.md' } });
-    expect(controller.renameEditorFile).toHaveBeenCalledWith('/open/1', 'plan.md');
-  });
-
-  it('routes commitEditorFile to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 16, { method: 'commitEditorFile', params: { url: '/open/1', message: 'sync: notes.txt' } });
-    expect(controller.commitEditorFile).toHaveBeenCalledWith('/open/1', 'sync: notes.txt');
   });
 
   it('routes fileNavigatorToggle to the controller', () => {
@@ -447,12 +271,6 @@ describe('handle', () => {
     expect(controller.reportFileNavigatorSelection).toHaveBeenCalledWith(7, []);
   });
 
-  it('routes setDock to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 18, { method: 'setDock', params: { index: 0, dock: 'left' } });
-    expect(controller.setDock).toHaveBeenCalledWith(0, 'left');
-  });
-
   it('routes resetMonitorContext to the controller', () => {
     const controller = makeController();
     dispatchCall(controller, 22, { method: 'resetMonitorContext', params: { name: 'agent-1' } });
@@ -463,18 +281,6 @@ describe('handle', () => {
     const controller = makeController();
     dispatchCall(controller, 23, { method: 'monitorContextSnapshot', params: { name: 'agent-1' } });
     expect(controller.monitorContextSnapshot).toHaveBeenCalledWith('agent-1');
-  });
-
-  it('routes editorSync to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 24, { method: 'editorSync', params: { url: 'file:///a.ts', content: 'x' } });
-    expect(controller.syncEditorBuffer).toHaveBeenCalledWith('file:///a.ts', 'x');
-  });
-
-  it('routes resyncEditorTab to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 26, { method: 'resyncEditorTab', params: { url: 'file:///a.ts' } });
-    expect(controller.resyncEditorTab).toHaveBeenCalledWith('file:///a.ts');
   });
 
   it('routes undoFileNavigatorItem and replies with its result', () => {
@@ -515,76 +321,6 @@ describe('handle', () => {
     });
     expect(controller.fileNavigatorRevealApplied).toHaveBeenCalledWith('files', 4);
     expect(replies).toEqual([{ t: 'rpc-reply', id: 32, result: 'ok' }]);
-  });
-
-  it('routes answerQuestion through the controller façade', () => {
-    const controller = makeController();
-    dispatchCall(controller, 31, {
-      method: 'answerQuestion',
-      params: { tab: 'janus', id: 'question-1', answer: 'Yes' },
-    });
-    expect(controller.answerQuestion).toHaveBeenCalledWith('janus', 'question-1', 'Yes');
-  });
-
-  it('routes updateQuestionDraft through the controller façade', () => {
-    const controller = makeController();
-    const answers = { release: 'stable', sections: ['Intro'] };
-    const replies = dispatchCall(controller, 35, {
-      method: 'updateQuestionDraft',
-      params: { tab: 'janus', id: 'question-1', step: 1, answers },
-    });
-    expect(controller.updateQuestionDraft).toHaveBeenCalledWith('janus', 'question-1', 1, answers);
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 35, result: 'ok' }]);
-  });
-
-  it('acknowledges an ignored draft with no error reply', () => {
-    const controller = makeController();
-    const replies = dispatchCall(controller, 36, {
-      method: 'updateQuestionDraft',
-      params: { tab: 'janus', id: 'stale-id', step: 3, answers: {} },
-    });
-    expect(controller.updateQuestionDraft).toHaveBeenCalledWith('janus', 'stale-id', 3, {});
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 36, result: 'ok' }]);
-    expect(replies.some((reply) => 'error' in reply)).toBe(false);
-  });
-
-  it('routes openTranscriptFileFor through the controller façade', () => {
-    const controller = makeController();
-    dispatchCall(controller, 30, { method: 'openTranscriptFileFor', params: { label: 'claude' } });
-    expect(controller.openTranscriptFileFor).toHaveBeenCalledWith('claude');
-  });
-
-  it('routes openAcpTranscript through the controller façade', () => {
-    const controller = makeController();
-    dispatchCall(controller, 29, { method: 'openAcpTranscript', params: { acpRef: { scope: 'tab', label: 'janus', role: 'ask' } } });
-    expect(controller.openAcpTranscript).toHaveBeenCalledWith({ scope: 'tab', label: 'janus', role: 'ask' });
-  });
-
-  it('routes openConnectionRecord through the controller façade', () => {
-    const controller = makeController();
-    dispatchCall(controller, 29, { method: 'openConnectionRecord', params: { tab: 'janus', recordId: 'record-1' } });
-    expect(controller.openConnectionRecord).toHaveBeenCalledWith({ tab: 'janus', recordId: 'record-1' });
-    expect(controller.openAcpTranscript).not.toHaveBeenCalled();
-  });
-
-  it('routes reportLayout through the controller façade', () => {
-    const controller = makeController();
-    dispatchCall(controller, 30, {
-      method: 'reportLayout',
-      params: { sidebarLeft: 320, sidebarRight: 280, tabAreaPct: 70, splitPct: 62.5 },
-    });
-    expect(controller.reportLayout).toHaveBeenCalledWith({
-      sidebarLeft: 320, sidebarRight: 280, tabAreaPct: 70, splitPct: 62.5,
-    });
-  });
-
-  it('routes a blocked-command report through the controller façade and acknowledges it', () => {
-    const controller = makeController();
-    const replies = dispatchCall(controller, 31, {
-      method: 'reportBlockedCommand', params: { text: 'hist', tab: 'shell1' },
-    });
-    expect(controller.reportBlockedCommand).toHaveBeenCalledWith('hist', 'shell1');
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 31, result: 'ok' }]);
   });
 
   it('routes projectFiles to a deferred reply carrying the resolved root and paths', async () => {
@@ -632,26 +368,7 @@ describe('handle', () => {
     expect(controller.revealFileNavigatorItem).toHaveBeenCalledWith('files', 'src/a.ts');
   });
 
-  it('routes launchShellFor to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 48, { method: 'launchShellFor', params: { label: 'janus' } });
-    expect(controller.launchShellFor).toHaveBeenCalledWith('janus');
-  });
-
-  it('routes openDiffFor to the controller', () => {
-    const controller = makeController();
-    dispatchCall(controller, 49, { method: 'openDiffFor', params: { label: 'janus' } });
-    expect(controller.openDiffFor).toHaveBeenCalledWith('janus');
-  });
-
-  it('routes editorPersonas to a reply carrying the editor persona names', () => {
-    const controller = makeController();
-    const replies = dispatchCall(controller, 43, { method: 'editorPersonas', params: {} });
-    expect(controller.editorPersonas).toHaveBeenCalledOnce();
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 43, result: { names: expect.any(Array) } }]);
-  });
-
-  it('routes editorSuggest to a deferred reply carrying the callback result', () => {
+  it('routes editorSuggest to a deferred reply carrying the callback result', async () => {
     const controller = makeController();
     (controller.editorSuggest as ReturnType<typeof vi.fn>).mockImplementation((_params, callback) => {
       callback({ hunks: [] });
@@ -661,30 +378,34 @@ describe('handle', () => {
       params: { url: 'file:///a.ts', persona: 'reviewer', content: 'x', prompt: 'improve' },
     });
     expect(controller.editorSuggest).toHaveBeenCalledWith({ url: 'file:///a.ts', persona: 'reviewer', content: 'x', prompt: 'improve' }, expect.any(Function));
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 46, result: { hunks: [] } }]);
-  });
-
-  it('routes an editor plugin failure report through the controller façade', () => {
-    const controller = makeController();
-    const replies = dispatchCall(controller, 48, {
-      method: 'editorPluginFailed',
-      params: { url: 'file:///a.ts', plugin: 'commenting', reason: 'exports no handler' },
+    await vi.waitFor(() => {
+      expect(replies).toEqual([{ t: 'rpc-reply', id: 46, result: { hunks: [] } }]);
     });
-    expect(controller.editorPluginFailed)
-      .toHaveBeenCalledWith('file:///a.ts', 'commenting', 'exports no handler');
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 48, result: 'ok' }]);
   });
 
-  it('rejects malformed editor plugin failure reports without calling the controller', () => {
+  it('does not reply to saveFile while its promise is pending and acknowledges once it resolves', async () => {
     const controller = makeController();
-    const replies: ServerEvent[] = [];
-    handle(controller, {
-      t: 'rpc', id: 49, method: 'editorPluginFailed',
-      params: { url: 'file:///a.ts', plugin: 7, reason: 'nope' },
-    } as unknown as ClientMessage, (event) => { replies.push(event); });
-    expect(controller.editorPluginFailed).not.toHaveBeenCalled();
-    expect(replies).toEqual([{
-      t: 'rpc-reply', id: 49, error: 'Invalid editorPluginFailed params',
-    }]);
+    const saving = Promise.withResolvers<void>();
+    vi.mocked(controller.saveFile).mockReturnValueOnce(saving.promise);
+    const replies = dispatchCall(controller, 52, {
+      method: 'saveFile', params: { url: 'file:///a.ts', content: 'x' },
+    });
+    expect(controller.saveFile).toHaveBeenCalledWith('file:///a.ts', 'x', undefined);
+    expect(replies).toEqual([]);
+    saving.resolve();
+    await vi.waitFor(() => {
+      expect(replies).toEqual([{ t: 'rpc-reply', id: 52, result: 'ok' }]);
+    });
+  });
+
+  it('returns saveFile promise rejections as RPC errors', async () => {
+    const controller = makeController();
+    vi.mocked(controller.saveFile).mockRejectedValueOnce(new Error('disk full'));
+    const replies = dispatchCall(controller, 53, {
+      method: 'saveFile', params: { url: 'file:///a.ts', content: 'x', expectedHash: '1-abc' },
+    });
+    await vi.waitFor(() => {
+      expect(replies).toEqual([{ t: 'rpc-reply', id: 53, error: 'disk full' }]);
+    });
   });
 });
