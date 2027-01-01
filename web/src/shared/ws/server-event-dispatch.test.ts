@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ServerEvent } from '@shared/protocol';
 import { dispatchServerEvent, type ServerEventClient } from './server-event-dispatch';
 
 const SELECTIONS = [{ label: 'navigator', cursor: 'src/a.ts', anchor: 'src', selected: ['src', 'src/a.ts'] }];
@@ -18,12 +17,11 @@ function fakeClient(): ServerEventClient {
     revealNotifications: vi.fn(),
     nativeNotification: vi.fn(),
     closeWindow: vi.fn(),
-    settleRpcReply: vi.fn(),
   };
 }
 
 function dispatch(client: ServerEventClient, event: unknown): void {
-  dispatchServerEvent(client, event as ServerEvent);
+  dispatchServerEvent(client, event as Parameters<typeof dispatchServerEvent>[1]);
 }
 
 const stateEvent = {
@@ -125,14 +123,6 @@ describe('dispatchServerEvent', () => {
     const client = fakeClient();
     dispatch(client, { t: 'bye' });
     expect(client.closeWindow).toHaveBeenCalledOnce();
-  });
-
-  it('settles an rpc reply with its id, result, and error', () => {
-    const client = fakeClient();
-    dispatch(client, { t: 'rpc-reply', id: 3, result: 'ok' });
-    expect(client.settleRpcReply).toHaveBeenCalledWith(3, 'ok', undefined);
-    dispatch(client, { t: 'rpc-reply', id: 4, error: 'boom' });
-    expect(client.settleRpcReply).toHaveBeenCalledWith(4, undefined, 'boom');
   });
 
   it('throws naming the kind on an event it does not recognize, reaching no handler', () => {

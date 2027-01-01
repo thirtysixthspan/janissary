@@ -2,7 +2,7 @@ import React, { createRef, forwardRef, useMemo, useRef } from 'react';
 import { render, screen, waitFor, fireEvent, createEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { EditorView, TabView } from '@shared/protocol';
-import { contentHash, SAVE_CONFLICT_ERROR } from '@shared/editor/save-conflict';
+import { contentHash, SAVE_CONFLICT_CODE, SAVE_CONFLICT_ERROR } from '@shared/editor/save-conflict';
 import { EditorTab } from './EditorTab';
 import { editorDropHandle } from '../shared/drop-registry';
 import type { KeyLike } from './keys';
@@ -42,8 +42,8 @@ function makeTab(overrides: Partial<TabView> = {}): TabView {
   } as TabView;
 }
 
-function makeClient(saveError?: string) {
-  const saveFile = vi.fn().mockResolvedValue(saveError);
+function makeClient(saveResult?: RequestResult<unknown>) {
+  const saveFile = vi.fn().mockResolvedValue(saveResult ?? { ok: true, value: null });
   // The editor debounces a draft sync ~500ms after an edit; under load that timer can fire before
   // the test unmounts, so the mock must acknowledge editorSync when it runs.
   const editorSync = vi.fn().mockResolvedValue({ ok: true, value: 'ok' });
@@ -287,7 +287,7 @@ describe('EditorTab', () => {
   });
 
   it('shows the server error when a save fails', async () => {
-    const { client } = makeClient('EACCES: permission denied');
+    const { client } = makeClient({ ok: false, error: 'EACCES: permission denied' });
     const { container } = await renderLoaded(client);
     type('x');
     fireEvent.keyDown(textarea(), { key: 's', metaKey: true });
@@ -1063,7 +1063,7 @@ describe('EditorTab', () => {
   });
 
   it('shows the existing prompt when a first save reports a create collision, and Cancel refocuses the dirty buffer', async () => {
-    const { client } = makeClient(SAVE_CONFLICT_ERROR);
+    const { client } = makeClient({ ok: false, error: SAVE_CONFLICT_ERROR, code: SAVE_CONFLICT_CODE });
     const view = makeView({ newFile: true, size: 'unknown' });
     const { container } = render(<TestEditorTab editor={view} tab={makeTab({ editor: view })} client={client} active />);
     const input = await waitForContainerChild<HTMLInputElement>(container, '.editor-name-input');
@@ -1082,7 +1082,7 @@ describe('EditorTab', () => {
   });
 
   it('returns focus to the buffer when Cancel is clicked the moment the prompt appears', async () => {
-    const { client } = makeClient(SAVE_CONFLICT_ERROR);
+    const { client } = makeClient({ ok: false, error: SAVE_CONFLICT_ERROR, code: SAVE_CONFLICT_CODE });
     await renderLoaded(client);
     type('x');
     fireEvent.keyDown(textarea(), { key: 's', metaKey: true });

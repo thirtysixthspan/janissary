@@ -76,7 +76,7 @@ const client = {
   reportLayout: reportLayoutMock,
   renameTab: renameTabMock,
   registerStateCollector: registerStateCollectorMock,
-  saveFile: () => Promise.resolve(undefined),
+  saveFile: () => Promise.resolve({ ok: true, value: null }),
   onState(listener: StateListener) {
     stateListener = (tabs, active, maxLength, history, syntax, theme, tasks, scheduleLaunch = null, secondaryTab, disabledApplicationCommands = [], activeTabNameMaxLength = 50) => {
       listener({

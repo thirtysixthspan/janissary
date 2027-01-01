@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorView } from '@shared/protocol';
-import { SAVE_CONFLICT_ERROR } from '@shared/editor/save-conflict';
+import { SAVE_CONFLICT_CODE } from '@shared/editor/save-conflict';
 import type { JanusClient } from '../shared/ws/ws';
 import { useLatestRef } from '../shared/useLatestRef';
 import { DocumentReads } from './document-reads';
@@ -54,13 +54,17 @@ export function useEditorFile(client: JanusClient, editor: EditorView, api: Edit
   // the watcher never delivered — and that refusal raises the overwrite prompt, not an error.
   const writeToDisk = async (text: string, expectedHash?: string) => {
     setSaveError(null);
-    const error = await client.saveFile(editor.url, text, expectedHash);
-    if (error === SAVE_CONFLICT_ERROR) {
+    const result = await client.saveFile(editor.url, text, expectedHash);
+    if (!result.ok && result.code === SAVE_CONFLICT_CODE) {
       conflictPendingRef.current = true;
       setConflictOpen(true);
       throw new Error('Save is waiting on the overwrite confirmation');
     }
-    if (error) { setSaveError(error); throw new Error(error); }
+    if (!result.ok) {
+      const error = result.error ?? 'not connected';
+      setSaveError(error);
+      throw new Error(error);
+    }
     setLastSaved(text);
     conflictPendingRef.current = false;
     flashSaved(true);

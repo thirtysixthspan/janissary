@@ -22,7 +22,6 @@ export type ServerEventClient = {
   revealNotifications: (dock: Parameters<NotificationsRevealListener>[0]) => void;
   nativeNotification: (event: NativeNotificationEvent) => void;
   closeWindow: () => void;
-  settleRpcReply: (id: number, result: unknown, error?: string) => void;
 };
 
 // The `default` branch of the switch below. The `never` parameter is the point: the call only
@@ -33,7 +32,9 @@ function unhandledServerEvent(event: never): never {
   throw new Error(`Unhandled server event: ${(event as ServerEvent).t}`);
 }
 
-export function dispatchServerEvent(client: ServerEventClient, event: ServerEvent): void {
+export function dispatchServerEvent(
+  client: ServerEventClient, event: Exclude<ServerEvent, { t: 'rpc-reply' }>,
+): void {
   switch (event.t) {
   case 'state': {
     const snapshot: StateEvent = {
@@ -88,10 +89,6 @@ export function dispatchServerEvent(client: ServerEventClient, event: ServerEven
   case 'bye': {
     // The server is shutting down (quit/exit); close this window.
     client.closeWindow();
-    break;
-  }
-  case 'rpc-reply': {
-    client.settleRpcReply(event.id, event.result, event.error);
     break;
   }
   default: { return unhandledServerEvent(event); }

@@ -86,11 +86,76 @@ describe('JanusClient', () => {
     expect(inst.send).not.toHaveBeenCalled();
   });
 
-  it('request resolves with the server reply via rpc-reply event', async () => {
+  it('request resolves with the server reply via a JSON-RPC response', async () => {
     const client = new JanusClient();
     const promise = client.request<string>({ method: 'closeHarnessLaunch', params: {} });
-    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'bar' }) });
+    expect(JSON.parse(inst.send.mock.calls.at(-1)![0])).toEqual({
+      jsonrpc: '2.0', id: 1, method: 'closeHarnessLaunch', params: {},
+    });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'bar' }) });
     await expect(promise).resolves.toEqual({ ok: true, value: 'bar' });
+  });
+
+  it('send writes a notification without an id and request numbering ignores notifications', async () => {
+    const client = new JanusClient();
+    client.send({ method: 'closeHarnessLaunch', params: {} });
+    expect(JSON.parse(inst.send.mock.calls.at(-1)![0])).toEqual({
+      jsonrpc: '2.0', method: 'closeHarnessLaunch', params: {},
+    });
+    const promise = client.request<string>({ method: 'closeHarnessLaunch', params: {} });
+    expect(JSON.parse(inst.send.mock.calls.at(-1)![0])).toEqual({
+      jsonrpc: '2.0', id: 1, method: 'closeHarnessLaunch', params: {},
+    });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'bar' }) });
+    await expect(promise).resolves.toEqual({ ok: true, value: 'bar' });
+  });
+
+  it('request resolves a server error with its code', async () => {
+    const client = new JanusClient();
+    const promise = client.request<string>({ method: 'closeHarnessLaunch', params: {} });
+    messageHandler!({
+      data: JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: 1001, message: 'stale buffer' } }),
+    });
+    await expect(promise).resolves.toEqual({ ok: false, error: 'stale buffer', code: 1001 });
+  });
+
+  it('drops a legacy rpc-reply frame without settling a pending request', async () => {
+    const client = new JanusClient();
+    const promise = client.request<string>({ method: 'closeHarnessLaunch', params: {} });
+    expect(() => messageHandler!({
+      data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'legacy' }),
+    })).not.toThrow();
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'bar' }) });
+    await expect(promise).resolves.toEqual({ ok: true, value: 'bar' });
+  });
+
+  it('drops malformed and non-record frames without throwing', () => {
+    new JanusClient();
+    expect(() => messageHandler!({ data: '{not json' })).not.toThrow();
+    expect(() => messageHandler!({ data: '123' })).not.toThrow();
+    expect(() => messageHandler!({ data: 'null' })).not.toThrow();
+    expect(() => messageHandler!({ data: '"frame"' })).not.toThrow();
+    expect(() => messageHandler!({ data: '[]' })).not.toThrow();
+  });
+
+  it('routes a method notification frame to its server-event handler', () => {
+    const client = new JanusClient();
+    const listener = vi.fn();
+    client.onToast(listener);
+    messageHandler!({
+      data: JSON.stringify({
+        jsonrpc: '2.0', method: 'toast',
+        params: { from: 'janus', message: 'one', color: '#abc' },
+      }),
+    });
+    expect(listener).toHaveBeenCalledExactlyOnceWith({ from: 'janus', message: 'one', color: '#abc' });
+  });
+
+  it('throws naming the kind on a method frame it does not recognize', () => {
+    new JanusClient();
+    expect(() => messageHandler!({
+      data: JSON.stringify({ jsonrpc: '2.0', method: 'phantom-event', params: {} }),
+    })).toThrow('Unhandled server event: phantom-event');
   });
 
   it('infers a mapped method reply from RpcResults without a generic argument', async () => {
@@ -100,7 +165,7 @@ describe('JanusClient', () => {
     // @ts-expect-error A remoteSession reply is boolean, not the project file list.
     const wrongReply: Promise<RequestResult<{ root: string; paths: string[] }>> = promise;
     void wrongReply;
-    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: true }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: true }) });
     await expect(promise).resolves.toEqual({ ok: true, value: true });
   });
 
@@ -110,7 +175,7 @@ describe('JanusClient', () => {
       method: 'pluginIntent', params: { tab: 'video', intent: 'capture-frame', payload: {} },
     });
     expectTypeOf(promise).toEqualTypeOf<Promise<RequestResult<{ done: boolean }>>>();
-    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: { done: true } }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: { done: true } }) });
     await expect(promise).resolves.toEqual({ ok: true, value: { done: true } });
   });
 
@@ -130,7 +195,6 @@ describe('JanusClient', () => {
     await expect(promise).rejects.toMatchObject({ name: 'TypeError', message: expect.stringMatching(/circular/i) });
     expect(inst.send).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(timersBeforeRequest);
-    expect(client['rpc']['pending'].size).toBe(0);
   });
 
   it('settles a plugin request when the reply arrives synchronously during send', async () => {
@@ -138,7 +202,7 @@ describe('JanusClient', () => {
     const timersBeforeRequest = vi.getTimerCount();
     inst.send.mockImplementationOnce((data: string) => {
       const { id } = JSON.parse(data) as { id: number };
-      messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id, result: { done: true } }) });
+      messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id, result: { done: true } }) });
     });
 
     const promise = client.request({
@@ -157,7 +221,7 @@ describe('JanusClient', () => {
     await vi.advanceTimersByTimeAsync(100);
 
     await expect(promise).resolves.toEqual({ ok: false, error: 'request timed out' });
-    expect(() => messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'late' }) })).not.toThrow();
+    expect(() => messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'late' }) })).not.toThrow();
     expect(vi.getTimerCount()).toBe(timersBeforeRequest);
   });
 
@@ -168,7 +232,7 @@ describe('JanusClient', () => {
 
     await vi.advanceTimersByTimeAsync(99);
 
-    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'bar' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'bar' }) });
     await vi.advanceTimersByTimeAsync(1);
 
     await expect(promise).resolves.toEqual({ ok: true, value: 'bar' });
@@ -321,17 +385,32 @@ describe('JanusClient', () => {
     expect(replacement).toHaveBeenCalledExactlyOnceWith('live');
   });
 
-  it('saveFile resolves with result from the pending map', async () => {
+  it('saveFile resolves with the request result on success', async () => {
     const client = new JanusClient();
     const promise = client.saveFile('/file.txt', 'content');
-    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: undefined, error: undefined }) });
-    await expect(promise).resolves.toBeUndefined();
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: null }) });
+    await expect(promise).resolves.toEqual({ ok: true, value: null });
+  });
+
+  it('saveFile passes a server error and its code through unchanged', async () => {
+    const client = new JanusClient();
+    const promise = client.saveFile('/file.txt', 'content');
+    messageHandler!({
+      data: JSON.stringify({
+        jsonrpc: '2.0', id: 1,
+        error: { code: 1001, message: 'This file changed on disk since it was loaded' },
+      }),
+    });
+    await expect(promise).resolves.toEqual({
+      ok: false, error: 'This file changed on disk since it was loaded', code: 1001,
+    });
   });
 
   it('saveFile resolves with "not connected" when socket is closed', async () => {
     inst.readyState = 3;
     const client = new JanusClient();
-    await expect(client.saveFile('/file.txt', 'content')).resolves.toBe('not connected');
+    await expect(client.saveFile('/file.txt', 'content'))
+      .resolves.toEqual({ ok: false, error: 'not connected' });
   });
 
   it('resourceUrl appends the page\'s session token, percent-encoded', () => {
@@ -395,7 +474,7 @@ describe('JanusClient', () => {
     const pending = sync();
     await Promise.resolve();
     expect(finished).toBe(false);
-    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'ok' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'ok' }) });
     await expect(pending).resolves.toEqual({ ok: true, value: 'ok' });
   });
 
@@ -421,8 +500,8 @@ describe('JanusClient', () => {
 
     await vi.advanceTimersByTimeAsync(30_000);
 
-    await expect(pending).resolves.toBe('request timed out');
-    expect(() => messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'late' }) })).not.toThrow();
+    await expect(pending).resolves.toEqual({ ok: false, error: 'request timed out' });
+    expect(() => messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'late' }) })).not.toThrow();
   });
 
   it('editorSync reports a closed socket as unacknowledged', async () => {
@@ -432,7 +511,7 @@ describe('JanusClient', () => {
     expect(inst.send).not.toHaveBeenCalled();
   });
 
-  it('collect-tree-state answers with the registered collector records, carrying the request id', () => {
+  it('collect-tree-state answers with the registered collector records as a notification', () => {
     const client = new JanusClient();
     client.registerStateCollector('fileNavigatorSelections', () => [
       { label: 'navigator', cursor: 'src/a.ts', anchor: 'src', selected: ['src', 'src/a.ts'] },
@@ -441,7 +520,7 @@ describe('JanusClient', () => {
     messageHandler!({ data: JSON.stringify({ t: 'collect-tree-state', id: 9 }) });
 
     expect(inst.send).toHaveBeenCalledWith(JSON.stringify({
-      t: 'rpc', id: 1, method: 'reportFileNavigatorSelection',
+      jsonrpc: '2.0', method: 'reportFileNavigatorSelection',
       params: { id: 9, navigators: [{ label: 'navigator', cursor: 'src/a.ts', anchor: 'src', selected: ['src', 'src/a.ts'] }] },
     }));
   });
@@ -649,7 +728,7 @@ describe('JanusClient', () => {
 
     expect(inst.send).toHaveBeenCalledOnce();
     expect(JSON.parse(inst.send.mock.calls[0][0])).toEqual({
-      t: 'rpc', id: 1, method: 'reportLayout',
+      jsonrpc: '2.0', method: 'reportLayout',
       params: { sidebarLeft: 340, sidebarRight: 260, tabAreaPct: 75, splitPct: 62 },
     });
     client.dispose();
@@ -815,7 +894,7 @@ describe('JanusClient', () => {
       closeHandler!();
 
       await expect(completion).resolves.toEqual({ ok: false, error: 'connection closed' });
-      await expect(save).resolves.toBe('connection closed');
+      await expect(save).resolves.toEqual({ ok: false, error: 'connection closed' });
     });
 
     it('drops a reply that arrives after the connection ended', async () => {
@@ -825,7 +904,7 @@ describe('JanusClient', () => {
       await expect(completion).resolves.toEqual({ ok: false, error: 'connection closed' });
 
       expect(() => {
-        messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'late' }) });
+        messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'late' }) });
       }).not.toThrow();
     });
 
@@ -837,7 +916,7 @@ describe('JanusClient', () => {
       closeHandler!();
       client.dispose();
 
-      await expect(save).resolves.toBe('connection closed');
+      await expect(save).resolves.toEqual({ ok: false, error: 'connection closed' });
     });
 
     it('settles a request outstanding at dispose rather than abandoning it', async () => {
@@ -848,7 +927,7 @@ describe('JanusClient', () => {
       client.dispose();
 
       await expect(completion).resolves.toEqual({ ok: false, error: 'connection closed' });
-      await expect(save).resolves.toBe('connection closed');
+      await expect(save).resolves.toEqual({ ok: false, error: 'connection closed' });
     });
 
     it('settles a request whose send throws instead of retaining its callback', async () => {
@@ -857,9 +936,11 @@ describe('JanusClient', () => {
 
       const save = client.saveFile('/file.txt', 'content');
 
-      await expect(save).resolves.toBe('connection closed');
+      await expect(save).resolves.toEqual({ ok: false, error: 'connection closed' });
       expect(() => {
-        messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, error: 'late' }) });
+        messageHandler!({
+          data: JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32_603, message: 'late' } }),
+        });
       }).not.toThrow();
     });
   });
@@ -910,7 +991,7 @@ describe('JanusClient reconnection', () => {
     const save = client.saveFile('/file', 'contents');
     sockets[0].close();
     await expect(request).resolves.toEqual({ ok: false, error: 'connection closed' });
-    await expect(save).resolves.toBe('connection closed');
+    await expect(save).resolves.toEqual({ ok: false, error: 'connection closed' });
     client.send({ method: 'closeHarnessLaunch', params: {} });
     vi.advanceTimersByTime(250);
     expect(sockets).toHaveLength(2);
@@ -959,8 +1040,8 @@ describe('JanusClient reconnection', () => {
     const { client, sockets } = setup();
     client.reconnect();
     const call = JSON.parse(sockets[0].send.mock.calls.at(-1)![0]);
-    sockets[0].message({ t: 'rpc-reply', id: call.id, result: 'ok' });
-    await Promise.resolve();
+    sockets[0].message({ jsonrpc: '2.0', id: call.id, result: 'ok' });
+    await vi.advanceTimersByTimeAsync(0);
     vi.advanceTimersByTime(5000);
     expect(sockets).toHaveLength(1);
     client.dispose();
@@ -971,7 +1052,7 @@ describe('JanusClient reconnection', () => {
     const pending = client.saveFile('/file', 'text');
     sockets[0].readyState = 2;
     client.reconnect();
-    await expect(pending).resolves.toBe('connection closed');
+    await expect(pending).resolves.toEqual({ ok: false, error: 'connection closed' });
     sockets[1].open();
     expect(sockets[1].send).toHaveBeenCalledOnce();
     client.dispose();
