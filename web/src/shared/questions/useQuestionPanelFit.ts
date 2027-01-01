@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import type React from 'react';
 import { fitPanelPercent } from './panel-fit';
+import { cancelRollAnimation } from './roll-animation';
 
 const FIT_SPACING = 12;
 
@@ -27,6 +28,7 @@ export function useQuestionPanelFit({
     panel.style.pointerEvents = 'auto';
 
     if (collapsed) {
+      cancelRollAnimation(panel);
       panel.style.height = 'auto';
       panel.classList.remove('question-panel--overflow');
       panel.style.overflowY = '';
@@ -40,10 +42,15 @@ export function useQuestionPanelFit({
       return;
     }
 
+    let fittedLayerWidth = 0;
+    let fittedLayerHeight = 0;
     const measure = () => {
+      cancelRollAnimation(panel);
       const layerWidth = layer.clientWidth;
       const layerHeight = layer.clientHeight;
       if (layerWidth === 0 || layerHeight === 0) return;
+      fittedLayerWidth = layerWidth;
+      fittedLayerHeight = layerHeight;
       const body = panel.querySelector<HTMLElement>('.question-panel-body');
 
       const contentHeightAtWidth = (width: number) => {
@@ -71,7 +78,10 @@ export function useQuestionPanelFit({
 
     measure();
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => {
+      if (layer.clientWidth === fittedLayerWidth && layer.clientHeight === fittedLayerHeight) return;
+      measure();
+    });
     observer.observe(layer);
     return () => { observer.disconnect(); };
   }, [layerRef, panelRef, questionId, collapsed]);
