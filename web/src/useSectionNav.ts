@@ -32,14 +32,6 @@ export function resolveCurrentSection(activeElement: Element | null): Section {
   return 'center';
 }
 
-// The next present section after `current`, wrapping the last back to the first. Falls back to
-// center if `current` isn't one of the present sections (e.g. it dropped out mid-cycle).
-export function nextSection(current: Section, present: Section[]): Section {
-  const index = present.indexOf(current);
-  if (index === -1) return 'center';
-  return present[(index + 1) % present.length];
-}
-
 function claimsShiftTab(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[data-claims-shift-tab]') !== null;
 }
@@ -118,7 +110,7 @@ function nextStop(stops: SectionStop[]): SectionStop {
     index = stops.findIndex((stop) => stop.kind === 'section' && stop.section === current);
   }
   if (index === -1) {
-    // A current section absent from the present list falls back to centre, as nextSection does.
+    // A current section absent from the present list falls back to centre.
     const center = stops.findIndex((stop) => stop.kind === 'section' && stop.section === 'center');
     return stops[center === -1 ? 0 : center];
   }

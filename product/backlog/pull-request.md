@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The superseded nextSection cyclic-advance helper is retained beside the new nextStop stop-list logic that replaced its only production call, leaving section wrap and fallback behaviour with two implementations and one that only its own unit tests exercise.
-Severity: 2/10, Risk: 2/10
-`nextSection` in `web/src/useSectionNav.ts` is now imported only by `web/src/useSectionNav.test.ts`; the production handler in `useSectionNav` calls `nextStop(sectionStops(...))`, and `nextStop` re-implements the wrap to the first stop and the centre fallback (its comment says "as nextSection does") instead of calling it, although the completed subplan said to "reuse its wrap-around and its fallback to centre when the current section is absent from the present list" and to keep that fallback behaviour. `web/src/useSectionNav.test.ts` covers `nextSection`'s wrap and absent-section fallback directly, while the new integration cases in `web/src/useSectionNav.question.test.tsx` cover stop ordering through `nextStop` but no case drives the absent-current-section fallback through the production path.
-A later change to section order, wrapping, or the absent-section fallback can be made in `nextSection` and verified by its passing tests while the production stop list keeps the old behaviour, or made in `nextStop` under the mistaken belief that the `nextSection` cases still pin it. The dead export also invites new callers to build on a helper that no longer drives navigation, compounding the split instead of leaving section cycling with one owner.
-
-
 * No case checks that a non-claiming terminal in the labelled body is passed over on the way from the collapsed bar to the next section stop.
 Severity: 4/10, Risk: 3/10
 This misses *Rejects a wrong implementation*. `routeCollapsedBarToTerminal` in `web/src/useSectionNav.ts` focuses a body terminal textarea only when that textarea sits inside a claiming element, which is what scopes the route to shell tabs; a harness tab's labelled body holds an xterm textarea outside any claiming element. The shell case in `web/src/plugins/shell/ShellTab.test.tsx` pins the claiming side, and the new cases in `web/src/useSectionNav.question.test.tsx` have no labelled body with a terminal at all, so dropping the claims filter and taking the first xterm textarea passes every new case.
