@@ -7,6 +7,7 @@ import { exportSshHosts } from '../export-ssh.js';
 import { catalogPaths, readHostsFile, type HostsRead } from '../hosts-file.js';
 import { importSshHosts } from '../import-ssh.js';
 import { resolveSshConfigTarget } from './config-target.js';
+import { hasErrorCode } from '../../../error-text.js';
 
 export type SshIntentVariant = Extract<CatalogParse, { kind: 'import' | 'export' }>;
 export type SshIntentMode = 'command' | 'intent';
@@ -34,7 +35,7 @@ function realPath(filePath: string): string {
     try {
       return realpathSync(current);
     } catch (error) {
-      if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') {
+      if (!hasErrorCode(error, 'ENOENT')) {
         return path.resolve(current);
       }
       let link: string;

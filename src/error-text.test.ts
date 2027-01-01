@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { errorCode, errorText, hasErrorCode } from './error-text.js';
+import { errorCode, errorFirstLine, errorText, hasErrorCode } from './error-text.js';
 
 class ParseFailure extends Error {}
 
@@ -42,6 +42,12 @@ describe('hasErrorCode', () => {
     expect(hasErrorCode(error, 'ENOENT')).toBe(true);
   });
 
+  it('answers true for a numeric code, without matching its string form', () => {
+    const error = Object.assign(new Error('exited'), { code: 1 });
+    expect(hasErrorCode(error, 1)).toBe(true);
+    expect(hasErrorCode(error, '1')).toBe(false);
+  });
+
   it('answers false for a different code', () => {
     const error = Object.assign(new Error('denied'), { code: 'EACCES' });
     expect(hasErrorCode(error, 'ENOENT')).toBe(false);
@@ -80,5 +86,16 @@ describe('errorCode', () => {
     expect(errorCode('ENOENT')).toBeUndefined();
     expect(errorCode(null)).toBeUndefined();
     expect(errorCode(undefined)).toBeUndefined();
+  });
+});
+
+describe('errorFirstLine', () => {
+  it('returns the supplied fallback for a blank error', () => {
+    expect(errorFirstLine(new Error(' '.repeat(3)), 'provider request failed')).toBe('provider request failed');
+    expect(errorFirstLine(' '.repeat(3), 'provider request failed')).toBe('provider request failed');
+  });
+
+  it('keeps the default fallback when none is supplied', () => {
+    expect(errorFirstLine(new Error(' '.repeat(3)))).toBe('Unknown failure');
   });
 });

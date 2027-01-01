@@ -1,5 +1,6 @@
 import { runGit } from './run.js';
 import { GIT_READ_TIMEOUT_MS } from './timeouts.js';
+import { hasErrorCode } from '../error-text.js';
 
 export const SYNC_COMMAND_TIMEOUT_MS = GIT_READ_TIMEOUT_MS;
 export const SYNC_CANCEL_REASON = 'Git sync was stopped.';
@@ -31,6 +32,5 @@ export class SyncCommandRunner {
 }
 
 export function isExpectedDiffChange(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error
-    && (error.code === 1 || error.code === '1');
+  return hasErrorCode(error, 1) || hasErrorCode(error, '1');
 }

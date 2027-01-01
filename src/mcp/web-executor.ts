@@ -1,4 +1,4 @@
-import { firstLine } from '../provider-attempts/error-text.js';
+import { errorFirstLine } from '../error-text.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import { webProviderRegistry } from '../web/providers/default-registry.js';
 import type { ProviderRegistry } from '../web/providers/registry.js';
@@ -27,7 +27,7 @@ export function createWebExecutor(tokens: ProjectTokens): TypedToolExecutor<WebR
       try {
         isPublic = await isPublicFetchDestination(request.url);
       } catch (error) {
-        return { text: firstLine(error), isError: true };
+        return { text: errorFirstLine(error, 'provider request failed'), isError: true };
       }
       if (!isPublic) return { text: PUBLIC_FETCH_REFUSAL, isError: true };
     }

@@ -5,6 +5,7 @@ import { parseFileRead, type FileReadArgs } from './command.js';
 import { formatFileLines } from './format.js';
 import { checkLexicalPath, checkRealTarget, classifyStats, FILE_POLICY_MAX_BYTES } from './policy.js';
 import { fileOperationReason } from '../navigator/file-operation-result.js';
+import { errorCode } from '../../error-text.js';
 
 // eslint-disable-next-line unicorn/prefer-export-from -- no-restricted-syntax forbids re-exports here; keep the existing import path by assignment
 export const FILE_READ_MAX_BYTES = FILE_POLICY_MAX_BYTES;
@@ -19,9 +20,7 @@ function loadBytes(root: string, requested: string): Buffer | string {
     if (statsFailure !== undefined) return statsFailure;
     return readFileSync(realFile);
   } catch (error) {
-    const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-      ? error.code
-      : undefined;
+    const code = errorCode(error);
     if (code === 'ENOENT' || code === 'ENOTDIR') return 'File not found';
     return fileOperationReason(error);
   }

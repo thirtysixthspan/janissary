@@ -4,6 +4,7 @@ import { atomicWriteFile } from '../atomic-write.js';
 import { durableRecord } from './model.js';
 import { isAcpRecord, isRecordId } from './validation.js';
 import type { AcpRecord } from './types.js';
+import { hasErrorCode } from '../error-text.js';
 
 type StoreOptions = {
   projectDir?: string;
@@ -12,7 +13,7 @@ type StoreOptions = {
 };
 
 function missing(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+  return hasErrorCode(error, 'ENOENT');
 }
 
 export class AcpRecordStore {

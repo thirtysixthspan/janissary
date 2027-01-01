@@ -1,4 +1,5 @@
 import type { CommitOperations } from './commit-operations.js';
+import { errorCode } from '../../error-text.js';
 
 export type UndoRecord =
   | { kind: 'folder'; path: string }
@@ -26,7 +27,7 @@ export function restoreChanges(records: readonly UndoRecord[], operations: Commi
   for (let index = records.length - 1; index >= 0; index -= 1) {
     const record = records[index];
     try { undo(record, operations); } catch (error) {
-      const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+      const code = errorCode(error);
       if (record.kind !== 'folder' || (code !== 'ENOTEMPTY' && code !== 'EEXIST')) restored = false;
     }
   }

@@ -1,3 +1,4 @@
+import { errorCode } from '../../error-text.js';
 export type FileOperationResult<T = void> =
   | { ok: true; value: T }
   | { ok: false; reason: string };
@@ -24,9 +25,10 @@ export const NAME_TAKEN_REASON = 'The destination already exists; choose another
 export const LIVE_SHELL_TRANSCRIPT_REASON = 'A running shell is still writing this transcript; rename or move it after the shell exits';
 
 export function fileOperationReason(error: unknown): string {
-  if (typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string') {
-    return ERROR_REASONS[error.code]
-      ?? `Filesystem error ${error.code}; check the item and destination, then try again`;
+  const code = errorCode(error);
+  if (code !== undefined) {
+    return ERROR_REASONS[code]
+      ?? `Filesystem error ${code}; check the item and destination, then try again`;
   }
   return 'Filesystem error; check the item and destination, then try again';
 }

@@ -1,4 +1,4 @@
-import { firstLine } from '../../provider-attempts/error-text.js';
+import { errorFirstLine } from '../../error-text.js';
 import { isRecord } from '../../value-guards.js';
 import { attemptSignal, classifyRequestError } from '../../provider-attempts/http.js';
 import { ProviderRequestError, type ProviderCapability } from '../../provider-attempts/contract.js';
@@ -15,7 +15,7 @@ export const ELEVENLABS_API_ORIGIN = 'https://api.elevenlabs.io';
 
 export function elevenlabsFailureReason(status: number, statusText: string, bodyText: string): string {
   const decoded = decodeDetail(bodyText);
-  return decoded === undefined ? `HTTP ${status} ${statusText}`.trim() : firstLine(decoded);
+  return decoded === undefined ? `HTTP ${status} ${statusText}`.trim() : errorFirstLine(decoded, 'provider request failed');
 }
 
 export async function elevenlabsRequest(

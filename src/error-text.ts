@@ -8,7 +8,7 @@ export function errorCode(error: unknown): string | undefined {
     : undefined;
 }
 
-export function hasErrorCode(error: unknown, code: string): boolean {
+export function hasErrorCode(error: unknown, code: string | number): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
 }
 
@@ -16,8 +16,8 @@ export function hasErrorCode(error: unknown, code: string): boolean {
 // sentence punctuation a thrown library message usually ends in removed, and a stand-in when the
 // value carries no text at all. Both plugin hosts disable a plugin on this sentence, so the two
 // sides derive it the same way rather than each trimming it their own fashion.
-export function errorFirstLine(error: unknown): string {
+export function errorFirstLine(error: unknown, fallback = 'Unknown failure'): string {
   const message = errorText(error);
   const firstLine = message.split(/\r?\n/, 1)[0].trim().replace(/[.!?;:]+$/u, '').trim();
-  return firstLine || 'Unknown failure';
+  return firstLine || fallback;
 }

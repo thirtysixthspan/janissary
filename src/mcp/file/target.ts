@@ -4,6 +4,7 @@ import { canonicalPath } from '../../file/read/canonical.js';
 import {
   checkProtectedPath, checkRealTarget, createRequestedTargetCheck, isSecretPath, type FilePolicyFailure,
 } from '../../file/read/policy.js';
+import { errorCode } from '../../error-text.js';
 import { readBoundedEditorFile, readBoundedEditorFileAsync } from '../../file/write/bounded-read.js';
 import { EDITOR_MAX_BYTES, editorSizeRefusal } from '../../openers/editor.js';
 
@@ -58,7 +59,7 @@ export async function classifyTextFileAsync(filePath: string): Promise<FileTarge
 }
 
 function missingPath(error: unknown): boolean {
-  const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
+  const code = errorCode(error);
   return code === 'ENOENT' || code === 'ENOTDIR';
 }
 

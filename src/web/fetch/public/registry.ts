@@ -1,4 +1,4 @@
-import { firstLine } from '../../../provider-attempts/error-text.js';
+import { errorFirstLine } from '../../../error-text.js';
 import type { ProjectTokens } from '../../../project/tokens.js';
 import type { ReportDisabled } from '../../../provider-attempts/attempt-guards.js';
 import type {
@@ -42,7 +42,7 @@ export function createPublicFetchRegistry(
     try {
       if (await isPublicFetchDestination(outcome.url, resolve)) return outcome;
     } catch (error) {
-      return { kind: 'failed', reason: firstLine(error) };
+      return { kind: 'failed', reason: errorFirstLine(error, 'provider request failed') };
     }
     return { kind: 'failed', reason: PUBLIC_FETCH_REFUSAL };
   }

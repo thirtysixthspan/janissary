@@ -5,13 +5,12 @@ import { formatFileRow } from '../row.js';
 import type { FileNavigatorEntry } from '../navigator/index.js';
 import { LocalFileSystemPort, type FileSystemPort } from '../navigator/filesystem-port.js';
 import { checkLexicalPath, createRequestedTargetCheck, isSecretPath } from '../read/policy.js';
+import { errorCode } from '../../error-text.js';
 
 const ZERO_STAT = { size: 0, modified: 0, mode: 0 };
 
 function filesystemFailure(error: unknown): string {
-  const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined;
+  const code = errorCode(error);
   return code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'forbidden';
 }
 

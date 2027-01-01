@@ -5,6 +5,7 @@ import path from 'node:path';
 import { canonicalPath, foldCase } from './canonical.js';
 import { containedAbsolute } from '../../path-containment.js';
 import { SECRET_DENY_PATHS } from '../../sandbox/paths.js';
+import { errorCode } from '../../error-text.js';
 
 export const FILE_POLICY_MAX_BYTES = 5 * 1024 * 1024;
 
@@ -86,9 +87,7 @@ export function createRealTargetCheck(realRoot: string): (realTarget: string) =>
 }
 
 function isAbsentPathError(error: unknown): boolean {
-  const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined;
+  const code = errorCode(error);
   return code === 'ENOENT' || code === 'ENOTDIR';
 }
 

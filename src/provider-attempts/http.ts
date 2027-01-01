@@ -1,5 +1,6 @@
 import { ProviderRequestError, type ProviderCapability } from './contract.js';
-import { firstLine, isTimeout } from './error-text.js';
+import { errorFirstLine } from '../error-text.js';
+import { isTimeout } from './error-text.js';
 
 export function attemptSignal(capability: ProviderCapability, timeoutMs: number): AbortSignal {
   const timeout = AbortSignal.timeout(timeoutMs);
@@ -13,5 +14,5 @@ export function classifyRequestError(
 ): unknown {
   if (signal?.aborted === true) return error;
   if (isTimeout(error)) return new ProviderRequestError(`timed out after ${timeoutMs / 1000} s`);
-  return new ProviderRequestError(firstLine(error));
+  return new ProviderRequestError(errorFirstLine(error, 'provider request failed'));
 }

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
-import { hasErrorCode } from '../../error-text.js';
-import { firstLine, isTimeout } from '../../provider-attempts/error-text.js';
+import { errorFirstLine, hasErrorCode } from '../../error-text.js';
+import { isTimeout } from '../../provider-attempts/error-text.js';
 import { locateUserCommand } from '../../shell/user-path.js';
 
 export const PROVIDER_TIMEOUT_MS = 30_000;
@@ -42,6 +42,6 @@ export function runProviderCommand(
 export function commandFailure(error: unknown, binary: string): ProviderOutcome {
   if (hasErrorCode(error, 'ENOENT')) return { status: 'skipped', reason: `${binary} is not installed` };
   if (isTimeout(error)) return { status: 'failed', reason: 'timed out after 30 s' };
-  return { status: 'failed', reason: firstLine(error) };
+  return { status: 'failed', reason: errorFirstLine(error, 'provider request failed') };
 }
 
