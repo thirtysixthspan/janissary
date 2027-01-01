@@ -1242,4 +1242,151 @@ describe('QuestionPanel', () => {
     expect(wrapper).toHaveStyle({ display: 'contents' });
     expect(screen.getByText('Question 1 of 2', { selector: '.modal-title' })).toBeInTheDocument();
   });
+
+  it('collapses a fitted panel to a bar at the same width and top, then expands at a resized layer', async () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      const { value } = client();
+      const questionText = 'Pick the release channel that should receive the next build when the pipeline completes and notify the owners again and again and again and again and again';
+      const question = chooseQuestion({
+        id: 'question-collapse-fit',
+        question: questionText,
+        choices: [{ label: 'stable' }, { label: 'beta' }],
+      });
+      const { container } = render(<QuestionPanel question={question} client={value} />);
+      const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
+      const panel = container.querySelector<HTMLElement>('.question-panel')!;
+      const content = container.querySelector<HTMLElement>('.question-panel-content')!;
+      const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
+      const body = container.querySelector<HTMLElement>('.question-panel-body')!;
+
+      Object.defineProperties(layer, {
+        clientWidth: { configurable: true, value: 296 },
+        clientHeight: { configurable: true, value: 491 },
+      });
+      Object.defineProperties(content, { offsetHeight: { configurable: true, value: 267 } });
+      Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 25 } });
+      Object.defineProperties(panel, {
+        scrollHeight: { configurable: true, value: 343 },
+        offsetHeight: { configurable: true, value: 345 },
+      });
+      Object.defineProperties(body, {
+        scrollHeight: { configurable: true, value: 242 },
+        clientHeight: { configurable: true, value: 241 },
+      });
+
+      act(() => { observers[0]([], {} as ResizeObserver); });
+
+      expect(panel).toHaveStyle({ width: '216.08px', height: '358.43px', overflowY: 'hidden' });
+      expect(panel).not.toHaveClass('question-panel--overflow');
+      expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+      const observerCount = observers.length;
+
+      await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+      expect(panel.style.width).toBe('73%');
+      expect(panel.style.top).toBe('13.5%');
+      expect(panel.style.height).toBe('auto');
+      expect(panel).not.toHaveClass('question-panel--overflow');
+      expect(panel.style.overflowY).toBe('');
+      expect(body.style.overflowY).toBe('');
+      expect(observers).toHaveLength(observerCount);
+      expect(container.querySelector('.question-panel-layer')).toHaveStyle({ pointerEvents: 'none' });
+      expect(panel).toHaveStyle({ pointerEvents: 'auto' });
+      expect(container.querySelector('.question-panel-bar-text')?.textContent).toBe(questionText);
+
+      Object.defineProperties(layer, {
+        clientWidth: { configurable: true, value: 592 },
+        clientHeight: { configurable: true, value: 982 },
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+      expect(panel).toHaveStyle({ width: '219.04px', height: '363.34px', overflowY: 'hidden' });
+      expect(panel).not.toHaveClass('question-panel--overflow');
+      expect(body).toHaveStyle({ overflowY: 'hidden' });
+      expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+      expect(observers).toHaveLength(observerCount + 1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('collapses the full-body fallback panel to a full-width bar and clears its overflow', async () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      const { value } = client();
+      const question: PendingQuestionView = {
+        id: 'question-collapse-overflow', tab: 'build', kind: 'approve',
+        question: 'Deploy to prod?', options: ['Yes', 'No', 'Later', 'Never'],
+      };
+      const { container } = render(<QuestionPanel question={question} client={value} />);
+      const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
+      const panel = container.querySelector<HTMLElement>('.question-panel')!;
+      const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
+      const body = container.querySelector<HTMLElement>('.question-panel-body')!;
+
+      Object.defineProperties(layer, {
+        clientWidth: { configurable: true, value: 400 },
+        clientHeight: { configurable: true, value: 200 },
+      });
+      Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 175 } });
+      Object.defineProperties(panel, { scrollHeight: { configurable: true, value: 220 } });
+
+      act(() => { observers[0]([], {} as ResizeObserver); });
+
+      expect(panel).toHaveStyle({ width: '400px', height: '200px', overflowY: 'auto' });
+      expect(panel).toHaveClass('question-panel--overflow');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+      expect(panel.style.width).toBe('100%');
+      expect(panel.style.top).toBe('0%');
+      expect(panel.style.height).toBe('auto');
+      expect(panel).not.toHaveClass('question-panel--overflow');
+      expect(panel.style.overflowY).toBe('');
+      expect(body.style.overflowY).toBe('');
+      expect(container.querySelector('.question-panel-bar-text')?.textContent).toBe('Deploy to prod?');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shows the seeded batch step title and question in the collapsed bar only', async () => {
+    const { value } = client();
+    const { container } = render(
+      <QuestionPanel question={batchView({ draft: { step: 1, answers: { release: 'stable' } } })} client={value} />,
+    );
+
+    expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+    expect(container.querySelector('.question-panel-bar-text')?.textContent).toBe('Question 2 of 2 Notes?');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+  });
+
+  it('styles the collapsed bar text on one line and pins the header under the overflow class', () => {
+    const theme = readFileSync('web/src/theme.css', 'utf8');
+
+    expect(theme).toContain('.question-panel-layer {\n  display: flex; align-items: flex-start; justify-content: center;');
+    expect(theme).toContain('.question-panel-bar-text {\n  flex: 1 1 auto; min-width: 0;\n  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n}');
+    expect(theme).toContain('.question-panel-collapse-button {\n  flex-shrink: 0;');
+    expect(theme).toContain('.question-panel--overflow .question-panel-header {\n  position: sticky; top: 0; z-index: 1; background: var(--bg-soft);\n}');
+    expect(theme).toContain('.question-panel--overflow .question-panel-content { flex: none; }');
+    expect(theme).toContain('.question-panel--overflow .question-panel-body { flex: none; }');
+  });
 });

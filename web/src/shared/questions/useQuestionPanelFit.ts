@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type React from 'react';
 import { fitPanelPercent } from './panel-fit';
 
@@ -12,16 +12,33 @@ export function useQuestionPanelFit({
   layerRef,
   panelRef,
   questionId,
+  collapsed,
 }: {
   layerRef: React.RefObject<HTMLDivElement | null>;
   panelRef: React.RefObject<HTMLDivElement | null>;
   questionId: string;
+  collapsed: boolean;
 }) {
+  const appliedPercentRef = useRef<number | undefined>(undefined);
   useLayoutEffect(() => {
     const layer = layerRef.current;
     const panel = panelRef.current;
     if (!layer || !panel) return;
     panel.style.pointerEvents = 'auto';
+
+    if (collapsed) {
+      panel.style.height = 'auto';
+      panel.classList.remove('question-panel--overflow');
+      panel.style.overflowY = '';
+      const body = panel.querySelector<HTMLElement>('.question-panel-body');
+      if (body) body.style.overflowY = '';
+      const appliedPercent = appliedPercentRef.current;
+      if (appliedPercent !== undefined) {
+        panel.style.width = `${appliedPercent}%`;
+        panel.style.top = `${(100 - appliedPercent) / 2}%`;
+      }
+      return;
+    }
 
     const measure = () => {
       const layerWidth = layer.clientWidth;
@@ -42,8 +59,11 @@ export function useQuestionPanelFit({
       const overflow = contentHeight > fittedHeight;
 
       const appliedPercent = overflow ? 100 : percent;
+      appliedPercentRef.current = appliedPercent;
+      const appliedHeight = layerHeight * appliedPercent / 100;
       panel.style.width = `${layerWidth * appliedPercent / 100}px`;
-      panel.style.height = `${layerHeight * appliedPercent / 100}px`;
+      panel.style.height = `${appliedHeight}px`;
+      panel.style.top = `${(layerHeight - appliedHeight) / 2}px`;
       panel.style.overflowY = overflow ? 'auto' : 'hidden';
       if (body) body.style.overflowY = overflow ? 'auto' : 'hidden';
       panel.classList.toggle('question-panel--overflow', overflow);
@@ -54,5 +74,5 @@ export function useQuestionPanelFit({
     const observer = new ResizeObserver(measure);
     observer.observe(layer);
     return () => { observer.disconnect(); };
-  }, [layerRef, panelRef, questionId]);
+  }, [layerRef, panelRef, questionId, collapsed]);
 }
