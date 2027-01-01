@@ -33,8 +33,7 @@ const waitFor = (pred: () => boolean) => vi.waitFor(() => {
 const PAST_DISCONNECT_GRACE_MS = 2000;
 
 // Broadcasts arrive as JSON-RPC notifications named by the event's former `t`; normalize a
-// notification frame back to the event shape a case asserts on. Legacy reply frames (until the
-// legacy path is deleted) still carry their `t` and pass through unchanged.
+// notification frame back to the event shape a case asserts on.
 const serverEventOf = (frame: unknown): ServerEvent | undefined => {
   if (typeof frame !== 'object' || frame === null) return undefined;
   const f = frame as Record<string, unknown>;
@@ -44,7 +43,6 @@ const serverEventOf = (frame: unknown): ServerEvent | undefined => {
       : {};
     return { t: f.method, ...params } as ServerEvent;
   }
-  if (typeof f.t === 'string') return frame as ServerEvent;
   return undefined;
 };
 
@@ -647,26 +645,23 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
       const frames: unknown[] = [];
       ws.on('message', (data) => { frames.push(JSON.parse(data.toString())); });
       await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
-      const frameWithId = (id: number) => frames.find(
-        (frame) => typeof frame === 'object' && frame !== null && 'id' in frame && frame.id === id,
-      );
 
       ws.send(JSON.stringify({
         jsonrpc: '2.0', method: 'complete', params: { text: 'shell READ', cursor: 10 }, id: 82,
       }));
-      await waitFor(() => frameWithId(82) !== undefined);
-      expect(frameWithId(82)).toMatchObject({
+      await waitFor(() => frameWithId(frames, 82) !== undefined);
+      expect(frameWithId(frames, 82)).toMatchObject({
         jsonrpc: '2.0', id: 82, error: { code: -32_603 },
       });
-      const failure = frameWithId(82) as { error: { message: string } } | undefined;
+      const failure = frameWithId(frames, 82) as { error: { message: string } } | undefined;
       expect(failure?.error.message).toContain('Converting circular structure to JSON');
 
       complete.mockRestore();
       ws.send(JSON.stringify({
         jsonrpc: '2.0', method: 'complete', params: { text: 'shell READ', cursor: 10 }, id: 83,
       }));
-      await waitFor(() => frameWithId(83) !== undefined);
-      expect(frameWithId(83)).toMatchObject({
+      await waitFor(() => frameWithId(frames, 83) !== undefined);
+      expect(frameWithId(frames, 83)).toMatchObject({
         jsonrpc: '2.0', id: 83, result: { newInput: 'shell README.md ' },
       });
       ws.close();
