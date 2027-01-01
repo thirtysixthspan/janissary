@@ -1,8 +1,50 @@
 import { describe, expect, it } from 'vitest';
 import { makeTab } from './index.js';
-import { resolveTabGroup, tabGroupName } from './groups.js';
+import { findExistingTabGroup, resolveTabGroup, tabGroupName } from './groups.js';
 
 describe('tab group identity', () => {
+  it('uses the first matching name and its original color for both lookups', () => {
+    const tabs = [
+      makeTab('one', '#111', 1, [], [], undefined, 4, '#444', 'Review'),
+      makeTab('two', '#222', 2, [], [], undefined, 7, '#777', 'REVIEW'),
+    ];
+    const expected = { id: 4, name: 'Review', color: '#444' };
+    expect(findExistingTabGroup(tabs, 'review')).toEqual(expected);
+    expect(resolveTabGroup(tabs, 'review', undefined, '#555')).toEqual(expected);
+  });
+
+  it('matches a padded ID before a name with the same digits', () => {
+    const tabs = [
+      makeTab('one', '#111', 1, [], [], undefined, 7, '#777', '004'),
+      makeTab('two', '#222', 2, [], [], undefined, 4, '#444', 'Review'),
+    ];
+    const expected = { id: 4, name: 'Review', color: '#444' };
+    expect(findExistingTabGroup(tabs, '004')).toEqual(expected);
+    expect(resolveTabGroup(tabs, '004', undefined, '#555')).toEqual(expected);
+  });
+
+  it.each(['0', '9007199254740992'])('rejects invalid ID %s even when a group has that name', (selector) => {
+    const tabs = [makeTab('one', '#111', 1, [], [], undefined, 4, '#444', selector)];
+    expect(findExistingTabGroup(tabs, selector)).toBeUndefined();
+    expect(() => resolveTabGroup(tabs, selector, undefined, '#555')).toThrow('group id must be a positive integer');
+  });
+
+  it('accepts the largest safe group ID', () => {
+    const tabs = [makeTab('one', '#111', 1, [], [], undefined, Number.MAX_SAFE_INTEGER, '#444', 'Review')];
+    expect(findExistingTabGroup(tabs, '9007199254740991')).toEqual({
+      id: Number.MAX_SAFE_INTEGER, name: 'Review', color: '#444',
+    });
+  });
+
+  it('rejects an empty selector in existing group lookup', () => {
+    const tabs = [makeTab('one', '#111', 1, [], [], undefined, 4, '#444', '')];
+    expect(findExistingTabGroup(tabs, '')).toBeUndefined();
+  });
+
+  it('retains an explicit empty name when creating a group directly', () => {
+    expect(resolveTabGroup([], '', undefined, '#555')).toEqual({ id: 2, name: '', color: '#555' });
+  });
+
   it('names group 1 launch and gives other numeric groups a stable generated name', () => {
     expect(tabGroupName(makeTab('janus', '#111'))).toBe('launch');
     expect(tabGroupName(makeTab('review', '#222', 2, [], [], undefined, 7))).toBe('group-7');

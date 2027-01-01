@@ -1,3 +1,4 @@
+import { positiveInteger } from '../positive-integer.js';
 import type { Tab } from './types.js';
 
 export type TabGroup = { id: number; name: string; color: string };
@@ -10,21 +11,27 @@ export function tabGroupName(tab: Pick<Tab, 'group' | 'groupName'>): string {
   return tab.groupName ?? defaultGroupName(tab.group);
 }
 
-export function isValidGroupSelector(selector: string): boolean {
-  if (!/^\d+$/u.test(selector)) return selector.length > 0;
-  const id = Number(selector);
-  return Number.isSafeInteger(id) && id > 0;
+function parseGroupSelector(selector: string): string | number | undefined {
+  return /^\d+$/u.test(selector) ? positiveInteger(selector) : selector;
 }
 
-export function findExistingTabGroup(tabs: readonly Tab[], selector: string): TabGroup | undefined {
-  if (!isValidGroupSelector(selector)) return undefined;
-  const numericId = /^\d+$/u.test(selector) ? Number(selector) : undefined;
-  const existing = numericId === undefined
-    ? tabs.find((tab) => tabGroupName(tab).toLocaleLowerCase() === selector.toLocaleLowerCase())
-    : tabs.find((tab) => tab.group === numericId);
+export function isValidGroupSelector(selector: string): boolean {
+  return selector.length > 0 && parseGroupSelector(selector) !== undefined;
+}
+
+function matchGroup(tabs: readonly Tab[], selector: string | number): TabGroup | undefined {
+  const key = typeof selector === 'string' ? selector.toLocaleLowerCase() : selector;
+  const existing = typeof key === 'string'
+    ? tabs.find((tab) => tabGroupName(tab).toLocaleLowerCase() === key)
+    : tabs.find((tab) => tab.group === key);
   return existing
     ? { id: existing.group, name: tabGroupName(existing), color: existing.groupColor }
     : undefined;
+}
+
+export function findExistingTabGroup(tabs: readonly Tab[], selector: string): TabGroup | undefined {
+  const parsed = parseGroupSelector(selector);
+  return parsed === undefined || parsed === '' ? undefined : matchGroup(tabs, parsed);
 }
 
 export function resolveTabGroup(
@@ -39,25 +46,21 @@ export function resolveTabGroup(
     };
   }
 
-  const numericId = /^\d+$/u.test(selector) ? Number(selector) : undefined;
-  if (numericId !== undefined && !isValidGroupSelector(selector)) {
+  const parsed = parseGroupSelector(selector);
+  if (parsed === undefined) {
     throw new Error('group id must be a positive integer');
   }
-  const existing = numericId === undefined
-    ? tabs.find((tab) => tabGroupName(tab).toLocaleLowerCase() === selector.toLocaleLowerCase())
-    : tabs.find((tab) => tab.group === numericId);
-  if (existing) {
-    return { id: existing.group, name: tabGroupName(existing), color: existing.groupColor };
-  }
+  const existing = matchGroup(tabs, parsed);
+  if (existing) return existing;
 
   let maximumId = 1;
   for (const tab of tabs) {
     if (Number.isSafeInteger(tab.group) && tab.group > maximumId) maximumId = tab.group;
   }
-  const id = numericId ?? maximumId + 1;
+  const id = typeof parsed === 'number' ? parsed : maximumId + 1;
   return {
     id,
-    name: numericId === undefined ? selector : defaultGroupName(id),
+    name: typeof parsed === 'string' ? parsed : defaultGroupName(id),
     color: fallbackColor,
   };
 }
