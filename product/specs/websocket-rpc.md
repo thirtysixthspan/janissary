@@ -49,7 +49,7 @@ The latest attachment for a PTY receives its live output. Releasing an earlier a
 
 When a WebSocket frame arrives in small chunks, the server reassembles it in time proportional to the data received. It checks the RPC envelope only after the complete message arrives.
 
-Client requests and notifications are JSON-RPC 2.0 objects with `jsonrpc: "2.0"`, a string `method`, and `params`. A request also carries a numeric `id`; a notification carries no `id` and is never answered. Methods with no arguments still send `params: {}`. Accepted requests and notifications are dispatched once, and a request's answer — a result or an error — carries the request's `id`. Every request is answered exactly once; nothing the server accepts as a request is left unread.
+Client requests and notifications are JSON-RPC 2.0 objects with `jsonrpc: "2.0"`, a string `method`, and `params`. A request also carries an `id` — the browser numbers its requests from 1, and the server accepts a string or finite-number `id` and carries it unchanged in the answer; a notification carries no `id` and is never answered. Methods with no arguments still send `params: {}`. Accepted requests and notifications are dispatched once, and a request's answer — a result or an error — carries the request's `id`. Every request is answered exactly once; nothing the server accepts as a request is left unread.
 
 If a request on an open socket cannot be encoded as JSON, the client rejects it with the original error before sending anything. For example, a circular plugin payload rejects with a TypeError. The client waits for no reply and starts no deadline for that request.
 
@@ -89,10 +89,13 @@ A recognized method whose `params` fail the field checks above is answered rathe
 
 If dispatching an accepted request fails, the server sends a JSON-RPC error response carrying the request's `id`, code `-32603`, and the error message. This applies to synchronous failures and rejected work alike. A notification whose dispatch fails is not answered.
 
-If an editor's file has changed since its buffer last matched the file, a save replies with
+If an editor's file has changed since its buffer last matched the file, a save replies with error
+code `1001`, data `{ kind: 'save-conflict' }`, and the message
 `This file changed on disk since it was loaded`. This check also applies to remote files. A refusal
 leaves the remote content, local cached copy, and editor draft unchanged while the editor waits for
-overwrite confirmation. Confirming overwrite allows the save to replace the changed content.
+overwrite confirmation, which the client opens on that code `1001` whatever the message text; the
+same text under any other code is an ordinary save error. Confirming overwrite allows the save to
+replace the changed content.
 
 A method with no handler behind it is answered with code `-32601` and message `Method not found`, carrying the request's `id`, rather than being answered as a success for an action that never ran. A client is never told a request succeeded unless it did.
 
