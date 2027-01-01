@@ -1,30 +1,29 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
+import type { LayoutSizes, LayoutUpdate } from '@shared/protocol';
 import type { JanusClient } from './shared/ws/ws';
 import { useLayoutState } from './useLayoutState';
 import { DEFAULT_REPORTING_PCT, DEFAULT_SIDEBAR_WIDTH_PX, DEFAULT_SPLIT_PCT } from './layout-defaults';
 
-type LayoutEvent = {
-  sidebarLeft?: number;
-  sidebarRight?: number;
-  tabAreaPct?: number;
-  splitPct?: number;
-  focusLeft?: 'files' | 'notifications' | 'schedules';
-  focusRight?: 'files' | 'notifications' | 'schedules';
+const initialSizes: LayoutSizes = {
+  sidebarLeft: DEFAULT_SIDEBAR_WIDTH_PX,
+  sidebarRight: DEFAULT_SIDEBAR_WIDTH_PX,
+  tabAreaPct: 100 - DEFAULT_REPORTING_PCT,
+  splitPct: DEFAULT_SPLIT_PCT,
 };
 
 function makeClient() {
-  let listener: ((event: LayoutEvent) => void) | null = null;
+  let listener: ((event: LayoutUpdate) => void) | null = null;
   let connectionListener: ((phase: 'connected' | 'reconnecting' | 'escalated') => void) | null = null;
-  const reportLayout = vi.fn();
+  const reportLayout = vi.fn<JanusClient['reportLayout']>();
   const client = {
-    onLayout: (l: (event: LayoutEvent) => void) => { listener = l; return () => {}; },
+    onLayout: (l: (event: LayoutUpdate) => void) => { listener = l; return () => {}; },
     onConnectionStatus: (l: typeof connectionListener) => { connectionListener = l; return () => {}; },
     reportLayout,
   } as unknown as JanusClient;
   return {
     client,
-    emitLayout: (event: LayoutEvent) => listener?.(event),
+    emitLayout: (event: LayoutUpdate) => listener?.(event),
     emitConnectionStatus: (phase: 'connected' | 'reconnecting' | 'escalated') => connectionListener?.(phase),
     reportLayout,
   };
@@ -39,7 +38,7 @@ describe('useLayoutState', () => {
     act(() => result.current.setSidebarLeftWidth(400));
 
     expect(result.current.sidebarLeftWidth).toBe(400);
-    expect(reportLayout).toHaveBeenCalledWith(400, DEFAULT_SIDEBAR_WIDTH_PX, 100 - DEFAULT_REPORTING_PCT, DEFAULT_SPLIT_PCT);
+    expect(reportLayout).toHaveBeenCalledExactlyOnceWith({ ...initialSizes, sidebarLeft: 400 });
   });
 
   it('a completed sidebar-right drag reports the new sizes to the server', () => {
@@ -49,7 +48,7 @@ describe('useLayoutState', () => {
 
     act(() => result.current.setSidebarRightWidth(250));
 
-    expect(reportLayout).toHaveBeenCalledWith(DEFAULT_SIDEBAR_WIDTH_PX, 250, 100 - DEFAULT_REPORTING_PCT, DEFAULT_SPLIT_PCT);
+    expect(reportLayout).toHaveBeenCalledExactlyOnceWith({ ...initialSizes, sidebarRight: 250 });
   });
 
   it('a completed reporting-height drag converts back to tabAreaPct (100 - heightPct)', () => {
@@ -59,7 +58,7 @@ describe('useLayoutState', () => {
 
     act(() => result.current.setReportingHeightPct(40));
 
-    expect(reportLayout).toHaveBeenCalledWith(DEFAULT_SIDEBAR_WIDTH_PX, DEFAULT_SIDEBAR_WIDTH_PX, 60, DEFAULT_SPLIT_PCT);
+    expect(reportLayout).toHaveBeenCalledExactlyOnceWith({ ...initialSizes, tabAreaPct: 60 });
   });
 
   it('a server-pushed layout event updates state without reporting back (no echo)', () => {
@@ -78,11 +77,29 @@ describe('useLayoutState', () => {
     const { client, emitConnectionStatus, reportLayout } = makeClient();
     renderHook(() => useLayoutState(client));
 
-    expect(reportLayout).toHaveBeenNthCalledWith(1, DEFAULT_SIDEBAR_WIDTH_PX, DEFAULT_SIDEBAR_WIDTH_PX, 100 - DEFAULT_REPORTING_PCT, DEFAULT_SPLIT_PCT);
+    expect(reportLayout).toHaveBeenCalledExactlyOnceWith(initialSizes);
 
     act(() => emitConnectionStatus('connected'));
 
-    expect(reportLayout).toHaveBeenNthCalledWith(2, DEFAULT_SIDEBAR_WIDTH_PX, DEFAULT_SIDEBAR_WIDTH_PX, 100 - DEFAULT_REPORTING_PCT, DEFAULT_SPLIT_PCT);
+    expect(reportLayout).toHaveBeenNthCalledWith(2, initialSizes);
+  });
+
+  it('reports the latest sizes on reconnect after a server update', () => {
+    const { client, emitLayout, emitConnectionStatus, reportLayout } = makeClient();
+    const { result } = renderHook(() => useLayoutState(client));
+    reportLayout.mockClear();
+
+    act(() => emitLayout({
+      sidebarLeft: 340, sidebarRight: 260, tabAreaPct: 75, splitPct: 62, focusLeft: 'files',
+    }));
+    expect(result.current.reportingHeightPct).toBe(25);
+    expect(reportLayout).not.toHaveBeenCalled();
+
+    act(() => emitConnectionStatus('connected'));
+
+    expect(reportLayout).toHaveBeenCalledExactlyOnceWith({
+      sidebarLeft: 340, sidebarRight: 260, tabAreaPct: 75, splitPct: 62,
+    });
   });
 
   it('reports a manual split divider drag with the other held sizes', () => {
@@ -93,6 +110,6 @@ describe('useLayoutState', () => {
     act(() => result.current.setSplitPct(62));
 
     expect(result.current.splitPct).toBe(62);
-    expect(reportLayout).toHaveBeenCalledWith(DEFAULT_SIDEBAR_WIDTH_PX, DEFAULT_SIDEBAR_WIDTH_PX, 100 - DEFAULT_REPORTING_PCT, 62);
+    expect(reportLayout).toHaveBeenCalledExactlyOnceWith({ ...initialSizes, splitPct: 62 });
   });
 });

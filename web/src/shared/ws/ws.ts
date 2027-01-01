@@ -1,4 +1,4 @@
-import type { ServerEvent, RpcCall, RpcResults, StateEvent, LayoutUpdate, NativeNotificationEvent } from '@shared/protocol';
+import type { ServerEvent, RpcCall, RpcResults, StateEvent, LayoutSizes, LayoutUpdate, NativeNotificationEvent } from '@shared/protocol';
 import { mergePartialState } from './tab-view-merge';
 import { dispatchServerEvent, type ServerEventClient } from './server-event-dispatch';
 import type { ClientStateCollectors } from './client-state-collectors';
@@ -143,8 +143,8 @@ export class JanusClient {
 
   // Report the current layout on connect and after a manual resize completes. Fire-and-forget,
   // same as renameEditorFile.
-  reportLayout(sidebarLeft: number, sidebarRight: number, tabAreaPct: number, splitPct: number): void {
-    this.send({ method: 'reportLayout', params: { sidebarLeft, sidebarRight, tabAreaPct, splitPct } });
+  reportLayout(params: LayoutSizes): void {
+    this.send({ method: 'reportLayout', params });
   }
 
   // Write an editor buffer back to disk. Resolves with the server's error message, or undefined

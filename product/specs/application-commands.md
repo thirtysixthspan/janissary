@@ -147,6 +147,8 @@ The command is available from a command bar, runscript, or scheduled command. Th
 
 `layout show` prints the current sizes as re-runnable commands, in this order: window, left sidebar, right sidebar, split, reporting area. It rounds each size to the nearest whole number. The window line is omitted when no window is open, and the split line is omitted when no split is showing. Sidebar and reporting lines are included when a client has reported its layout. If reading window bounds fails, `Could not read the window size: <reason>.` is sent to notifications and the other lines still print. If there is nothing to print, `No layout to show.` is sent to notifications. Bare `layout`, an unknown subcommand, an invalid number or side, or any missing or extra word returns exactly `Usage: layout window <width> <height> | sidebar left|right <width> | split <percent> | reporting <percent> | show.` The shell command bar displays the usage placeholders literally.
 
+Each window reports its sidebar widths, split and reporting share when it connects, reconnects or finishes a manual resize. `layout show` uses the most recent report, with any later size changes from `layout` commands applied.
+
 Tab completes the five subcommands and completes `left` or `right` after `layout sidebar`; other argument positions use the ordinary file-path completion.
 
 ### `syntax`
