@@ -623,8 +623,10 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
     await waitFor(() => frames.some(
       (frame) => typeof frame === 'object' && frame !== null && 'id' in frame && frame.id === 81,
     ));
+    // Server-event notifications also carry `jsonrpc`, so count only frames answering a
+    // request (those with an `id`): a dropped null or array frame must produce no answer.
     const responses = frames.filter(
-      (frame) => typeof frame === 'object' && frame !== null && 'jsonrpc' in frame,
+      (frame) => typeof frame === 'object' && frame !== null && 'jsonrpc' in frame && 'id' in frame,
     );
     expect(responses).toHaveLength(1);
     expect(responses[0]).toMatchObject({
