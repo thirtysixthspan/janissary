@@ -1,7 +1,6 @@
 import type { Controller } from '../controller.js';
-import type {
-  FileNavigatorMutationResults, FileNavigatorRpcCall, RpcResults,
-} from '../protocol.js';
+import type { RpcResults } from '../protocol.js';
+import type { FileNavigatorMutationResults, FileNavigatorRpcCall } from '../protocol/file-navigator.js';
 import type { RpcHandlers } from './rpc-handlers.js';
 
 async function fileNavigatorSearch(
