@@ -7,9 +7,9 @@
 
 * update the ai/tasks/documentation/create-a-demo task to open text, video and image tabs when seeking approval from a user so the user can easily review the content.
 
-* launch janissary not in a repository triggers a dialog/workflow that walks the user though checking for prerequisits on the system, creating a new repository, janisary init in the repo, setting up the necessary github tokens. 
-
 ## development
+
+* launch janissary not in a repository triggers a dialog/workflow that walks the user though checking for prerequisits on the system, creating a new repository, janisary init in the repo, setting up the necessary github tokens. 
 
 * Let subplans with no dependency on each other run as concurrent harness children, each on its own branch, merged in subplan order.
 
