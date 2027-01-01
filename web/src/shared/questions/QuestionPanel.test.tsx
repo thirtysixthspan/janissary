@@ -1408,4 +1408,101 @@ describe('QuestionPanel', () => {
     expect(theme).toContain('.question-panel--overflow .question-panel-content { flex: none; }');
     expect(theme).toContain('.question-panel--overflow .question-panel-body { flex: none; }');
   });
+
+  it('collapses by double-clicking the full header row outside the button', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-dblclick-collapse', tab: 'build', kind: 'ask', question: 'What port?' };
+    const { container } = render(<QuestionPanel question={question} client={value} />);
+    const header = container.querySelector('.question-panel-header')!;
+
+    await user.dblClick(header);
+
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    expect(rollDown).toHaveAttribute('aria-expanded', 'false');
+    expect(container.querySelector('.question-panel-form-wrapper')).toHaveStyle({ display: 'none' });
+  });
+
+  it('restores by double-clicking the collapsed bar text inside the header row', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-dblclick-restore', tab: 'build', kind: 'ask', question: 'What port?' };
+    const { container } = render(<QuestionPanel question={question} client={value} />);
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    const header = container.querySelector('.question-panel-header')!;
+    const barText = container.querySelector<HTMLElement>('.question-panel-bar-text')!;
+
+    expect(header).toContainElement(barText);
+    expect(barText).toHaveTextContent('What port?');
+    await user.dblClick(barText);
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+    expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+  });
+
+  it('does nothing on a single click on the full header row outside the button', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-single-full', tab: 'build', kind: 'ask', question: 'What port?' };
+    const { container } = render(<QuestionPanel question={question} client={value} />);
+
+    await user.click(container.querySelector('.question-panel-header')!);
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
+  });
+
+  it('does nothing on a single click on the collapsed bar outside the button', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-single-collapsed', tab: 'build', kind: 'ask', question: 'What port?' };
+    const { container } = render(<QuestionPanel question={question} client={value} />);
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+    await user.click(container.querySelector('.question-panel-bar-text')!);
+
+    expect(screen.getByRole('button', { name: 'Roll down question' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('textbox', { name: 'Answer' })).toBeNull();
+  });
+
+  it('leaves the state unchanged on a double-click on the toggle button from either state', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-dblclick-button', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+
+    await user.dblClick(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    await user.dblClick(screen.getByRole('button', { name: 'Roll down question' }));
+    expect(screen.getByRole('button', { name: 'Roll down question' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('ignores a double-click event on the chevron icon inside the button', () => {
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-dblclick-icon', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+    const icon = screen.getByRole('button', { name: 'Roll up question' }).querySelector('svg')!;
+
+    fireEvent.doubleClick(icon);
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('prevents the default on a press on the row outside the button but not on the button', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-press-row', tab: 'build', kind: 'ask', question: 'What port?' };
+    const { container } = render(<QuestionPanel question={question} client={value} />);
+    const header = container.querySelector('.question-panel-header')!;
+    const button = screen.getByRole('button', { name: 'Roll up question' });
+
+    expect(fireEvent.mouseDown(header)).toBe(false);
+    expect(fireEvent.mouseDown(button)).toBe(true);
+
+    await user.click(button);
+    expect(fireEvent.mouseDown(container.querySelector('.question-panel-bar-text')!)).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Roll down question' }))).toBe(true);
+  });
 });
