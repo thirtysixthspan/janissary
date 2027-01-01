@@ -1490,7 +1490,7 @@ describe('QuestionPanel', () => {
     expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('prevents the default on a press on the row outside the button but not on the button', async () => {
+  it('prevents the default on a press on the row outside the button but not on the button or its chevron icon', async () => {
     const user = userEvent.setup();
     const { value } = client();
     const question: PendingQuestionView = { id: 'question-press-row', tab: 'build', kind: 'ask', question: 'What port?' };
@@ -1500,9 +1500,12 @@ describe('QuestionPanel', () => {
 
     expect(fireEvent.mouseDown(header)).toBe(false);
     expect(fireEvent.mouseDown(button)).toBe(true);
+    expect(fireEvent.mouseDown(button.querySelector('svg')!)).toBe(true);
 
     await user.click(button);
+    const collapsedButton = screen.getByRole('button', { name: 'Roll down question' });
     expect(fireEvent.mouseDown(container.querySelector('.question-panel-bar-text')!)).toBe(false);
-    expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Roll down question' }))).toBe(true);
+    expect(fireEvent.mouseDown(collapsedButton)).toBe(true);
+    expect(fireEvent.mouseDown(collapsedButton.querySelector('svg')!)).toBe(true);
   });
 });
