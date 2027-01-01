@@ -1138,4 +1138,105 @@ describe('QuestionPanel', () => {
       params: { tab: 'build', id: 'q-single', answer: 'Yes' },
     });
   });
+
+  it('rolls the panel up and down with the chevron button', async () => {
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-collapse', tab: 'build', kind: 'ask', question: 'What port?' };
+    const { container } = render(<QuestionPanel question={question} client={value} />);
+    const wrapper = container.querySelector('.question-panel-form-wrapper')!;
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
+
+    expect(rollUp).toHaveAttribute('aria-expanded', 'true');
+    expect(rollUp).toHaveAttribute('title', 'Roll up question');
+    expect(wrapper).toHaveStyle({ display: 'contents' });
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
+
+    await userEvent.click(rollUp);
+
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    expect(rollDown).toBe(rollUp);
+    expect(rollDown).toHaveAttribute('aria-expanded', 'false');
+    expect(rollDown).toHaveAttribute('title', 'Roll down question');
+    expect(wrapper).toHaveStyle({ display: 'none' });
+    expect(screen.queryByRole('textbox', { name: 'Answer' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
+
+    await userEvent.click(rollDown);
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+    expect(wrapper).toHaveStyle({ display: 'contents' });
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
+  });
+
+  it('keeps a half-typed ask answer through a collapse and expand', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-collapse-draft', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+    await user.type(screen.getByRole('textbox', { name: 'Answer' }), '4321');
+
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(screen.queryByRole('textbox', { name: 'Answer' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveValue('4321');
+  });
+
+  it('keeps a choose selection through a collapse and expand', async () => {
+    const { value } = client();
+    render(<QuestionPanel question={chooseQuestion()} client={value} />);
+    await userEvent.click(screen.getByRole('radio', { name: 'First' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(screen.queryByRole('radio', { name: 'First' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(screen.getByRole('radio', { name: 'First' })).toBeChecked();
+  });
+
+  it('shows a replacement question full with its starting focus, and the first question full on return', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const first: PendingQuestionView = { id: 'question-collapse-first', tab: 'build', kind: 'ask', question: 'What port?' };
+    const second: PendingQuestionView = { ...first, id: 'question-collapse-second', question: 'What host?' };
+    const { container, rerender } = render(<QuestionPanel question={first} client={value} />);
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(container.querySelector('.question-panel-form-wrapper')).toHaveStyle({ display: 'none' });
+
+    rerender(<QuestionPanel question={second} client={value} />);
+
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
+    const nextField = screen.getByRole('textbox', { name: 'Answer' });
+    expect(rollUp).toHaveAttribute('aria-expanded', 'true');
+    expect(container.querySelector('.question-panel-form-wrapper')).toHaveStyle({ display: 'contents' });
+    expect(nextField).toHaveValue('');
+    expect(nextField).toHaveFocus();
+    expect(rollUp).not.toHaveFocus();
+
+    rerender(<QuestionPanel question={first} client={value} />);
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+    expect(container.querySelector('.question-panel-form-wrapper')).toHaveStyle({ display: 'contents' });
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
+  });
+
+  it('hides a batch title inside the form wrapper while collapsed and shows it again on expand', async () => {
+    const { value } = client();
+    const { container } = render(<QuestionPanel question={batchView()} client={value} />);
+    const wrapper = container.querySelector('.question-panel-form-wrapper')!;
+    const title = screen.getByText('Question 1 of 2', { selector: '.modal-title' });
+
+    expect(wrapper).toContainElement(title);
+    expect(wrapper).toHaveStyle({ display: 'contents' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+    expect(wrapper).toHaveStyle({ display: 'none' });
+    expect(wrapper).toContainElement(title);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(wrapper).toHaveStyle({ display: 'contents' });
+    expect(screen.getByText('Question 1 of 2', { selector: '.modal-title' })).toBeInTheDocument();
+  });
 });

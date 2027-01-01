@@ -10,6 +10,8 @@ import { FreeTextQuestionForm } from './FreeTextQuestionForm';
 import { PickQuestionForm } from './PickQuestionForm';
 import type { QuestionPanelHandle } from '../tab/handles';
 import { useQuestionActions } from './useQuestionActions';
+import { QuestionPanelHeader } from './QuestionPanelHeader';
+import { useCollapsedQuestion } from './useCollapsedQuestion';
 import { useQuestionPanelFit } from './useQuestionPanelFit';
 
 export const QuestionPanel = forwardRef<QuestionPanelHandle, {
@@ -19,6 +21,8 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
   pane?: 'right';
 }>(function QuestionPanel({ question, client, onBeforeRemove, pane }, ref) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const collapseButtonRef = useRef<HTMLButtonElement>(null);
+  const { collapsed, collapse, expand } = useCollapsedQuestion(question?.id);
   const dialogRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const optionCount = (question && question.kind !== 'batch' ? question.options?.length ?? 0 : 0) + 1;
@@ -79,22 +83,26 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
       ref={layerRef}
       style={{ gridColumn: pane === 'right' ? 2 : 1, gridRow: 2, pointerEvents: 'none' }}
     >
-      <ModalDialog dialogRef={dialogRef} title={panelTitle} modal={false} className="question-panel">
-        {/* The key remounts the batch form for each batch id, so a different batch starts from its own saved draft. */}
-        {question.kind === 'batch' ? (
-          <BatchQuestionForm
-            key={question.id}
-            batch={question}
-            cancelRef={cancelRef}
-            onDraft={(step, answers) => updateDraft(question.tab, question.id, step, answers)}
-            onAnswer={(answers) => answerBatch(question.tab, question.id, answers)}
-            onCancel={cancelBatch}
-            onStepChange={(step) => setReportedStep({ batchId: question.id, step })}
-            onKeyDown={onContentKeyDown}
-          />
-        ) : (
-          renderSingleQuestionForm(question, { cancelRef, options, optionCount, respond, onContentKeyDown })
-        )}
+      <ModalDialog dialogRef={dialogRef} modal={false} className="question-panel">
+        <QuestionPanelHeader collapsed={collapsed} onToggle={collapsed ? expand : collapse} buttonRef={collapseButtonRef} />
+        <div className="question-panel-form-wrapper" style={{ display: collapsed ? 'none' : 'contents' }}>
+          {panelTitle !== undefined && <div className="modal-title">{panelTitle}</div>}
+          {/* The key remounts the batch form for each batch id, so a different batch starts from its own saved draft. */}
+          {question.kind === 'batch' ? (
+            <BatchQuestionForm
+              key={question.id}
+              batch={question}
+              cancelRef={cancelRef}
+              onDraft={(step, answers) => updateDraft(question.tab, question.id, step, answers)}
+              onAnswer={(answers) => answerBatch(question.tab, question.id, answers)}
+              onCancel={cancelBatch}
+              onStepChange={(step) => setReportedStep({ batchId: question.id, step })}
+              onKeyDown={onContentKeyDown}
+            />
+          ) : (
+            renderSingleQuestionForm(question, { cancelRef, options, optionCount, respond, onContentKeyDown })
+          )}
+        </div>
       </ModalDialog>
     </div>
   );
