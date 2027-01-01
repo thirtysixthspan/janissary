@@ -73,6 +73,10 @@ When `latest.log` can't be updated, the launcher prints exactly one line to stde
 
 Because the server is detached, Ctrl+C on the launcher no longer stops it (the launcher has already exited by the time a user could press it). Use `janus stop` to shut down a running instance.
 
+### Chrome app window warnings
+
+If Chrome reports an error while loading the bundled extension, the startup log preserves the characters in Chrome's message even when a character arrives in parts.
+
 ### Shutdown sequence
 
 Shutdown is triggered by any of:

@@ -1,4 +1,5 @@
 import type { Readable, Writable } from 'node:stream';
+import { StringDecoder } from 'node:string_decoder';
 
 const RESPONSE_TIMEOUT_MS = 20_000;
 
@@ -14,6 +15,7 @@ type CdpReply = { id?: number; error?: { message?: string }; result?: unknown };
 export class CdpPipe {
   private pending = new Map<number, Pending>();
   private nextId = 1;
+  private readonly decoder = new StringDecoder('utf8');
   private buffer = '';
   private closed = false;
 
@@ -47,7 +49,7 @@ export class CdpPipe {
   }
 
   private onData = (chunk: Buffer): void => {
-    this.buffer += chunk.toString('utf8');
+    this.buffer += this.decoder.write(chunk);
     let separator = this.buffer.indexOf('\0');
     while (separator !== -1) {
       const raw = this.buffer.slice(0, separator);
