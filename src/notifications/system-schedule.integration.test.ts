@@ -4,9 +4,8 @@ import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { createController, type Controller } from '../controller.js';
 import { getConfig, loadConfig, updateConfig } from '../config.js';
-import type { ClientMessage } from '../protocol.js';
 import type { NativeNotificationEvent } from '../protocol/events.js';
-import { handle } from '../message/handler.js';
+import { rpcHandlers } from '../message/handler.js';
 import { initNotificationRecord, notificationRecordPath } from './record.js';
 import { openNotificationsTab, notificationsTab } from './tab.js';
 import { seedRootTab, seedTestTab } from '../tab/root-tab-test-fixture.js';
@@ -44,10 +43,7 @@ describe('system schedule notification delivery', () => {
   });
 
   function focusTab(label: string): void {
-    const message = { id: 1, method: 'focusTab', params: { label } } as ClientMessage;
-    const replies: unknown[] = [];
-    handle(controller, message, (event) => { replies.push(event); });
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 1, result: 'ok' }]);
+    rpcHandlers.focusTab(controller, { label }, () => {});
   }
 
   it('delivers an enabled notice through the queue, record, toast, native bus, feed link, and focus RPC', () => {

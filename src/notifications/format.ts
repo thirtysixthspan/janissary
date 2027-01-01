@@ -60,6 +60,7 @@ export function notificationText(event: NotificationEventType, tabLabel: string,
     case 'editor-suggest':
     case 'file-operation':
     case 'open-unsupported':
+    case 'client-call-failed':
     case 'tab': { return detail ?? ''; }
     case 'mcp-failed':
     case 'plugin-failure':

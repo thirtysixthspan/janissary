@@ -30,7 +30,7 @@ function makeClient(): JanusClient {
     return response.text();
   });
   return {
-    saveFile: vi.fn(), editorSync: vi.fn().mockResolvedValue({ ok: true, value: 'ok' }), request, send: vi.fn(), readFile,
+    saveFile: vi.fn().mockResolvedValue({ ok: true, value: null }), editorSync: vi.fn().mockResolvedValue({ ok: true, value: 'ok' }), request, send: vi.fn(), readFile,
     connectionStatus: 'connected', onConnectionStatus: () => () => {},
   } as unknown as JanusClient;
 }

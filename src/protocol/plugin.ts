@@ -1,6 +1,7 @@
 // Plugin-domain wire types and RPCs, composed into the shared contract by ../protocol.ts.
 import type { PLUGIN_SCHEMAS } from '../protocol-schemas/plugin.js';
-import type { RpcCalls } from '../protocol-schemas/rpc-types.js';
+import type { PLUGIN_RESULT_SCHEMAS } from '../protocol-schemas/plugin-results.js';
+import type { RpcCalls, RpcResult } from '../protocol-schemas/rpc-types.js';
 
 export type PluginTabView = {
   id: string;
@@ -29,5 +30,5 @@ export type PluginTabView = {
 // `defaultMenuSelectionAction` RPC, which answers them in menu order). Deliberately the label alone:
 // the `runDefaultMenuSelectionAction` RPC carries the same label back, so the client can only ever ask
 // for an entry it was just offered. `shortcut` marks the one entry Cmd+I runs without opening the menu.
-export type DefaultMenuEntry = { label: string; shortcut?: true };
+export type DefaultMenuEntry = RpcResult<typeof PLUGIN_RESULT_SCHEMAS, 'defaultMenuSelectionAction'>[number];
 export type PluginRpcCall = RpcCalls<typeof PLUGIN_SCHEMAS>;

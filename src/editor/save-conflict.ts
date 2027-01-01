@@ -6,6 +6,10 @@
 
 export const SAVE_CONFLICT_ERROR = 'This file changed on disk since it was loaded';
 
+export const SAVE_CONFLICT_CODE = 1001;
+
+export const SAVE_CONFLICT_DATA = { kind: 'save-conflict' } as const;
+
 // A 53-bit non-cryptographic fingerprint read at every UTF-16 index of the text, prefixed with its
 // length. It detects change, not tampering: both sides are the same local user, so a collision
 // would have to arise by chance, and it runs synchronously in the browser where SubtleCrypto

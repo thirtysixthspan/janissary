@@ -1,34 +1,28 @@
-import type { Controller } from '../controller.js';
-import type { ClientMessage, RpcResults } from '../protocol.js';
-import { unhandledClientMethod } from '../client/message.js';
+import type { RpcResults } from '../protocol.js';
+import type { EditorRpcCall } from '../protocol/editor.js';
+import { isEditorPluginFailedParams } from '../client-params/editor.js';
+import type { RpcHandlers } from './rpc-handlers.js';
 
-type EditorMessage = Extract<ClientMessage, {
-  method: 'editorSync' | 'resyncEditorTab' | 'renameEditorFile' | 'commitEditorFile'
-    | 'editorPersonas' | 'editorSuggest';
-}>;
-
-// The editor RPC cases, split out of the main dispatcher to keep both files focused: these act on
-// one editor tab's buffer, its file on disk, and the personas and completion its pane offers, and
-// have nothing to do with the tab-tree, pty, plugin and file-navigator cases the dispatcher's other
-// arms handle.
-export function dispatchEditorMessage(controller: Controller, message: EditorMessage): unknown {
-  switch (message.method) {
-    case 'editorSync': { controller.syncEditorBuffer(message.params.url, message.params.content); break;
-    }
-    case 'resyncEditorTab': { controller.resyncEditorTab(message.params.url); break;
-    }
-    case 'renameEditorFile': { controller.renameEditorFile(message.params.url, message.params.name); break;
-    }
-    case 'commitEditorFile': { controller.commitEditorFile(message.params.url, message.params.message); break;
-    }
-    case 'editorPersonas': { return { names: controller.editorPersonas() } satisfies RpcResults['editorPersonas'];
-    }
-    case 'editorSuggest': {
-      return (resolve: (value: RpcResults['editorSuggest']) => void) => {
-        controller.editorSuggest(message.params, resolve);
-      };
-    }
-    default: { return unhandledClientMethod(message);
-    }
-  }
-}
+export const editorHandlers = {
+  editorSync: (controller, params) => {
+    controller.syncEditorBuffer(params.url, params.content);
+  },
+  resyncEditorTab: (controller, params) => {
+    controller.resyncEditorTab(params.url);
+  },
+  renameEditorFile: (controller, params) => {
+    controller.renameEditorFile(params.url, params.name);
+  },
+  commitEditorFile: (controller, params) => {
+    controller.commitEditorFile(params.url, params.message);
+  },
+  editorPersonas: (controller) => ({ names: controller.editorPersonas() }),
+  editorSuggest: (controller, params) => new Promise((resolve) => {
+    controller.editorSuggest(params, resolve);
+  }),
+  saveFile: (controller, params) => controller.saveFile(params.url, params.content, params.expectedHash),
+  editorPluginFailed: (controller, params) => {
+    if (!isEditorPluginFailedParams(params)) throw new Error('Invalid editorPluginFailed params');
+    controller.editorPluginFailed(params.url, params.plugin, params.reason);
+  },
+} satisfies RpcHandlers<EditorRpcCall, RpcResults>;

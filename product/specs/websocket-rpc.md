@@ -27,10 +27,14 @@ never sits on `Connecting…` while the session is up just because that one repl
 
 ### Server events
 
-Every kind of server event has a client handler. The client handles each event the server sends,
-from state snapshots and partial tab updates through terminal output, layout, notifications, and
-RPC replies. An event kind the client has no handler for is an error naming the kind, never a
-silent drop, so a new event cannot look wired while doing nothing on every client.
+Every kind of server event has a client handler. The server sends each event as a JSON-RPC
+notification whose method is the event kind and whose params carry the event's other fields —
+empty params for an event with no fields, such as the shutdown notification. The client handles
+each event the server sends, from state snapshots and partial tab updates through terminal
+output, layout, and notifications. An event kind the client has no handler for is an error naming
+the kind, never a silent drop, so a new event cannot look wired while doing nothing on every
+client. The method names the kind even when `params` carries a `t` field of its own; that field
+never overrides it. A frame carrying only the old `t` discriminant is not dispatched as an event.
 
 ### Reconnection and browser history restoration
 
@@ -46,7 +50,7 @@ The latest attachment for a PTY receives its live output. Releasing an earlier a
 
 When a WebSocket frame arrives in small chunks, the server reassembles it in time proportional to the data received. It checks the RPC envelope only after the complete message arrives.
 
-Client requests are JSON objects with `t: "rpc"`, a numeric `id`, a recognized `method`, and an object-valued `params`. Methods with no arguments still send `params: {}`. Accepted requests are dispatched once, and replies that a method produces carry the request's `id`.
+Client requests and notifications are JSON-RPC 2.0 objects with `jsonrpc: "2.0"`, a string `method`, and `params`. A request also carries an `id` — the browser numbers its requests from 1, and the server accepts a string or finite-number `id` and carries it unchanged in the answer; a notification carries no `id` and is never answered. Methods with no arguments still send `params: {}`. Accepted requests and notifications are dispatched once, and a request's answer — a result or an error — carries the request's `id`. Every request is answered exactly once; nothing the server accepts as a request is left unread.
 
 If a request on an open socket cannot be encoded as JSON, the client rejects it with the original error before sending anything. For example, a circular plugin payload rejects with a TypeError. The client waits for no reply and starts no deadline for that request.
 
@@ -54,7 +58,7 @@ Every field a method's `params` declares is checked at the boundary, before the 
 
 ### Reply contracts
 
-Every recognized method has one reply mode. Acknowledgement methods reply with `"ok"` after their action runs. Result methods reply with the value their action produces. Deferred methods reply when their promise or callback settles. The dispatcher sends that one declared reply, so a method never receives both a result and a trailing acknowledgement.
+A method that returns a value replies with the value its action produces after the action runs — when the action is deferred, when its promise or callback settles. That value is checked before it is sent: a value that passes its declared shape is sent as produced, fields beyond the declared shape included, and a value that fails is answered with code `-32603` and the message `Invalid <method> result`, never sending the refused value. A method with no declared reply value answers `null`, whatever its action produces, and an action that produces nothing also answers `null`.
 
 An action that throws or a deferred action that rejects replies with the request id and the error message. A method may deliberately replace a failure with a documented fallback result, as project-file and file-navigator searches do.
 
@@ -76,20 +80,25 @@ An unavailable answer is also what a caller gets when the socket was never open,
 
 ### Invalid frames
 
-The server silently drops malformed JSON and JSON values that are not valid RPC envelopes. This includes unknown methods and requests with missing, null, array, or primitive `params`. Dropped frames are neither dispatched nor acknowledged, and they do not close the WebSocket; a later valid request on the same connection is handled normally.
+The server silently drops malformed JSON, JSON values that are not objects, and frames with no usable `id` that are not valid requests. Dropped frames are neither dispatched nor answered, and they do not close the WebSocket; a later valid request on the same connection is handled normally.
 
-A recognized method whose `params` fail the field checks above is answered rather than dropped: the reply carries the request's `id` and `Invalid <method> params`, and the request is not dispatched. The two are deliberately different — a client sending an envelope the server does not recognize has nothing to be told, while a client sending a known request with a bad field is waiting for an answer, and a method that replies only when its work settles would otherwise leave that caller waiting for a reply that never comes.
+A frame with a usable `id` that is not a valid JSON-RPC request — a wrong or missing `jsonrpc` version, a missing or non-string `method`, or the old `{"t":"rpc",...}` envelope — is answered with code `-32600` and message `Invalid Request`, carrying that `id`, and is not dispatched.
+
+A recognized method whose `params` fail the field checks above is answered rather than dropped: the error carries code `-32602`, the request's `id`, and `Invalid <method> params`, and the request is not dispatched. The two are deliberately different — a client sending a frame the server cannot even read as a request has nothing to be told beyond the invalid-request answer, while a client sending a known request with a bad field is waiting for an answer, and a method that replies only when its work settles would otherwise leave that caller waiting for a reply that never comes.
 
 ### Dispatch errors
 
-If dispatching an accepted envelope fails, the server sends an `rpc-reply` with the request's `id` and the error message. This applies to synchronous failures and rejected deferred work.
+If dispatching an accepted request fails, the server sends a JSON-RPC error response carrying the request's `id`, code `-32603`, and the error message. This applies to synchronous failures and rejected work alike. A notification whose dispatch fails is not answered.
 
-If an editor's file has changed since its buffer last matched the file, a save replies with
+If an editor's file has changed since its buffer last matched the file, a save replies with error
+code `1001`, data `{ kind: 'save-conflict' }`, and the message
 `This file changed on disk since it was loaded`. This check also applies to remote files. A refusal
 leaves the remote content, local cached copy, and editor draft unchanged while the editor waits for
-overwrite confirmation. Confirming overwrite allows the save to replace the changed content.
+overwrite confirmation, which the client opens on that code `1001` whatever the message text; the
+same text under any other code is an ordinary save error. Confirming overwrite allows the save to
+replace the changed content.
 
-A recognized method that reaches the dispatcher with no handler behind it is reported the same way — an error naming the method — rather than being answered with a successful acknowledgement for an action that never ran. A client is never told a request succeeded unless it did.
+A method with no handler behind it is answered with code `-32601` and message `Method not found`, carrying the request's `id`, rather than being answered as a success for an action that never ran. A client is never told a request succeeded unless it did.
 
 ### Blocked-command reports
 
@@ -98,12 +107,12 @@ client blocked because its command appeared disabled in the client's last state 
 disabled quit/close handling is described in [[application-commands]]:
 
 ```json
-{"t":"rpc","id":43,"method":"reportBlockedCommand","params":{"text":"hist","tab":"shell1"}}
+{"jsonrpc":"2.0","id":43,"method":"reportBlockedCommand","params":{"text":"hist","tab":"shell1"}}
 ```
 
 Both fields must be strings. The server ignores a `tab` that names no open tab. Otherwise it
 re-resolves `text` against its current settings and, when the command is disabled, emits the ordinary
-`command-disabled` notification for that tab. The request is acknowledged and never dispatches the
+`command-disabled` notification for that tab. The request answers `null` and never dispatches the
 command, so a stale client cannot use it to run anything.
 
 ### Tab-plugin methods
@@ -111,7 +120,7 @@ command, so a stale client cannot use it to run anything.
 `pluginIntent` sends a client action to the plugin that owns an open tab:
 
 ```json
-{"t":"rpc","id":41,"method":"pluginIntent","params":{"tab":"video","intent":"capture-frame","payload":{"dataUrl":"data:image/png;base64,..."}}}
+{"jsonrpc":"2.0","id":41,"method":"pluginIntent","params":{"tab":"video","intent":"capture-frame","payload":{"dataUrl":"data:image/png;base64,..."}}}
 ```
 
 `tab` and `intent` must be strings and `payload` must be present (it may be any JSON value). The server uses `tab` only to find its own open-tab record; plugin identity, schema, authoritative tab payload, served-file references, and filesystem paths are never supplied by the client. A successful intent replies with its JSON result. Unknown or closed tabs, disabled plugins, invalid plugin payloads, handler failures, and timeouts reply with an RPC error.
@@ -129,17 +138,17 @@ system-shell report calls `SystemShellManager.handlePtyExit`, also used by the s
 `pluginFailed` reports a client loading or rendering failure:
 
 ```json
-{"t":"rpc","id":42,"method":"pluginFailed","params":{"tab":"video","reason":"chunk rejected"}}
+{"jsonrpc":"2.0","id":42,"method":"pluginFailed","params":{"tab":"video","reason":"chunk rejected"}}
 ```
 
-Both fields must be strings. A valid report is acknowledged with `"ok"`; the server disables the plugin found through its own tab record and performs normal plugin teardown. Malformed fields receive `Invalid pluginIntent params` or `Invalid pluginFailed params` — the same answer every method now gives for params that fail its field checks — and do not reach or disable a plugin.
+Both fields must be strings. A valid report answers `null`; the server disables the plugin found through its own tab record and performs normal plugin teardown. Malformed fields receive `Invalid pluginIntent params` or `Invalid pluginFailed params` — the same answer every method now gives for params that fail its field checks — and do not reach or disable a plugin.
 
 `reorderTabTo` also has a sibling form for moving a nested child among its siblings:
 
 ```json
-{"t":"rpc","id":44,"method":"reorderTabTo","params":{"parentIdentity":"<parent-identity>","sourceIdentity":"<source-identity>","destinationIdentity":"<destination-identity>"}}
+{"jsonrpc":"2.0","id":44,"method":"reorderTabTo","params":{"parentIdentity":"<parent-identity>","sourceIdentity":"<source-identity>","destinationIdentity":"<destination-identity>"}}
 ```
 
-The three fields name the parent, the source child, and the destination sibling by their stable public tab identities. The numeric `from` and `to` form is unchanged; the main strip uses it with root-slot indices mapped to full tab indices. A request that carries both forms, omits an identity, or sends a non-string identity is malformed: it is refused at the boundary with `Invalid reorderTabTo params` and is not dispatched. A well-formed request that is stale, mismatched, cross-parent, or otherwise unresolvable is acknowledged with `"ok"` and changes no order. A valid request that passes the ordinary reorder guards moves the source child into the destination sibling's prior position and retains the current selection by identity. A request that fails those guards leaves the order unchanged.
+The three fields name the parent, the source child, and the destination sibling by their stable public tab identities. The numeric `from` and `to` form is unchanged; the main strip uses it with root-slot indices mapped to full tab indices. A request that carries both forms, omits an identity, or sends a non-string identity is malformed: it is refused at the boundary with `Invalid reorderTabTo params` and is not dispatched. A well-formed request that is stale, mismatched, cross-parent, or otherwise unresolvable answers `null` and changes no order. A valid request that passes the ordinary reorder guards moves the source child into the destination sibling's prior position and retains the current selection by identity. A request that fails those guards leaves the order unchanged.
 
 There is no video-specific frame-capture RPC. Video capture and external-open actions use `pluginIntent`.

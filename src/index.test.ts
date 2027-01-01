@@ -32,6 +32,37 @@ const waitFor = (pred: () => boolean) => vi.waitFor(() => {
 // Longer than the countdown that exits the process once the last client has gone.
 const PAST_DISCONNECT_GRACE_MS = 2000;
 
+// Broadcasts arrive as JSON-RPC notifications named by the event's former `t`; normalize a
+// notification frame back to the event shape a case asserts on.
+const serverEventOf = (frame: unknown): ServerEvent | undefined => {
+  if (typeof frame !== 'object' || frame === null) return undefined;
+  const f = frame as Record<string, unknown>;
+  if (typeof f.method === 'string') {
+    const params = typeof f.params === 'object' && f.params !== null && !Array.isArray(f.params)
+      ? f.params
+      : {};
+    return { t: f.method, ...params } as ServerEvent;
+  }
+  return undefined;
+};
+
+const frameWithId = (frames: unknown[], id: number) => frames.find(
+  (frame): frame is Record<string, unknown> =>
+    typeof frame === 'object' && frame !== null && 'id' in frame && frame.id === id,
+);
+
+const collectFrames = (socket: WebSocket) => {
+  const frames: unknown[] = [];
+  socket.on('message', (d) => { frames.push(JSON.parse(d.toString())); });
+  return {
+    frames,
+    events: () => frames.flatMap((frame) => {
+      const event = serverEventOf(frame);
+      return event === undefined ? [] : [event];
+    }),
+  };
+};
+
 // A WebSocket upgrade is the handshake and nothing else — there is no seam above it to drive without
 // a socket, and a stubbed `ws` would only be asserting that the stub works. So the cases below ask
 // whether a loopback port can be bound and connected to, and skip where the sandbox says no rather
@@ -445,19 +476,18 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
   it('accepts a token-gated client and streams transcript state', async () => {
     server = await startServer({ webDir: tmpdir() });
     const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
-    const events: ServerEvent[] = [];
-    ws.on('message', (d) => { events.push(JSON.parse(d.toString())); });
+    const { frames, events } = collectFrames(ws);
     await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
 
     const hasVisibleJanus = (event: ServerEvent): event is Extract<ServerEvent, { t: 'state' }> => {
       if (event.t !== 'state') return false;
       return event.tabs.some((tab) => tab.label === 'janus' && !tab.hidden);
     };
-    ws.send(JSON.stringify({ t: 'rpc', id: 1, method: 'init', params: {} }));
+    ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'init', params: {} }));
     try {
-      await waitFor(() => events.some((event) => hasVisibleJanus(event)));
+      await waitFor(() => events().some((event) => hasVisibleJanus(event)));
     } catch (error) {
-      const diagnostic = events.map((event) => {
+      const diagnostic = events().map((event) => {
         if (event.t === 'state') {
           return {
             type: event.t,
@@ -465,26 +495,21 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
             tabs: event.tabs.map(({ label, hidden, systemShell }) => ({ label, hidden, systemShell })),
           };
         }
-        if (event.t === 'rpc-reply') {
-          return {
-            type: event.t,
-            status: event.error === undefined ? 'success' : 'error',
-          };
-        }
         return { type: event.t };
       });
       throw new Error(`initial state timeout; observed ${JSON.stringify(diagnostic)}`, { cause: error });
     }
-    const initial = events.find((event) => hasVisibleJanus(event));
+    const initial = events().find((event) => hasVisibleJanus(event));
     expect(initial).toBeDefined();
     const janusIndex = initial?.tabs.findIndex((tab) => tab.label === 'janus') ?? -1;
     expect(initial?.tabs[janusIndex]?.hidden).toBeFalsy();
     expect(initial?.activeTab).toBe(janusIndex);
     expect(initial?.tabs.find((tab) => tab.label === 'system')).toMatchObject({ hidden: true, systemShell: true });
+    expect(frames).toContainEqual(expect.objectContaining({ jsonrpc: '2.0', method: 'state' }));
 
-    ws.send(JSON.stringify({ t: 'rpc', id: 2, method: 'command', params: { text: 'help' } }));
+    ws.send(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'command', params: { text: 'help' } }));
     // `help` output is rendered as Markdown (see Controller.runApp), so it arrives as `markdown` lines.
-    await waitFor(() => events.some((event) => {
+    await waitFor(() => events().some((event) => {
       if (event.t !== 'state') return false;
       const janus = event.tabs.find((tab) => tab.label === 'janus');
       return janus?.bufferLines.some((line) => line.type === 'markdown') ?? false;
@@ -495,32 +520,49 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
   it('replies to a complete request with completion results', async () => {
     server = await startServer({ webDir: tmpdir() });
     const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
-    const events: ServerEvent[] = [];
-    ws.on('message', (d) => { events.push(JSON.parse(d.toString())); });
+    const { frames } = collectFrames(ws);
     await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
 
-    ws.send(JSON.stringify({ t: 'rpc', id: 5, method: 'complete', params: { text: 'shell READ', cursor: 10 } }));
-    await waitFor(() => events.some((e) => e.t === 'rpc-reply' && e.id === 5));
-    const reply = events.find((e): e is Extract<ServerEvent, { t: 'rpc-reply' }> => e.t === 'rpc-reply' && e.id === 5);
-    expect((reply?.result as { newInput: string }).newInput).toBe('shell README.md ');
+    ws.send(JSON.stringify({
+      jsonrpc: '2.0', id: 5, method: 'complete', params: { text: 'shell READ', cursor: 10 },
+    }));
+    await waitFor(() => frameWithId(frames, 5) !== undefined);
+    expect(frameWithId(frames, 5)).toMatchObject({
+      jsonrpc: '2.0', id: 5, result: { newInput: 'shell README.md ' },
+    });
     ws.close();
   });
 
-  it('drops invalid RPC envelopes without making the socket unusable', async () => {
+  it('answers invalid requests without making the socket unusable', async () => {
     server = await startServer({ webDir: tmpdir() });
     const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
-    const events: ServerEvent[] = [];
-    ws.on('message', (data) => { events.push(JSON.parse(data.toString())); });
+    const { frames } = collectFrames(ws);
     await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
 
-    ws.send(JSON.stringify({ t: 'rpc', id: 60, method: 'unknown', params: {} }));
-    ws.send(JSON.stringify({ t: 'rpc', id: 61, method: 'command' }));
-    ws.send(JSON.stringify({ t: 'rpc', id: 62, method: 'command', params: [] }));
-    ws.send(JSON.stringify({ t: 'event', id: 63, method: 'command', params: {} }));
-    ws.send(JSON.stringify({ t: 'rpc', id: 64, method: 'complete', params: { text: 'shell READ', cursor: 10 } }));
+    ws.send(JSON.stringify({ jsonrpc: '2.0', id: 60, method: 'unknown', params: {} }));
+    ws.send(JSON.stringify({ t: 'rpc', id: 61, method: 'command', params: { text: 'help' } }));
+    ws.send(JSON.stringify({ jsonrpc: '2.0', id: 62, method: 'command' }));
+    ws.send(JSON.stringify({ jsonrpc: '2.0', id: 63, method: 'command', params: [] }));
+    ws.send(JSON.stringify({
+      jsonrpc: '2.0', id: 64, method: 'complete', params: { text: 'shell READ', cursor: 10 },
+    }));
 
-    await waitFor(() => events.some((event) => event.t === 'rpc-reply' && event.id === 64));
-    expect(events.some((event) => event.t === 'rpc-reply' && [60, 61, 62, 63].includes(event.id))).toBe(false);
+    await waitFor(() => frameWithId(frames, 64) !== undefined);
+    expect(frameWithId(frames, 60)).toMatchObject({
+      jsonrpc: '2.0', id: 60, error: { code: -32_601, message: 'Method not found' },
+    });
+    expect(frameWithId(frames, 61)).toMatchObject({
+      jsonrpc: '2.0', id: 61, error: { code: -32_600, message: 'Invalid Request' },
+    });
+    expect(frameWithId(frames, 62)).toMatchObject({
+      jsonrpc: '2.0', id: 62, error: { code: -32_602, message: 'Invalid command params' },
+    });
+    expect(frameWithId(frames, 63)).toMatchObject({
+      jsonrpc: '2.0', id: 63, error: { code: -32_602, message: 'Invalid command params' },
+    });
+    expect(frameWithId(frames, 64)).toMatchObject({
+      jsonrpc: '2.0', id: 64, result: { newInput: 'shell README.md ' },
+    });
     ws.close();
   });
 
@@ -530,16 +572,17 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
   it('answers a recognized method carrying malformed params with an error naming it', async () => {
     server = await startServer({ webDir: tmpdir() });
     const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
-    const events: ServerEvent[] = [];
-    ws.on('message', (data) => { events.push(JSON.parse(data.toString())); });
+    const { frames } = collectFrames(ws);
     await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
 
     ws.send(JSON.stringify({
-      t: 'rpc', id: 65, method: 'reportLayout', params: { sidebarLeft: '240', sidebarRight: 300, tabAreaPct: 62 },
+      jsonrpc: '2.0', id: 65, method: 'reportLayout', params: { sidebarLeft: '240', sidebarRight: 300, tabAreaPct: 62 },
     }));
 
-    await waitFor(() => events.some((event) => event.t === 'rpc-reply' && event.id === 65));
-    expect(events).toContainEqual({ t: 'rpc-reply', id: 65, error: 'Invalid reportLayout params' });
+    await waitFor(() => frameWithId(frames, 65) !== undefined);
+    expect(frameWithId(frames, 65)).toMatchObject({
+      jsonrpc: '2.0', id: 65, error: { code: -32_602, message: 'Invalid reportLayout params' },
+    });
     ws.close();
   });
 
@@ -549,18 +592,83 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
     try {
       server = await startServer({ webDir: tmpdir() });
       const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
-      const events: ServerEvent[] = [];
-      ws.on('message', (data) => { events.push(JSON.parse(data.toString())); });
+      const { frames } = collectFrames(ws);
       await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
 
       const params = { tab: 'one', recordId: 'record-1', undeclared: 'kept' };
-      ws.send(JSON.stringify({ t: 'rpc', id: 66, method: 'openConnectionRecord', params }));
+      ws.send(JSON.stringify({ jsonrpc: '2.0', id: 66, method: 'openConnectionRecord', params }));
 
-      await waitFor(() => events.some((event) => event.t === 'rpc-reply' && event.id === 66));
+      await waitFor(() => frameWithId(frames, 66) !== undefined);
+      expect(frameWithId(frames, 66)).toMatchObject({ jsonrpc: '2.0', id: 66, result: null });
       expect(open).toHaveBeenCalledExactlyOnceWith(params);
       ws.close();
     } finally {
       open.mockRestore();
+    }
+  });
+
+  it('drops null and array frames and answers a later JSON-RPC call', async () => {
+    server = await startServer({ webDir: tmpdir() });
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
+    const frames: unknown[] = [];
+    ws.on('message', (data) => { frames.push(JSON.parse(data.toString())); });
+    await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
+
+    ws.send('null');
+    ws.send('[{"jsonrpc":"2.0","method":"complete","params":{"text":"shell READ","cursor":10},"id":80}]');
+    ws.send(JSON.stringify({
+      jsonrpc: '2.0', method: 'complete', params: { text: 'shell READ', cursor: 10 }, id: 81,
+    }));
+
+    await waitFor(() => frames.some(
+      (frame) => typeof frame === 'object' && frame !== null && 'id' in frame && frame.id === 81,
+    ));
+    // Server-event notifications also carry `jsonrpc`, so count only frames answering a
+    // request (those with an `id`): a dropped null or array frame must produce no answer.
+    const responses = frames.filter(
+      (frame) => typeof frame === 'object' && frame !== null && 'jsonrpc' in frame && 'id' in frame,
+    );
+    expect(responses).toHaveLength(1);
+    expect(responses[0]).toMatchObject({
+      jsonrpc: '2.0', id: 81, result: { newInput: 'shell README.md ' },
+    });
+    ws.close();
+  });
+
+  it('answers an unencodable JSON-RPC result and keeps the socket open', async () => {
+    const circular: Record<string, unknown> = { newInput: 'shell ', newCursor: 6, matches: [] };
+    circular.self = circular;
+    const complete = vi.spyOn(ControllerCore.prototype, 'complete')
+      .mockImplementation(() => circular as never);
+
+    try {
+      server = await startServer({ webDir: tmpdir() });
+      const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
+      const frames: unknown[] = [];
+      ws.on('message', (data) => { frames.push(JSON.parse(data.toString())); });
+      await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
+
+      ws.send(JSON.stringify({
+        jsonrpc: '2.0', method: 'complete', params: { text: 'shell READ', cursor: 10 }, id: 82,
+      }));
+      await waitFor(() => frameWithId(frames, 82) !== undefined);
+      expect(frameWithId(frames, 82)).toMatchObject({
+        jsonrpc: '2.0', id: 82, error: { code: -32_603 },
+      });
+      const failure = frameWithId(frames, 82) as { error: { message: string } } | undefined;
+      expect(failure?.error.message).toContain('Converting circular structure to JSON');
+
+      complete.mockRestore();
+      ws.send(JSON.stringify({
+        jsonrpc: '2.0', method: 'complete', params: { text: 'shell READ', cursor: 10 }, id: 83,
+      }));
+      await waitFor(() => frameWithId(frames, 83) !== undefined);
+      expect(frameWithId(frames, 83)).toMatchObject({
+        jsonrpc: '2.0', id: 83, result: { newInput: 'shell README.md ' },
+      });
+      ws.close();
+    } finally {
+      complete.mockRestore();
     }
   });
 
@@ -589,7 +697,7 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
     const first = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
     await new Promise((res, rej) => { first.on('open', res); first.on('error', rej); });
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
-    const events: ServerEvent[] = [];
+    const frames: unknown[] = [];
     let second: WebSocket;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
@@ -597,15 +705,15 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
       await new Promise((res) => first.on('close', res));
 
       second = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
-      second.on('message', (data) => { events.push(JSON.parse(data.toString())); });
+      second.on('message', (data) => { frames.push(JSON.parse(data.toString())); });
       await new Promise((res, rej) => { second.on('open', res); second.on('error', rej); });
       await vi.advanceTimersByTimeAsync(PAST_DISCONNECT_GRACE_MS);
       expect(exitSpy).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); exitSpy.mockRestore(); }
 
-    second.send(JSON.stringify({ t: 'rpc', id: 1, method: 'init', params: {} }));
-    await waitFor(() => events.some((event) => event.t === 'state'));
-    expect(events.map((event) => event.t)).toContain('state');
+    second.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'init', params: {} }));
+    await waitFor(() => frames.some((frame) => serverEventOf(frame)?.t === 'state'));
+    expect(frames.map((frame) => serverEventOf(frame)?.t)).toContain('state');
     second.close();
   });
 
@@ -614,16 +722,15 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
     writeFileSync(path.join(projectDir, 'clip.mp4'), Buffer.alloc(16));
     server = await startServer({ webDir, projectDir });
     const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
-    const events: ServerEvent[] = [];
-    ws.on('message', (data) => { events.push(JSON.parse(data.toString())); });
+    const { events } = collectFrames(ws);
     await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
 
     ws.send(JSON.stringify({
-      t: 'rpc', id: 70, method: 'command', params: { text: 'open clip.mp4' },
+      jsonrpc: '2.0', method: 'command', params: { text: 'open clip.mp4' },
     }));
-    await waitFor(() => events.some((event) =>
+    await waitFor(() => events().some((event) =>
       event.t === 'state' && event.tabs.some((tab) => tab.plugin?.id === 'video')));
-    const state = events.findLast((event): event is Extract<ServerEvent, { t: 'state' }> =>
+    const state = events().findLast((event): event is Extract<ServerEvent, { t: 'state' }> =>
       event.t === 'state' && event.tabs.some((tab) => tab.plugin?.id === 'video'))!;
     const plugin = state.tabs.find((tab) => tab.plugin?.id === 'video')!.plugin!;
     const reference = (plugin.payload as { url: string }).url;

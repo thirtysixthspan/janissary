@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Managers } from '../managers.js';
+import type { EDITOR_RESULT_SCHEMAS } from '../protocol-schemas/editor-results.js';
+import type { RpcResult } from '../protocol-schemas/rpc-types.js';
 import type { SuggestHunk } from '../protocol.js';
 import { resolvePersonaRole } from '../acp/ask-role.js';
 import { errorText } from '../error-text.js';
@@ -8,7 +10,7 @@ import { notify } from '../notifications/index.js';
 import { HUNK_FORMAT, parseHunks } from './reply-format.js';
 
 export type EditorSuggestParams = { url: string; persona: string; content: string; prompt: string };
-export type EditorSuggestResult = { hunks: SuggestHunk[] };
+export type EditorSuggestResult = RpcResult<typeof EDITOR_RESULT_SCHEMAS, 'editorSuggest'>;
 
 const NOTIFY_CHANNEL = 'editor-suggest';
 

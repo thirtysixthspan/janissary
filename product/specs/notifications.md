@@ -293,6 +293,17 @@ These event types can produce a notification line:
   janus on <host> refused a request: <message>`, where the message is the host's own. The session is
   still alive and the tab stays open, so this line is the only sign of the refusal. Attributed to the
   first tab still holding the remote connection (see `remote-server.md`).
+- **`client-call-failed`** — a client call that needs no reply failed. The server's RPC adapter
+  middleware produces it when a notification's params are refused or its handler throws or rejects.
+  The line reads `Could not complete <method>: <first line of the error>` and carries no link. It
+  is credited to the open tab named by the call's `tab` field, then by its `label` field, taking
+  the first that names an open tab other than the notifications tab; when neither qualifies it is
+  credited to `janus`. Only the first failure of a method is shown: later failures of that method
+  stay quiet until one of its notifications succeeds, and the next failure after that success is
+  shown again. A failed request never raises this line, and request outcomes neither suppress nor
+  clear a report; a notification naming an unknown method is ignored. It is explicit, with no
+  config toggle, and is recorded even while the tab it is credited to is active. It defaults to no
+  desktop banner and no sound.
 
 ### System schedule notices
 
@@ -310,7 +321,7 @@ The five ambient events (`state-change`, `schedule-fire`, `agent-start`,
 `.janissary/notifications.json` (see `application-config.md`). The `harness-idle`, `manual`, `auto-approve`, `auto-approve-no-workspace`, `auto-resume`,
 `editor-suggest`, `question`, `question-withdrawn`, `transcript-unavailable`, `e2e-browser-gone`, `file-operation`,
 `open-unsupported`, `layout`, `connection-closed`, `connection-close-failed`, `workspace-ready`, `tab`, `plugin-failure`, `plugin-note`, `mcp-failed`, `schedule-late`, `remote-session-terminated`, `remote-session`,
-`launch-refused`, `launch-workspace-cleaned`, `launch-root-cloned`, and `remote-refused` events have no toggle, and like the other explicit
+`launch-refused`, `launch-workspace-cleaned`, `launch-root-cloned`, `remote-refused`, and `client-call-failed` events have no toggle, and like the other explicit
 events they are shown even when the tab they are attributed to is the active one. `system-schedule-fire` and `models-refresh` are the explicit events with toggles. A `question` event fires only for a
 background tab.
 
@@ -326,7 +337,7 @@ focus suppresses nothing. The notifications tab itself is a view tab that produc
 events, so it never notifies about itself. The `harness-idle`, `manual`, `auto-approve`, `auto-approve-no-workspace`,
 `auto-resume`, `editor-suggest`, `system-schedule-fire`, `models-refresh`,
 `transcript-unavailable`, `e2e-browser-gone`, `file-operation`, `open-unsupported`, `layout`, `connection-closed`, `connection-close-failed`, `workspace-ready`, `tab`,
-`plugin-failure`, `plugin-note`, `mcp-failed`, `question-withdrawn`, `schedule-late`, `remote-session-terminated`, `remote-session`, and `remote-refused` events **bypass focus suppression**: they still
+`plugin-failure`, `plugin-note`, `mcp-failed`, `question-withdrawn`, `schedule-late`, `remote-session-terminated`, `remote-session`, `remote-refused`, and `client-call-failed` events **bypass focus suppression**: they still
 record a line even when their tab is active, because they report an explicit, user-armed action, a
 system schedule outcome, a capability degrading, or a plugin's own deliberate report, rather than
 ambient background activity.
@@ -420,7 +431,7 @@ play a short sound, according to its per-type `alerts` entry in `.janissary/noti
 `editor-suggest`, `transcript-unavailable`, the three recording-failed events, `harness-transcript-failed`, `shell-transcript-failed`,
 `e2e-browser-gone`, `file-operation`, `open-unsupported`, `layout`, `tab`, `plugin-note`, `plugin-failure`,
 `mcp-failed`, `schedule-late`, `system-schedule-fire`, `models-refresh`, the two remote-session events, the three launch events, and `remote-refused`.
-Every event type is configured independently in `.janissary/notifications.json` under `alerts`, using the event's hyphenated name. Each entry selects whether to show a desktop banner and one of the `success`, `warning`, or `error` cues, or `none`. The five ambient events (`state-change`, `schedule-fire`, `agent-start`, `rate-limited`, `command-disabled`) default to no banner and no sound. An opted-in ambient event still must pass its `notifications.events` toggle and focus suppression before it can alert.
+Every event type is configured independently in `.janissary/notifications.json` under `alerts`, using the event's hyphenated name. Each entry selects whether to show a desktop banner and one of the `success`, `warning`, or `error` cues, or `none`. The five ambient events (`state-change`, `schedule-fire`, `agent-start`, `rate-limited`, `command-disabled`) default to no banner and no sound, as does `client-call-failed`, the one explicit exception. An opted-in ambient event still must pass its `notifications.events` toggle and focus suppression before it can alert.
 A report detected earlier and replayed later does not raise either: its detection time belongs in
 the feed, not in an alert implying it happened just now. A visible notifications feed does not
 suppress a desktop alert.

@@ -614,6 +614,15 @@ describe('notify — surface routing', () => {
     } finally { fixture.dispose(); }
   });
 
+  it('records a client-call-failed for its active tab with the muted alert defaults', () => {
+    const fixture = setup();
+    try {
+      notify(fixture.managers, 'client-call-failed', 'janus', 'A client call failed: boom');
+      expect(fixture.managers.notifications.all.map((entry) => entry.message)).toEqual(['A client call failed: boom']);
+      expect(NOTIFICATION_ALERT_DEFAULTS['client-call-failed']).toEqual({ desktop: false, sound: 'none' });
+    } finally { fixture.dispose(); }
+  });
+
   // An event the config and focus rules reject costs nothing: no queue entry, no toast, no feed.
   it('touches nothing for an ambient event whose toggle is off', () => {
     const fixture = setup();

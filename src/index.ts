@@ -5,6 +5,8 @@ import { makeToken, originAllowed, tokenFromReq as tokenFromRequest, tokenMatche
 import type { ServerEvent } from './protocol.js';
 import { buildStateEvent } from './state/event.js';
 import { attachClientConnection } from './client/connection.js';
+import { encodeServerEventNotification } from './client/message.js';
+import { createRpcServer } from './client/rpc-server.js';
 import { guardRequest } from './request-boundary.js';
 import { staticFileServer } from './serve-static.js';
 import { messageBus } from './bus.js';
@@ -47,7 +49,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   resumeWatch.start();
 
   const broadcast = (event: ServerEvent) => {
-    const s = JSON.stringify(event);
+    const s = encodeServerEventNotification(event);
     for (const c of clients) if (c.readyState === WebSocket.OPEN) c.send(s);
   };
 
@@ -67,6 +69,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     sendNativeNotification: (event) => broadcast({ t: 'native-notification', ...event }),
     sendAgentRun: (event) => broadcast({ t: 'agent-run-updated', ...event }),
   }, options.projectDir);
+  const rpcServer = createRpcServer(controller);
   const bootCutoff = Date.now();
   try {
     await openLaunchShell(controller.managers);
@@ -96,7 +99,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   });
 
   wss.on('connection', (ws: WebSocket) => attachClientConnection(ws, {
-    controller, clients, broadcast, armExit, isClosed: () => closed,
+    rpcServer, clients, broadcast, armExit, isClosed: () => closed,
     cancelExit: () => {
       clearTimeout(exitTimer);
       exitTimer = undefined;

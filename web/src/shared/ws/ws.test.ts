@@ -49,12 +49,6 @@ describe('JanusClient', () => {
     expect(client).toBeInstanceOf(JanusClient);
   });
 
-  it('throws on a server event kind it does not recognize instead of dropping it', () => {
-    new JanusClient();
-    expect(() => messageHandler!({ data: JSON.stringify({ t: 'phantom-event' }) }))
-      .toThrow('Unhandled server event: phantom-event');
-  });
-
   it('delivers and unsubscribes one-shot native notification events', () => {
     const client = new JanusClient();
     const listener = vi.fn();
@@ -63,10 +57,12 @@ describe('JanusClient', () => {
       t: 'native-notification', tab: 'build', from: 'Build agent', message: 'Question',
       category: 'warning', desktop: true, volume: 0.8,
     };
-    messageHandler!({ data: JSON.stringify(event) });
+    const { t, ...params } = event;
+    const frame = JSON.stringify({ jsonrpc: '2.0', method: t, params });
+    messageHandler!({ data: frame });
     expect(listener).toHaveBeenCalledExactlyOnceWith(event);
     unsubscribe();
-    messageHandler!({ data: JSON.stringify(event) });
+    messageHandler!({ data: frame });
     expect(listener).toHaveBeenCalledOnce();
     client.dispose();
   });
@@ -86,11 +82,105 @@ describe('JanusClient', () => {
     expect(inst.send).not.toHaveBeenCalled();
   });
 
-  it('request resolves with the server reply via rpc-reply event', async () => {
+  it('request resolves with the server reply via a JSON-RPC response', async () => {
     const client = new JanusClient();
     const promise = client.request<string>({ method: 'closeHarnessLaunch', params: {} });
-    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'bar' }) });
+    expect(JSON.parse(inst.send.mock.calls.at(-1)![0])).toEqual({
+      jsonrpc: '2.0', id: 1, method: 'closeHarnessLaunch', params: {},
+    });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'bar' }) });
     await expect(promise).resolves.toEqual({ ok: true, value: 'bar' });
+  });
+
+  it('send writes a notification without an id and request numbering ignores notifications', async () => {
+    const client = new JanusClient();
+    client.send({ method: 'closeHarnessLaunch', params: {} });
+    expect(JSON.parse(inst.send.mock.calls.at(-1)![0])).toEqual({
+      jsonrpc: '2.0', method: 'closeHarnessLaunch', params: {},
+    });
+    const promise = client.request<string>({ method: 'closeHarnessLaunch', params: {} });
+    expect(JSON.parse(inst.send.mock.calls.at(-1)![0])).toEqual({
+      jsonrpc: '2.0', id: 1, method: 'closeHarnessLaunch', params: {},
+    });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'bar' }) });
+    await expect(promise).resolves.toEqual({ ok: true, value: 'bar' });
+  });
+
+  it('request resolves a server error with its code', async () => {
+    const client = new JanusClient();
+    const promise = client.request<string>({ method: 'closeHarnessLaunch', params: {} });
+    messageHandler!({
+      data: JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: 1001, message: 'stale buffer' } }),
+    });
+    await expect(promise).resolves.toEqual({ ok: false, error: 'stale buffer', code: 1001 });
+  });
+
+  it('does not dispatch a frame carrying only the old t discriminant as an event', () => {
+    const client = new JanusClient();
+    const listener = vi.fn();
+    client.onToast(listener);
+    expect(() => messageHandler!({
+      data: JSON.stringify({ t: 'toast', from: 'janus', message: 'one' }),
+    })).not.toThrow();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('drops malformed and non-record frames without throwing', () => {
+    new JanusClient();
+    expect(() => messageHandler!({ data: '{not json' })).not.toThrow();
+    expect(() => messageHandler!({ data: '123' })).not.toThrow();
+    expect(() => messageHandler!({ data: 'null' })).not.toThrow();
+    expect(() => messageHandler!({ data: '"frame"' })).not.toThrow();
+    expect(() => messageHandler!({ data: '[]' })).not.toThrow();
+  });
+
+  it('routes a method notification frame to its server-event handler', () => {
+    const client = new JanusClient();
+    const listener = vi.fn();
+    client.onToast(listener);
+    messageHandler!({
+      data: JSON.stringify({
+        jsonrpc: '2.0', method: 'toast',
+        params: { from: 'janus', message: 'one', color: '#abc' },
+      }),
+    });
+    expect(listener).toHaveBeenCalledExactlyOnceWith({ from: 'janus', message: 'one', color: '#abc' });
+  });
+
+  it('throws naming the kind on a method frame it does not recognize', () => {
+    new JanusClient();
+    expect(() => messageHandler!({
+      data: JSON.stringify({ jsonrpc: '2.0', method: 'phantom-event', params: {} }),
+    })).toThrow('Unhandled server event: phantom-event');
+  });
+
+  it('throws naming the method on a frame whose params.t names a known kind', () => {
+    const client = new JanusClient();
+    const listener = vi.fn();
+    client.onToast(listener);
+    expect(() => messageHandler!({
+      data: JSON.stringify({
+        jsonrpc: '2.0', method: 'phantom-event',
+        params: { t: 'toast', from: 'janus', message: 'one' },
+      }),
+    })).toThrow('Unhandled server event: phantom-event');
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('dispatches by the method on a frame whose params.t names another kind', () => {
+    const client = new JanusClient();
+    const listener = vi.fn();
+    const clearListener = vi.fn();
+    client.onToast(listener);
+    client.onToastClear(clearListener);
+    messageHandler!({
+      data: JSON.stringify({
+        jsonrpc: '2.0', method: 'toast',
+        params: { t: 'toast-clear', from: 'janus', message: 'one', color: '#abc' },
+      }),
+    });
+    expect(listener).toHaveBeenCalledExactlyOnceWith({ from: 'janus', message: 'one', color: '#abc' });
+    expect(clearListener).not.toHaveBeenCalled();
   });
 
   it('infers a mapped method reply from RpcResults without a generic argument', async () => {
@@ -100,7 +190,7 @@ describe('JanusClient', () => {
     // @ts-expect-error A remoteSession reply is boolean, not the project file list.
     const wrongReply: Promise<RequestResult<{ root: string; paths: string[] }>> = promise;
     void wrongReply;
-    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: true }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: true }) });
     await expect(promise).resolves.toEqual({ ok: true, value: true });
   });
 
@@ -110,7 +200,7 @@ describe('JanusClient', () => {
       method: 'pluginIntent', params: { tab: 'video', intent: 'capture-frame', payload: {} },
     });
     expectTypeOf(promise).toEqualTypeOf<Promise<RequestResult<{ done: boolean }>>>();
-    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: { done: true } }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: { done: true } }) });
     await expect(promise).resolves.toEqual({ ok: true, value: { done: true } });
   });
 
@@ -130,7 +220,6 @@ describe('JanusClient', () => {
     await expect(promise).rejects.toMatchObject({ name: 'TypeError', message: expect.stringMatching(/circular/i) });
     expect(inst.send).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(timersBeforeRequest);
-    expect(client['rpc']['pending'].size).toBe(0);
   });
 
   it('settles a plugin request when the reply arrives synchronously during send', async () => {
@@ -138,7 +227,7 @@ describe('JanusClient', () => {
     const timersBeforeRequest = vi.getTimerCount();
     inst.send.mockImplementationOnce((data: string) => {
       const { id } = JSON.parse(data) as { id: number };
-      messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id, result: { done: true } }) });
+      messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id, result: { done: true } }) });
     });
 
     const promise = client.request({
@@ -157,7 +246,7 @@ describe('JanusClient', () => {
     await vi.advanceTimersByTimeAsync(100);
 
     await expect(promise).resolves.toEqual({ ok: false, error: 'request timed out' });
-    expect(() => messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'late' }) })).not.toThrow();
+    expect(() => messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'late' }) })).not.toThrow();
     expect(vi.getTimerCount()).toBe(timersBeforeRequest);
   });
 
@@ -168,7 +257,7 @@ describe('JanusClient', () => {
 
     await vi.advanceTimersByTimeAsync(99);
 
-    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'bar' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'bar' }) });
     await vi.advanceTimersByTimeAsync(1);
 
     await expect(promise).resolves.toEqual({ ok: true, value: 'bar' });
@@ -198,12 +287,14 @@ describe('JanusClient', () => {
     client.onState(listener);
     messageHandler!({
       data: JSON.stringify({
-        t: 'state', tabs: [], activeTab: 0, secondaryTab: 2, tabNameMaxLength: 20,
-        activeTabNameMaxLength: 40, clipboardHistoryMaxEntries: 15,
-        globalHistory: [], syntaxTheme: 'monokai', theme: 'dark', tasks: [],
-        profiles: [], projectDir: '/tmp', version: '1.2.3',
-        disabledApplicationCommands: [],
-        harnessLaunch: { names: ['claude'], models: { claude: ['opus'] } },
+        jsonrpc: '2.0', method: 'state', params: {
+          tabs: [], activeTab: 0, secondaryTab: 2, tabNameMaxLength: 20,
+          activeTabNameMaxLength: 40, clipboardHistoryMaxEntries: 15,
+          globalHistory: [], syntaxTheme: 'monokai', theme: 'dark', tasks: [],
+          profiles: [], projectDir: '/tmp', version: '1.2.3',
+          disabledApplicationCommands: [],
+          harnessLaunch: { names: ['claude'], models: { claude: ['opus'] } },
+        },
       }),
     });
     expect(listener).toHaveBeenCalledTimes(1);
@@ -232,7 +323,8 @@ describe('JanusClient', () => {
       harnessLaunch: { names: ['claude'], models: { claude: ['opus'] }, autoApprove: ['claude'], autoResume: [], roleEntries: [], launchableRoleNames: [] },
       scheduleLaunch: { targets: ['agent'], active: 'agent', runscripts: [] },
     };
-    messageHandler!({ data: JSON.stringify(snapshot) });
+    const { t, ...params } = snapshot;
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: t, params }) });
     expect(first).toHaveBeenCalledExactlyOnceWith(snapshot);
     expect(second).toHaveBeenCalledExactlyOnceWith(snapshot);
   });
@@ -242,10 +334,12 @@ describe('JanusClient', () => {
     const listener = vi.fn();
     client.onState(listener);
     messageHandler!({ data: JSON.stringify({
-      t: 'state', tabs: [], activeTab: 0, harnessLaunch: missing, scheduleLaunch: missing,
-      tabNameMaxLength: 16, activeTabNameMaxLength: 50, globalHistory: [], syntaxTheme: 'monokai',
-      theme: 'dark', tasks: [], profiles: [], projectDir: '/project', version: '1.2.3',
-      disabledApplicationCommands: [],
+      jsonrpc: '2.0', method: 'state', params: {
+        tabs: [], activeTab: 0, harnessLaunch: missing, scheduleLaunch: missing,
+        tabNameMaxLength: 16, activeTabNameMaxLength: 50, globalHistory: [], syntaxTheme: 'monokai',
+        theme: 'dark', tasks: [], profiles: [], projectDir: '/project', version: '1.2.3',
+        disabledApplicationCommands: [],
+      },
     }) });
     expect(listener).toHaveBeenCalledWith(expect.objectContaining({ harnessLaunch: null, scheduleLaunch: null, activeTabNameMaxLength: 50,
     }));
@@ -259,8 +353,12 @@ describe('JanusClient', () => {
       profiles: [], projectDir: '/tmp', version: '1.2.3', harnessLaunch: null, scheduleLaunch: null,
       disabledApplicationCommands: [],
     });
-    messageHandler!({ data: JSON.stringify(snapshot(0)) });
-    messageHandler!({ data: JSON.stringify(snapshot(1)) });
+    const frameOf = (event: ReturnType<typeof snapshot>) => {
+      const { t, ...params } = event;
+      return JSON.stringify({ jsonrpc: '2.0', method: t, params });
+    };
+    messageHandler!({ data: frameOf(snapshot(0)) });
+    messageHandler!({ data: frameOf(snapshot(1)) });
     const late = vi.fn();
     client.onState(late);
     expect(late).toHaveBeenCalledExactlyOnceWith(snapshot(1));
@@ -278,9 +376,11 @@ describe('JanusClient', () => {
     unsub();
     messageHandler!({
       data: JSON.stringify({
-        t: 'state', tabs: [], activeTab: 0, tabNameMaxLength: 20,
-        globalHistory: [], syntaxTheme: 'monokai', theme: 'dark', tasks: [],
-        profiles: [], projectDir: '/tmp', version: '1.2.3', disabledApplicationCommands: [],
+        jsonrpc: '2.0', method: 'state', params: {
+          tabs: [], activeTab: 0, tabNameMaxLength: 20,
+          globalHistory: [], syntaxTheme: 'monokai', theme: 'dark', tasks: [],
+          profiles: [], projectDir: '/tmp', version: '1.2.3', disabledApplicationCommands: [],
+        },
       }),
     });
     expect(listener).not.toHaveBeenCalled();
@@ -290,20 +390,20 @@ describe('JanusClient', () => {
     const client = new JanusClient();
     const listener = vi.fn();
     client.onPtyExit(listener);
-    messageHandler!({ data: JSON.stringify({ t: 'pty-exit', id: 'tab-1', exitCode: 0 }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty-exit', params: { id: 'tab-1', exitCode: 0 } }) });
     expect(listener).toHaveBeenCalledWith('tab-1', 0);
   });
 
   it('attachPty flushes buffered data then routes live', () => {
     const client = new JanusClient();
-    messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: 'hello' }) });
-    messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: ' world' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id: 'tab-1', data: 'hello' } }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id: 'tab-1', data: ' world' } }) });
     const handler = vi.fn();
     client.attachPty('tab-1', handler);
     expect(handler).toHaveBeenCalledWith('hello');
     expect(handler).toHaveBeenCalledWith(' world');
     handler.mockClear();
-    messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: 'live' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id: 'tab-1', data: 'live' } }) });
     expect(handler).toHaveBeenCalledWith('live');
   });
 
@@ -315,23 +415,38 @@ describe('JanusClient', () => {
     client.attachPty('tab-1', replacement);
 
     detachOriginal();
-    messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: 'live' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id: 'tab-1', data: 'live' } }) });
 
     expect(original).not.toHaveBeenCalled();
     expect(replacement).toHaveBeenCalledExactlyOnceWith('live');
   });
 
-  it('saveFile resolves with result from the pending map', async () => {
+  it('saveFile resolves with the request result on success', async () => {
     const client = new JanusClient();
     const promise = client.saveFile('/file.txt', 'content');
-    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: undefined, error: undefined }) });
-    await expect(promise).resolves.toBeUndefined();
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: null }) });
+    await expect(promise).resolves.toEqual({ ok: true, value: null });
+  });
+
+  it('saveFile passes a server error and its code through unchanged', async () => {
+    const client = new JanusClient();
+    const promise = client.saveFile('/file.txt', 'content');
+    messageHandler!({
+      data: JSON.stringify({
+        jsonrpc: '2.0', id: 1,
+        error: { code: 1001, message: 'This file changed on disk since it was loaded' },
+      }),
+    });
+    await expect(promise).resolves.toEqual({
+      ok: false, error: 'This file changed on disk since it was loaded', code: 1001,
+    });
   });
 
   it('saveFile resolves with "not connected" when socket is closed', async () => {
     inst.readyState = 3;
     const client = new JanusClient();
-    await expect(client.saveFile('/file.txt', 'content')).resolves.toBe('not connected');
+    await expect(client.saveFile('/file.txt', 'content'))
+      .resolves.toEqual({ ok: false, error: 'not connected' });
   });
 
   it('resourceUrl appends the page\'s session token, percent-encoded', () => {
@@ -363,7 +478,7 @@ describe('JanusClient', () => {
   it('bye event closes the window', () => {
     const closeSpy = vi.spyOn(globalThis, 'close').mockImplementation(() => {});
     new JanusClient();
-    messageHandler!({ data: JSON.stringify({ t: 'bye' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'bye', params: {} }) });
     expect(closeSpy).toHaveBeenCalledOnce();
     closeSpy.mockRestore();
   });
@@ -395,7 +510,7 @@ describe('JanusClient', () => {
     const pending = sync();
     await Promise.resolve();
     expect(finished).toBe(false);
-    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'ok' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'ok' }) });
     await expect(pending).resolves.toEqual({ ok: true, value: 'ok' });
   });
 
@@ -421,8 +536,8 @@ describe('JanusClient', () => {
 
     await vi.advanceTimersByTimeAsync(30_000);
 
-    await expect(pending).resolves.toBe('request timed out');
-    expect(() => messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'late' }) })).not.toThrow();
+    await expect(pending).resolves.toEqual({ ok: false, error: 'request timed out' });
+    expect(() => messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'late' }) })).not.toThrow();
   });
 
   it('editorSync reports a closed socket as unacknowledged', async () => {
@@ -432,16 +547,16 @@ describe('JanusClient', () => {
     expect(inst.send).not.toHaveBeenCalled();
   });
 
-  it('collect-tree-state answers with the registered collector records, carrying the request id', () => {
+  it('collect-tree-state answers with the registered collector records as a notification', () => {
     const client = new JanusClient();
     client.registerStateCollector('fileNavigatorSelections', () => [
       { label: 'navigator', cursor: 'src/a.ts', anchor: 'src', selected: ['src', 'src/a.ts'] },
     ]);
 
-    messageHandler!({ data: JSON.stringify({ t: 'collect-tree-state', id: 9 }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'collect-tree-state', params: { id: 9 } }) });
 
     expect(inst.send).toHaveBeenCalledWith(JSON.stringify({
-      t: 'rpc', id: 1, method: 'reportFileNavigatorSelection',
+      jsonrpc: '2.0', method: 'reportFileNavigatorSelection',
       params: { id: 9, navigators: [{ label: 'navigator', cursor: 'src/a.ts', anchor: 'src', selected: ['src', 'src/a.ts'] }] },
     }));
   });
@@ -449,7 +564,7 @@ describe('JanusClient', () => {
   it('collect-tree-state replies with no records when no collector is registered', () => {
     new JanusClient();
 
-    messageHandler!({ data: JSON.stringify({ t: 'collect-tree-state', id: 4 }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'collect-tree-state', params: { id: 4 } }) });
 
     expect(inst.send).toHaveBeenCalledWith(
       expect.stringContaining('"params":{"id":4,"navigators":[]}'),
@@ -462,7 +577,7 @@ describe('JanusClient', () => {
     const unregister = client.registerStateCollector('fileNavigatorSelections', collect);
 
     unregister();
-    messageHandler!({ data: JSON.stringify({ t: 'collect-tree-state', id: 7 }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'collect-tree-state', params: { id: 7 } }) });
 
     expect(collect).not.toHaveBeenCalled();
     expect(inst.send).toHaveBeenCalledWith(
@@ -484,9 +599,11 @@ describe('JanusClient', () => {
     client.dispose();
     messageHandler!({
       data: JSON.stringify({
-        t: 'state', tabs: [], activeTab: 0, tabNameMaxLength: 20,
-        globalHistory: [], syntaxTheme: 'monokai', theme: 'dark', tasks: [],
-        profiles: [], projectDir: '/tmp', version: '1.2.3', disabledApplicationCommands: [],
+        jsonrpc: '2.0', method: 'state', params: {
+          tabs: [], activeTab: 0, tabNameMaxLength: 20,
+          globalHistory: [], syntaxTheme: 'monokai', theme: 'dark', tasks: [],
+          profiles: [], projectDir: '/tmp', version: '1.2.3', disabledApplicationCommands: [],
+        },
       }),
     });
 
@@ -498,7 +615,7 @@ describe('JanusClient', () => {
     const listener = vi.fn();
     client.onToast(listener);
 
-    messageHandler!({ data: JSON.stringify({ t: 'toast', from: 'janus', message: 'one', color: '#abc' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'toast', params: { from: 'janus', message: 'one', color: '#abc' } }) });
 
     expect(listener).toHaveBeenCalledWith({ from: 'janus', message: 'one', color: '#abc' });
   });
@@ -514,13 +631,15 @@ describe('JanusClient', () => {
     };
     const other = { label: 'other', plugin: { ...tab.plugin, id: 'other' } };
     messageHandler!({ data: JSON.stringify({
-      t: 'state', tabs: [other, tab], activeTab: 1, tabNameMaxLength: 20, globalHistory: [],
-      syntaxTheme: 'monokai', theme: 'dark', tasks: [], profiles: [], projectDir: '/tmp', version: '1.2.3',
-      disabledApplicationCommands: [],
+      jsonrpc: '2.0', method: 'state', params: {
+        tabs: [other, tab], activeTab: 1, tabNameMaxLength: 20, globalHistory: [],
+        syntaxTheme: 'monokai', theme: 'dark', tasks: [], profiles: [], projectDir: '/tmp', version: '1.2.3',
+        disabledApplicationCommands: [],
+      },
     }) });
     const projection = { id: 'run-a', revision: 3, task: 'task.md', status: 'Running', activity: [] };
     const update = (view: typeof projection, label = 'monitor') =>
-      messageHandler!({ data: JSON.stringify({ t: 'agent-run-updated', tab: label, view }) });
+      messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'agent-run-updated', params: { tab: label, view } }) });
 
     update(projection);
     expect(listener).toHaveBeenCalledTimes(2);
@@ -560,18 +679,19 @@ describe('JanusClient', () => {
     const listener = vi.fn();
     client.onState(listener);
     messageHandler!({ data: JSON.stringify({
-      t: 'state',
-      tabs: [{
-        label: 'monitor', plugin: { id: 'agent-monitor', schemaVersion: 1, payload: { runId: '' } },
-      }],
-      activeTab: 0, tabNameMaxLength: 20, globalHistory: [], syntaxTheme: 'monokai', theme: 'dark',
-      tasks: [], profiles: [], projectDir: '/tmp', version: '1.2.3', disabledApplicationCommands: [],
+      jsonrpc: '2.0', method: 'state', params: {
+        tabs: [{
+          label: 'monitor', plugin: { id: 'agent-monitor', schemaVersion: 1, payload: { runId: '' } },
+        }],
+        activeTab: 0, tabNameMaxLength: 20, globalHistory: [], syntaxTheme: 'monokai', theme: 'dark',
+        tasks: [], profiles: [], projectDir: '/tmp', version: '1.2.3', disabledApplicationCommands: [],
+      },
     }) });
 
     const view = { id: 'run-a', revision: 3, task: 'task.md', status: 'Running', activity: [] };
-    messageHandler!({ data: JSON.stringify({ t: 'agent-run-updated', tab: 'monitor', view }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'agent-run-updated', params: { tab: 'monitor', view } }) });
     expect(listener).toHaveBeenCalledOnce();
-    messageHandler!({ data: JSON.stringify({ t: 'agent-run-updated', tab: 'monitor', view: { ...view, id: '' } }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'agent-run-updated', params: { tab: 'monitor', view: { ...view, id: '' } } }) });
     expect(listener).toHaveBeenCalledOnce();
     expect(listener.mock.calls.at(-1)?.[0].tabs[0]?.agentRun).toBeUndefined();
     client.dispose();
@@ -582,13 +702,15 @@ describe('JanusClient', () => {
     const listener = vi.fn();
     client.onState(listener);
     messageHandler!({ data: JSON.stringify({
-      t: 'state', tabs: [{ label: 'a', busy: false }, { label: 'b', busy: false }], activeTab: 1,
-      tabNameMaxLength: 20, globalHistory: [], syntaxTheme: 'monokai', theme: 'dark', tasks: [], profiles: [],
-      projectDir: '/tmp', version: '1.2.3', disabledApplicationCommands: [],
+      jsonrpc: '2.0', method: 'state', params: {
+        tabs: [{ label: 'a', busy: false }, { label: 'b', busy: false }], activeTab: 1,
+        tabNameMaxLength: 20, globalHistory: [], syntaxTheme: 'monokai', theme: 'dark', tasks: [], profiles: [],
+        projectDir: '/tmp', version: '1.2.3', disabledApplicationCommands: [],
+      },
     }) });
 
-    messageHandler!({ data: JSON.stringify({ t: 'tab-view-updated', tab: { label: 'b', busy: true } }) });
-    messageHandler!({ data: JSON.stringify({ t: 'tab-view-updated', tab: { label: 'zzz', busy: true } }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'tab-view-updated', params: { tab: { label: 'b', busy: true } } }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'tab-view-updated', params: { tab: { label: 'zzz', busy: true } } }) });
 
     const late = vi.fn();
     client.onState(late);
@@ -603,7 +725,7 @@ describe('JanusClient', () => {
     const listener = vi.fn();
     client.onToastClear(listener);
 
-    messageHandler!({ data: JSON.stringify({ t: 'toast-clear' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'toast-clear', params: {} }) });
 
     expect(listener).toHaveBeenCalledOnce();
   });
@@ -613,7 +735,7 @@ describe('JanusClient', () => {
     const listener = vi.fn();
     client.onNotificationsReveal(listener);
 
-    messageHandler!({ data: JSON.stringify({ t: 'notifications-reveal', dock: 'left' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'notifications-reveal', params: { dock: 'left' } }) });
 
     expect(listener).toHaveBeenCalledWith('left');
   });
@@ -623,7 +745,7 @@ describe('JanusClient', () => {
     const listener = vi.fn();
     client.onToast(listener)();
 
-    messageHandler!({ data: JSON.stringify({ t: 'toast', from: 'janus', message: 'one' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'toast', params: { from: 'janus', message: 'one' } }) });
 
     expect(listener).not.toHaveBeenCalled();
   });
@@ -636,8 +758,8 @@ describe('JanusClient', () => {
     client.onToastClear(clear);
 
     client.dispose();
-    messageHandler!({ data: JSON.stringify({ t: 'toast', from: 'janus', message: 'one' }) });
-    messageHandler!({ data: JSON.stringify({ t: 'toast-clear' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'toast', params: { from: 'janus', message: 'one' } }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'toast-clear', params: {} }) });
 
     expect(toast).not.toHaveBeenCalled();
     expect(clear).not.toHaveBeenCalled();
@@ -649,7 +771,7 @@ describe('JanusClient', () => {
 
     expect(inst.send).toHaveBeenCalledOnce();
     expect(JSON.parse(inst.send.mock.calls[0][0])).toEqual({
-      t: 'rpc', id: 1, method: 'reportLayout',
+      jsonrpc: '2.0', method: 'reportLayout',
       params: { sidebarLeft: 340, sidebarRight: 260, tabAreaPct: 75, splitPct: 62 },
     });
     client.dispose();
@@ -660,7 +782,7 @@ describe('JanusClient', () => {
     const listener = vi.fn();
     client.onLayout(listener);
 
-    messageHandler!({ data: JSON.stringify({ t: 'layout', sidebarRight: 280, focusLeft: 'files' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'layout', params: { sidebarRight: 280, focusLeft: 'files' } }) });
 
     expect(listener.mock.calls[0][0]).toStrictEqual({ sidebarRight: 280, focusLeft: 'files' });
   });
@@ -671,7 +793,7 @@ describe('JanusClient', () => {
     client.onLayout(listener);
 
     client.dispose();
-    messageHandler!({ data: JSON.stringify({ t: 'layout', sidebarLeft: 320 }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'layout', params: { sidebarLeft: 320 } }) });
 
     expect(listener).not.toHaveBeenCalled();
   });
@@ -682,7 +804,7 @@ describe('JanusClient', () => {
     client.onPtyExit(listener);
 
     client.dispose();
-    messageHandler!({ data: JSON.stringify({ t: 'pty-exit', id: 'tab-1', exitCode: 0 }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty-exit', params: { id: 'tab-1', exitCode: 0 } }) });
 
     expect(listener).not.toHaveBeenCalled();
   });
@@ -693,14 +815,14 @@ describe('JanusClient', () => {
     client.attachPty('tab-1', handler);
 
     client.dispose();
-    messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: 'live' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id: 'tab-1', data: 'live' } }) });
 
     expect(handler).not.toHaveBeenCalled();
   });
 
   it('dispose drops buffered early output, so a handler attached afterwards is flushed nothing', () => {
     const client = new JanusClient();
-    messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: 'hello' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id: 'tab-1', data: 'hello' } }) });
 
     client.dispose();
     const handler = vi.fn();
@@ -716,8 +838,8 @@ describe('JanusClient', () => {
     vi.useFakeTimers();
     try {
       const client = new JanusClient({ exitedTtlMs: 30_000 });
-      messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: 'hello' }) });
-      messageHandler!({ data: JSON.stringify({ t: 'pty-exit', id: 'tab-1', exitCode: 0 }) });
+      messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id: 'tab-1', data: 'hello' } }) });
+      messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty-exit', params: { id: 'tab-1', exitCode: 0 } }) });
 
       const handler = vi.fn();
       client.attachPty('tab-1', handler);
@@ -732,8 +854,8 @@ describe('JanusClient', () => {
     vi.useFakeTimers();
     try {
       const client = new JanusClient({ exitedTtlMs: 30_000 });
-      messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: 'hello' }) });
-      messageHandler!({ data: JSON.stringify({ t: 'pty-exit', id: 'tab-1', exitCode: 0 }) });
+      messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id: 'tab-1', data: 'hello' } }) });
+      messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty-exit', params: { id: 'tab-1', exitCode: 0 } }) });
 
       vi.advanceTimersByTime(30_000);
 
@@ -750,7 +872,7 @@ describe('JanusClient', () => {
     const handler = vi.fn();
     const detach = client.attachPty('tab-1', handler);
     detach();
-    messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: 'while detached' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id: 'tab-1', data: 'while detached' } }) });
 
     const reattached = vi.fn();
     client.attachPty('tab-1', reattached);
@@ -760,7 +882,7 @@ describe('JanusClient', () => {
   it('evicts the oldest unclaimed streams under aggregate pressure', () => {
     const client = new JanusClient({ maxTotalBytes: 20 });
     for (const id of ['a', 'b', 'c']) {
-      messageHandler!({ data: JSON.stringify({ t: 'pty', id, data: '1234567890' }) });
+      messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id, data: '1234567890' } }) });
     }
 
     const evicted = vi.fn();
@@ -774,9 +896,9 @@ describe('JanusClient', () => {
 
   it('trims a stream past the per-stream limit and shows the truncation marker on attach', () => {
     const client = new JanusClient({ maxStreamBytes: 15 });
-    messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: 'aaaaaaaaaa' }) });
-    messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: 'bbbbbbbbbb' }) });
-    messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: 'cc' }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id: 'tab-1', data: 'aaaaaaaaaa' } }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id: 'tab-1', data: 'bbbbbbbbbb' } }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id: 'tab-1', data: 'cc' } }) });
 
     const seen: string[] = [];
     client.attachPty('tab-1', (data) => { seen.push(data); });
@@ -789,8 +911,8 @@ describe('JanusClient', () => {
     vi.useFakeTimers();
     try {
       const client = new JanusClient({ exitedTtlMs: 30_000 });
-      messageHandler!({ data: JSON.stringify({ t: 'pty', id: 'tab-1', data: 'hello' }) });
-      messageHandler!({ data: JSON.stringify({ t: 'pty-exit', id: 'tab-1', exitCode: 0 }) });
+      messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty', params: { id: 'tab-1', data: 'hello' } }) });
+      messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'pty-exit', params: { id: 'tab-1', exitCode: 0 } }) });
 
       client.dispose();
       vi.advanceTimersByTime(60_000);
@@ -815,7 +937,7 @@ describe('JanusClient', () => {
       closeHandler!();
 
       await expect(completion).resolves.toEqual({ ok: false, error: 'connection closed' });
-      await expect(save).resolves.toBe('connection closed');
+      await expect(save).resolves.toEqual({ ok: false, error: 'connection closed' });
     });
 
     it('drops a reply that arrives after the connection ended', async () => {
@@ -825,7 +947,7 @@ describe('JanusClient', () => {
       await expect(completion).resolves.toEqual({ ok: false, error: 'connection closed' });
 
       expect(() => {
-        messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'late' }) });
+        messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'late' }) });
       }).not.toThrow();
     });
 
@@ -837,7 +959,7 @@ describe('JanusClient', () => {
       closeHandler!();
       client.dispose();
 
-      await expect(save).resolves.toBe('connection closed');
+      await expect(save).resolves.toEqual({ ok: false, error: 'connection closed' });
     });
 
     it('settles a request outstanding at dispose rather than abandoning it', async () => {
@@ -848,7 +970,7 @@ describe('JanusClient', () => {
       client.dispose();
 
       await expect(completion).resolves.toEqual({ ok: false, error: 'connection closed' });
-      await expect(save).resolves.toBe('connection closed');
+      await expect(save).resolves.toEqual({ ok: false, error: 'connection closed' });
     });
 
     it('settles a request whose send throws instead of retaining its callback', async () => {
@@ -857,9 +979,11 @@ describe('JanusClient', () => {
 
       const save = client.saveFile('/file.txt', 'content');
 
-      await expect(save).resolves.toBe('connection closed');
+      await expect(save).resolves.toEqual({ ok: false, error: 'connection closed' });
       expect(() => {
-        messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, error: 'late' }) });
+        messageHandler!({
+          data: JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32_603, message: 'late' } }),
+        });
       }).not.toThrow();
     });
   });
@@ -870,7 +994,7 @@ describe('JanusClient', () => {
     client.registerStateCollector('fileNavigatorSelections', first);
     client.registerStateCollector('fileNavigatorSelections', () => [{ label: 'second', selected: ['second'] }]);
 
-    messageHandler!({ data: JSON.stringify({ t: 'collect-tree-state', id: 8 }) });
+    messageHandler!({ data: JSON.stringify({ jsonrpc: '2.0', method: 'collect-tree-state', params: { id: 8 } }) });
 
     expect(first).not.toHaveBeenCalled();
     expect(inst.send).toHaveBeenCalledWith(
@@ -910,17 +1034,17 @@ describe('JanusClient reconnection', () => {
     const save = client.saveFile('/file', 'contents');
     sockets[0].close();
     await expect(request).resolves.toEqual({ ok: false, error: 'connection closed' });
-    await expect(save).resolves.toBe('connection closed');
+    await expect(save).resolves.toEqual({ ok: false, error: 'connection closed' });
     client.send({ method: 'closeHarnessLaunch', params: {} });
     vi.advanceTimersByTime(250);
     expect(sockets).toHaveLength(2);
     sockets[1].open();
     expect(sockets[1].send).toHaveBeenCalledOnce();
     expect(JSON.parse(sockets[1].send.mock.calls[0][0]).method).toBe('init');
-    sockets[1].message({ t: 'state', tabs: [] });
-    sockets[1].message({ t: 'layout', sidebarLeft: 100 });
-    sockets[1].message({ t: 'pty', id: 'p', data: 'after wake' });
-    sockets[1].message({ t: 'pty-exit', id: 'p', exitCode: 0 });
+    sockets[1].message({ jsonrpc: '2.0', method: 'state', params: { tabs: [] } });
+    sockets[1].message({ jsonrpc: '2.0', method: 'layout', params: { sidebarLeft: 100 } });
+    sockets[1].message({ jsonrpc: '2.0', method: 'pty', params: { id: 'p', data: 'after wake' } });
+    sockets[1].message({ jsonrpc: '2.0', method: 'pty-exit', params: { id: 'p', exitCode: 0 } });
     expect(state).toHaveBeenCalledOnce(); expect(layout).toHaveBeenCalledOnce();
     expect(output).toHaveBeenCalledWith('after wake'); expect(exit).toHaveBeenCalledWith('p', 0);
     expect(status.mock.calls.flat()).toEqual(['reconnecting', 'connected']);
@@ -934,7 +1058,7 @@ describe('JanusClient reconnection', () => {
     sockets[0].close(); client.reconnect(); expect(sockets).toHaveLength(2);
     sockets[1].open();
     const state = vi.fn(); client.onState(state);
-    sockets[0].message({ t: 'state', tabs: [] }); sockets[0].close();
+    sockets[0].message({ jsonrpc: '2.0', method: 'state', params: { tabs: [] } }); sockets[0].close();
     vi.advanceTimersByTime(5000);
     expect(sockets).toHaveLength(2); expect(state).not.toHaveBeenCalled();
     client.dispose();
@@ -959,8 +1083,8 @@ describe('JanusClient reconnection', () => {
     const { client, sockets } = setup();
     client.reconnect();
     const call = JSON.parse(sockets[0].send.mock.calls.at(-1)![0]);
-    sockets[0].message({ t: 'rpc-reply', id: call.id, result: 'ok' });
-    await Promise.resolve();
+    sockets[0].message({ jsonrpc: '2.0', id: call.id, result: 'ok' });
+    await vi.advanceTimersByTimeAsync(0);
     vi.advanceTimersByTime(5000);
     expect(sockets).toHaveLength(1);
     client.dispose();
@@ -971,7 +1095,7 @@ describe('JanusClient reconnection', () => {
     const pending = client.saveFile('/file', 'text');
     sockets[0].readyState = 2;
     client.reconnect();
-    await expect(pending).resolves.toBe('connection closed');
+    await expect(pending).resolves.toEqual({ ok: false, error: 'connection closed' });
     sockets[1].open();
     expect(sockets[1].send).toHaveBeenCalledOnce();
     client.dispose();

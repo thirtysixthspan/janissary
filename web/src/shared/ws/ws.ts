@@ -1,4 +1,5 @@
 import type { ServerEvent, RpcCall, RpcResults, StateEvent, LayoutSizes, LayoutUpdate, NativeNotificationEvent } from '@shared/protocol';
+import { isRecord } from '@shared/value-guards';
 import { mergePartialState } from './tab-view-merge';
 import { dispatchServerEvent, type ServerEventClient } from './server-event-dispatch';
 import type { ClientStateCollectors } from './client-state-collectors';
@@ -57,13 +58,12 @@ export class JanusClient {
     revealNotifications: (dock) => this.notificationEvents.reveal(dock),
     nativeNotification: (event) => { for (const listener of this.nativeNotificationListeners) listener(event); },
     closeWindow: () => { window.close(); },
-    settleRpcReply: (id, result, error) => this.rpc.settle(id, result, error),
   };
 
   constructor(ptyOutputOptions: PtyOutputBufferOptions = {}) {
     this.ptyOutput = new PtyOutputBuffer(ptyOutputOptions);
     this.connection = new SocketConnection({
-      message: (data) => this.onEvent(JSON.parse(data) as ServerEvent),
+      message: (data) => this.onFrame(data),
       open: () => this.send({ method: 'init', params: {} }),
       close: () => this.rpc.drain(),
     });
@@ -108,7 +108,26 @@ export class JanusClient {
     for (const listener of this.stateListeners) listener(merged);
   }
 
-  private onEvent(event: ServerEvent): void { dispatchServerEvent(this.serverEventClient, event); }
+  private onFrame(data: string): void {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(data) as unknown;
+    } catch {
+      return;
+    }
+    if (!isRecord(parsed)) return;
+    if (typeof parsed.method === 'string') {
+      const params = isRecord(parsed.params) ? parsed.params : {};
+      const event = { ...params, t: parsed.method };
+      this.onEvent(event as ServerEvent);
+      return;
+    }
+    this.rpc.receive(parsed);
+  }
+
+  private onEvent(event: ServerEvent): void {
+    dispatchServerEvent(this.serverEventClient, event);
+  }
 
   private deliverPtyData(id: string, data: string): void {
     const h = this.ptyHandlers.get(id);
@@ -147,15 +166,15 @@ export class JanusClient {
     this.send({ method: 'reportLayout', params });
   }
 
-  // Write an editor buffer back to disk. Resolves with the server's error message, or undefined
-  // on success (including when the socket is down, which surfaces as a generic failure).
+  // Write an editor buffer back to disk. Resolves with the request result itself, with
+  // `not connected` substituted only when the result carries no error (the socket was not open).
   // `expectedHash` makes the write conditional on the file still holding that content.
-  async saveFile(url: string, content: string, expectedHash?: string): Promise<string | undefined> {
+  async saveFile(url: string, content: string, expectedHash?: string): Promise<RequestResult<unknown>> {
     const result = await this.request<unknown>(
       { method: 'saveFile', params: { url, content, expectedHash } },
       { timeoutMs: SAVE_FILE_TIMEOUT_MS },
     );
-    return result.ok ? undefined : (result.error ?? 'not connected');
+    return result.ok || result.error !== undefined ? result : { ok: false, error: 'not connected' };
   }
 
   // The session token travels in the query string, so anything served over HTTP rather than the
@@ -165,8 +184,8 @@ export class JanusClient {
     return resourceUrl(reference);
   }
 
-  // Read a file's contents over HTTP. Throws on a non-ok response rather than resolving with an
-  // error message the way `saveFile` does: both callers already treat a failed read as their own
+  // Read a file's contents over HTTP. Throws on a non-ok response rather than resolving with a
+  // result the way `saveFile` does: both callers already treat a failed read as their own
   // concern — one shows "failed to load", the other retries on the next change.
   async readFile(url: string): Promise<string> {
     const response = await fetch(this.resourceUrl(url));

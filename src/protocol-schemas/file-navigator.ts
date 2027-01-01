@@ -10,6 +10,7 @@ const undoRedo = z.object({
   skipConflicts: z.boolean().optional(),
 });
 const conflictPolicy = z.enum(['overwrite-all', 'skip-conflicts']);
+export const FILE_NAVIGATOR_OPEN_COMMAND = z.enum(['open', 'edit', 'edit text', 'open external']);
 
 // One navigator's reported selection: the tab label it belongs to, its selected tree-relative
 // paths, and the optional cursor/anchor rows.
@@ -106,7 +107,7 @@ export const FILE_NAVIGATOR_SCHEMAS = {
   fileNavigatorOpen: z.object({
     label: z.string(),
     relPath: z.string(),
-    command: z.enum(['open', 'edit', 'edit text', 'open external']),
+    command: FILE_NAVIGATOR_OPEN_COMMAND,
   }),
   fileNavigatorServeDirectory: z.object({
     label: z.string(),

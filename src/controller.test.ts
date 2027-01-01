@@ -7,7 +7,7 @@ import { seedRootTab, seedTestTab } from './tab/root-tab-test-fixture.js';
 import { initGlobalHistory, globalCommands } from './global-history.js';
 import { initProfileDir } from './profiles.js';
 import { messageBus } from './bus.js';
-import { handle } from './message/handler.js';
+import { rpcHandlers } from './message/handler.js';
 import { ActivityLogger } from './activity-log/logger.js';
 import { abbreviatePath } from './paths.js';
 import { initDbDir, isConnectionOpen, closeAllConnections } from './connections.js';
@@ -1486,13 +1486,9 @@ describe('Controller files tab', () => {
     expect(trees).toHaveLength(2);
     const [target, other] = trees;
     const position = c.view().findIndex((tab) => tab.label === target.label);
-    const request = {
-      t: 'rpc', id: 1, method: 'fileNavigatorToggle', params: { label: target.label, path: 'src' },
-    } as const;
-
     c.closeTab('closing');
     expect(c.view()[position].label).toBe(other.label);
-    handle(c, request, () => {});
+    rpcHandlers.fileNavigatorToggle(c, { label: target.label, path: 'src' }, () => {});
 
     const rows = (label: string) => c.view().find((tab) => tab.label === label)?.files?.rows.map((row) => row.path);
     expect(rows(target.label)).toEqual(['..', 'src', 'src/beta.ts']);
@@ -1795,12 +1791,32 @@ describe('Controller remote-session verb', () => {
 });
 
 describe('Controller answerQuestion', () => {
-  // A question id nothing is waiting on is a stale click, not a question to answer. Throwing lets
-  // the request boundary answer with the reason, rather than the client waiting on a reply that
-  // will never come.
-  it('throws for a question no tab is waiting on', () => {
+  // A question id nothing is waiting on is a stale click, not a question to answer. Answering it
+  // does nothing and raises no error, so a late answer to a question that is no longer pending is
+  // not a failed call.
+  it('does not throw for a question no tab is waiting on', () => {
     const { c } = makeController();
-    expect(() => { c.answerQuestion('janus', 'no-such-question', 'yes'); }).toThrow('question not found');
+    expect(() => { c.answerQuestion('janus', 'no-such-question', 'yes'); }).not.toThrow();
+  });
+
+  it('does not throw when the pending question has a different id', () => {
+    const { c } = makeController();
+    const answer = vi.fn(() => false);
+    const pendingFor = vi.fn(() => ({ id: 'q2', tab: 'janus', kind: 'ask' as const, question: 'Other?' }));
+    Object.assign(c.managers, { questions: { answer, pendingFor } });
+    expect(() => { c.answerQuestion('janus', 'q1', 'yes'); }).not.toThrow();
+    expect(answer).toHaveBeenCalledExactlyOnceWith('janus', 'q1', 'yes');
+    expect(pendingFor).toHaveBeenCalledExactlyOnceWith('janus');
+  });
+
+  it('throws question not found when the pending question refuses its own answer', () => {
+    const { c } = makeController();
+    const answer = vi.fn(() => false);
+    const pendingFor = vi.fn(() => ({ id: 'q1', tab: 'janus', kind: 'ask' as const, question: 'Same?' }));
+    Object.assign(c.managers, { questions: { answer, pendingFor } });
+    expect(() => { c.answerQuestion('janus', 'q1', 'yes'); }).toThrow('question not found');
+    expect(answer).toHaveBeenCalledExactlyOnceWith('janus', 'q1', 'yes');
+    expect(pendingFor).toHaveBeenCalledExactlyOnceWith('janus');
   });
 
   it('does not throw for a question a tab is waiting on', () => {

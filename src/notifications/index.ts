@@ -45,6 +45,7 @@ export type NotificationEventType =
   | 'workspace-ready'
   | 'models-refresh'
   | 'mcp-failed'
+  | 'client-call-failed'
 
 // Background activity requires its own opt-in toggle and is suppressed for the active tab.
 export type AmbientNotificationEvent =
@@ -145,6 +146,8 @@ export const EXPLICIT_EVENTS: Record<ExplicitNotificationEvent, true> = {
   'mcp-failed': true,
   // A pending question was withdrawn; it must stay as visible as the `question` event it follows.
   'question-withdrawn': true,
+  // A client call sent as a notification failed, so nobody is waiting on its reply.
+  'client-call-failed': true,
 };
 
 function isAmbient(event: NotificationEventType): event is AmbientNotificationEvent {

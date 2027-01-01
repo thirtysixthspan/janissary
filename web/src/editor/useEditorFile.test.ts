@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { EditorView } from '@shared/protocol';
-import { contentHash, SAVE_CONFLICT_ERROR } from '@shared/editor/save-conflict';
-import type { JanusClient } from '../shared/ws/ws';
+import { contentHash, SAVE_CONFLICT_CODE, SAVE_CONFLICT_ERROR } from '@shared/editor/save-conflict';
+import type { JanusClient, RequestResult } from '../shared/ws/ws';
 import { fromText, toText } from './model';
 import type { EditorApi } from './useEditor';
 import { useEditorFile } from './useEditorFile';
@@ -30,7 +30,7 @@ function makeApi(): EditorApi {
 
 function makeClient(overrides: Partial<Record<'readFile' | 'saveFile', unknown>> = {}) {
   const readFile = vi.fn().mockResolvedValue('line one\nline two');
-  const saveFile = vi.fn().mockResolvedValue(undefined);
+  const saveFile = vi.fn().mockResolvedValue({ ok: true, value: null });
   return { readFile, saveFile, ...overrides } as unknown as JanusClient & {
     readFile: ReturnType<typeof vi.fn>;
     saveFile: ReturnType<typeof vi.fn>;
@@ -199,7 +199,9 @@ describe('useEditorFile — save', () => {
   // never reported. That refusal is the overwrite question, not a failed save: the prompt goes up,
   // no error is shown, and the save rejects so the close guard keeps the tab open.
   it('raises the overwrite prompt when the server refuses a stale buffer, and Overwrite then writes unconditionally', async () => {
-    const saveFile = vi.fn().mockResolvedValueOnce(SAVE_CONFLICT_ERROR).mockResolvedValue(undefined);
+    const saveFile = vi.fn()
+      .mockResolvedValueOnce({ ok: false, error: SAVE_CONFLICT_ERROR, code: SAVE_CONFLICT_CODE })
+      .mockResolvedValue({ ok: true, value: null });
     const client = makeClient({ saveFile });
     const api = makeApi();
     const { result } = renderHook(() => useEditorFile(client, makeView(), api));
@@ -224,7 +226,7 @@ describe('useEditorFile — save', () => {
   // The rejection is what the close guard reads: a save that resolved would let it close the tab
   // over the very buffer the server refused to write.
   it('surfaces the server error when a save fails, and rejects rather than reporting success', async () => {
-    const client = makeClient({ saveFile: vi.fn().mockResolvedValue('permission denied') });
+    const client = makeClient({ saveFile: vi.fn().mockResolvedValue({ ok: false, error: 'permission denied' }) });
     const api = makeApi();
     const { result } = renderHook(() => useEditorFile(client, makeView(), api));
     await waitFor(() => expect(api.load).toHaveBeenCalledOnce());
@@ -235,6 +237,36 @@ describe('useEditorFile — save', () => {
 
     expect(result.current.saveError).toBe('permission denied');
     expect(result.current.savedFlash).toBe(false);
+  });
+
+  it('shows the conflict text as an ordinary error when it arrives under a different code', async () => {
+    const client = makeClient({
+      saveFile: vi.fn().mockResolvedValue({ ok: false, error: SAVE_CONFLICT_ERROR, code: -32_603 }),
+    });
+    const api = makeApi();
+    const { result } = renderHook(() => useEditorFile(client, makeView(), api));
+    await waitFor(() => expect(api.load).toHaveBeenCalledOnce());
+
+    await act(async () => {
+      await expect(result.current.save()).rejects.toThrow(SAVE_CONFLICT_ERROR);
+    });
+
+    expect(result.current.conflictOpen).toBe(false);
+    expect(result.current.saveError).toBe(SAVE_CONFLICT_ERROR);
+  });
+
+  it('raises the overwrite prompt on the conflict code whatever its error text', async () => {
+    const client = makeClient({
+      saveFile: vi.fn().mockResolvedValue({ ok: false, error: 'stale buffer', code: SAVE_CONFLICT_CODE }),
+    });
+    const api = makeApi();
+    const { result } = renderHook(() => useEditorFile(client, makeView(), api));
+    await waitFor(() => expect(api.load).toHaveBeenCalledOnce());
+
+    await act(async () => { await expect(result.current.save()).rejects.toThrow(); });
+
+    expect(result.current.conflictOpen).toBe(true);
+    expect(result.current.saveError).toBeNull();
   });
 
   it('writes nothing and rejects when there is no buffer to save yet', async () => {
@@ -283,8 +315,8 @@ describe('useEditorFile — save', () => {
 
 describe('useEditorFile overlapping saves', () => {
   async function setupPending() {
-    const pending = deferred<string | undefined>();
-    const saveFile = vi.fn().mockImplementationOnce(() => pending.promise).mockResolvedValue(undefined);
+    const pending = deferred<RequestResult<unknown>>();
+    const saveFile = vi.fn().mockImplementationOnce(() => pending.promise).mockResolvedValue({ ok: true, value: null });
     const client = makeClient({ saveFile });
     const api = makeApi();
     const hook = renderHook(
@@ -306,7 +338,7 @@ describe('useEditorFile overlapping saves', () => {
     });
     expect(h.saveFile).toHaveBeenCalledTimes(1);
     expect(closed).not.toHaveBeenCalled();
-    await act(async () => { h.pending.resolve(undefined); await Promise.all(requests); });
+    await act(async () => { h.pending.resolve({ ok: true, value: null }); await Promise.all(requests); });
     expect(closed).toHaveBeenCalledOnce();
     expect(h.result.current.dirty).toBe(false);
   });
@@ -323,7 +355,7 @@ describe('useEditorFile overlapping saves', () => {
       h.api.stateRef.current = fromText('not yet saved');
     });
     expect(h.saveFile).toHaveBeenCalledTimes(1);
-    await act(async () => { h.pending.resolve(undefined); await Promise.all([first, second]); });
+    await act(async () => { h.pending.resolve({ ok: true, value: null }); await Promise.all([first, second]); });
     expect(h.saveFile.mock.calls).toEqual([
       ['/open/1', 'first', contentHash('line one\nline two')],
       ['/open/1', 'second', contentHash('first')],
@@ -340,7 +372,7 @@ describe('useEditorFile overlapping saves', () => {
       h.api.stateRef.current = fromText('second');
       outcomes = Promise.allSettled([first, h.result.current.save()]);
     });
-    await act(async () => { h.pending.resolve('disk full'); await outcomes; });
+    await act(async () => { h.pending.resolve({ ok: false, error: 'disk full' }); await outcomes; });
     const settled = await outcomes;
     expect(settled.map((value) => value.status)).toEqual(['rejected', 'rejected']);
     expect(h.saveFile).toHaveBeenCalledTimes(1);
@@ -352,7 +384,7 @@ describe('useEditorFile overlapping saves', () => {
 
   it('keeps the buffer and baseline after a timed-out save and releases queued saves', async () => {
     const api = makeApi();
-    const request = deferred<string | undefined>();
+    const request = deferred<RequestResult<unknown>>();
     const saveFile = vi.fn(() => request.promise);
     const client = makeClient({ saveFile });
     const { result } = renderHook(() => useEditorFile(client, makeView(), api));
@@ -370,7 +402,7 @@ describe('useEditorFile overlapping saves', () => {
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
-      request.resolve('request timed out');
+      request.resolve({ ok: false, error: 'request timed out' });
       await outcomes;
     });
 
@@ -380,7 +412,7 @@ describe('useEditorFile overlapping saves', () => {
     expect(result.current.dirty).toBe(true);
     expect(saveFile).toHaveBeenCalledOnce();
 
-    saveFile.mockResolvedValue(undefined);
+    saveFile.mockResolvedValue({ ok: true, value: null });
     await act(async () => { await result.current.save(); });
     expect(saveFile).toHaveBeenLastCalledWith('/open/1', 'second', contentHash('line one\nline two'));
     vi.useRealTimers();
@@ -395,7 +427,10 @@ describe('useEditorFile overlapping saves', () => {
       h.api.stateRef.current = fromText('second');
       outcomes = Promise.allSettled([first, h.result.current.save()]);
     });
-    await act(async () => { h.pending.resolve(SAVE_CONFLICT_ERROR); await outcomes; });
+    await act(async () => {
+      h.pending.resolve({ ok: false, error: SAVE_CONFLICT_ERROR, code: SAVE_CONFLICT_CODE });
+      await outcomes;
+    });
     const settled = await outcomes;
     expect(settled.every((value) => value.status === 'rejected')).toBe(true);
     expect(h.result.current.conflictOpen).toBe(true);
@@ -416,7 +451,7 @@ describe('useEditorFile overlapping saves', () => {
     h.api.stateRef.current = fromText('edited after reload');
     await act(async () => {
       const saving = h.result.current.save();
-      h.pending.resolve(undefined);
+      h.pending.resolve({ ok: true, value: null });
       await saving;
     });
     expect(h.saveFile).toHaveBeenLastCalledWith('/open/1', 'edited after reload', contentHash('external'));

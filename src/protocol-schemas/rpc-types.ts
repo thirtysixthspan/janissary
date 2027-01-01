@@ -8,3 +8,6 @@ export type RpcCalls<Schemas extends Record<string, z.ZodType>> = {
 
 // One method's params, for a named type that restates them or a literal union inside them.
 export type RpcParams<Schemas extends Record<string, z.ZodType>, Method extends keyof Schemas> = z.infer<Schemas[Method]>;
+
+// One method's result, keyed by a results table exactly as RpcParams is by a params table.
+export type RpcResult<Schemas extends Record<string, z.ZodType>, Method extends keyof Schemas> = z.infer<Schemas[Method]>;

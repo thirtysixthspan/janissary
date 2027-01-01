@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import type { StateEvent, TabView } from '@shared/protocol';
+import type { TabView } from '@shared/protocol';
 import { App } from './App';
 import { JanusClient } from './shared/ws/ws';
 
@@ -37,11 +37,13 @@ describe('App mounted after the first state snapshot arrived', () => {
     bufferLines: [], cmdHistory: [], commandQueue: [],
     view: 'harness', harness: { name: 'zsh', program: 'zsh', ptyId: 'pty1', status: 'running' },
   };
-  const snapshot: StateEvent = {
-    t: 'state', tabs: [tab], activeTab: 0, tabNameMaxLength: 16, activeTabNameMaxLength: 50,
-    clipboardHistoryMaxEntries: 15, globalHistory: [], syntaxTheme: 'github-dark', theme: 'dark', tasks: [], profiles: [],
-    projectDir: '/tmp', version: '1.2.3', harnessLaunch: null, scheduleLaunch: null,
-    disabledApplicationCommands: [],
+  const snapshot = {
+    jsonrpc: '2.0', method: 'state', params: {
+      tabs: [tab], activeTab: 0, tabNameMaxLength: 16, activeTabNameMaxLength: 50,
+      clipboardHistoryMaxEntries: 15, globalHistory: [], syntaxTheme: 'github-dark', theme: 'dark', tasks: [], profiles: [],
+      projectDir: '/tmp', version: '1.2.3', harnessLaunch: null, scheduleLaunch: null,
+      disabledApplicationCommands: [],
+    },
   };
 
   it('renders the tabs from the init reply instead of waiting on "Connecting…"', () => {

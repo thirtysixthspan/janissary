@@ -6,6 +6,7 @@ import { createMonitorControllerAdapter } from './monitor-adapter.js';
 import { createEditorControllerAdapter } from './editor-adapter.js';
 import { createFileNavigatorControllerAdapter } from './file/navigator/adapter.js';
 import { createPluginControllerAdapter } from './plugin-adapter.js';
+import { seedRootTab, seedTestTab } from '../tab/root-tab-test-fixture.js';
 
 // The external-open path shells out to the OS image viewer; stub it so tests never launch an app.
 vi.mock('../openers/os-open.js', () => ({ didOsOpen: () => true }));
@@ -75,6 +76,8 @@ describe('createControllerAdapters', () => {
 
   it('delegates the plugin surface to the plugin host', () => {
     const managers = makeManagers();
+    seedRootTab(managers.tab);
+    seedTestTab(managers.tab, 'image-1');
     const clientFailed = vi.spyOn(managers.plugins, 'clientFailed').mockImplementation(() => {});
 
     createControllerAdapters(managers).pluginFailed('image-1', 'boom');

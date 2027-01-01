@@ -1,8 +1,9 @@
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Controller } from '../controller.js';
 import { createControllerTestProject } from '../controller/test-project.js';
-import type { ClientMessage, TabView } from '../protocol.js';
-import { handle } from '../message/handler.js';
+import type { RpcCall, TabView } from '../protocol.js';
+import { rpcHandlers } from '../message/handler.js';
+import type { SocketSender } from '../message/rpc-handlers.js';
 import { seedRootTab, seedTestTab } from './root-tab-test-fixture.js';
 import { tabRuntime } from './runtime.js';
 import { spawnPty } from '../pty.js';
@@ -61,8 +62,11 @@ function systemTab() {
   return { manager, tab, reference, ptyId };
 }
 
-function rpc(message: Omit<ClientMessage, 'id'>) {
-  handle(controller, { ...message, id: 'fixture' } as ClientMessage, replies);
+function rpc(message: RpcCall) {
+  const handler = rpcHandlers[message.method] as (
+    controller: Controller, params: unknown, send: SocketSender,
+  ) => unknown;
+  handler(controller, message.params, replies);
 }
 
 describe('hidden lifecycle through real controller and RPC dispatch', () => {
