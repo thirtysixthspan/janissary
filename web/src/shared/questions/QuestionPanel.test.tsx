@@ -1297,6 +1297,49 @@ describe('QuestionPanel', () => {
     expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
   });
 
+  it('glides from the height recorded on roll up and roll down, and does not animate on mount', async () => {
+    const handlers = new Map<string, () => void>();
+    const animation = {
+      cancel: vi.fn(),
+      addEventListener: vi.fn((type: string, handler: () => void) => { handlers.set(type, handler); }),
+    };
+    const animate = vi.fn(() => animation as unknown as Animation);
+    const animateDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    Element.prototype.animate = animate as unknown as typeof Element.prototype.animate;
+    try {
+      const { value } = client();
+      const question: PendingQuestionView = { id: 'question-roll-record', tab: 'build', kind: 'ask', question: 'What port?' };
+      const { container } = render(<QuestionPanel question={question} client={value} />);
+      const panel = container.querySelector<HTMLDivElement>('.question-panel')!;
+      const wrapper = container.querySelector<HTMLElement>('.question-panel-form-wrapper')!;
+      const form = container.querySelector<HTMLElement>('.question-panel-content')!;
+      panel.getBoundingClientRect = () => ({ height: wrapper.style.display === 'none' ? 60 : 200 }) as DOMRect;
+
+      expect(animate).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+      expect(animate).toHaveBeenCalledExactlyOnceWith([{ height: '200px' }, { height: '60px' }], { duration: 150 });
+      expect(form.style.opacity).toBe('');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+      expect(animate).toHaveBeenLastCalledWith([{ height: '60px' }, { height: '200px' }], { duration: 150 });
+      expect(animate).toHaveBeenCalledTimes(2);
+      expect(form.style.opacity).toBe('0');
+      expect(panel.style.overflowY).toBe('hidden');
+
+      handlers.get('finish')?.();
+
+      expect(form.style.opacity).toBe('');
+    } finally {
+      vi.unstubAllGlobals();
+      if (animateDescriptor) Object.defineProperty(Element.prototype, 'animate', animateDescriptor);
+      else Reflect.deleteProperty(Element.prototype, 'animate');
+    }
+  });
+
   it('keeps a half-typed ask answer through a collapse and expand', async () => {
     const user = userEvent.setup();
     const { value } = client();
