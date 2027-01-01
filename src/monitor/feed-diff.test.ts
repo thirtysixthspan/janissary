@@ -6,18 +6,29 @@ describe('cap', () => {
     expect(cap('hello')).toBe('hello');
   });
 
-  it('truncates at the byte boundary even when it splits a multi-byte character', () => {
-    // 'é' is 2 bytes in UTF-8. Pad with 1-byte ASCII so the 2-byte char straddles offset 20,000.
-    const text = `${'a'.repeat(19_999)}é${'b'.repeat(100)}`;
-    const totalBytes = Buffer.byteLength(text, 'utf8');
+  it('returns exactly 20,000 bytes without a truncation note', () => {
+    const text = 'a'.repeat(19_996) + '🌍';
+    expect(cap(text)).toBe(text);
+  });
 
-    const result = cap(text);
+  it('keeps the last complete character when one more byte overflows', () => {
+    const prefix = 'a'.repeat(19_996) + '🌍';
+    expect(cap(prefix + 'b')).toBe(prefix + '\n… diff truncated (20001 bytes total)');
+  });
 
-    expect(result.endsWith(`\n… diff truncated (${totalBytes} bytes total)`)).toBe(true);
-    const head = result.slice(0, result.indexOf('\n… diff truncated'));
-    // The split lands mid-character: the head ends in the replacement character
-    // rather than a whole 'é', since the cut is a byte offset, not a code-point boundary.
-    expect(head).toBe(`${'a'.repeat(19_999)}�`);
+  it('stops before a two-byte character that crosses the limit', () => {
+    const prefix = 'a'.repeat(19_999);
+    expect(cap(prefix + 'é')).toBe(prefix + '\n… diff truncated (20001 bytes total)');
+  });
+
+  it('stops before a three-byte character that crosses the limit', () => {
+    const prefix = 'a'.repeat(19_998);
+    expect(cap(prefix + '雪')).toBe(prefix + '\n… diff truncated (20001 bytes total)');
+  });
+
+  it('stops before a four-byte character that crosses the limit', () => {
+    const prefix = 'a'.repeat(19_997);
+    expect(cap(prefix + '🌍')).toBe(prefix + '\n… diff truncated (20001 bytes total)');
   });
 });
 
