@@ -20,6 +20,28 @@ describe('send command', () => {
 });
 
 describe('parseSendCommand', () => {
+  it('accepts arguments without the command prefix', () => {
+    expect(parseSendCommand('worker echo hi')).toEqual({ label: 'worker', text: 'echo hi' });
+  });
+
+  it('accepts a mixed-case prefix and an escaped quote in the target', () => {
+    expect(parseSendCommand(String.raw` SEND "team \"A\"" hello`)).toEqual({ label: 'team "A"', text: 'hello' });
+  });
+
+  it('keeps an unmatched quote in the text', () => {
+    expect(parseSendCommand('send worker echo "hi')).toEqual({ label: 'worker', text: 'echo "hi' });
+  });
+
+  it('collapses whitespace only after the target', () => {
+    expect(parseSendCommand('send "team  A"  echo\t"one  two"\nnow ')).toEqual({
+      label: 'team  A', text: 'echo "one two" now',
+    });
+  });
+
+  it('returns usage for an unterminated target', () => {
+    expect(parseSendCommand('send "worker echo hi')).toEqual({ error: 'Usage: send <label> <text>' });
+  });
+
   it('errors with no args', () => {
     expect(parseSendCommand('send')).toEqual({ error: 'Usage: send <label> <text>' });
   });

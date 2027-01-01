@@ -32,6 +32,8 @@ Shell command-bar submissions queue while zsh runs a command or its workspace is
 
 Missing arguments return `Usage: queue <shell-tab> <command>`. An unknown target returns `No tab named "<label>".`. A target without queue support, including a harness tab, returns `Tab "<label>" has no command queue.`. The usage names the shipped shell consumer; queue eligibility is generic. Bare `queue` is the interactive popup command, and is a no-op when dispatched non-interactively on the server.
 
+An unterminated quote in the target returns `Usage: queue <shell-tab> <command>`. After the target, Janissary keeps quotes even when unmatched, trims the command and replaces each run of whitespace with one space, including inside quotes.
+
 `send <shell-tab> <text>` uses the same shell FIFO, with the ordinary send acknowledgement. See [[send]].
 
 ## Command-line indicators and popup

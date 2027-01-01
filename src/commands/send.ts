@@ -6,16 +6,15 @@ import { typeIntoHarness } from '../harness/input.js';
 import { awaitsTerminal, ownsTerminal } from '../tab/plugin-terminals.js';
 import { supportsCommandQueue } from '../command-queue/support.js';
 import { appendCommandOutput } from '../command/append.js';
-import { readWords } from './parse/tab.js';
+import { parseTargetText } from './parse/target-text.js';
 
 /** Parse a `send <label> <text...>` command (the leading `send` is optional). */
 export function parseSendCommand(input: string): { label: string; text: string } | { error: string } {
   const body = input.trim().replace(/^send\b\s*/i, '');
-  const first = readWords(body).tokens[0];
-  if (!first) return { error: 'Usage: send <label> <text>' };
-  const text = body.slice(first.end).trim().replaceAll(/\s+/g, ' ');
-  if (!text) return { error: 'No text to send.' };
-  return { label: first.value, text };
+  const parsed = parseTargetText(body);
+  if (!parsed) return { error: 'Usage: send <label> <text>' };
+  if (!parsed.text) return { error: 'No text to send.' };
+  return parsed;
 }
 
 function deliverTo(target: Tab, text: string, managers: CommandManagers): string | null {
