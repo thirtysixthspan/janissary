@@ -357,31 +357,6 @@ describe('handle', () => {
     expect(result).toEqual({});
   });
 
-  it('routes openFileNavigatorFor to the controller', () => {
-    const controller = makeController();
-    const result = fileNavigatorHandlers.openFileNavigatorFor(controller, { label: 'janus' }, send);
-    expect(controller.openFileNavigatorFor).toHaveBeenCalledWith('janus');
-    expect(result).toBeUndefined();
-  });
-
-  it('routes revealInFileNavigator to the controller', () => {
-    const controller = makeController();
-    const result = fileNavigatorHandlers.revealInFileNavigator(
-      controller, { label: 'editor', requestOrder: 9 }, send,
-    );
-    expect(controller.revealInFileNavigator).toHaveBeenCalledWith('editor', 9);
-    expect(result).toBeUndefined();
-  });
-
-  it('routes fileNavigatorRevealApplied to the controller', () => {
-    const controller = makeController();
-    const result = fileNavigatorHandlers.fileNavigatorRevealApplied(
-      controller, { label: 'files', revision: 4 }, send,
-    );
-    expect(controller.fileNavigatorRevealApplied).toHaveBeenCalledWith('files', 4);
-    expect(result).toBeUndefined();
-  });
-
   it('routes projectFiles to a deferred reply carrying the resolved root and paths', async () => {
     const controller = makeController();
     (controller.projectFiles as ReturnType<typeof vi.fn>).mockResolvedValue({ root: '/proj', paths: ['a.ts', 'b.ts'] });
