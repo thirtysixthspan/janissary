@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NATIVE_ACP_COMMANDS, type RolesPayload } from '@shared/plugins/roles/shared';
 import type { TabPluginClientCapabilities } from '../api';
 import { RolesTab } from './RolesTab';
+import { deferred } from '@shared/deferred';
 
 const CATALOG = {
   models: { codex: ['gpt-6-sol', 'gpt-6-luna'], claude: ['claude-opus-5-5'] },
@@ -61,13 +62,6 @@ function withDescription(name: string, description: string): RolesPayload {
     ...payload,
     roles: payload.roles.map((role) => (role.name === name ? { ...role, description } : role)),
   };
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web project's ES2023 library excludes Promise.withResolvers
-  const promise = new Promise<T>((accept) => { resolve = accept; });
-  return { promise, resolve };
 }
 
 describe('RolesTab', () => {

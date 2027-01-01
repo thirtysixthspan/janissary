@@ -1,3 +1,4 @@
+import { deferred } from '../../deferred.js';
 import type { Managers } from '../../managers.js';
 import type { QuestionArgs } from '../../mcp/question-tool.js';
 import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
@@ -194,17 +195,13 @@ export async function waitForCallerAnswer(
   const record = asker === undefined ? undefined : service.clarificationTarget(asker);
   if (record === undefined) return { error: CALLER_QUESTION_NO_RUN };
   if (signal.aborted) return { answer: QUESTION_CANCELLED };
-  let settle: (outcome: CallerQuestionOutcome) => void = () => {};
-  // The web project typechecks this shared module with an ES2023 library, which predates
-  // Promise.withResolvers.
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers
-  const outcome = new Promise<CallerQuestionOutcome>((resolve) => { settle = resolve; });
+  const outcome = deferred<CallerQuestionOutcome>();
   const questionId = await beginClarification(record, request, (answer) => {
-    settle({ answer });
+    outcome.resolve({ answer });
   }, signal, undefined, (id) => {
     const fail = (): void => {
       if (record.pendingClarification?.questionId !== id) return;
-      if (!signal.aborted) settle({ error: CALLER_QUESTION_UNREACHABLE });
+      if (!signal.aborted) outcome.resolve({ error: CALLER_QUESTION_UNREACHABLE });
       endClarification(record, id);
     };
     if (!deliverPrompt(record, callerQuestionPrompt(record, id, request), fail)) fail();
@@ -217,7 +214,7 @@ export async function waitForCallerAnswer(
   if (signal.aborted) onAbort();
   else signal.addEventListener('abort', onAbort, { once: true });
   try {
-    return await outcome;
+    return await outcome.promise;
   } finally {
     signal.removeEventListener('abort', onAbort);
   }

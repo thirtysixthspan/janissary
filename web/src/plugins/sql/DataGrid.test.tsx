@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { CUSTOMERS, KEYED, TestDataGrid, grid, makeCapabilities, payload } from './fixture';
+import { deferred } from '@shared/deferred';
 
 // The grid scrolls the highlighted row into view, and jsdom neither lays out nor scrolls.
 beforeAll(() => { Element.prototype.scrollIntoView = vi.fn(); });
@@ -10,15 +11,6 @@ beforeAll(() => { Element.prototype.scrollIntoView = vi.fn(); });
 // — so the search and the page filter fields are not distinguishable by what they hold.
 function cellInput(container: HTMLElement): HTMLInputElement {
   return container.querySelector('.sql-cell-input') as HTMLInputElement;
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: Error) => void;
-  // The web project's ES2023 library does not include Promise.withResolvers.
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers
-  const promise = new Promise<T>((accept, fail) => { resolve = accept; reject = fail; });
-  return { promise, resolve, reject };
 }
 
 describe('DataGrid headers and rows', () => {

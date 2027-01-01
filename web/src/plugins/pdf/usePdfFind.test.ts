@@ -5,20 +5,7 @@ import type { PdfFindApi } from './usePdfFind';
 import { usePdfFind } from './usePdfFind';
 import type { LoadedPdf } from './pdf-document';
 import type { PdfTextItem } from './pdf-find-lines';
-
-type Deferred<Value> = {
-  promise: Promise<Value>;
-  resolve(value: Value): void;
-  reject(reason: unknown): void;
-};
-
-function deferred<Value>(): Deferred<Value> {
-  let resolve!: (value: Value) => void;
-  let reject!: (reason: unknown) => void;
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web target excludes ES2024.
-  const promise = new Promise<Value>((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
-}
+import { deferred } from '@shared/deferred';
 
 function line(text: string, top = 0.25): PdfTextItem {
   return { text, hasEOL: true, top };

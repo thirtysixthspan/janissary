@@ -3,6 +3,7 @@ import { render, fireEvent, act } from '@testing-library/react';
 import React from 'react';
 import type { DirtyTabHandle } from '../shared/tab/handles';
 import { CloseSaveGuard } from './CloseSaveGuard';
+import { deferred } from '@shared/deferred';
 
 const makeTab = (label: string) =>
   ({ label, dotColor: '#ff0', groupColor: '#fff' }) as never;
@@ -25,12 +26,8 @@ function makeGuardRef() {
 
 describe('CloseSaveGuard', () => {
   function pendingSave() {
-    let resolve = () => {};
-    let reject = (_error: Error) => {};
-    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the client targets ES2023
-    const promise = new Promise<void>((res, rej) => { resolve = res; reject = rej; });
-    const deferred = { promise, resolve, reject };
-    const first = { isDirty: () => true, save: vi.fn(() => deferred.promise), focus: vi.fn() };
+    const pending = deferred<void>();
+    const first = { isDirty: () => true, save: vi.fn(() => pending.promise), focus: vi.fn() };
     const second = { isDirty: () => true, save: vi.fn().mockResolvedValue(undefined), focus: vi.fn() };
     const tabHandles = makeHandlesWith('first', first);
     tabHandles.current.set('second', second);
@@ -40,7 +37,7 @@ describe('CloseSaveGuard', () => {
       tabHandles={tabHandles} guardRef={guardRef} client={client as never} />);
     act(() => { guardRef.current!(0); });
     fireEvent.click(view.getByText('Save (y)'));
-    return { ...view, deferred, first, second, guardRef, client };
+    return { ...view, deferred: pending, first, second, guardRef, client };
   }
 
   it('does not close a tab when a cancelled save completes', async () => {

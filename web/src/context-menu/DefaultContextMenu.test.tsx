@@ -6,6 +6,7 @@ import { DefaultContextMenu } from './DefaultContextMenu';
 import type { RequestResult } from '../shared/ws/ws';
 import type { DefaultMenuEntry } from '@shared/protocol';
 import { registerTerminalSelection } from '../shared/terminal/terminal/selection';
+import { deferred } from '@shared/deferred';
 
 function stubSelection(text: string) {
   vi.spyOn(globalThis, 'getSelection').mockReturnValue({ toString: () => text } as Selection);
@@ -34,13 +35,6 @@ function labels(): string[] {
 const chat: DefaultMenuEntry = { label: 'Chat about this', shortcut: true };
 const search: DefaultMenuEntry = { label: 'Search for this' };
 
-function deferredContribution() {
-  let resolve!: (value: RequestResult<DefaultMenuEntry[]>) => void;
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web target excludes ES2024.
-  const promise = new Promise<RequestResult<DefaultMenuEntry[]>>((release) => { resolve = release; });
-  return { promise, resolve };
-}
-
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -50,7 +44,7 @@ afterEach(() => {
 describe('DefaultContextMenu', () => {
   it('stays closed when dismissed before its contribution reply resolves', async () => {
     stubSelection('dismissed selection');
-    const reply = deferredContribution();
+    const reply = deferred<RequestResult<DefaultMenuEntry[]>>();
     const client = { request: vi.fn(() => reply.promise), send: vi.fn() };
     render(<DefaultContextMenu client={client as never} />);
     rightClick(field());
@@ -62,8 +56,8 @@ describe('DefaultContextMenu', () => {
   });
 
   it('retains the newest contribution when two menu replies arrive in reverse order', async () => {
-    const first = deferredContribution();
-    const second = deferredContribution();
+    const first = deferred<RequestResult<DefaultMenuEntry[]>>();
+    const second = deferred<RequestResult<DefaultMenuEntry[]>>();
     const client = {
       request: vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise),
       send: vi.fn(),
@@ -133,7 +127,7 @@ describe('DefaultContextMenu', () => {
     const writeText = stubSystemClipboard();
     const readText = vi.fn().mockResolvedValue('clipboard text');
     vi.stubGlobal('navigator', { clipboard: { readText } });
-    const reply = deferredContribution();
+    const reply = deferred<RequestResult<DefaultMenuEntry[]>>();
     const client = { request: vi.fn(() => reply.promise), send: vi.fn() };
     render(<DefaultContextMenu client={client as never} />);
     rightClick(field());
@@ -437,7 +431,7 @@ describe('DefaultContextMenu', () => {
 
   it('offers Open this URL before the contribution reply arrives', () => {
     stubSelection('https://example.com');
-    const reply = deferredContribution();
+    const reply = deferred<RequestResult<DefaultMenuEntry[]>>();
     const client = { request: vi.fn(() => reply.promise), send: vi.fn() };
     render(<DefaultContextMenu client={client as never} />);
     rightClick(field());

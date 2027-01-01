@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useAsciicastSource, type AsciicastSourceOptions } from './useAsciicastSource';
 import { POLL_MS } from './source-reader';
+import { deferred } from '@shared/deferred';
 
 const HEADER = '{"version":3,"term":{"cols":80,"rows":24},"timestamp":1504467315,'
   + '"idle_time_limit":2,"command":"claude","title":"claude"}\n';
@@ -12,13 +13,6 @@ const HEADER = '{"version":3,"term":{"cols":80,"rows":24},"timestamp":1504467315
 function respondWith(text: string, status = 200) {
   const bytes = new TextEncoder().encode(text);
   return vi.fn(async () => new Response(bytes.buffer as ArrayBuffer, { status }));
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the project targets ES2023
-  const promise = new Promise<T>((answer) => { resolve = answer; });
-  return { promise, resolve };
 }
 
 describe('useAsciicastSource', () => {

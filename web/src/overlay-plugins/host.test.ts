@@ -6,6 +6,7 @@ import {
   closeContributedOverlay, contributedOverlayOnScreen, installOverlayOpener, openContributedOverlay,
   openOverlayForChord, openOverlayForCommand, overlayClaimedByCommand,
 } from '../shared/contributed-overlays';
+import { deferred } from '@shared/deferred';
 
 const GRANTS = { paste: vi.fn(), maxEntries: 15 };
 
@@ -437,18 +438,16 @@ describe('activation at startup', () => {
     const start = vi.fn(() => ({
       name: 'fixture', claimsCommandBar: true, render: () => null, onKey: () => {}, onOpen: () => {},
     }));
-    let release!: () => void;
-    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web target excludes ES2024.
-    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const gate = deferred<void>();
     const onDisabled = noopReporter();
     const host = hostWith(onDisabled, {
       declarations: [declaration({ activation: 'startup' })] as never,
-      loaders: { fixture: async () => { await gate; return { default: overlayModule({ start }) }; } },
+      loaders: { fixture: async () => { await gate.promise; return { default: overlayModule({ start }) }; } },
     });
 
     const pending = host.activate('fixture');
     host.dispose();
-    release();
+    gate.resolve();
 
     expect(await pending).toBe(false);
     expect(start).not.toHaveBeenCalled();

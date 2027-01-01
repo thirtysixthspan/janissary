@@ -11,6 +11,7 @@ import { multiOpenablePaths } from '../multi-open';
 import type { CommandInputDropHandle } from '../shared/drop-handles';
 import { nextInteractionOrder } from '../shared/interaction-order';
 import { clearClipboard, getClipboardSnapshot, setClipboard } from './file/navigator-clipboard';
+import { deferred } from '@shared/deferred';
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -1772,9 +1773,8 @@ describe('FileNavigatorTab', () => {
     });
 
     it('opens the rename field when the created row appeared before the reply did', async () => {
-      let reply: (result: RequestResult<string>) => void = () => {};
-      // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web target excludes ES2024.
-      const request = vi.fn(() => new Promise<RequestResult<string>>((resolve) => { reply = resolve; }));
+      const reply = deferred<RequestResult<string>>();
+      const request = vi.fn(() => reply.promise);
       const client = { send: vi.fn(), request } as unknown as JanusClient;
       const { rerender } = render(<FileNavigatorTab files={makeFiles()} client={client} index={0} label="files" />);
       fireEvent.click(screen.getByTitle('New directory'));
@@ -1783,7 +1783,7 @@ describe('FileNavigatorTab', () => {
       });
       rerender(<FileNavigatorTab files={withNewDir} client={client} index={0} label="files" />);
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-      await act(async () => { reply({ ok: true, value: 'untitled' }); });
+      await act(async () => { reply.resolve({ ok: true, value: 'untitled' }); });
       expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('untitled');
     });
 

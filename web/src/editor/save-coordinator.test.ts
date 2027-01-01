@@ -1,20 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { contentHash } from '@shared/editor/save-conflict';
 import { SaveCoordinator } from './save-coordinator';
-
-function deferred() {
-  let resolve!: () => void;
-  let reject!: (error: unknown) => void;
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web project's ES2023 library excludes Promise.withResolvers
-  const promise = new Promise<void>((accept, refuse) => { resolve = accept; reject = refuse; });
-  return { promise, resolve, reject };
-}
+import { deferred } from '@shared/deferred';
 
 describe('SaveCoordinator', () => {
   it('shares completion for identical adjacent pending saves', async () => {
     const coordinator = new SaveCoordinator();
     coordinator.setBaseline('original');
-    const pending = deferred();
+    const pending = deferred<void>();
     const write = vi.fn(() => pending.promise);
     const first = coordinator.save('changed', write);
     const second = coordinator.save('changed', write);
@@ -27,7 +20,7 @@ describe('SaveCoordinator', () => {
   it('waits for the acknowledged baseline before writing another snapshot', async () => {
     const coordinator = new SaveCoordinator();
     coordinator.setBaseline('original');
-    const pending = deferred();
+    const pending = deferred<void>();
     const write = vi.fn().mockImplementationOnce(() => pending.promise).mockResolvedValue(undefined);
     const first = coordinator.save('first', write);
     const second = coordinator.save('second', write);
@@ -42,7 +35,7 @@ describe('SaveCoordinator', () => {
   it('rejects waiting callers on failure and admits a later retry', async () => {
     const coordinator = new SaveCoordinator();
     coordinator.setBaseline('original');
-    const pending = deferred();
+    const pending = deferred<void>();
     const write = vi.fn().mockImplementationOnce(() => pending.promise).mockResolvedValue(undefined);
     const first = coordinator.save('first', write);
     const second = coordinator.save('second', write);
@@ -60,7 +53,7 @@ describe('SaveCoordinator', () => {
   it('bypasses the hash only for an explicit overwrite', async () => {
     const coordinator = new SaveCoordinator();
     coordinator.setBaseline('original');
-    const pending = deferred();
+    const pending = deferred<void>();
     const write = vi.fn().mockImplementationOnce(() => pending.promise).mockResolvedValue(undefined);
     const first = coordinator.save('first', write);
     const overwrite = coordinator.save('replacement', write, true);
@@ -75,7 +68,7 @@ describe('SaveCoordinator', () => {
 
   it('preserves a nonadjacent return to an earlier snapshot', async () => {
     const coordinator = new SaveCoordinator();
-    const pending = deferred();
+    const pending = deferred<void>();
     const write = vi.fn().mockImplementationOnce(() => pending.promise).mockResolvedValue(undefined);
     const requests = [coordinator.save('a', write), coordinator.save('b', write), coordinator.save('a', write)];
     pending.resolve();

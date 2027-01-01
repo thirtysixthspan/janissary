@@ -4,6 +4,7 @@ import type { PdfLoadFailure } from '@shared/plugins/pdf/shared';
 import type { TabPluginClientCapabilities } from '../api';
 import { loadPdf, type LoadedPdf, type PdfLoadResult } from './pdf-document';
 import { usePdfDocument } from './usePdfDocument';
+import { deferred } from '@shared/deferred';
 
 // The one module that touches PDF.js, mocked — which is the whole reason it is a module of its own:
 // jsdom has neither a canvas 2D context nor a worker PDF.js could drive.
@@ -69,19 +70,17 @@ describe('usePdfDocument', () => {
   });
 
   it('aborts a pending load and ignores its late failure', async () => {
-    let resolve!: (result: PdfLoadResult) => void;
-    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web target excludes ES2024.
-    const pending = new Promise<PdfLoadResult>((done) => { resolve = done; });
+    const pending = deferred<PdfLoadResult>();
     const cancelled = vi.fn();
     load.mockImplementation((_url, signal) => {
       signal?.addEventListener('abort', cancelled);
-      return pending;
+      return pending.promise;
     });
     const intent = vi.fn(async () => null);
     const view = renderHook(() => usePdfDocument('/open/pending', { intent } as unknown as TabPluginClientCapabilities));
     view.unmount();
     expect(cancelled).toHaveBeenCalledTimes(1);
-    await act(async () => { resolve({ ok: false, reason: 'other' }); });
+    await act(async () => { pending.resolve({ ok: false, reason: 'other' }); });
     expect(intent).not.toHaveBeenCalled();
   });
 

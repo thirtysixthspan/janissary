@@ -3,17 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { TabPluginClientCapabilities } from '../api';
 import { useRoleCreation } from './useRoleCreation';
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: Error) => void;
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web project's ES2023 library excludes Promise.withResolvers
-  const promise = new Promise<T>((accept, refuse) => {
-    resolve = accept;
-    reject = refuse;
-  });
-  return { promise, resolve, reject };
-}
+import { deferred } from '@shared/deferred';
 
 function renderCreation() {
   const intent = vi.fn<(name: string, value: unknown) => Promise<unknown>>(async () => null);
