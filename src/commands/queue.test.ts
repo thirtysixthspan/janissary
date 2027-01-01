@@ -29,6 +29,28 @@ describe('queue command', () => {
 });
 
 describe('parseQueueCommand', () => {
+  it('accepts arguments without the command prefix', () => {
+    expect(parseQueueCommand('worker echo hi')).toEqual({ label: 'worker', text: 'echo hi' });
+  });
+
+  it('accepts a mixed-case prefix and an escaped quote in the target', () => {
+    expect(parseQueueCommand(String.raw` QUEUE "team \"A\"" hello`)).toEqual({ label: 'team "A"', text: 'hello' });
+  });
+
+  it('keeps an unmatched quote in the text', () => {
+    expect(parseQueueCommand('queue worker echo "hi')).toEqual({ label: 'worker', text: 'echo "hi' });
+  });
+
+  it('collapses whitespace only after the target', () => {
+    expect(parseQueueCommand('queue "team  A"  echo\t"one  two"\nnow ')).toEqual({
+      label: 'team  A', text: 'echo "one two" now',
+    });
+  });
+
+  it('returns usage for an unterminated target', () => {
+    expect(parseQueueCommand('queue "worker echo hi')).toEqual({ error: 'Usage: queue <shell-tab> <command>' });
+  });
+
   it('errors with no args', () => {
     expect(parseQueueCommand('queue')).toEqual({ error: 'Usage: queue <shell-tab> <command>' });
   });

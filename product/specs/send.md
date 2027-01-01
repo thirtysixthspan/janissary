@@ -19,6 +19,8 @@ the same file.
 - `send claude /standup` — delivers `/standup` to the tab labeled `claude`.
 - `send "review notes" hello` — delivers `hello` to the tab labeled or titled `review notes`; a name containing spaces is written as one quoted value.
 
+An unterminated quote in the target returns `Usage: send <label> <text>`. After the target, quotes stay in the text even when unmatched. Janissary trims the text and replaces each run of whitespace with one space, including inside quotes. For example, `send worker echo "one  two` delivers `echo "one two`.
+
 ## Routing by tab kind
 
 | Target tab kind | Delivery |

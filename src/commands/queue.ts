@@ -2,15 +2,14 @@ import type { Command } from './types.js';
 import { resolveTarget } from './resolve-target.js';
 import { supportsCommandQueue } from '../command-queue/support.js';
 import { appendCommandOutput } from '../command/append.js';
-import { readWords } from './parse/tab.js';
+import { parseTargetText } from './parse/target-text.js';
 
 /** Parse a `queue <shell-tab> <command...>` command (the leading `queue` is optional). */
 export function parseQueueCommand(input: string): { label: string; text: string } | { error: string } {
   const body = input.trim().replace(/^queue\b\s*/i, '');
-  const first = readWords(body).tokens[0];
-  const text = first ? body.slice(first.end).trim().replaceAll(/\s+/g, ' ') : '';
-  if (!first || !text) return { error: 'Usage: queue <shell-tab> <command>' };
-  return { label: first.value, text };
+  const parsed = parseTargetText(body);
+  if (!parsed?.text) return { error: 'Usage: queue <shell-tab> <command>' };
+  return parsed;
 }
 
 export const command: Command = {
