@@ -12,7 +12,7 @@ const makeController = () =>
         executeCommand: vi.fn(),
       },
       tab: {
-        findIndex: vi.fn(() => 2),
+        findIndex: vi.fn((label: string) => (label === 'shell1' ? 2 : -1)),
       },
     },
     dispatch: vi.fn(),
@@ -165,6 +165,7 @@ describe('coreHandlers', () => {
     const resetting = Promise.resolve('reset done');
     (controller.managers.command.executeCommand as ReturnType<typeof vi.fn>).mockReturnValueOnce(resetting);
     const result = coreHandlers.resetAcp(controller, { tab: 'shell1' }, send);
+    expect(controller.managers.tab.findIndex).toHaveBeenCalledExactlyOnceWith('shell1');
     expect(controller.managers.command.executeCommand)
       .toHaveBeenCalledWith('ask-reset', 'ask reset', 'shell1', 2);
     expect(result).toBe(resetting);
@@ -176,6 +177,7 @@ describe('coreHandlers', () => {
     (controller.managers.command.executeCommand as ReturnType<typeof vi.fn>)
       .mockRejectedValueOnce(new Error('ask unavailable'));
     const result = coreHandlers.resetAcp(controller, { tab: 'shell1' }, send);
+    expect(controller.managers.tab.findIndex).toHaveBeenCalledExactlyOnceWith('shell1');
     await expect(result).rejects.toThrow('ask unavailable');
   });
 
