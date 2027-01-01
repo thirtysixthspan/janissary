@@ -34,13 +34,6 @@ This is a shadow system of roughly thirty copies of a helper the codebase alread
 Test-only outside `caller-question.ts`, whose swap is semantically identical (the executor runs synchronously, so the settlers are assigned before any callback can fire, as they are inside `deferred()`). If a site turns out to need a settler before construction rather than after, `deferred()` cannot express it and that site should keep its copy with its justification; a failed call-site conversion is visible immediately, not latent.
 
 
-* Move the remote protocol's per-version rationale out of `src/remote/protocol.ts`'s header into `product/specs/remote-server.md`, leaving the handshake invariant at the constant.
-Complexity: 2/10, Risk: 1/10
-Condense the version-history comment above `REMOTE_PROTOCOL_VERSION` (versions 1 through 57, roughly three times the size of the codec below it) into the durable invariant: the exact-version handshake exists because a peer that merely ignores a field looks healthy while doing the wrong thing, and a parked peer is refused at relay time by the version its peer record carries. Add a pointer to a new protocol-versions section in `product/specs/remote-server.md` and move the per-version entries there verbatim, including the entries that note particular fields extended the history without moving the constant, so the audit trail survives intact; the spec's existing version discussion, which stops at an early version, becomes part of that section instead of a competing fragment. No code changes: the constant, handshake, codec, and frame shapes stay as they are. `src/remote/protocol.test.ts` and `src/remote/channel/index.test.ts` must pass unchanged.
-Every protocol bump appends several lines to a header that every reader of the codec must scroll past, and the rationale for a given version is discoverable only by reading hundreds of comment lines in the one file being changed; the spec, where a maintainer diagnosing a version mismatch would actually look, mentions only an early version. The comment began as a short note when the protocol was small and accreted into a changelog embedded in source — inadvertent debt whose interest is paid on each bump and each mismatch investigation.
-Comment and spec only, so no behavior can move. The residual risk is a future bumper adding a version note to the condensed header instead of the spec; the pointer comment at the constant is the mitigation, and if it is ignored the failure is a regrowing comment, not a broken wire.
-
-
 ## deferred
 
 

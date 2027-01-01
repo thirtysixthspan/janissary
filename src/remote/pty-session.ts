@@ -77,7 +77,8 @@ export function createRemotePtySession(
     onOutput: (data) => deliver(() => messageBus.emit('pty', { type: 'data', id, data })),
     onExit: (exitCode) => deliver(() => onExit(exitCode)),
     // Only ever fires for a harness spawn — the far side never emits either frame for anything else
-    // (see `REMOTE_PROTOCOL_VERSION`'s version-18 comment in `./protocol.js`) — so `agentName` (the
+    // (see the version-18 entry in the protocol-versions section of
+    // `product/specs/remote-server.md`) — so `agentName` (the
     // owning tab's label, always set for a harness spawn by `registerRemotePty`) is always present
     // here. Translates the far side's report into exactly what a local detector would have produced:
     // a capture file, a `notify()` call, and the same busy-dot/unread calls `busyStatusHandler`

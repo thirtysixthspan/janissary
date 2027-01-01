@@ -42,8 +42,9 @@ export type ResumeHandlers = Readonly<{
  * builds it); the approver only when `autoApprove` is true.
  *
  * The screen reader is fed via `messageBus.emit('pty', …)` — `RemoteProcesses` must emit those
- * alongside `output`/`exit` for this to ever see a byte (see `REMOTE_PROTOCOL_VERSION`'s version-18
- * comment in `./protocol.js`), the same way `PseudoterminalManager.spawn` feeds a local one.
+ * alongside `output`/`exit` for this to ever see a byte (see the version-18 entry in the
+ * protocol-versions section of `product/specs/remote-server.md`), the same way
+ * `PseudoterminalManager.spawn` feeds a local one.
  *
  * Auto-resume is split rather than mirrored: the resumer here only *reports* a limit, because the
  * resume is scheduled and delivered by the client — which owns the clock the reset is stated in, and
