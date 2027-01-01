@@ -564,6 +564,72 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
     }
   });
 
+  it('drops null and array frames and answers a later JSON-RPC call', async () => {
+    server = await startServer({ webDir: tmpdir() });
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
+    const frames: unknown[] = [];
+    ws.on('message', (data) => { frames.push(JSON.parse(data.toString())); });
+    await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
+
+    ws.send('null');
+    ws.send('[{"jsonrpc":"2.0","method":"complete","params":{"text":"shell READ","cursor":10},"id":80}]');
+    ws.send(JSON.stringify({
+      jsonrpc: '2.0', method: 'complete', params: { text: 'shell READ', cursor: 10 }, id: 81,
+    }));
+
+    await waitFor(() => frames.some(
+      (frame) => typeof frame === 'object' && frame !== null && 'id' in frame && frame.id === 81,
+    ));
+    const responses = frames.filter(
+      (frame) => typeof frame === 'object' && frame !== null && 'jsonrpc' in frame,
+    );
+    expect(responses).toHaveLength(1);
+    expect(responses[0]).toMatchObject({
+      jsonrpc: '2.0', id: 81, result: { newInput: 'shell README.md ' },
+    });
+    ws.close();
+  });
+
+  it('answers an unencodable JSON-RPC result and keeps the socket open', async () => {
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    const complete = vi.spyOn(ControllerCore.prototype, 'complete')
+      .mockImplementation(() => circular as never);
+
+    try {
+      server = await startServer({ webDir: tmpdir() });
+      const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
+      const frames: unknown[] = [];
+      ws.on('message', (data) => { frames.push(JSON.parse(data.toString())); });
+      await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
+      const frameWithId = (id: number) => frames.find(
+        (frame) => typeof frame === 'object' && frame !== null && 'id' in frame && frame.id === id,
+      );
+
+      ws.send(JSON.stringify({
+        jsonrpc: '2.0', method: 'complete', params: { text: 'shell READ', cursor: 10 }, id: 82,
+      }));
+      await waitFor(() => frameWithId(82) !== undefined);
+      expect(frameWithId(82)).toMatchObject({
+        jsonrpc: '2.0', id: 82, error: { code: -32_603 },
+      });
+      const failure = frameWithId(82) as { error: { message: string } } | undefined;
+      expect(failure?.error.message).toContain('Converting circular structure to JSON');
+
+      complete.mockRestore();
+      ws.send(JSON.stringify({
+        jsonrpc: '2.0', method: 'complete', params: { text: 'shell READ', cursor: 10 }, id: 83,
+      }));
+      await waitFor(() => frameWithId(83) !== undefined);
+      expect(frameWithId(83)).toMatchObject({
+        jsonrpc: '2.0', id: 83, result: { newInput: 'shell README.md ' },
+      });
+      ws.close();
+    } finally {
+      complete.mockRestore();
+    }
+  });
+
   it('does not call process.exit if the server is closed right after the last client disconnects', async () => {
     server = await startServer({ webDir: tmpdir() });
     const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
