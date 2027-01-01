@@ -51,13 +51,25 @@ export function CommandBarShell({
 
   // Auto-resize: shrink to one row first so `scrollHeight` reflects the actual content, then
   // grow to fit. Runs after every value change (typing, paste, history recall, ghost accept,
-  // Shift+Enter newline, submit-clear).
+  // Shift+Enter newline, submit-clear) and whenever the bar's root changes size, so a bar
+  // that mounted while its tab was hidden — measured at height 0 — is sized for its content
+  // when the tab becomes visible instead of staying collapsed until the next keystroke. A
+  // zero measurement clears the inline height, leaving the natural one-row height in place.
   useEffect(() => {
     const element = inputRef.current;
     if (!element) return;
-    element.style.height = '0';
-    element.style.height = `${element.scrollHeight}px`;
-  }, [value, inputRef]);
+    const resize = () => {
+      element.style.height = '0';
+      const height = element.scrollHeight;
+      element.style.height = height > 0 ? `${height}px` : '';
+    };
+    resize();
+    const rootElement = root.current;
+    if (!rootElement || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(resize);
+    observer.observe(rootElement);
+    return () => observer.disconnect();
+  }, [value, inputRef, root]);
 
   return (
     <div className="command-area" data-doc-shot="command-bar" data-command-bar ref={root}>

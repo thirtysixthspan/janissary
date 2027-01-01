@@ -1,7 +1,7 @@
 import React, { createRef, useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandBarShell, type CommandBarShellProperties } from './CommandBarShell';
 import { commandBarDropHandle } from '../drop-registry';
 
@@ -28,6 +28,28 @@ function renderShell(overrides: Overrides = {}, initial = '') {
   return { rendered, input: screen.getByRole('textbox') as HTMLTextAreaElement };
 }
 
+const resizeCallbacks: ResizeObserverCallback[] = [];
+
+// Captures the bar's root observer so a test can report the size change a hidden
+// tab becoming visible produces, the way useCommandBarInset.test.tsx does.
+function stubResizeObserver() {
+  resizeCallbacks.length = 0;
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: ResizeObserverCallback) { resizeCallbacks.push(callback); }
+    observe() {}
+    disconnect() {}
+  });
+}
+
+function reportRootResize() {
+  act(() => { for (const callback of resizeCallbacks) callback([], {} as ResizeObserver); });
+}
+
+afterEach(() => {
+  resizeCallbacks.length = 0;
+  vi.unstubAllGlobals();
+});
+
 describe('CommandBarShell', () => {
   it('grows to fit multi-line content and shrinks back', async () => {
     const { input } = renderShell();
@@ -39,6 +61,35 @@ describe('CommandBarShell', () => {
     expect(input.style.height).toBe('60px');
     fireEvent.change(input, { target: { value: 'first' } });
     expect(input.style.height).toBe('20px');
+  });
+
+  it('sizes a bar that mounted hidden when its root reports a new size, without a value change', () => {
+    stubResizeObserver();
+    const { input } = renderShell();
+    let measuredHeight = 0;
+    Object.defineProperty(input, 'scrollHeight', {
+      configurable: true,
+      get: () => measuredHeight,
+    });
+    expect(input.style.height).toBe('');
+    measuredHeight = 20;
+    reportRootResize();
+    expect(input.style.height).toBe('20px');
+  });
+
+  it('grows a hidden-mounted multi-line draft to fit when its root reports a new size', () => {
+    stubResizeObserver();
+    const { input } = renderShell({}, 'first\nsecond');
+    let measuredHeight = 0;
+    Object.defineProperty(input, 'scrollHeight', {
+      configurable: true,
+      get: () => measuredHeight,
+    });
+    expect(input.style.height).toBe('');
+    measuredHeight = 60;
+    reportRootResize();
+    expect(input.style.height).toBe('60px');
+    expect(input).toHaveValue('first\nsecond');
   });
 
   it('trails the ghost behind the typed text, with the typed prefix hidden', () => {
