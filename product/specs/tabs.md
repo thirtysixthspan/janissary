@@ -21,6 +21,8 @@ Each tab has a colored dot drawn from a 15-color palette, cycling as tabs are ad
 
 ### Tab grouping
 
+An all-digit group selector denotes a positive safe integer ID. Leading zeros are allowed, so `004` selects group 4. Zero and values above 9007199254740991 are invalid. Other nonempty selectors match group names without regard to case. When several tabs match, the first in tab order supplies the group name, ID and color. The `agent` command requires an existing group. See [[agent-command]].
+
 Every tab belongs to a **group**, identified by a name, a positive numeric ID, and a fixed bar color. The default group is named `launch` and has ID 1. Existing groups keep their names and IDs while any member tab remains open; groups named only by a numeric ID use the generated name `group-<id>`. A group renders as a colored top border spanning each member tab's full width, drawn at full strength on every tab in the group — active or inactive, never faded — so related tabs read as a connected band in the strip.
 
 - **Root group.** The launch shell is the `launch` group (ID 1), and its group color is its own dot color.
