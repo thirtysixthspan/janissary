@@ -1,9 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. Accepts Problem Items, Change Items, and Work Items; format: ai/guidelines/backlog.md. -->
 
 # pull-request
-
-* Several file-navigator handler tests cannot tell which controller method was called because every method shares one recorder mock.
-Severity: 4/10, Risk: 4/10
-This misses *Tests what its title claims*. In `src/message/file-navigator.test.ts`, `makeRecording` assigns the same `record` mock to `fileNavigatorSetDetail`, `fileNavigatorOpen`, `fileNavigatorCreateFile`, `fileNavigatorCreateDirectory`, `fileNavigatorSelectionAction`, `runFileNavigatorSelectionAction` and `pasteFileNavigatorItems`, and the cases "routes fileNavigatorSetDetail and acknowledges", "routes runFileNavigatorSelectionAction and acknowledges", "replies with the opener resolution fileNavigatorOpen produced", "replies with the path fileNavigatorCreateFile produced", "replies with the path fileNavigatorCreateDirectory produced" and "replies with the selection action, or with null when none applies" assert only that `record` received their arguments and returned their preset result. In `src/message/file-navigator.ts` those entries are one-line calls to distinct controller methods with the same argument shapes — `fileNavigatorCreateFile` and `fileNavigatorCreateDirectory` both call `(params.label, params.destination)` — so swapping the bodies of the create-file and create-directory entries, or routing set-detail through create-file, passes every one of these cases unchanged.
-Swapping the create-file and create-directory routes would ship undetected: a client asking to create a file gets a directory, or the reverse, and the same blindness covers the other shared-recorder routes while every test still passes.
-

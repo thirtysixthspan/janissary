@@ -89,89 +89,89 @@ describe('fileNavigatorHandlers', () => {
   });
 });
 
-// A controller whose every method is a recorder, so a case can be checked for the call it makes
-// without stubbing a result the case is not about. Kept separate from the stub above, which exists
-// to give four particular methods a return value.
+// A controller whose every method is its own recorder, so a case can be checked for the call it makes
+// without stubbing a result the case is not about, and can tell which method was called. Kept separate
+// from the stub above, which exists to give four particular methods a return value.
 function makeRecording() {
-  const record = vi.fn();
-  const controller = {
+  return {
     managers: {},
-    fileNavigatorSetDetail: record,
-    fileNavigatorOpen: record,
-    fileNavigatorCreateFile: record,
-    fileNavigatorCreateDirectory: record,
-    fileNavigatorSelectionAction: record,
-    runFileNavigatorSelectionAction: record,
-    pasteFileNavigatorItems: record,
+    fileNavigatorSetDetail: vi.fn(),
+    fileNavigatorOpen: vi.fn(),
+    fileNavigatorCreateFile: vi.fn(),
+    fileNavigatorCreateDirectory: vi.fn(),
+    fileNavigatorSelectionAction: vi.fn(),
+    runFileNavigatorSelectionAction: vi.fn(),
+    pasteFileNavigatorItems: vi.fn(),
   } as unknown as Controller;
-  return { controller, record };
 }
 
 describe('fileNavigatorHandlers cases with no answer', () => {
   it('routes fileNavigatorSetDetail and acknowledges', () => {
-    const { controller, record } = makeRecording();
+    const controller = makeRecording();
     const result = fileNavigatorHandlers.fileNavigatorSetDetail(
       controller, { label: 'files', details: 'modified' }, send,
     );
-    expect(record).toHaveBeenCalledExactlyOnceWith('files', 'modified');
+    expect(controller.fileNavigatorSetDetail).toHaveBeenCalledExactlyOnceWith('files', 'modified');
     expect(result).toBeUndefined();
   });
 
   it('routes runFileNavigatorSelectionAction and acknowledges', () => {
     // Fire-and-forget: what the action produces is the plugin's own tab, not a reply.
-    const { controller, record } = makeRecording();
+    const controller = makeRecording();
     const result = fileNavigatorHandlers.runFileNavigatorSelectionAction(
       controller, { label: 'files', paths: ['a.mp3'], action: 'queue' }, send,
     );
-    expect(record).toHaveBeenCalledExactlyOnceWith('files', ['a.mp3'], 'queue');
+    expect(controller.runFileNavigatorSelectionAction).toHaveBeenCalledExactlyOnceWith('files', ['a.mp3'], 'queue');
     expect(result).toBeUndefined();
   });
 });
 
 describe('fileNavigatorHandlers cases that reply', () => {
   it('replies with the opener resolution fileNavigatorOpen produced', () => {
-    const { controller, record } = makeRecording();
-    record.mockReturnValue('files-1:3');
+    const controller = makeRecording();
+    (controller.fileNavigatorOpen as ReturnType<typeof vi.fn>).mockReturnValue('files-1:3');
     const result = fileNavigatorHandlers.fileNavigatorOpen(controller, {
       label: 'files', relPath: 'src/a.ts', command: 'edit',
     }, send);
-    expect(record).toHaveBeenCalledExactlyOnceWith('files', 'src/a.ts', 'edit');
+    expect(controller.fileNavigatorOpen).toHaveBeenCalledExactlyOnceWith('files', 'src/a.ts', 'edit');
     expect(result).toBe('files-1:3');
   });
 
   it('replies with the path fileNavigatorCreateFile produced', () => {
-    const { controller, record } = makeRecording();
-    record.mockReturnValue('src/new.ts');
+    const controller = makeRecording();
+    (controller.fileNavigatorCreateFile as ReturnType<typeof vi.fn>).mockReturnValue('src/new.ts');
     const result = fileNavigatorHandlers.fileNavigatorCreateFile(controller, {
       label: 'files-1', destination: 'src/new.ts',
     }, send);
-    expect(record).toHaveBeenCalledExactlyOnceWith('files-1', 'src/new.ts');
+    expect(controller.fileNavigatorCreateFile).toHaveBeenCalledExactlyOnceWith('files-1', 'src/new.ts');
     expect(result).toBe('src/new.ts');
   });
 
   it('replies with the path fileNavigatorCreateDirectory produced', () => {
-    const { controller, record } = makeRecording();
-    record.mockReturnValue('src/new');
+    const controller = makeRecording();
+    (controller.fileNavigatorCreateDirectory as ReturnType<typeof vi.fn>).mockReturnValue('src/new');
     const result = fileNavigatorHandlers.fileNavigatorCreateDirectory(controller, {
       label: 'files-1', destination: 'src/new',
     }, send);
-    expect(record).toHaveBeenCalledExactlyOnceWith('files-1', 'src/new');
+    expect(controller.fileNavigatorCreateDirectory).toHaveBeenCalledExactlyOnceWith('files-1', 'src/new');
     expect(result).toBe('src/new');
   });
 
   it('replies with the selection action, or with null when none applies', () => {
     const offered = makeRecording();
-    offered.record.mockReturnValue({ label: 'Add to playlist', action: 'queue' });
-    expect(fileNavigatorHandlers.fileNavigatorSelectionAction(offered.controller, {
+    (offered.fileNavigatorSelectionAction as ReturnType<typeof vi.fn>)
+      .mockReturnValue({ label: 'Add to playlist', action: 'queue' });
+    expect(fileNavigatorHandlers.fileNavigatorSelectionAction(offered, {
       label: 'files', paths: ['a.mp3'],
     }, send)).toEqual({ label: 'Add to playlist', action: 'queue' });
-    expect(offered.record).toHaveBeenCalledExactlyOnceWith('files', ['a.mp3']);
+    expect(offered.fileNavigatorSelectionAction).toHaveBeenCalledExactlyOnceWith('files', ['a.mp3']);
 
     const none = makeRecording();
-    none.record.mockReturnValue(null);
-    expect(fileNavigatorHandlers.fileNavigatorSelectionAction(none.controller, {
+    (none.fileNavigatorSelectionAction as ReturnType<typeof vi.fn>).mockReturnValue(null);
+    expect(fileNavigatorHandlers.fileNavigatorSelectionAction(none, {
       label: 'files', paths: [],
     }, send)).toBeNull();
+    expect(none.fileNavigatorSelectionAction).toHaveBeenCalledExactlyOnceWith('files', []);
   });
 
   // A paste carries the host it came from only when it crossed machines, so the short call is the
@@ -179,17 +179,17 @@ describe('fileNavigatorHandlers cases that reply', () => {
   // method, or a remote paste would be treated as a local one.
   it('carries the source host through only when the paste crossed machines', () => {
     const local = makeRecording();
-    fileNavigatorHandlers.pasteFileNavigatorItems(local.controller, {
+    fileNavigatorHandlers.pasteFileNavigatorItems(local, {
       label: 'files-1', sources: ['/a/b.txt'], destinationPath: 'dest', mode: 'copy',
     }, send);
-    expect(local.record.mock.calls[0]).toHaveLength(5);
+    expect((local.pasteFileNavigatorItems as ReturnType<typeof vi.fn>).mock.calls[0]).toHaveLength(5);
 
     const remote = makeRecording();
-    fileNavigatorHandlers.pasteFileNavigatorItems(remote.controller, {
+    fileNavigatorHandlers.pasteFileNavigatorItems(remote, {
       label: 'files-1', sources: ['/a/b.txt'], destinationPath: 'dest', mode: 'cut',
       policy: 'overwrite-all', sourceHost: 'devbox',
     }, send);
-    expect(remote.record).toHaveBeenCalledExactlyOnceWith(
+    expect(remote.pasteFileNavigatorItems).toHaveBeenCalledExactlyOnceWith(
       'files-1', ['/a/b.txt'], 'dest', 'cut', 'overwrite-all', 'devbox',
     );
   });
