@@ -4,6 +4,8 @@
 
 ## ready
 
+* update ai/tasks/workspace/resolve-conflicts.md to use check diff instead of full gates run locally.
+
 ## deferred
 
 ## declined
