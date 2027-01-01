@@ -2,7 +2,9 @@
 // `navigator-selection-registry.ts`) so a copy made in one navigator pastes into any other,
 // even one rooted at an unrelated path. Holds a mode and an ordered list of absolute paths.
 
-export type ClipboardMode = 'copy' | 'cut';
+import type { PasteMode } from '@shared/protocol';
+
+export type ClipboardMode = PasteMode;
 export type ClipboardSnapshot = { mode: ClipboardMode; paths: string[]; host?: string } | null;
 
 let snapshot: ClipboardSnapshot = null;

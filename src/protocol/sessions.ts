@@ -4,6 +4,8 @@
 // ssh tab, a remote file navigator — or one process still alive on a peer this janissary is no
 // longer attached to. There is deliberately no row standing for a channel: a shared channel shows
 // itself by grouping, which is what `joined` carries.
+import type { SESSION_SCHEMAS } from '../protocol-schemas/sessions.js';
+import type { RpcCalls } from '../protocol-schemas/rpc-types.js';
 
 export type RemoteSessionKind = 'harness' | 'shell' | 'ssh' | 'navigator';
 
@@ -52,7 +54,4 @@ export type RemoteSessionView = {
   terminating?: boolean;
 };
 
-export type RemoteSessionRpcCall =
-  // The metadata row's control, both verbs behind one method: a per-verb method would be two
-  // dispatcher arms and two decoders for one decision the row already made.
-  { method: 'remoteSession'; params: { action: 'detach' | 'attach'; label: string } };
+export type RemoteSessionRpcCall = RpcCalls<typeof SESSION_SCHEMAS>;

@@ -7,7 +7,7 @@ import { withFilesState } from './state.js';
 import type { FilesTabState } from '../state.js';
 import type { MaybePromise } from '../../../maybe-promise.js';
 import type { Managers } from '../../../managers.js';
-import type { BatchResult, BulkConflictPolicy, BulkMoveResult, UndoRedoResult } from '../../../protocol.js';
+import type { BatchResult, BulkConflictPolicy, PasteMode, BulkMoveResult, UndoRedoResult } from '../../../protocol.js';
 import { containedAbsolute } from '../../../path-containment.js';
 import path from 'node:path';
 import { stacksFor, stepMoves } from '../moves.js';
@@ -76,7 +76,7 @@ export function pasteItems(
   label: string,
   sources: string[],
   destinationPath: string,
-  mode: 'copy' | 'cut',
+  mode: PasteMode,
   policy?: BulkConflictPolicy,
   sourceHost?: string,
 ): MaybePromise<BulkMoveResult> {

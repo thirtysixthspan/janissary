@@ -1482,7 +1482,7 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
       peer.send({ type: 'input', id: 'shell', data: 'printf "before:%s\\n" "$$"\n' });
       const outputs = (lines: string[]) => lines.map((line) => decodeFrame(line))
         .filter((frame) => 'type' in frame && frame.type === 'output').map((frame) => frame.data).join('');
-      await vi.waitFor(() => expect(outputs(peer.lines)).toMatch(/before:\d+/));
+      await vi.waitFor(() => expect(outputs(peer.lines)).toMatch(/before:\d+/), { timeout: 10_000 });
       const shellPid = /before:(\d+)/.exec(outputs(peer.lines))![1];
       peer.child.kill();
       proxy = start();

@@ -7,12 +7,12 @@ import type { ScheduleView } from './schedule.js';
 import type { SuggestionView } from './monitor.js';
 import type { AgentRunView } from '../agent/types.js';
 import type { AcpRole } from '../acp/role.js';
+import type { CORE_SCHEMAS } from '../protocol-schemas/core-rpc.js';
+import type { RpcParams } from '../protocol-schemas/rpc-types.js';
 
 // Identifies the ACP session behind a connections-panel row, for the `openAcpTranscript` RPC to
 // route on: the tab's own agent or a monitor session.
-export type AcpRef =
-  | { scope: 'tab'; label: string; role: AcpRole }
-  | { scope: 'monitor'; name: string };
+export type AcpRef = RpcParams<typeof CORE_SCHEMAS, 'openAcpTranscript'>['acpRef'];
 
 // One row in the floating "connections" panel (shell / acp / terminal card / sqlite). `acpRef`
 // identifies which session a row's transcript button opens. `recordId` identifies a durable ACP

@@ -22,7 +22,7 @@ import type { Tab } from '../../tab/types.js';
 import type { FileNavigatorDetail } from '../../tab/file-navigator-view.js';
 import { runPull } from './manager/pull.js';
 import { runCommit } from './manager/commit.js';
-import type { BatchResult, BulkConflictPolicy, BulkMoveResult, FileOpenerResolution, UndoRedoResult } from '../../protocol.js';
+import type { BatchResult, BulkConflictPolicy, PasteMode, BulkMoveResult, FileOpenerResolution, UndoRedoResult } from '../../protocol.js';
 import type { MaybePromise } from '../../maybe-promise.js';
 import { createNavigatorFile, openNavigatorFile } from './manager/files.js';
 import type { FileOpenerChoice } from '../../protocol.js';
@@ -144,7 +144,7 @@ export class FileNavigatorManager extends WatchedFilesTabs {
     label: string,
     sources: string[],
     destinationPath: string,
-    mode: 'copy' | 'cut',
+    mode: PasteMode,
     policy?: BulkConflictPolicy,
     sourceHost?: string,
   ): MaybePromise<BulkMoveResult> {

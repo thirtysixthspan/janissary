@@ -177,6 +177,22 @@ export default ts.config(
       }],
     },
   },
+  // The browser loads `src/protocol.ts` and what it reaches, so a runtime import of Zod or a params
+  // schema there would put Zod in the web bundle. This is the typescript-eslint rule, whose id differs
+  // from the base one, so it adds to the plugin boundaries instead of replacing their options.
+  {
+    files: ['src/protocol.ts', 'src/protocol/**/*.ts', 'src/tab/types.ts', 'src/tab/file-navigator-view.ts', 'web/src/**/*.ts', 'web/src/**/*.tsx'],
+    ignores: ['**/*.test.ts', '**/*.test.tsx'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', {
+        patterns: [{
+          regex: '^zod(?:/|$)|protocol-schemas/',
+          allowTypeImports: true,
+          message: 'The browser loads this module. Import zod and src/protocol-schemas/ with `import type` only, so Zod stays out of the web bundle.',
+        }],
+      }],
+    },
+  },
   // React hooks correctness (web client only).
   {
     files: ['web/src/**/*.ts', 'web/src/**/*.tsx'],

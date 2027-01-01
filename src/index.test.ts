@@ -543,6 +543,27 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
     ws.close();
   });
 
+  it('dispatches params as the client sent them, undeclared keys included', async () => {
+    const open = vi.spyOn(ControllerCore.prototype, 'openConnectionRecord').mockImplementation(() => {});
+
+    try {
+      server = await startServer({ webDir: tmpdir() });
+      const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
+      const events: ServerEvent[] = [];
+      ws.on('message', (data) => { events.push(JSON.parse(data.toString())); });
+      await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
+
+      const params = { tab: 'one', recordId: 'record-1', undeclared: 'kept' };
+      ws.send(JSON.stringify({ t: 'rpc', id: 66, method: 'openConnectionRecord', params }));
+
+      await waitFor(() => events.some((event) => event.t === 'rpc-reply' && event.id === 66));
+      expect(open).toHaveBeenCalledExactlyOnceWith(params);
+      ws.close();
+    } finally {
+      open.mockRestore();
+    }
+  });
+
   it('does not call process.exit if the server is closed right after the last client disconnects', async () => {
     server = await startServer({ webDir: tmpdir() });
     const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);

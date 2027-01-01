@@ -21,7 +21,7 @@ import type { FileEditValue, FileWritePolicy } from '../write/types.js';
 import { editToolTextFile } from '../write/edit.js';
 import { writeToolTextBytes } from '../write/port-adapter.js';
 import { contentHash, SAVE_CONFLICT_ERROR } from '../../editor/save-conflict.js';
-import type { BulkConflictPolicy } from '../../protocol.js';
+import type { BulkConflictPolicy, PasteMode } from '../../protocol.js';
 import type { UndoRedoResult } from '../../protocol.js';
 import type { HistoryStep } from './moves.js';
 import type { MaybePromise } from '../../maybe-promise.js';
@@ -114,7 +114,7 @@ export interface FileSystemPort {
   delete(root: string, relPath: string): MaybePromise<FileOperationResult>;
   deleteMany(root: string, paths: string[]): MaybePromise<DeleteManyResult>;
   rename(root: string, relPath: string, newName: string, overwrite?: boolean): MaybePromise<RenameItemResult>;
-  paste(root: string, sources: string[], destination: string, mode: 'copy' | 'cut', policy?: BulkConflictPolicy): MaybePromise<PasteManyResult>;
+  paste(root: string, sources: string[], destination: string, mode: PasteMode, policy?: BulkConflictPolicy): MaybePromise<PasteManyResult>;
   createFile(root: string, destination: string): MaybePromise<FileOperationResult<{ path: string }>>;
   createDirectory(root: string, destination: string): MaybePromise<FileOperationResult<{ path: string }>>;
   replay(
@@ -236,7 +236,7 @@ export class LocalFileSystemPort implements FileSystemPort {
   rename(root: string, relPath: string, newName: string, overwrite?: boolean) {
     return renameItem(root, relPath, newName, overwrite);
   }
-  paste(root: string, sources: string[], destination: string, mode: 'copy' | 'cut', policy?: BulkConflictPolicy) {
+  paste(root: string, sources: string[], destination: string, mode: PasteMode, policy?: BulkConflictPolicy) {
     return pasteBatch(root, sources, destination, mode, policy);
   }
 

@@ -1,4 +1,4 @@
-import type { BulkConflictPolicy } from '../../../../protocol.js';
+import type { BulkConflictPolicy, PasteMode } from '../../../../protocol.js';
 import type { RemoteChannel } from '../../../../remote/channel/index.js';
 import type { NavigatorListener } from '../../../../remote/channel/types.js';
 import type { RemoteFilesystemArguments, RemoteFilesystemOperation, RemoteFilesystemRequest } from '../../../../remote/protocol-frames.js';
@@ -184,7 +184,7 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
   }
 
   paste(
-    root: string, sources: string[], destination: string, mode: 'copy' | 'cut', policy?: BulkConflictPolicy,
+    root: string, sources: string[], destination: string, mode: PasteMode, policy?: BulkConflictPolicy,
   ): Promise<PasteManyResult> {
     return remotePaste(this.requester(), this.paths, root, sources, destination, mode, policy);
   }

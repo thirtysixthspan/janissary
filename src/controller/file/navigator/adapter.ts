@@ -7,7 +7,7 @@ import type { Managers } from '../../../managers.js';
 import { settleInBackground } from '../../../background.js';
 import { serveNavigatorDirectory } from '../../../file/navigator/serve-directory.js';
 import type { ServeDirectoryRequest } from '../../../protocol/file-navigator.js';
-import type { BulkConflictPolicy, FileOpenerResolution, FileSelectionAction, FileNavigatorSelectionRecord } from '../../../protocol.js';
+import type { BulkConflictPolicy, PasteMode, FileOpenerResolution, FileSelectionAction, FileNavigatorSelectionRecord } from '../../../protocol.js';
 
 export type FileNavigatorControllerAdapter = {
   fileNavigatorToggle(label: string, path: string): void;
@@ -19,7 +19,7 @@ export type FileNavigatorControllerAdapter = {
   fileNavigatorReroot(label: string, relPath?: string): void;
   moveFileNavigatorItem(label: string, fromRelPath: string, toRelPath: string, overwrite?: boolean): ReturnType<typeof fileNavigatorRpc.moveFileNavigatorItem>;
   moveFileNavigatorItems(label: string, sourcePaths: string[], destinationPath: string, policy?: BulkConflictPolicy): ReturnType<typeof fileNavigatorRpc.moveFileNavigatorItems>;
-  pasteFileNavigatorItems(label: string, sources: string[], destinationPath: string, mode: 'copy' | 'cut', policy?: BulkConflictPolicy, sourceHost?: string): ReturnType<typeof fileNavigatorRpc.pasteFileNavigatorItems>;
+  pasteFileNavigatorItems(label: string, sources: string[], destinationPath: string, mode: PasteMode, policy?: BulkConflictPolicy, sourceHost?: string): ReturnType<typeof fileNavigatorRpc.pasteFileNavigatorItems>;
   deleteFileNavigatorItem(label: string, relPath: string): ReturnType<typeof fileNavigatorRpc.deleteFileNavigatorItem>;
   deleteFileNavigatorItems(label: string, paths: string[]): ReturnType<typeof fileNavigatorRpc.deleteFileNavigatorItems>;
   renameFileNavigatorItem(label: string, relPath: string, newName: string, overwrite?: boolean): ReturnType<typeof fileNavigatorRpc.renameFileNavigatorItem>;

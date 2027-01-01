@@ -11,6 +11,7 @@ Read each guideline below before starting work matching its trigger, and also be
 | [Architecture principles](ai/guidelines/architecture-principles.md) | Always, before any code change or any plan or review that may change code |
 | [Code guidelines](ai/guidelines/code-guidelines.md) | Always, before any code change or any plan or review that may change code |
 | [Imports and barrel files](ai/guidelines/imports-and-barrel-files.md) | Adding, moving, or reviewing an import, or restructuring modules |
+| [Client-server communication](ai/guidelines/client-server-communication.md) | Adding or changing a client RPC method or its params |
 | [React code organization](ai/guidelines/react-code-organization.md) | Working on the web UI in `web/src/` or its build and configuration |
 | [Plugin guidance](ai/guidelines/plugins.md), [tab plugins](ai/guidelines/plugins-tabs.md) | Working on plugins or plugin APIs in `src/plugins/` or `web/src/plugins/` |
 | [Testing practices](ai/guidelines/testing-practices.md) | Writing, running, planning, reviewing, or debugging tests or other verification |
@@ -34,6 +35,7 @@ Read each guideline below before starting work matching its trigger, and also be
 - `src/` — Server (Node.js, CLI, terminal UI); tests colocated as `src/**/*.test.ts` (vitest project `server`)
 - `src/plugins/` — Bundled tab-plugin manifests, shared contracts, lazy server activations, and host infrastructure
 - `src/serve-web/` — The dependency-free Node HTTP server that `bin/serve-web` runs, compiled to `dist/serve-web/`; it imports only `node:` built-ins and its own siblings, as lint enforces, because the sandbox carves in only this server's files (`src/sandbox/serve-web-reads.ts`)
+- `src/protocol-schemas/` — One Zod schema per client method's params, which is both the server's check and the source of the wire type; browser code imports it with `import type` only
 - `web/src/` — Web UI (React, Vite); tests colocated as `web/src/**/*.test.ts(x)` (vitest project `client`)
 - `web/src/plugins/` — Lazy client entries and React bodies for bundled tab plugins
 - `bin/janus.mjs` — CLI entry point (`janus`)

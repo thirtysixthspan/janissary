@@ -1,7 +1,4 @@
-import type { ScheduleRpcCall } from '../protocol/schedule.js';
-import { noParams, type ParamsDecoder } from './guards.js';
+import { SCHEDULE_SCHEMAS } from '../protocol-schemas/schedule.js';
+import { schemaDecoders } from './guards.js';
 
-// Keyed by the union so a method added to `ScheduleRpcCall` without a decoder fails the build.
-export const SCHEDULE_PARAMS: Record<ScheduleRpcCall['method'], ParamsDecoder> = {
-  closeScheduleLaunch: noParams,
-};
+export const SCHEDULE_PARAMS = schemaDecoders(SCHEDULE_SCHEMAS);
