@@ -2,8 +2,4 @@
 
 # pull-request
 
-* The new client-call-failed notification event is never emitted when a no-reply client call fails, so those failures still vanish without a record.
-Severity: 5/10, Risk: 4/10
-This commit adds client-call-failed to the event union and EXPLICIT_EVENTS in src/notifications/index.ts, its muted entry in src/notifications/alert-defaults.ts, its verbatim-detail case in src/notifications/format.ts, and spec text describing it as a client call that needs no reply having failed, but no production code calls notify with it: the only call sites are the new tests in src/notifications/index.test.ts, src/notifications/native.test.ts and src/notifications/format.test.ts, which invoke notify or notificationText directly. A failed notification call still dies silently along the existing path: the middleware in src/client/rpc-server.ts converts invalid params and handler throws or rejections into JSONRPCErrorExceptions, the JSONRPCServer suppresses responses to notifications and the configured errorListener is a no-op, and the answerFailure path in src/client/connection.ts returns without sending when the request has no id, so neither a refused-params notification nor a throwing handler reaches any notify call. The existing tests cover rendering, recording for the active tab, and alert opt-in for a manually notified event; no case drives a failed notification call through the server adapter or connection and expects a client-call-failed line.
-Genuine fire-and-forget failures that are not one of the two silenced races leave no trace in the feed, record or toast, so a dropped client action looks successful and a later investigation has no line to follow.
 
