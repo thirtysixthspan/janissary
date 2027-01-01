@@ -27,7 +27,6 @@ const makeController = () =>
     undoFileNavigatorItem: vi.fn(() => ({})),
     redoFileNavigatorItem: vi.fn(() => ({})),
     moveFileNavigatorItems: vi.fn(() => ({ total: 0, failedPaths: [] })),
-    pasteFileNavigatorItems: vi.fn(() => ({ total: 0, failedPaths: [] })),
     deleteFileNavigatorItems: vi.fn(() => ({ total: 0, failedPaths: [] })),
     fileNavigatorSearch: vi.fn(async () => []),
     revealFileNavigatorItem: vi.fn(),
@@ -171,16 +170,6 @@ describe('domain handler maps', () => {
     );
     expect(controller.deleteFileNavigatorItems).toHaveBeenCalledWith('files', ['a', 'b']);
     expect(result).toEqual({ total: 2, failedPaths: [] });
-  });
-
-  it('routes pasteFileNavigatorItems and returns its result', () => {
-    const controller = makeController();
-    (controller.pasteFileNavigatorItems as ReturnType<typeof vi.fn>).mockReturnValue({ total: 1, failedPaths: [] });
-    const result = fileNavigatorHandlers.pasteFileNavigatorItems(controller, {
-      label: 'files', sources: ['/a/b.txt'], destinationPath: 'dest', mode: 'copy',
-    }, send);
-    expect(controller.pasteFileNavigatorItems).toHaveBeenCalledWith('files', ['/a/b.txt'], 'dest', 'copy', undefined);
-    expect(result).toEqual({ total: 1, failedPaths: [] });
   });
 
   it('routes reportFileNavigatorSelection to the tree-state resolver', () => {

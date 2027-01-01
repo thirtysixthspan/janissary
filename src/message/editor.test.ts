@@ -105,7 +105,7 @@ describe('editorHandlers', () => {
     await expect(result).rejects.toThrow('persona lookup failed');
   });
 
-  it('reports an editor plugin failure and acknowledges', () => {
+  it('reports an editor plugin failure', () => {
     const controller = makeController();
     const result = editorHandlers.editorPluginFailed(
       controller, { url: '/open/1', plugin: 'commenting', reason: 'broke' }, send,

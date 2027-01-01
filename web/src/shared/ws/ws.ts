@@ -118,7 +118,7 @@ export class JanusClient {
     if (!isRecord(parsed)) return;
     if (typeof parsed.method === 'string') {
       const params = isRecord(parsed.params) ? parsed.params : {};
-      const event = { t: parsed.method, ...params };
+      const event = { ...params, t: parsed.method };
       this.onEvent(event as ServerEvent);
       return;
     }

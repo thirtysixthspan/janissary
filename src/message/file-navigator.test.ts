@@ -43,7 +43,7 @@ describe('fileNavigatorHandlers', () => {
     expect(result).toBeUndefined();
   });
 
-  it('routes pasteFileNavigatorItems through the deferred rpc-reply path with the batch result', () => {
+  it('routes pasteFileNavigatorItems and returns its result', () => {
     const controller = makeController();
     (controller.pasteFileNavigatorItems as ReturnType<typeof vi.fn>).mockReturnValue({ total: 1, failedPaths: [] });
     const result = fileNavigatorHandlers.pasteFileNavigatorItems(controller, {
@@ -106,7 +106,7 @@ function makeRecording() {
 }
 
 describe('fileNavigatorHandlers cases with no answer', () => {
-  it('routes fileNavigatorSetDetail and acknowledges', () => {
+  it('routes fileNavigatorSetDetail to the controller', () => {
     const controller = makeRecording();
     const result = fileNavigatorHandlers.fileNavigatorSetDetail(
       controller, { label: 'files', details: 'modified' }, send,
@@ -115,7 +115,7 @@ describe('fileNavigatorHandlers cases with no answer', () => {
     expect(result).toBeUndefined();
   });
 
-  it('routes runFileNavigatorSelectionAction and acknowledges', () => {
+  it('routes runFileNavigatorSelectionAction to the controller', () => {
     // Fire-and-forget: what the action produces is the plugin's own tab, not a reply.
     const controller = makeRecording();
     const result = fileNavigatorHandlers.runFileNavigatorSelectionAction(

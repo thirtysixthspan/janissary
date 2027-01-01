@@ -21,8 +21,8 @@ describe('pluginHandlers default-menu cases', () => {
   });
 
   // Running a selection is fire-and-forget: what it produces is the opened file or the chosen
-  // plugin's own tab, not a reply, so the RPC acknowledges.
-  it('runs the chosen action and acknowledges', () => {
+  // plugin's own tab, not a reply, so the handler returns nothing for a caller to read.
+  it('runs the chosen action', () => {
     const controller = makeController();
     const result = pluginHandlers.runDefaultMenuSelectionAction(
       controller, { selection: 'first', action: 'open' }, send,
@@ -51,7 +51,7 @@ describe('pluginHandlers plugin cases', () => {
     expect(result).toBeUndefined();
   });
 
-  it('reports a plugin failure and acknowledges', () => {
+  it('reports a plugin failure', () => {
     const controller = makeController();
     const result = pluginHandlers.pluginFailed(
       controller, { tab: 'files-1', reason: 'exports no handler' }, send,

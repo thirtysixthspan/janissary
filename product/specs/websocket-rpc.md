@@ -33,7 +33,8 @@ empty params for an event with no fields, such as the shutdown notification. The
 each event the server sends, from state snapshots and partial tab updates through terminal
 output, layout, and notifications. An event kind the client has no handler for is an error naming
 the kind, never a silent drop, so a new event cannot look wired while doing nothing on every
-client. A frame carrying only the old `t` discriminant is not dispatched as an event.
+client. The method names the kind even when `params` carries a `t` field of its own; that field
+never overrides it. A frame carrying only the old `t` discriminant is not dispatched as an event.
 
 ### Reconnection and browser history restoration
 

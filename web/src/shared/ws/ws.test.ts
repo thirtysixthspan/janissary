@@ -154,6 +154,35 @@ describe('JanusClient', () => {
     })).toThrow('Unhandled server event: phantom-event');
   });
 
+  it('throws naming the method on a frame whose params.t names a known kind', () => {
+    const client = new JanusClient();
+    const listener = vi.fn();
+    client.onToast(listener);
+    expect(() => messageHandler!({
+      data: JSON.stringify({
+        jsonrpc: '2.0', method: 'phantom-event',
+        params: { t: 'toast', from: 'janus', message: 'one' },
+      }),
+    })).toThrow('Unhandled server event: phantom-event');
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('dispatches by the method on a frame whose params.t names another kind', () => {
+    const client = new JanusClient();
+    const listener = vi.fn();
+    const clearListener = vi.fn();
+    client.onToast(listener);
+    client.onToastClear(clearListener);
+    messageHandler!({
+      data: JSON.stringify({
+        jsonrpc: '2.0', method: 'toast',
+        params: { t: 'toast-clear', from: 'janus', message: 'one', color: '#abc' },
+      }),
+    });
+    expect(listener).toHaveBeenCalledExactlyOnceWith({ from: 'janus', message: 'one', color: '#abc' });
+    expect(clearListener).not.toHaveBeenCalled();
+  });
+
   it('infers a mapped method reply from RpcResults without a generic argument', async () => {
     const client = new JanusClient();
     const promise = client.request({ method: 'remoteSession', params: { action: 'detach', label: 'work' } });
