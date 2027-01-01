@@ -60,10 +60,8 @@ describe('editor file-mutating params decoders', () => {
     for (const params of invalid) expect(EDITOR_PARAMS[method](params)).toBe(false);
   });
 
-  // These two decoders read their fields off the argument directly, without an `isRecord` guard of
-  // their own — so the record check belongs to the boundary, and that is where a non-object is
-  // refused. Asserting the decoders themselves survive one would be asserting a promise the code
-  // does not make and the dispatcher never asks for.
+  // These two decoders' schemas refuse a non-object themselves, and the boundary refuses one before
+  // any decoder runs. The boundary is what the dispatcher asks, so that is what is asserted here.
   it('refuses params that are not an object at the boundary that guards them', () => {
     expect(clientParamsValid('renameEditorFile', null)).toBe(false);
     expect(clientParamsValid('commitEditorFile', 'b.ts')).toBe(false);

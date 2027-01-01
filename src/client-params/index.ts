@@ -1,8 +1,6 @@
-// The per-method params decoders for the websocket ingress boundary, assembled from the same six
-// domains `../protocol.ts` composes `RpcCall` from. Before this existed, `isClientMessage` asserted
-// a fully-typed discriminated union after checking only that the method name was known and `params`
-// was an object, and the dispatcher then read each field at its declared type — the opposite posture
-// from `decodeKnownFrame` in `../remote/frame/decode.ts`, which validates every field of every arm.
+// The per-method params decoders for the websocket ingress boundary, assembled from the domains
+// `../protocol.ts` composes `RpcCall` from. Each domain table comes from the Zod schemas in
+// `../protocol-schemas/`, so every declared field is checked before dispatch.
 import type { ClientMessage } from '../protocol.js';
 import { isRecord, type ParamsDecoder } from './guards.js';
 import { CORE_PARAMS } from './core.js';
@@ -13,8 +11,8 @@ import { SCHEDULE_PARAMS } from './schedule.js';
 import { PLUGIN_PARAMS } from './plugin.js';
 import { SESSION_PARAMS } from './sessions.js';
 
-// Each domain table is already keyed by its own slice of the union, so this `satisfies` is the
-// second half of the check: a whole domain dropped from the spread stops compiling here.
+// The union comes from the schema tables rather than from this spread, so this `satisfies` still
+// has something to check: a whole domain left out of the spread stops compiling here.
 export const CLIENT_PARAMS_DECODERS = {
   ...CORE_PARAMS,
   ...FILE_NAVIGATOR_PARAMS,
@@ -26,7 +24,7 @@ export const CLIENT_PARAMS_DECODERS = {
 } satisfies Record<ClientMessage['method'], ParamsDecoder>;
 
 // Takes `unknown` rather than `Record<string, unknown>` so the caller does not have to cast
-// `ClientMessage['params']` — the union of all sixty-six params types — down to a record.
+// `ClientMessage['params']` — the union of every method's params type — down to a record.
 export function clientParamsValid(method: ClientMessage['method'], params: unknown): boolean {
   return isRecord(params) && CLIENT_PARAMS_DECODERS[method](params);
 }

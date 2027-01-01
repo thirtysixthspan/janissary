@@ -1,10 +1,11 @@
 // Wire types shared between the Node server and the React web client.
 // The web client imports these directly via the @shared path alias — no mirror needed.
 //
-// The declarations themselves live in per-domain modules under ./protocol/, so a feature adding an
-// RPC edits its own domain's file instead of colliding with every other feature in this one. This
-// module is the wire boundary: it composes the cross-domain `RpcCall`/`ClientMessage` unions and
-// re-exports the domain types, so every consumer keeps importing from `./protocol.js`
+// The declarations themselves live in per-domain modules under ./protocol/, and each domain's RPC
+// methods and their params come from its schema table under ./protocol-schemas/, so a feature adding
+// an RPC edits its own domain's table instead of colliding with every other feature in this one.
+// This module is the wire boundary: it composes the cross-domain `RpcCall`/`ClientMessage` unions
+// and re-exports the domain types, so every consumer keeps importing from `./protocol.js`
 // (`@shared/protocol` on the client).
 import type { CoreRpcCall } from './protocol/core-rpc.js';
 import type { FileNavigatorRpcCall, FileOpenerResolution, FileSelectionAction } from './protocol/file-navigator.js';
@@ -121,6 +122,7 @@ export type {
   FileOpenerResolution,
   FileSelectionAction,
   BulkConflictPolicy,
+  PasteMode,
   BatchResult,
   BulkMoveResult,
   MoveConflict,

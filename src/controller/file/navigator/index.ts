@@ -1,7 +1,7 @@
 // File navigator RPCs delegate to FileNavigatorManager by tab label.
 import { reportOperationFailure } from '../../../file/navigator/operation-report.js';
 import type { Managers } from '../../../managers.js';
-import type { BatchResult, BulkConflictPolicy, BulkMoveResult, FileNavigatorDetail, FileOpenerChoice, FileOpenerResolution, RenameFileNavigatorResult, UndoRedoResult } from '../../../protocol.js';
+import type { BatchResult, BulkConflictPolicy, PasteMode, BulkMoveResult, FileNavigatorDetail, FileOpenerChoice, FileOpenerResolution, RenameFileNavigatorResult, UndoRedoResult } from '../../../protocol.js';
 import { mapMaybe, type MaybePromise } from '../../../maybe-promise.js';
 
 export function fileNavigatorToggle(managers: Managers, label: string, path: string): void {
@@ -70,7 +70,7 @@ export function pasteFileNavigatorItems(
   label: string,
   sources: string[],
   destinationPath: string,
-  mode: 'copy' | 'cut',
+  mode: PasteMode,
   policy?: BulkConflictPolicy,
   sourceHost?: string,
 ): MaybePromise<BulkMoveResult> {

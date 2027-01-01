@@ -7,7 +7,7 @@ import type { RemoteRequest } from './git.js';
 import { mapRemoteHistory } from './history.js';
 import type { RemotePortPaths } from './paths.js';
 import type { RowStat } from '../../stats.js';
-import type { BulkConflictPolicy } from '../../../../protocol.js';
+import type { BulkConflictPolicy, PasteMode } from '../../../../protocol.js';
 import type { PasteManyResult } from '../../paste.js';
 
 // `RemoteFileSystemPort`'s path-mapping operations, extracted on the same split as
@@ -81,7 +81,7 @@ export async function remoteCreateItem(
 // it arrived, and so do `mode` and `policy`.
 export async function remotePaste(
   request: RemoteRequest, paths: RemotePortPaths, root: string,
-  sources: string[], destination: string, mode: 'copy' | 'cut', policy?: BulkConflictPolicy,
+  sources: string[], destination: string, mode: PasteMode, policy?: BulkConflictPolicy,
 ): Promise<PasteManyResult> {
   return request('paste', { sources, destination: await paths.to(root, destination), mode, policy });
 }

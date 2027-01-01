@@ -21,7 +21,7 @@ export function openRecordJson(managers: Managers, id: string): boolean {
 // The tab is only the place the command runs, not a target the caller chooses: a tab-scoped ACP
 // reference resolves to that tab's current live record, and a stale binding is a no-op.
 export function openConnectionRecord(managers: Managers, params: OpenConnectionRecordParams): void {
-  if ('recordId' in params) {
+  if (params.recordId !== undefined) {
     dispatchRecord(managers, params.tab, params.recordId);
     return;
   }

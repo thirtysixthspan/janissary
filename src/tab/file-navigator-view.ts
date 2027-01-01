@@ -1,9 +1,11 @@
 import type { RemoteTargetView } from '../protocol/tab.js';
+import type { FILE_NAVIGATOR_SCHEMAS } from '../protocol-schemas/file-navigator.js';
+import type { RpcParams } from '../protocol-schemas/rpc-types.js';
 
 // Which per-row detail a file navigator shows to the right of each name: none, a human-readable
 // size, a last-modified timestamp, or a permission string. Cycled by the tree's own detail button,
 // and set by the `files with <mode>` clause.
-export type FileNavigatorDetail = 'name' | 'size' | 'modified' | 'permissions';
+export type FileNavigatorDetail = RpcParams<typeof FILE_NAVIGATOR_SCHEMAS, 'fileNavigatorSetDetail'>['details'];
 
 export type FileNavigatorRestoreHint = {
   revision: number;

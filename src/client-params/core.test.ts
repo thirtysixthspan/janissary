@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CORE_PARAMS } from './core.js';
 
+const PALETTE = Array.from({ length: 16 }, () => '#000000');
+const COLORS = { id: 'p1', fg: '#ffffff', bg: '#000000' };
+
 // One row per method: the params the client actually sends, and the mistyped variants that used to
 // reach the dispatcher and be read at their declared type anyway.
 const CASES: Array<[keyof typeof CORE_PARAMS, Record<string, unknown>, Array<Record<string, unknown>>]> = [
@@ -74,6 +77,29 @@ const CASES: Array<[keyof typeof CORE_PARAMS, Record<string, unknown>, Array<Rec
     { tab: 'one', acpRef: { scope: 'tab', label: 'one', role: '' } },
     { tab: 'one', acpRef: { scope: 'tab', label: 'one', role: ' '.repeat(3) } },
   ]],
+  ['ptyResync', { id: 'p1' }, [{}, { id: 1 }]],
+  ['resetAcp', { tab: 'one' }, [{}, { tab: 1 }]],
+  ['openRecordingFor', { label: 'one' }, [{}, { label: 1 }]],
+  ['openMemoryFor', { label: 'one' }, [{}, { label: 1 }]],
+  ['pluginTerminalAttach', { id: 'p1', tab: 'one' }, [
+    { tab: 'one' },
+    { id: 'p1' },
+    { id: 1, tab: 'one' },
+    { id: 'p1', tab: 1 },
+  ]],
+  ['reportTerminalColors', { ...COLORS, palette: PALETTE }, [
+    { ...COLORS, palette: PALETTE.slice(1) },
+    { ...COLORS, palette: [...PALETTE, '#000000'] },
+    { ...COLORS, palette: [...PALETTE.slice(1), 7] },
+    { fg: COLORS.fg, bg: COLORS.bg },
+    { ...COLORS, id: 1 },
+    { id: COLORS.id, bg: COLORS.bg },
+    { ...COLORS, fg: 1 },
+    { id: COLORS.id, fg: COLORS.fg },
+    { ...COLORS, bg: 1 },
+    { ...COLORS, palette: null },
+    { ...COLORS, palette: '#'.repeat(16) },
+  ]],
 ];
 
 describe('core RPC params decoders', () => {
@@ -98,6 +124,24 @@ describe('core RPC params decoders', () => {
   it('refuses an answer record with a value that is neither a string nor a string list', () => {
     expect(CORE_PARAMS.answerQuestion({ tab: 'one', id: 'q1', answer: { release: 7 } })).toBe(false);
     expect(CORE_PARAMS.answerQuestion({ tab: 'one', id: 'q1', answer: { sections: ['Intro', 7] } })).toBe(false);
+  });
+
+  // Built with `JSON.parse`, as the socket builds them: in an object literal `__proto__` sets the
+  // prototype and creates no own key.
+  it('accepts an answer record whose own __proto__ key holds a string', () => {
+    const record: unknown = JSON.parse('{"__proto__":"stable"}');
+    expect(CORE_PARAMS.answerQuestion({ tab: 'one', id: 'q1', answer: record })).toBe(true);
+    expect(CORE_PARAMS.updateQuestionDraft({ tab: 'one', id: 'question-1', step: 1, answers: record })).toBe(true);
+  });
+
+  it('refuses an answer record whose own __proto__ key holds a number', () => {
+    const record: unknown = JSON.parse('{"__proto__":7}');
+    expect(CORE_PARAMS.answerQuestion({ tab: 'one', id: 'q1', answer: record })).toBe(false);
+    expect(CORE_PARAMS.updateQuestionDraft({ tab: 'one', id: 'question-1', step: 1, answers: record })).toBe(false);
+  });
+
+  it('accepts terminal colors that carry no palette', () => {
+    expect(CORE_PARAMS.reportTerminalColors(COLORS)).toBe(true);
   });
 
   it('accepts a draft update with an integer step and string or string-list answers', () => {

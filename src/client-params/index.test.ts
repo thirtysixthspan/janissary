@@ -3,15 +3,15 @@ import { CLIENT_METHOD_CONTRACTS } from '../client/message.js';
 import { CLIENT_PARAMS_DECODERS, clientParamsValid } from './index.js';
 import type { ClientMessage } from '../protocol.js';
 
-// The five methods declaring `params: Record<string, never>`; their dispatch arms read nothing.
+// The six methods declaring `params: Record<string, never>`; their dispatch arms read nothing.
 const NO_PARAMS_METHODS = [
   'init', 'closeHarnessLaunch',
-  'projectFiles', 'editorPersonas', 'closeScheduleLaunch',
+  'projectFiles', 'editorPersonas', 'closeScheduleLaunch', 'revealNotifications',
 ] as const;
 
 describe('the client params decoder table', () => {
-  // The typed domain tables make an omission a compile error; this is the runtime half, so a table
-  // assembled from the wrong spread is caught even if the types were widened.
+  // A domain table does not report a missing method, since its `RpcCall` union is derived from it.
+  // This checks at run time that the assembled table and the contracts name the same methods.
   it('holds exactly one decoder per contracted method', () => {
     const byName = (a: string, b: string) => a.localeCompare(b);
     expect(Object.keys(CLIENT_PARAMS_DECODERS).toSorted(byName))

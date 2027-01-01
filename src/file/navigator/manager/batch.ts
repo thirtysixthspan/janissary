@@ -1,5 +1,5 @@
 import type { HistoryStep } from '../moves.js';
-import type { BatchResult, BulkConflictPolicy, BulkMoveResult } from '../../../protocol.js';
+import type { BatchResult, BulkConflictPolicy, PasteMode, BulkMoveResult } from '../../../protocol.js';
 import { LocalFileSystemPort, type FileSystemPort } from '../filesystem-port.js';
 import { mapMaybe, type MaybePromise } from '../../../maybe-promise.js';
 import type { RemoteTarget } from '../../../tab/types.js';
@@ -60,7 +60,7 @@ export function pasteMany(
   state: BatchState,
   sources: string[],
   destinationPath: string,
-  mode: 'copy' | 'cut',
+  mode: PasteMode,
   policy: BulkConflictPolicy | undefined,
   rebuild: () => void,
   sourceHost?: string,

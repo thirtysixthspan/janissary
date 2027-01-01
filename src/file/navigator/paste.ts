@@ -12,7 +12,7 @@ import {
 } from './file-operation-result.js';
 import { nextFreeName } from '../../editor/next-free-name.js';
 import { fileIdentity } from './file-identity.js';
-import type { BatchResult, BulkConflictPolicy } from '../../protocol.js';
+import type { BatchResult, BulkConflictPolicy, PasteMode } from '../../protocol.js';
 
 export type PastePair = { from: string; to: string; identity?: string | null };
 export type PasteManyResult =
@@ -49,7 +49,7 @@ type Classified = { attempted: Source[]; eligible: Source[]; rejected: Set<strin
 // attempted), split into the ones eligible to paste and the ones rejected outright (invalid, or a
 // directory whose destination lies inside itself). A copy landing in its own source directory
 // always auto-renames via `nextFreeName` rather than conflicting — recorded in `renamed`.
-function classifySources(normalized: Source[], destination: string, mode: 'copy' | 'cut'): Classified {
+function classifySources(normalized: Source[], destination: string, mode: PasteMode): Classified {
   const attempted = normalized.filter((source) => !(mode === 'cut' && path.dirname(source.abs) === destination));
   const rejected = new Set(
     attempted
@@ -79,7 +79,7 @@ function preflightConflicts(eligible: Source[], destination: string, renamed: Ma
 function performPastes(
   eligible: Source[],
   destination: string,
-  mode: 'copy' | 'cut',
+  mode: PasteMode,
   policy: BulkConflictPolicy | undefined,
   renamed: Map<string, string>,
   conflictSet: Set<string>,
@@ -106,7 +106,7 @@ export function pasteBatch(
   root: string,
   sources: string[],
   destinationPath: string,
-  mode: 'copy' | 'cut',
+  mode: PasteMode,
   policy?: BulkConflictPolicy,
 ): PasteManyResult {
   const destination = realDirectory(root, destinationPath);

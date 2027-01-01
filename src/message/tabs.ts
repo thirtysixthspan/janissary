@@ -41,8 +41,8 @@ export function dispatchTabMessage(controller: Controller, message: TabMessage):
     case 'reorderTab': { controller.reorderTab(message.params.dir); break;
     }
     case 'reorderTabTo': {
-      if ('parentIdentity' in message.params) controller.reorderTabToSibling(message.params.parentIdentity, message.params.sourceIdentity, message.params.destinationIdentity);
-      else controller.reorderTabTo(message.params.from, message.params.to);
+      if (message.params.parentIdentity === undefined) controller.reorderTabTo(message.params.from, message.params.to);
+      else controller.reorderTabToSibling(message.params.parentIdentity, message.params.sourceIdentity, message.params.destinationIdentity);
       break;
     }
     case 'resetAcp': {

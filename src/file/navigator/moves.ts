@@ -6,14 +6,14 @@ import { applyReplayProtocol, type ReplayLeg } from './replay-protocol.js';
 import type { PastePair } from './paste.js';
 import { fileIdentity } from './file-identity.js';
 import { existsSync } from 'node:fs';
-import type { BulkConflictPolicy, UndoRedoResult } from '../../protocol.js';
+import type { BulkConflictPolicy, PasteMode, UndoRedoResult } from '../../protocol.js';
 
 export type MoveEntry = { from: string; to: string };
 export type MoveGroup = { entries: MoveEntry[] };
 
 // Paste history uses absolute paths because clipboard sources may cross roots. The structural
 // `mode` field distinguishes it from `MoveGroup` without changing `MoveGroup`.
-export type PasteGroup = { mode: 'copy' | 'cut'; pairs: PastePair[] };
+export type PasteGroup = { mode: PasteMode; pairs: PastePair[] };
 export type HistoryStep = MoveGroup | PasteGroup;
 
 export function isPasteGroup(step: HistoryStep): step is PasteGroup {

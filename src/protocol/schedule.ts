@@ -1,4 +1,6 @@
 // Schedule-domain wire types and RPCs, composed into the shared contract by ../protocol.ts.
+import type { SCHEDULE_SCHEMAS } from '../protocol-schemas/schedule.js';
+import type { RpcCalls } from '../protocol-schemas/rpc-types.js';
 
 // One row in the floating "schedule" panel.
 export type ScheduleView = { id: string; spec: string; next: string; recurring: boolean };
@@ -10,6 +12,4 @@ export type AggregatedScheduleView = ScheduleView & { tab: string; command: stri
 // runscript catalog. Null in the snapshot when the dialog is closed.
 export type ScheduleLaunchView = { targets: string[]; active: string; runscripts: string[] };
 
-export type ScheduleRpcCall =
-  // Close the "New schedule" dialog without scheduling (Cancel/Escape, or after a submit).
-  { method: 'closeScheduleLaunch'; params: Record<string, never> };
+export type ScheduleRpcCall = RpcCalls<typeof SCHEDULE_SCHEMAS>;
