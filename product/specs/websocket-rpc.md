@@ -57,7 +57,7 @@ Every field a method's `params` declares is checked at the boundary, before the 
 
 ### Reply contracts
 
-Every recognized method has one reply mode. Acknowledgement methods reply with `"ok"` after their action runs. Result methods reply with the value their action produces. Deferred methods reply when their promise or callback settles. The dispatcher sends that one declared reply, so a method never receives both a result and a trailing acknowledgement.
+A method that returns a value replies with the value its action produces after the action runs — when the action is deferred, when its promise or callback settles. That value is checked before it is sent: a value that passes its declared shape is sent as produced, fields beyond the declared shape included, and a value that fails is answered with code `-32603` and the message `Invalid <method> result`, never sending the refused value. A method with no declared reply value answers `null`, whatever its action produces, and an action that produces nothing also answers `null`.
 
 An action that throws or a deferred action that rejects replies with the request id and the error message. A method may deliberately replace a failure with a documented fallback result, as project-file and file-navigator searches do.
 
@@ -94,7 +94,7 @@ If an editor's file has changed since its buffer last matched the file, a save r
 leaves the remote content, local cached copy, and editor draft unchanged while the editor waits for
 overwrite confirmation. Confirming overwrite allows the save to replace the changed content.
 
-A method with no handler behind it is answered with code `-32601` and message `Method not found`, carrying the request's `id`, rather than being answered with a successful acknowledgement for an action that never ran. A client is never told a request succeeded unless it did.
+A method with no handler behind it is answered with code `-32601` and message `Method not found`, carrying the request's `id`, rather than being answered as a success for an action that never ran. A client is never told a request succeeded unless it did.
 
 ### Blocked-command reports
 
@@ -108,7 +108,7 @@ disabled quit/close handling is described in [[application-commands]]:
 
 Both fields must be strings. The server ignores a `tab` that names no open tab. Otherwise it
 re-resolves `text` against its current settings and, when the command is disabled, emits the ordinary
-`command-disabled` notification for that tab. The request is acknowledged and never dispatches the
+`command-disabled` notification for that tab. The request answers `null` and never dispatches the
 command, so a stale client cannot use it to run anything.
 
 ### Tab-plugin methods
@@ -137,7 +137,7 @@ system-shell report calls `SystemShellManager.handlePtyExit`, also used by the s
 {"jsonrpc":"2.0","id":42,"method":"pluginFailed","params":{"tab":"video","reason":"chunk rejected"}}
 ```
 
-Both fields must be strings. A valid report is acknowledged with `"ok"`; the server disables the plugin found through its own tab record and performs normal plugin teardown. Malformed fields receive `Invalid pluginIntent params` or `Invalid pluginFailed params` — the same answer every method now gives for params that fail its field checks — and do not reach or disable a plugin.
+Both fields must be strings. A valid report answers `null`; the server disables the plugin found through its own tab record and performs normal plugin teardown. Malformed fields receive `Invalid pluginIntent params` or `Invalid pluginFailed params` — the same answer every method now gives for params that fail its field checks — and do not reach or disable a plugin.
 
 `reorderTabTo` also has a sibling form for moving a nested child among its siblings:
 
@@ -145,6 +145,6 @@ Both fields must be strings. A valid report is acknowledged with `"ok"`; the ser
 {"jsonrpc":"2.0","id":44,"method":"reorderTabTo","params":{"parentIdentity":"<parent-identity>","sourceIdentity":"<source-identity>","destinationIdentity":"<destination-identity>"}}
 ```
 
-The three fields name the parent, the source child, and the destination sibling by their stable public tab identities. The numeric `from` and `to` form is unchanged; the main strip uses it with root-slot indices mapped to full tab indices. A request that carries both forms, omits an identity, or sends a non-string identity is malformed: it is refused at the boundary with `Invalid reorderTabTo params` and is not dispatched. A well-formed request that is stale, mismatched, cross-parent, or otherwise unresolvable is acknowledged with `"ok"` and changes no order. A valid request that passes the ordinary reorder guards moves the source child into the destination sibling's prior position and retains the current selection by identity. A request that fails those guards leaves the order unchanged.
+The three fields name the parent, the source child, and the destination sibling by their stable public tab identities. The numeric `from` and `to` form is unchanged; the main strip uses it with root-slot indices mapped to full tab indices. A request that carries both forms, omits an identity, or sends a non-string identity is malformed: it is refused at the boundary with `Invalid reorderTabTo params` and is not dispatched. A well-formed request that is stale, mismatched, cross-parent, or otherwise unresolvable answers `null` and changes no order. A valid request that passes the ordinary reorder guards moves the source child into the destination sibling's prior position and retains the current selection by identity. A request that fails those guards leaves the order unchanged.
 
 There is no video-specific frame-capture RPC. Video capture and external-open actions use `pluginIntent`.

@@ -147,6 +147,22 @@ describe('fileNavigatorHandlers cases that reply', () => {
     expect(result).toBe('src/new.ts');
   });
 
+  it('turns a fileNavigatorCreateDirectory controller result of undefined into null', async () => {
+    const controller = makeRecording();
+    const result = fileNavigatorHandlers.fileNavigatorCreateDirectory(controller, {
+      label: 'files-1', destination: 'src/new',
+    }, send);
+    expect(controller.fileNavigatorCreateDirectory).toHaveBeenCalledExactlyOnceWith('files-1', 'src/new');
+    expect(result).toBeNull();
+
+    const asyncController = makeRecording();
+    (asyncController.fileNavigatorCreateDirectory as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+    const asyncResult = fileNavigatorHandlers.fileNavigatorCreateDirectory(asyncController, {
+      label: 'files-1', destination: 'src/new',
+    }, send);
+    await expect(asyncResult).resolves.toBeNull();
+  });
+
   it('replies with the path fileNavigatorCreateDirectory produced', () => {
     const controller = makeRecording();
     (controller.fileNavigatorCreateDirectory as ReturnType<typeof vi.fn>).mockReturnValue('src/new');

@@ -1,14 +1,12 @@
+import type { CORE_RESULT_SCHEMAS } from '../protocol-schemas/core-rpc-results.js';
+import type { RpcResult } from '../protocol-schemas/rpc-types.js';
 import type { CompletionPolicy } from './command-policy.js';
 import type { FilesCompletions } from './files.js';
 import type { DirectoryReader } from './fs.js';
 import type { MonitorCompletions } from './handlers.js';
 import type { SystemScheduleCompletions } from './system-schedule.js';
 
-export type CompletionResult = {
-  newInput: string;
-  newCursor: number;
-  matches: string[];
-};
+export type CompletionResult = RpcResult<typeof CORE_RESULT_SCHEMAS, 'complete'>;
 
 export type CompletionCursor = {
   before: string;

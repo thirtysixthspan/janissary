@@ -1,3 +1,4 @@
+import { mapMaybe } from '../maybe-promise.js';
 import type { Controller } from '../controller.js';
 import type { RpcResults } from '../protocol.js';
 import type { FileNavigatorMutationResults, FileNavigatorRpcCall } from '../protocol/file-navigator.js';
@@ -71,7 +72,7 @@ export const fileNavigatorHandlers = {
   fileNavigatorCreateFile: (controller, params) =>
     controller.fileNavigatorCreateFile(params.label, params.destination),
   fileNavigatorCreateDirectory: (controller, params) =>
-    controller.fileNavigatorCreateDirectory(params.label, params.destination),
+    mapMaybe(controller.fileNavigatorCreateDirectory(params.label, params.destination), (created) => created ?? null),
   fileNavigatorSelectionAction: (controller, params) =>
     controller.fileNavigatorSelectionAction(params.label, params.paths),
   // Fire-and-forget: what the action produces is the plugin's own tab, not a reply.

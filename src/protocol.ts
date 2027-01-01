@@ -7,12 +7,19 @@
 // This module is the wire boundary: it composes the cross-domain `RpcCall` union
 // and re-exports the domain types, so every consumer keeps importing from `./protocol.js`
 // (`@shared/protocol` on the client).
+import type { z } from 'zod';
+import type { CORE_RESULT_SCHEMAS } from './protocol-schemas/core-rpc-results.js';
+import type { EDITOR_RESULT_SCHEMAS } from './protocol-schemas/editor-results.js';
+import type { FILE_NAVIGATOR_RESULT_SCHEMAS } from './protocol-schemas/file-navigator-results.js';
+import type { PLUGIN_RESULT_SCHEMAS } from './protocol-schemas/plugin-results.js';
+import type { SESSION_RESULT_SCHEMAS } from './protocol-schemas/sessions-results.js';
+import type { RpcResult } from './protocol-schemas/rpc-types.js';
 import type { CoreRpcCall } from './protocol/core-rpc.js';
-import type { FileNavigatorRpcCall, FileOpenerResolution, FileSelectionAction } from './protocol/file-navigator.js';
-import type { EditorRpcCall, SuggestHunk } from './protocol/editor.js';
+import type { FileNavigatorRpcCall } from './protocol/file-navigator.js';
+import type { EditorRpcCall } from './protocol/editor.js';
 import type { MonitorRpcCall } from './protocol/monitor.js';
 import type { ScheduleRpcCall } from './protocol/schedule.js';
-import type { PluginRpcCall, DefaultMenuEntry } from './protocol/plugin.js';
+import type { PluginRpcCall } from './protocol/plugin.js';
 import type { RemoteSessionRpcCall } from './protocol/sessions.js';
 import type { ConversationHarness as HostConversationHarness } from './shared/conversation-harnesses.js';
 
@@ -175,15 +182,13 @@ export type RpcCall =
 
 // Reply shape per method for the methods whose clients read a result: declared once here so the
 // server dispatch and the client request both check against it instead of restating the shape.
-export type RpcResults = {
-  editorPersonas: { names: string[] };
-  editorSuggest: { hunks: SuggestHunk[] };
-  projectFiles: { root: string; paths: string[] };
-  fileNavigatorSearch: { paths: string[] };
-  fileNavigatorOpeners: FileOpenerResolution;
-  fileNavigatorSelectionAction: FileSelectionAction | null;
-  fileNavigatorCreateDirectory: string | undefined;
-  defaultMenuSelectionAction: DefaultMenuEntry[];
-  remoteSession: boolean;
-  pluginTerminalAttach: boolean;
+type ResultTable<Schemas extends Record<string, z.ZodType>> = {
+  [Method in keyof Schemas]: RpcResult<Schemas, Method>;
 };
+
+export type RpcResults =
+  & ResultTable<typeof CORE_RESULT_SCHEMAS>
+  & ResultTable<typeof EDITOR_RESULT_SCHEMAS>
+  & ResultTable<typeof FILE_NAVIGATOR_RESULT_SCHEMAS>
+  & ResultTable<Pick<typeof PLUGIN_RESULT_SCHEMAS, 'defaultMenuSelectionAction'>>
+  & ResultTable<typeof SESSION_RESULT_SCHEMAS>;

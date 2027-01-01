@@ -205,8 +205,8 @@ describe('createRpcServer', () => {
     expect(controller.renameTab).toHaveBeenCalledExactlyOnceWith(0, 'one');
   });
 
-  it('sends a returned handler value whole with no result check', async () => {
-    const value = { newInput: 'done ', choices: ['READ'] };
+  it('sends an accepted object result carrying an undeclared key whole', async () => {
+    const value = { newInput: 'done ', newCursor: 5, matches: ['README.md'], choices: ['READ'] };
     const complete = vi.fn(() => value);
     const { sendEvent, server } = makeServer({ complete });
     const response = await server.receive(
@@ -214,7 +214,97 @@ describe('createRpcServer', () => {
       { sendEvent },
     );
     expect(response).toEqual({ jsonrpc: '2.0', id: 13, result: value });
+    expect(response?.result).toBe(value);
     expect(complete).toHaveBeenCalledExactlyOnceWith('x', 1);
+  });
+
+  it('refuses a boolean-result method returning a non-boolean without sending it', async () => {
+    const remoteSession = vi.fn(() => 'yes');
+    const { sendEvent, server } = makeServer({ remoteSession });
+    const response = await server.receive(
+      { jsonrpc: '2.0', method: 'remoteSession', params: { action: 'detach', label: 'claude' }, id: 93 },
+      { sendEvent },
+    );
+    expect(response).toEqual({
+      jsonrpc: '2.0', id: 93, error: { code: -32_603, message: 'Invalid remoteSession result' },
+    });
+    expect(remoteSession).toHaveBeenCalledExactlyOnceWith('detach', 'claude');
+  });
+
+  it('answers null for a method with no result schema even when its handler returns a value', async () => {
+    const renameTab = vi.fn(() => 'ignored');
+    const { sendEvent, server } = makeServer({ renameTab });
+    const response = await server.receive(
+      { jsonrpc: '2.0', method: 'renameTab', params: { index: 0, title: 'one' }, id: 94 },
+      { sendEvent },
+    );
+    expect(response).toEqual({ jsonrpc: '2.0', id: 94, result: null });
+    expect(renameTab).toHaveBeenCalledExactlyOnceWith(0, 'one');
+  });
+
+  it('answers pluginIntent with whatever its handler returns', async () => {
+    const pluginIntent = vi.fn(() => ({ echoed: 'frame-3' }));
+    const { sendEvent, server } = makeServer({ pluginIntent });
+    const response = await server.receive(
+      {
+        jsonrpc: '2.0', method: 'pluginIntent',
+        params: { tab: 'video', intent: 'capture-frame', payload: { at: 3 } }, id: 95,
+      },
+      { sendEvent },
+    );
+    expect(response).toEqual({ jsonrpc: '2.0', id: 95, result: { echoed: 'frame-3' } });
+    expect(pluginIntent).toHaveBeenCalledExactlyOnceWith('video', 'capture-frame', { at: 3 });
+  });
+
+  it('answers pluginIntent with null when its handler returns nothing', async () => {
+    const pluginIntent = vi.fn();
+    const { sendEvent, server } = makeServer({ pluginIntent });
+    const response = await server.receive(
+      {
+        jsonrpc: '2.0', method: 'pluginIntent',
+        params: { tab: 'video', intent: 'capture-frame', payload: null }, id: 96,
+      },
+      { sendEvent },
+    );
+    expect(response).toEqual({ jsonrpc: '2.0', id: 96, result: null });
+    expect(pluginIntent).toHaveBeenCalledExactlyOnceWith('video', 'capture-frame', null);
+  });
+
+  it.each([
+    {
+      method: 'moveFileNavigatorItem',
+      params: { label: 'files', fromRelPath: 'a.txt', toRelPath: 'dest' },
+      result: { conflictPaths: ['a.txt'] },
+    },
+    {
+      method: 'pasteFileNavigatorItems',
+      params: { label: 'files', sources: ['/a.txt'], destinationPath: 'dest', mode: 'copy' },
+      result: { conflictPaths: ['a.txt'] },
+    },
+    {
+      method: 'renameFileNavigatorItem',
+      params: { label: 'files', relPath: 'a.txt', newName: 'b.txt' },
+      result: { conflict: true },
+    },
+    {
+      method: 'undoFileNavigatorItem',
+      params: { label: 'files' },
+      result: {},
+    },
+    {
+      method: 'redoFileNavigatorItem',
+      params: { label: 'files' },
+      result: { conflict: { fromRelPath: 'a.txt', toRelPath: 'dest/a.txt' } },
+    },
+  ])('accepts the $method conflict or empty result form', async ({ method, params, result }) => {
+    const handler = vi.fn(() => result);
+    const { sendEvent, server } = makeServer({ [method]: handler });
+    const response = await server.receive(
+      { jsonrpc: '2.0', method, params, id: 97 },
+      { sendEvent },
+    );
+    expect(response).toEqual({ jsonrpc: '2.0', id: 97, result });
+    expect(handler).toHaveBeenCalledTimes(1);
   });
 
   it('dispatches the params object as sent with undeclared keys included', async () => {
@@ -227,6 +317,18 @@ describe('createRpcServer', () => {
     expect(controller.openConnectionRecord).toHaveBeenCalledExactlyOnceWith(params);
     expect(controller.openConnectionRecord.mock.calls[0]?.[0]).toBe(params);
     expect(response).toEqual({ jsonrpc: '2.0', id: 14, result: null });
+  });
+
+  it('raises nothing for a notification whose result would be refused', async () => {
+    const deleteFileNavigatorItems = vi.fn(() => 'not a batch result');
+    const { sendEvent, server, notifications } = makeServer({ deleteFileNavigatorItems });
+    const response = await server.receive(
+      { jsonrpc: '2.0', method: 'deleteFileNavigatorItems', params: { label: 'files', paths: ['a.txt'] } },
+      { sendEvent },
+    );
+    expect(response).toBeNull();
+    expect(deleteFileNavigatorItems).toHaveBeenCalledExactlyOnceWith('files', ['a.txt']);
+    expect(reported(notifications)).toEqual([]);
   });
 
   it('never replies to a successful notification call', async () => {
@@ -263,8 +365,8 @@ describe('createRpcServer', () => {
   it('hands two calls in one turn to handlers in arrival order', async () => {
     const order: string[] = [];
     const gates = {
-      first: Promise.withResolvers<{ newInput: string }>(),
-      second: Promise.withResolvers<{ newInput: string }>(),
+      first: Promise.withResolvers<{ newInput: string; newCursor: number; matches: string[] }>(),
+      second: Promise.withResolvers<{ newInput: string; newCursor: number; matches: string[] }>(),
     };
     const complete = vi.fn((text: string) => {
       order.push(text);
@@ -281,10 +383,14 @@ describe('createRpcServer', () => {
     ));
     expect(order).toEqual(['first', 'second']);
     expect(complete).toHaveBeenCalledTimes(2);
-    gates.first.resolve({ newInput: 'one ' });
-    gates.second.resolve({ newInput: 'two ' });
-    await expect(first).resolves.toEqual({ jsonrpc: '2.0', id: 15, result: { newInput: 'one ' } });
-    await expect(second).resolves.toEqual({ jsonrpc: '2.0', id: 16, result: { newInput: 'two ' } });
+    gates.first.resolve({ newInput: 'one ', newCursor: 4, matches: [] });
+    gates.second.resolve({ newInput: 'two ', newCursor: 4, matches: [] });
+    await expect(first).resolves.toEqual({
+      jsonrpc: '2.0', id: 15, result: { newInput: 'one ', newCursor: 4, matches: [] },
+    });
+    await expect(second).resolves.toEqual({
+      jsonrpc: '2.0', id: 16, result: { newInput: 'two ', newCursor: 4, matches: [] },
+    });
   });
 
   it('sends the init state event through the call sendEvent', async () => {
@@ -553,6 +659,7 @@ describe('createRpcServer', () => {
     let failure = 'first boom';
     const complete = vi.fn(() => {
       if (failing) throw new Error(failure);
+      return { newInput: 'x ', newCursor: 2, matches: [] };
     });
     const { sendEvent, server, notifications } = makeServer({ complete });
     await server.receive(
@@ -564,7 +671,9 @@ describe('createRpcServer', () => {
       { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 }, id: 92 },
       { sendEvent },
     );
-    expect(request).toEqual({ jsonrpc: '2.0', id: 92, result: null });
+    expect(request).toEqual({
+      jsonrpc: '2.0', id: 92, result: { newInput: 'x ', newCursor: 2, matches: [] },
+    });
     failing = true;
     failure = 'second boom';
     await server.receive(

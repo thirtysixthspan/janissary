@@ -634,7 +634,7 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
   });
 
   it('answers an unencodable JSON-RPC result and keeps the socket open', async () => {
-    const circular: Record<string, unknown> = {};
+    const circular: Record<string, unknown> = { newInput: 'shell ', newCursor: 6, matches: [] };
     circular.self = circular;
     const complete = vi.spyOn(ControllerCore.prototype, 'complete')
       .mockImplementation(() => circular as never);
