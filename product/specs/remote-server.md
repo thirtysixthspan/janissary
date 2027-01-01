@@ -818,6 +818,11 @@ process sharing the channel is untouched, and later requests, including a sessio
 still answered. A failed start sends exactly one exit for that process, and the error text itself is
 not forwarded to the tab.
 
+A remote shell can start with a status marker only in a pseudo-terminal. A request to start a piped
+process with a marker returns `Malformed remote frame "spawn".`. When a marker is present at startup
+or in a session-state reply, the receiver keeps only its nonce and rejects the entire message if
+the nonce is missing or malformed.
+
 A remote shell spawn uses an interactive zsh with the host's zsh startup hooks, its own marker nonce,
 the same workspace sandbox and credential environment as a remote harness, and offline mode when
 requested. Its requested working directory is resolved on the remote host; a path in a sibling

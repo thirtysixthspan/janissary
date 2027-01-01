@@ -1,8 +1,7 @@
 import type { RemoteProcessState } from '../../protocol-frames.js';
 import {
-  decodeKeepAliveSetting, malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult,
+  decodeKeepAliveSetting, decodeShellMarker, malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult,
 } from './shared.js';
-import { isShellMarkerNonce } from '../../../value-guards.js';
 
 // The `session-state-result` decoder, in its own module for the same reason the filesystem frames
 // have one: `decode.ts` is the dispatcher, and a frame carrying a list of records is more
@@ -29,18 +28,16 @@ function flagFields(record: Record<string, unknown>) {
 function decodeProcessState(value: unknown): RemoteProcessState | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return;
   const record = value as Record<string, unknown>;
-  const { id, program, mode, harness, model, effort, autoApprove, autoResume, browser, mcp, mcpScope, memory, store, agentName, shell, offline, cwd, runId, title, caller, role } = record;
+  const { id, program, mode, harness, model, effort, autoApprove, autoResume, browser, mcp, mcpScope, memory, store, agentName, offline, cwd, runId, title, caller, role } = record;
   const keepAlive = decodeKeepAliveSetting(record.keepAlive);
-  const shellRecord = typeof shell === 'object' && shell !== null && !Array.isArray(shell)
-    ? shell as Record<string, unknown> : undefined;
-  const shellNonce = shellRecord?.nonce;
+  const shell = decodeShellMarker(record.shell);
   if (!nonEmptyString(id) || !nonEmptyString(program) || !(mode === 'pty' || mode === 'pipe')
     || !optionalNonEmptyString(harness) || !optionalNonEmptyString(model) || !optionalNonEmptyString(effort)
     || !optionalBooleansValid(autoApprove, autoResume, browser, mcp, memory, offline)
     || keepAlive === false
     || !optionalNonEmptyString(mcpScope)
     || !optionalNonEmptyString(store)
-    || !(shell === undefined || isShellMarkerNonce(shellNonce))
+    || shell === false
     || !optionalNonEmptyString(cwd)
     || !optionalNonEmptyString(agentName)
     || !optionalNonEmptyString(runId) || !optionalNonEmptyString(title) || !optionalNonEmptyString(caller)
@@ -52,7 +49,7 @@ function decodeProcessState(value: unknown): RemoteProcessState | undefined {
     ...(keepAlive !== undefined && { keepAlive }),
     ...(effort !== undefined && { effort }),
     ...(agentName !== undefined && { agentName }),
-    ...(shell !== undefined && { shell: { nonce: shellNonce as string } }),
+    ...(shell !== undefined && { shell }),
     ...(offline !== undefined && { offline: offline as boolean }),
     ...(cwd !== undefined && { cwd }),
     ...(runId !== undefined && { runId }),

@@ -1,8 +1,7 @@
 import { decodeCloned, decodeOrigin } from './root.js';
 import {
-  decodeKeepAliveSetting, malformed, nonEmptyString, optionalNonEmptyString, positiveInteger, type DecodeResult,
+  decodeKeepAliveSetting, decodeShellMarker, malformed, nonEmptyString, optionalNonEmptyString, positiveInteger, type DecodeResult,
 } from './shared.js';
-import { isShellMarkerNonce } from '../../../value-guards.js';
 import { optionalModelAndEffort } from '../../../harness/identity-env.js';
 
 // The decoders for the frames that run and end one remote session's process — attach, spawn, the
@@ -78,24 +77,17 @@ function optionalBooleansValid(...values: unknown[]): boolean {
   return values.every((value) => value === undefined || typeof value === 'boolean');
 }
 
-function shellNonceOf(shell: unknown): unknown {
-  const shellRecord = typeof shell === 'object' && shell !== null && !Array.isArray(shell)
-    ? shell as Record<string, unknown> : undefined;
-  return shellRecord?.nonce;
-}
-
 // A shell marker, a launch override, and an env map each belong to a PTY session only.
-function ptyOnlyFieldsValid(mode: unknown, shell: unknown, shellNonce: unknown, launch: unknown, env: unknown): boolean {
-  if (shell !== undefined && !isShellMarkerNonce(shellNonce)) return false;
+function ptyOnlyFieldsValid(mode: unknown, shell: unknown, launch: unknown, env: unknown): boolean {
   return mode === 'pty' || (shell === undefined && launch === undefined && env === undefined);
 }
 
 export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
-  const { id, program, command, mode, harness, model, effort, cols, rows, offline, agentName, browser, autoApprove, autoResume, mcp, mcpScope, memory, shell, cwd } = record;
+  const { id, program, command, mode, harness, model, effort, cols, rows, offline, agentName, browser, autoApprove, autoResume, mcp, mcpScope, memory, cwd } = record;
   const keepAlive = decodeKeepAliveSetting(record.keepAlive);
   const launch = decodeLaunch(record.launch);
   const env = decodeEnv(record.env);
-  const shellNonce = shellNonceOf(shell);
+  const shell = decodeShellMarker(record.shell);
   if (!nonEmptyString(id) || !nonEmptyString(program) || !nonEmptyString(command)
     || !(mode === 'pty' || mode === 'pipe') || !optionalNonEmptyString(harness)
     || !optionalNonEmptyString(model) || !optionalNonEmptyString(effort)
@@ -105,7 +97,7 @@ export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
     || !mcpFieldsValid(mcp, mcpScope)
     || !(memory === undefined || typeof memory === 'boolean')
     || !optionalNonEmptyString(cwd) || launch === false || env === false
-    || !ptyOnlyFieldsValid(mode, shell, shellNonce, launch, env)
+    || shell === false || !ptyOnlyFieldsValid(mode, shell, launch, env)
     || !optionalNonEmptyString(agentName)) return malformed('spawn');
   return {
     type: 'spawn', id, program, command, mode, cols, rows,
@@ -119,7 +111,7 @@ export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
     ...(mcp !== undefined && { mcp: mcp as boolean }),
     ...(mcpScope !== undefined && { mcpScope: mcpScope as string }),
     ...(memory !== undefined && { memory }),
-    ...(shell !== undefined && { shell: { nonce: shellNonce as string } }),
+    ...(shell !== undefined && { shell }),
     ...(cwd !== undefined && { cwd }),
     ...(launch !== undefined && { launch }),
     ...(env !== undefined && { env }),
