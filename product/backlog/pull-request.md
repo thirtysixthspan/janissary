@@ -1,3 +1,9 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. Accepts Problem Items, Change Items, and Work Items; format: ai/guidelines/backlog.md. -->
 
 # pull-request
+
+* An identical direct pasteFileNavigatorItems handler case remains duplicated across the two message handler test files after this range removed the other identical duplicate cases.
+Severity: 1/10, Risk: 1/10
+This range removes the identical duplicate JanusClient unknown-method case in web/src/shared/ws/ws.test.ts and the identical duplicate closeHarnessLaunch case in src/message/handler-launch-teardown.test.ts, and trims the fixture in src/message/handler.test.ts, but the identical paste pair survives untouched: the case "routes pasteFileNavigatorItems and returns its result" in src/message/handler.test.ts and the case "routes pasteFileNavigatorItems through the deferred rpc-reply path with the batch result" in src/message/file-navigator.test.ts both mock controller.pasteFileNavigatorItems to return { total: 1, failedPaths: [] }, call fileNavigatorHandlers.pasteFileNavigatorItems directly with { label: 'files', sources: ['/a/b.txt'], destinationPath: 'dest', mode: 'copy' }, and assert the same five-argument controller call ending in undefined and the same result, at the same direct-handler level with no through-handle settling assertion in either copy. The paste source-host variants in src/message/file-navigator.test.ts cover the remote form separately, and no other case distinguishes the two identical copies.
+The duplication is contained and harmless at runtime, but a change to one copy can be missed in the other, so the pair drifts or is edited twice for one behaviour, with two files appearing to cover the routing independently when they assert exactly the same thing.
+
