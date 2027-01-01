@@ -30,6 +30,10 @@ function expectAtLeast(name: string, minimum: string): void {
 }
 
 describe('installed dependencies', () => {
+  it('has @isaacs/nonrecursive-glob-match at least 1.1.11 everywhere, so GHSA-69rp-mmxg-f33g stays fixed', () => {
+    expectAtLeast('@isaacs/nonrecursive-glob-match', '1.1.11');
+  });
+
   it('has dompurify at least 3.5.0 everywhere, so GHSA-hrxw-jjj6-2g2j stays fixed', () => {
     expectAtLeast('dompurify', '3.5.0');
   });

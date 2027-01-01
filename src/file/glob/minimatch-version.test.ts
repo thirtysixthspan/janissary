@@ -6,7 +6,7 @@ type Lockfile = {
   packages: Record<string, { version?: string }>;
 };
 
-const MINIMUM_SAFE_VERSION = '11.0.10';
+const MINIMUM_SAFE_VERSION = '11.0.25';
 
 const lockfilePath = path.join(import.meta.dirname, '..', '..', '..', 'package-lock.json');
 
@@ -19,7 +19,7 @@ function atLeast(version: string, minimum: string): boolean {
 }
 
 describe('installed minimatch', () => {
-  it('is at least 11.0.10 everywhere, so GHSA-3924-r96c-gp9w stays fixed', () => {
+  it('is at least 11.0.25 everywhere, so GHSA-p9q2-3w37-w9wr stays fixed', () => {
     const lockfile = JSON.parse(readFileSync(lockfilePath, 'utf8')) as Lockfile;
     const installed = Object.entries(lockfile.packages)
       .filter(([name]) => name.endsWith('node_modules/minimatch'))
