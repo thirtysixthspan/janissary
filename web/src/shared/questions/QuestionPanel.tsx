@@ -14,6 +14,12 @@ import { collapsedBarText } from './collapsed-bar-text';
 import { QuestionPanelHeader } from './QuestionPanelHeader';
 import { useCollapsedQuestion } from './useCollapsedQuestion';
 import { useQuestionPanelFit } from './useQuestionPanelFit';
+import {
+  collapseQuestionPanel,
+  focusQuestionPanelCancel,
+  recordFocusedQuestionControl,
+  restoreQuestionFocusAfterExpand,
+} from './focus-question-tab';
 
 export const QuestionPanel = forwardRef<QuestionPanelHandle, {
   question?: PendingQuestionView | PendingBatchView;
@@ -26,6 +32,9 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
   const { collapsed, collapse, expand } = useCollapsedQuestion(question?.id);
   const dialogRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
+  const formWrapperRef = useRef<HTMLDivElement>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
+  const expandRestoreForRef = useRef<string | null>(null);
   const optionCount = (question && question.kind !== 'batch' ? question.options?.length ?? 0 : 0) + 1;
   const options = useAnswerButtons(optionCount);
   const { answer, answerBatch, updateDraft } = useQuestionActions(client);
@@ -35,10 +44,24 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
   const panelTitle = question?.kind === 'batch'
     ? `Question ${(reportedBatchStep ?? seedStepIndex(question)) + 1} of ${question.questions.length}`
     : undefined;
-
   useQuestionPanelFit({ layerRef, panelRef: dialogRef, questionId: fitKey, collapsed });
 
-  useImperativeHandle(ref, () => ({ focusCancel: () => cancelRef.current?.focus() }), []);
+  useImperativeHandle(ref, () => ({
+    focusCancel: () => focusQuestionPanelCancel(collapsed, cancelRef.current, collapseButtonRef.current),
+  }), [collapsed]);
+
+  useLayoutEffect(() => {
+    restoreQuestionFocusAfterExpand(
+      collapsed,
+      expandRestoreForRef,
+      formWrapperRef.current,
+      lastFocusedRef.current,
+      question,
+      reportedBatchStep,
+      cancelRef.current,
+      collapseButtonRef.current,
+    );
+  }, [collapsed, question, reportedBatchStep]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -69,6 +92,13 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
 
   const onCancel = question.kind === 'batch' ? cancelBatch : () => respond(null);
 
+  const collapsePanel = () => collapseQuestionPanel(question.tab, collapseButtonRef.current, collapse);
+
+  const expandPanel = () => {
+    expandRestoreForRef.current = question.id;
+    expand();
+  };
+
   const onContentKeyDown: React.KeyboardEventHandler<HTMLElement> = (event) => {
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     if (event.key !== 'Escape') return;
@@ -88,10 +118,15 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
         <QuestionPanelHeader
           collapsed={collapsed}
           barText={collapsedBarText(question, question.kind === 'batch' ? (reportedBatchStep ?? seedStepIndex(question)) : undefined)}
-          onToggle={collapsed ? expand : collapse}
+          onToggle={collapsed ? expandPanel : collapsePanel}
           buttonRef={collapseButtonRef}
         />
-        <div className="question-panel-form-wrapper" style={{ display: collapsed ? 'none' : 'contents' }}>
+        <div
+          className="question-panel-form-wrapper"
+          ref={formWrapperRef}
+          style={{ display: collapsed ? 'none' : 'contents' }}
+          onFocus={(event) => recordFocusedQuestionControl(event.target, lastFocusedRef)}
+        >
           {panelTitle !== undefined && <div className="modal-title">{panelTitle}</div>}
           {/* The key remounts the batch form for each batch id, so a different batch starts from its own saved draft. */}
           {question.kind === 'batch' ? (

@@ -1508,4 +1508,97 @@ describe('QuestionPanel', () => {
     expect(fireEvent.mouseDown(collapsedButton)).toBe(true);
     expect(fireEvent.mouseDown(collapsedButton.querySelector('svg')!)).toBe(true);
   });
+
+  it('moves focus to the tab behind on collapse and back to the control in use on expand', async () => {
+    const { value } = client();
+    render(
+      <>
+        <div data-tab-label="build">
+          <textarea aria-label="Terminal"></textarea>
+        </div>
+        <QuestionPanel question={chooseQuestion()} client={value} />
+      </>,
+    );
+    const second = screen.getByRole('radio', { name: 'Second' });
+    second.focus();
+    expect(second).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+    expect(screen.getByRole('textbox', { name: 'Terminal' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(second).toHaveFocus();
+  });
+
+  it('restores the starting focus on expand when the recorded approve control is disabled', async () => {
+    const { value } = client();
+    const question: PendingQuestionView = {
+      id: 'question-expand-disabled-approve', tab: 'build', kind: 'approve', question: 'Deploy to prod?', options: ['Yes', 'No'],
+    };
+    render(<QuestionPanel question={question} client={value} />);
+    const yes = screen.getByRole('button', { name: 'Yes' }) as HTMLButtonElement;
+    yes.focus();
+    yes.disabled = true;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(screen.getByRole('button', { name: 'Roll down question' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+
+  it('restores the starting focus on expand when the recorded choose control is disabled', async () => {
+    const { value } = client();
+    render(<QuestionPanel question={chooseQuestion({ defaultOption: 'First' })} client={value} />);
+    const second = screen.getByRole('radio', { name: 'Second' }) as HTMLInputElement;
+    second.focus();
+    second.disabled = true;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(screen.getByRole('button', { name: 'Submit' })).toHaveFocus();
+  });
+
+  it('restores the panel with Enter and Space on the focused bar button', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-expand-keys', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(screen.getByRole('button', { name: 'Roll down question' })).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(screen.getByRole('button', { name: 'Roll down question' })).toHaveFocus();
+
+    await user.keyboard(' ');
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveFocus();
+  });
+
+  it('focuses the bar button via focusCancel while collapsed', async () => {
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-focus-cancel-collapsed', tab: 'build', kind: 'ask', question: 'What port?' };
+    const ref = createRef<QuestionPanelHandle>();
+    render(<QuestionPanel ref={ref} question={question} client={value} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    ref.current?.focusCancel();
+
+    expect(screen.getByRole('button', { name: 'Roll down question' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+    ref.current?.focusCancel();
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
 });
