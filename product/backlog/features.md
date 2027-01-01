@@ -4,7 +4,6 @@
 
 ## ready
 
-* support openning audio, video and image tabs over MCP trigered by local and remote workspaces with files located in local or remote workspaces.
 
 * update the ai/tasks/documentation/create-a-demo task to open text, video and image tabs when seeking approval from a user so the user can easily review the content.
 
