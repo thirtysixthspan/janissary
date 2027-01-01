@@ -293,9 +293,17 @@ These event types can produce a notification line:
   janus on <host> refused a request: <message>`, where the message is the host's own. The session is
   still alive and the tab stays open, so this line is the only sign of the refusal. Attributed to the
   first tab still holding the remote connection (see `remote-server.md`).
-- **`client-call-failed`** — a client call that needs no reply failed. The line carries the failure
-  detail its caller supplied, verbatim. It is explicit, with no config toggle, and is recorded even
-  while the tab it is credited to is active. It defaults to no desktop banner and no sound.
+- **`client-call-failed`** — a client call that needs no reply failed. The server's RPC adapter
+  middleware produces it when a notification's params are refused or its handler throws or rejects.
+  The line reads `Could not complete <method>: <first line of the error>` and carries no link. It
+  is credited to the open tab named by the call's `tab` field, then by its `label` field, taking
+  the first that names an open tab other than the notifications tab; when neither qualifies it is
+  credited to `janus`. Only the first failure of a method is shown: later failures of that method
+  stay quiet until one of its notifications succeeds, and the next failure after that success is
+  shown again. A failed request never raises this line, and request outcomes neither suppress nor
+  clear a report; a notification naming an unknown method is ignored. It is explicit, with no
+  config toggle, and is recorded even while the tab it is credited to is active. It defaults to no
+  desktop banner and no sound.
 
 ### System schedule notices
 

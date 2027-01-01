@@ -5,11 +5,31 @@ import type { ServerEvent } from '../protocol.js';
 import {
   SAVE_CONFLICT_CODE, SAVE_CONFLICT_DATA, SAVE_CONFLICT_ERROR,
 } from '../editor/save-conflict.js';
+import { NotificationQueue } from '../notifications/queue.js';
+import { NOTIFICATIONS_LABEL } from '../notifications/tab.js';
+import { fakeNotificationsHost } from '../notifications/tab-test-fixture.js';
 import { createRpcServer } from './rpc-server.js';
 
 function makeServer(overrides: Record<string, unknown> = {}) {
   const sendEvent = vi.fn<(event: ServerEvent) => void>();
+  const tabs = [
+    { label: 'janus', dotColor: '#abc', log: [] as unknown[] },
+    { label: 'build', dotColor: '#def', log: [] as unknown[] },
+    { label: NOTIFICATIONS_LABEL, view: 'notifications', log: [] as unknown[] },
+  ];
+  const notifications = new NotificationQueue();
+  const managers = {
+    tab: {
+      tabs,
+      byLabel: (label: string) => tabs.find((tab) => tab.label === label),
+      cur: () => tabs[0],
+      append: vi.fn(),
+      ...fakeNotificationsHost(tabs),
+    },
+    notifications,
+  };
   const controller = {
+    managers,
     renameTab: vi.fn(),
     complete: vi.fn(),
     openConnectionRecord: vi.fn(),
@@ -18,7 +38,11 @@ function makeServer(overrides: Record<string, unknown> = {}) {
     ptyResync: vi.fn(),
     ...overrides,
   };
-  return { controller, sendEvent, server: createRpcServer(controller as unknown as Controller) };
+  return { controller, sendEvent, server: createRpcServer(controller as unknown as Controller), managers, notifications, tabs };
+}
+
+function reported(notifications: NotificationQueue) {
+  return notifications.all.map((entry) => [entry.event, entry.tabLabel, entry.message]);
 }
 
 describe('createRpcServer', () => {
@@ -290,5 +314,286 @@ describe('createRpcServer', () => {
     expect(sendEvent).toHaveBeenCalledTimes(0);
     capturedSend?.(snapshot);
     expect(sendEvent).toHaveBeenCalledExactlyOnceWith(snapshot);
+  });
+
+  it('reports a notification whose params are refused without calling its handler', async () => {
+    const { controller, sendEvent, server, notifications } = makeServer();
+    const response = await server.receive(
+      { jsonrpc: '2.0', method: 'renameTab', params: { index: '0', title: 'one' } },
+      { sendEvent },
+    );
+    expect(response).toBeNull();
+    expect(controller.renameTab).toHaveBeenCalledTimes(0);
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', 'janus', 'Could not complete renameTab: Invalid renameTab params'],
+    ]);
+  });
+
+  it('reports a notification whose handler throws', async () => {
+    const complete = vi.fn(() => { throw new Error('complete exploded'); });
+    const { sendEvent, server, notifications } = makeServer({ complete });
+    const response = await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 } },
+      { sendEvent },
+    );
+    expect(response).toBeNull();
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', 'janus', 'Could not complete complete: complete exploded'],
+    ]);
+  });
+
+  it('reports a notification whose handler rejects', async () => {
+    const complete = vi.fn(() => Promise.reject(new Error('complete rejected')));
+    const { sendEvent, server, notifications } = makeServer({ complete });
+    const response = await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 } },
+      { sendEvent },
+    );
+    expect(response).toBeNull();
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', 'janus', 'Could not complete complete: complete rejected'],
+    ]);
+  });
+
+  it('shows only the first line of a multi-line handler error', async () => {
+    const renameTab = vi.fn(() => { throw new Error('first line\nsecond line'); });
+    const { sendEvent, server, notifications } = makeServer({ renameTab });
+    const response = await server.receive(
+      { jsonrpc: '2.0', method: 'renameTab', params: { index: 0, title: 'one' } },
+      { sendEvent },
+    );
+    expect(response).toBeNull();
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', 'janus', 'Could not complete renameTab: first line'],
+    ]);
+  });
+
+  it('reports a thrown non-error through its text', async () => {
+    const complete = vi.fn(() => { throw 'plain failure'; });
+    const { sendEvent, server, notifications } = makeServer({ complete });
+    const response = await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 } },
+      { sendEvent },
+    );
+    expect(response).toBeNull();
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', 'janus', 'Could not complete complete: plain failure'],
+    ]);
+  });
+
+  it.each([
+    { name: 'the open tab named by tab', params: { index: '0', title: 'one', tab: 'build', label: 'janus' }, expected: 'build' },
+    { name: 'the open tab named by label when tab is absent', params: { index: '0', title: 'one', label: 'build' }, expected: 'build' },
+    { name: 'the open tab named by label when tab is non-string', params: { index: '0', title: 'one', tab: 42, label: 'build' }, expected: 'build' },
+    { name: 'the open tab named by label when tab is closed', params: { index: '0', title: 'one', tab: 'gone', label: 'build' }, expected: 'build' },
+    { name: 'the open tab named by label when tab is the notifications tab', params: { index: '0', title: 'one', tab: 'notifications', label: 'build' }, expected: 'build' },
+    { name: 'janus when both names are closed', params: { index: '0', title: 'one', tab: 'gone', label: 'also-gone' }, expected: 'janus' },
+    { name: 'janus when both names are the notifications tab', params: { index: '0', title: 'one', tab: 'notifications', label: 'notifications' }, expected: 'janus' },
+    { name: 'janus for string params', params: 'build', expected: 'janus' },
+    { name: 'janus for null params', params: null, expected: 'janus' },
+    { name: 'janus for array params', params: [1, 2], expected: 'janus' },
+  ])('credits a refused-params notification to $expected: $name', async ({ params, expected }) => {
+    const { sendEvent, server, notifications } = makeServer();
+    const response = await server.receive(
+      { jsonrpc: '2.0', method: 'renameTab', params },
+      { sendEvent },
+    );
+    expect(response).toBeNull();
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', expected, 'Could not complete renameTab: Invalid renameTab params'],
+    ]);
+  });
+
+  it('credits janus for a refused-params notification even when no janus tab is open', async () => {
+    const { sendEvent, server, notifications, tabs } = makeServer();
+    tabs.splice(tabs.findIndex((tab) => tab.label === 'janus'), 1);
+    const response = await server.receive(
+      { jsonrpc: '2.0', method: 'renameTab', params: { index: '0', title: 'one', tab: 'gone', label: 'also-gone' } },
+      { sendEvent },
+    );
+    expect(response).toBeNull();
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', 'janus', 'Could not complete renameTab: Invalid renameTab params'],
+    ]);
+  });
+
+  it.each([
+    { name: 'the open tab named by tab', fields: { tab: 'build', label: 'janus' }, expected: 'build' },
+    { name: 'the open tab named by label when tab is closed', fields: { tab: 'gone', label: 'build' }, expected: 'build' },
+    { name: 'janus when both names are the notifications tab', fields: { tab: 'notifications', label: 'notifications' }, expected: 'janus' },
+  ])('credits a handler-failure notification to $expected: $name', async ({ fields, expected }) => {
+    const complete = vi.fn(() => { throw new Error('boom'); });
+    const { sendEvent, server, notifications } = makeServer({ complete });
+    const response = await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0, ...fields } },
+      { sendEvent },
+    );
+    expect(response).toBeNull();
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', expected, 'Could not complete complete: boom'],
+    ]);
+  });
+
+  it('suppresses a later failure of the same method whatever tab it would credit', async () => {
+    const complete = vi.fn(() => { throw new Error('boom'); });
+    const { sendEvent, server, notifications } = makeServer({ complete });
+    await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0, tab: 'build' } },
+      { sendEvent },
+    );
+    const second = await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'y', cursor: 0, tab: 'janus' } },
+      { sendEvent },
+    );
+    expect(second).toBeNull();
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', 'build', 'Could not complete complete: boom'],
+    ]);
+  });
+
+  it('still reports a failure of a different method after a failure', async () => {
+    const complete = vi.fn(() => { throw new Error('complete boom'); });
+    const renameTab = vi.fn(() => { throw new Error('rename boom'); });
+    const { sendEvent, server, notifications } = makeServer({ complete, renameTab });
+    await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 } },
+      { sendEvent },
+    );
+    await server.receive(
+      { jsonrpc: '2.0', method: 'renameTab', params: { index: 0, title: 'one' } },
+      { sendEvent },
+    );
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', 'janus', 'Could not complete complete: complete boom'],
+      ['client-call-failed', 'janus', 'Could not complete renameTab: rename boom'],
+    ]);
+  });
+
+  it('reports a method failure again after one of its notifications succeeds', async () => {
+    let failure = 'first boom';
+    const complete = vi.fn(() => {
+      if (failure) throw new Error(failure);
+    });
+    const { sendEvent, server, notifications } = makeServer({ complete });
+    await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 } },
+      { sendEvent },
+    );
+    failure = '';
+    const success = await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 } },
+      { sendEvent },
+    );
+    expect(success).toBeNull();
+    expect(reported(notifications)).toHaveLength(1);
+    failure = 'second boom';
+    await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 } },
+      { sendEvent },
+    );
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', 'janus', 'Could not complete complete: first boom'],
+      ['client-call-failed', 'janus', 'Could not complete complete: second boom'],
+    ]);
+  });
+
+  it("does not let another method's success clear a method's suppression", async () => {
+    let failure = 'first boom';
+    const complete = vi.fn(() => { throw new Error(failure); });
+    const { sendEvent, server, notifications } = makeServer({ complete });
+    await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 } },
+      { sendEvent },
+    );
+    const other = await server.receive(
+      { jsonrpc: '2.0', method: 'renameTab', params: { index: 0, title: 'one' } },
+      { sendEvent },
+    );
+    expect(other).toBeNull();
+    failure = 'second boom';
+    await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 } },
+      { sendEvent },
+    );
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', 'janus', 'Could not complete complete: first boom'],
+    ]);
+  });
+
+  it('request failures raise nothing and do not suppress the next notification failure', async () => {
+    const complete = vi.fn(() => { throw new Error('boom'); });
+    const { sendEvent, server, notifications } = makeServer({ complete });
+    const refused = await server.receive(
+      { jsonrpc: '2.0', method: 'renameTab', params: { index: '0', title: 'one' }, id: 90 },
+      { sendEvent },
+    );
+    expect(refused).toEqual({
+      jsonrpc: '2.0', id: 90, error: { code: -32_602, message: 'Invalid renameTab params' },
+    });
+    const failed = await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 }, id: 91 },
+      { sendEvent },
+    );
+    expect(failed).toEqual({
+      jsonrpc: '2.0', id: 91, error: { code: -32_603, message: 'boom' },
+    });
+    expect(reported(notifications)).toEqual([]);
+    await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 } },
+      { sendEvent },
+    );
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', 'janus', 'Could not complete complete: boom'],
+    ]);
+  });
+
+  it('a request success does not clear an earlier notification report', async () => {
+    let failing = true;
+    let failure = 'first boom';
+    const complete = vi.fn(() => {
+      if (failing) throw new Error(failure);
+    });
+    const { sendEvent, server, notifications } = makeServer({ complete });
+    await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 } },
+      { sendEvent },
+    );
+    failing = false;
+    const request = await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 }, id: 92 },
+      { sendEvent },
+    );
+    expect(request).toEqual({ jsonrpc: '2.0', id: 92, result: null });
+    failing = true;
+    failure = 'second boom';
+    await server.receive(
+      { jsonrpc: '2.0', method: 'complete', params: { text: 'x', cursor: 0 } },
+      { sendEvent },
+    );
+    expect(reported(notifications)).toEqual([
+      ['client-call-failed', 'janus', 'Could not complete complete: first boom'],
+    ]);
+  });
+
+  it('raises nothing for an unknown-method notification', async () => {
+    const { sendEvent, server, notifications } = makeServer();
+    const response = await server.receive(
+      { jsonrpc: '2.0', method: 'notAMethod', params: { tab: 'build' } },
+      { sendEvent },
+    );
+    expect(response).toBeNull();
+    expect(reported(notifications)).toEqual([]);
+  });
+
+  it('raises nothing for a notification whose handler returns quietly', async () => {
+    const { controller, sendEvent, server, notifications } = makeServer();
+    const response = await server.receive(
+      { jsonrpc: '2.0', method: 'renameTab', params: { index: 0, title: 'one', tab: 'build' } },
+      { sendEvent },
+    );
+    expect(response).toBeNull();
+    expect(controller.renameTab).toHaveBeenCalledExactlyOnceWith(0, 'one');
+    expect(reported(notifications)).toEqual([]);
   });
 });
