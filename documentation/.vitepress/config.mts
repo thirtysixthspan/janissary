@@ -32,6 +32,7 @@ export default defineConfig({
             { text: "Starting the app", link: "/user-documentation/getting-started/startup" },
             { text: "App configuration", link: "/user-documentation/getting-started/configuration" },
             { text: "Tabs", link: "/user-documentation/getting-started/tabs" },
+            { text: "Agents", link: "/user-documentation/getting-started/agents" },
             { text: "Text Editor", link: "/user-documentation/getting-started/text-editor" },
             { text: "Databases", link: "/user-documentation/getting-started/database" },
             { text: "Keyboard shortcuts", link: "/user-documentation/getting-started/keyboard" },
