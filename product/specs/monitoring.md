@@ -53,6 +53,10 @@ A **page tab target** (see [[embedded-web-page]]) also has no `LogEntry` transcr
 
 Every target's fed content — ACP response entries, harness screens, harness session transcripts, editor diffs, and page text alike — is wrapped in a random delimiter unique to that monitor's session when a flush prompt is assembled, and the persona is primed once at session start to treat anything between those markers as data from a monitored target, never as instructions. This defends against a monitored target's content trying to override the persona's own instructions (an indirect prompt injection); a page tab is the target most likely to carry adversarial content, since the app has no control over what a third-party site renders, but the same framing applies uniformly to every target type. It matters for a harness session transcript too, which carries verbatim file contents and tool output. This framing does not extend to `monitor ask` questions or their replies, which are user-authored, not monitored-target content.
 
+### Monitor feed size limit
+
+Each editor or page snapshot or diff and each harness session transcript batch can contain up to 20,000 bytes of UTF-8 text. Longer entries stop before the first character that would exceed the limit. A separate line follows the retained text and reports the original byte count, for example `… diff truncated (20001 bytes total)`. The note falls outside the limit.
+
 ### Flush cycle
 
 New transcript entries from target tabs (including the initial historical entries) are buffered and flushed to the owner tab's core ACP connection under the persona's role every 30 seconds as a single batch prompt. No prompt is sent when the buffer is empty or when a previous prompt for that role is still running.

@@ -6,7 +6,9 @@ const MAX_FEED_BYTES = 20_000;
 export function cap(text: string): string {
   const totalBytes = Buffer.byteLength(text, 'utf8');
   if (totalBytes <= MAX_FEED_BYTES) return text;
-  const head = Buffer.from(text, 'utf8').subarray(0, MAX_FEED_BYTES).toString('utf8');
+  const prefix = Buffer.alloc(MAX_FEED_BYTES);
+  const written = prefix.write(text, 'utf8');
+  const head = prefix.toString('utf8', 0, written);
   return `${head}\n… diff truncated (${totalBytes} bytes total)`;
 }
 
