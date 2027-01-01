@@ -197,6 +197,18 @@ describe('CenterActionArea', () => {
     expect(closeTab).toHaveBeenCalledWith(1);
   });
 
+  it('selects a remembered child without starting a rename on a double-click of its inactive slot', () => {
+    const tabs = nestedTabs();
+    tabs[0] = { ...tabs[0], displayedDescendantIdentity: 'id-child-left' };
+    const { container, send, renameTab } = renderArea(tabs, 2, undefined);
+    const label = screen.getByText('child-left');
+    fireEvent.mouseDown(label, { detail: 1 });
+    fireEvent.doubleClick(label);
+    expect(send).toHaveBeenLastCalledWith({ method: 'setActiveTab', params: { index: 1 } });
+    expect(container.querySelector('.tab-rename-input')).toBeNull();
+    expect(renameTab).not.toHaveBeenCalled();
+  });
+
   it('falls back to the root when an inactive slot remembers a missing descendant', () => {
     const tabs = nestedTabs();
     tabs[0] = { ...tabs[0], displayedDescendantIdentity: 'id-missing' };
