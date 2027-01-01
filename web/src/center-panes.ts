@@ -41,18 +41,8 @@ function rememberedDescendantEntry(
   return displayed === root ? undefined : displayed;
 }
 
-export function slotDisplayedEntry(
-  root: TabEntry,
-  entries: TabEntry[],
-  pane: 'left' | 'right',
-  current: TabEntry,
-): TabEntry {
-  if (rootEntryOf(current, entries) === root) return current;
-  return rememberedDescendantEntry(root, entries, pane) ?? root;
-}
-
-function projectSlotTab(root: TabEntry, displayed: TabEntry, entries: TabEntry[]): TabView {
-  const busy = busyWithDescendants(displayed.tab, entries.map((entry) => entry.tab));
+function projectSlotTab(root: TabEntry, displayed: TabEntry, tabs: TabView[]): TabView {
+  const busy = busyWithDescendants(displayed.tab, tabs);
   if (displayed === root) return busy === root.tab.busy ? root.tab : { ...root.tab, busy };
   return {
     ...root.tab,
@@ -64,11 +54,20 @@ function projectSlotTab(root: TabEntry, displayed: TabEntry, entries: TabEntry[]
   };
 }
 
-export function slotTabsInPane(entries: TabEntry[], pane: 'left' | 'right', current: TabEntry): TabView[] {
-  const root = rootEntryOf(current, entries);
-  return rootEntriesInPane(entries, pane).map((entry) => {
-    const displayed = entry === root ? current : rememberedDescendantEntry(entry, entries, pane);
-    return projectSlotTab(entry, displayed ?? entry, entries);
+type CenterSlot = {
+  root: TabEntry;
+  displayed: TabEntry;
+  view: TabView;
+  active: boolean;
+};
+
+export function slotsInPane(entries: TabEntry[], pane: 'left' | 'right', current: TabEntry): CenterSlot[] {
+  const currentRoot = rootEntryOf(current, entries);
+  const tabs = entries.map((entry) => entry.tab);
+  return rootEntriesInPane(entries, pane).map((root) => {
+    const active = root === currentRoot;
+    const displayed = active ? current : rememberedDescendantEntry(root, entries, pane) ?? root;
+    return { root, displayed, view: projectSlotTab(root, displayed, tabs), active };
   });
 }
 
