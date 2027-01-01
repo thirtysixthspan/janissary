@@ -1532,6 +1532,25 @@ describe('QuestionPanel', () => {
     expect(second).toHaveFocus();
   });
 
+  it('does not restore focus again when a snapshot repeats the question after expanding', async () => {
+    const { value } = client();
+    const question = chooseQuestion();
+    const { rerender } = render(<QuestionPanel question={question} client={value} />);
+    const second = screen.getByRole('radio', { name: 'Second' });
+    second.focus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+    expect(second).toHaveFocus();
+
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
+    rollUp.focus();
+
+    rerender(<QuestionPanel question={{ ...question }} client={value} />);
+
+    expect(rollUp).toHaveFocus();
+  });
+
   it('restores the starting focus on expand when the recorded approve control is disabled', async () => {
     const { value } = client();
     const question: PendingQuestionView = {

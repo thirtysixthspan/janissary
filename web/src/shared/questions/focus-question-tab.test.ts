@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { focusQuestionStartingControl, focusQuestionTab } from './focus-question-tab';
+import type { PendingBatchView, PendingQuestionView } from '@shared/protocol';
+import { focusQuestionStartingControl, focusQuestionTab, restoreQuestionFocusAfterExpand } from './focus-question-tab';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -176,5 +177,82 @@ describe('focusQuestionStartingControl', () => {
 
     expect(focusQuestionStartingControl(wrapper, 'choose', false, cancel)).toBe(true);
     expect(document.activeElement).toHaveTextContent('Next');
+  });
+});
+
+describe('restoreQuestionFocusAfterExpand', () => {
+  it('restores the recorded control only once per expand', () => {
+    const wrapper = wrapperWith(`
+      <input aria-label="Answer">
+      <button type="button">Cancel</button><button type="button">Other</button>
+    `);
+    const recorded = wrapper.querySelector<HTMLInputElement>('input');
+    const other = wrapper.querySelectorAll<HTMLButtonElement>('button')[1];
+    const cancel = wrapper.querySelector<HTMLButtonElement>('button');
+    const question: PendingQuestionView = { id: 'question-expand-once', tab: 'build', kind: 'ask', question: 'What port?' };
+    const expandRestoreFor = { current: question.id };
+
+    restoreQuestionFocusAfterExpand(false, expandRestoreFor, wrapper, recorded, question, undefined, cancel, null);
+    expect(document.activeElement).toBe(recorded);
+
+    other.focus();
+    restoreQuestionFocusAfterExpand(false, expandRestoreFor, wrapper, recorded, question, undefined, cancel, null);
+
+    expect(document.activeElement).toBe(other);
+    expect(expandRestoreFor.current).toBeNull();
+  });
+
+  it('does not restore again when a later call reports a different batch step', () => {
+    const wrapper = wrapperWith(`
+      <input aria-label="Answer">
+      <button type="button">Cancel</button><button type="button">Other</button>
+    `);
+    const recorded = wrapper.querySelector<HTMLInputElement>('input');
+    const other = wrapper.querySelectorAll<HTMLButtonElement>('button')[1];
+    const cancel = wrapper.querySelector<HTMLButtonElement>('button');
+    const question: PendingBatchView = {
+      kind: 'batch',
+      id: 'batch-expand-once',
+      tab: 'release',
+      questions: [
+        {
+          id: 'release', kind: 'choose', question: 'Channel?',
+          choices: [{ label: 'stable' }, { label: 'beta' }],
+        },
+        { id: 'notes', kind: 'ask', question: 'Notes?' },
+      ],
+    };
+    const expandRestoreFor = { current: question.id };
+
+    restoreQuestionFocusAfterExpand(false, expandRestoreFor, wrapper, recorded, question, 0, cancel, null);
+    expect(document.activeElement).toBe(recorded);
+
+    other.focus();
+    restoreQuestionFocusAfterExpand(false, expandRestoreFor, wrapper, recorded, question, 1, cancel, null);
+
+    expect(document.activeElement).toBe(other);
+  });
+
+  it('applies starting focus only once when the recorded control is disabled', () => {
+    const wrapper = wrapperWith(`
+      <button type="button" disabled>Recorded</button>
+      <input aria-label="Answer">
+      <button type="button">Cancel</button><button type="button">Other</button>
+    `);
+    const recorded = wrapper.querySelector<HTMLButtonElement>('button');
+    const answer = wrapper.querySelector<HTMLInputElement>('input');
+    const other = wrapper.querySelectorAll<HTMLButtonElement>('button')[2];
+    const cancel = wrapper.querySelectorAll<HTMLButtonElement>('button')[1];
+    const question: PendingQuestionView = { id: 'question-expand-fallback-once', tab: 'build', kind: 'ask', question: 'What port?' };
+    const expandRestoreFor = { current: question.id };
+
+    restoreQuestionFocusAfterExpand(false, expandRestoreFor, wrapper, recorded, question, undefined, cancel, null);
+    expect(document.activeElement).toBe(answer);
+
+    other.focus();
+    restoreQuestionFocusAfterExpand(false, expandRestoreFor, wrapper, recorded, question, undefined, cancel, null);
+
+    expect(document.activeElement).toBe(other);
+    expect(expandRestoreFor.current).toBeNull();
   });
 });
