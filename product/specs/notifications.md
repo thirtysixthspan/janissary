@@ -470,7 +470,7 @@ a per-row selection.
 
 The feed displays **newest first**: the most recently recorded notification appears at the top,
 with earlier ones below it. Each line reads `● <time> <tab>: <message>` — the colored dot, then a
-compact 12-hour clock time (for example `8:32pm`), the name of the tab the event happened to, and the
+compact 12-hour local time (for example `8:32pm`), the name of the tab the event happened to, and the
 message. A tab's name is what its own tab strip shows: its label, unless the tab has a title of its
 own — a renamed tab, or a plugin tab named for what it is about — so a line the `sql` tab reports
 leads with the database's name, not the `sql` its label is derived from. The same name is used inside

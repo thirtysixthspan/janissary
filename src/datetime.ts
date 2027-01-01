@@ -1,3 +1,16 @@
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function formatCompactClock(hour: number, minute: number): string {
+  const period = hour < 12 ? 'am' : 'pm';
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${hour12}:${String(minute).padStart(2, '0')}${period}`;
+}
+
+export function formatCompactDateTime(date: Date): string {
+  const clock = formatCompactClock(date.getHours(), date.getMinutes());
+  return `${SHORT_MONTHS[date.getMonth()]} ${date.getDate()} ${clock}`;
+}
+
 export function getDateStr(): string {
   const now = new Date();
   const y = now.getFullYear();

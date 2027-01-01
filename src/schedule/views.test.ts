@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aggregatedScheduleView } from './views.js';
+import { aggregatedScheduleView, scheduleView } from './views.js';
 import type { ScheduleEntry } from './types.js';
 import type { SystemScheduleEntry } from './system/types.js';
 
@@ -9,6 +9,14 @@ const entry = (id: string, command: string, nextRun: number): ScheduleEntry => (
 
 const systemEntry = (id: string, key: string, nextRun: number): SystemScheduleEntry => ({
   ...entry(id, `script ${id}`, nextRun), key, script: id,
+});
+
+describe('scheduleView', () => {
+  it('shows the local month, day and clock for a run just after midnight', () => {
+    const nextRun = new Date(2026, 8, 3, 0, 5).getTime();
+    const timer = { ...entry('backup', 'backup', nextRun), spec: 'at 12:05am' };
+    expect(scheduleView([timer])[0].next).toBe('Sep 3 12:05am');
+  });
 });
 
 describe('aggregatedScheduleView', () => {

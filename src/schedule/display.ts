@@ -1,5 +1,5 @@
 import type { ScheduleEntry, TimeOfDay } from './types.js';
-import { MONTHS } from './parsing.js';
+import { formatCompactClock, formatCompactDateTime } from '../datetime.js';
 
 export function formatLateDuration(milliseconds: number): string {
   const seconds = Math.floor(milliseconds / 1000);
@@ -12,16 +12,11 @@ export function formatLateDuration(milliseconds: number): string {
 }
 
 export function fmtTime({ hour, minute }: TimeOfDay): string {
-  const ap = hour < 12 ? 'am' : 'pm';
-  const h = hour % 12 === 0 ? 12 : hour % 12;
-  return `${h}:${String(minute).padStart(2, '0')}${ap}`;
+  return formatCompactClock(hour, minute);
 }
 
 export function fmtNextRun(ts: number): string {
-  const d = new Date(ts);
-  const mon = MONTHS[d.getMonth()];
-  const month = mon[0].toUpperCase() + mon.slice(1, 3);
-  return `${month} ${d.getDate()} ${fmtTime({ hour: d.getHours(), minute: d.getMinutes() })}`;
+  return formatCompactDateTime(new Date(ts));
 }
 
 export function formatSchedule(entries: ScheduleEntry[]): string {

@@ -1,4 +1,5 @@
 import type { NotificationEventType } from './index.js';
+import { formatCompactClock, formatCompactDateTime } from '../datetime.js';
 
 // How a notification reads, separated from what notifies: `index.ts` decides whether an event
 // becomes a notification at all, and this module renders the one it accepted. Nothing here touches
@@ -7,13 +8,8 @@ import type { NotificationEventType } from './index.js';
 // A compact 12-hour clock time (e.g. `8:32pm`) — hour without a leading zero, two-digit minutes,
 // lowercase am/pm, no seconds. Leads each notification line's provenance header.
 export function formatTimestamp(date: Date): string {
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  const period = date.getHours() < 12 ? 'am' : 'pm';
-  const hour12 = date.getHours() % 12 === 0 ? 12 : date.getHours() % 12;
-  return `${hour12}:${minutes}${period}`;
+  return formatCompactClock(date.getHours(), date.getMinutes());
 }
-
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 // A notification's provenance timestamp: `formatTimestamp`'s bare time for a `detectedAt` on
 // today's calendar day, or a short date ahead of it (`Sep 20 9:05am`) for one from an earlier
@@ -24,7 +20,7 @@ export function provenanceTimestamp(detectedAt: Date, now: Date = new Date()): s
   const sameDay = detectedAt.getFullYear() === now.getFullYear()
     && detectedAt.getMonth() === now.getMonth() && detectedAt.getDate() === now.getDate();
   if (sameDay) return formatTimestamp(detectedAt);
-  return `${SHORT_MONTHS[detectedAt.getMonth()]} ${detectedAt.getDate()} ${formatTimestamp(detectedAt)}`;
+  return formatCompactDateTime(detectedAt);
 }
 
 // A feed line's message once it has repeated: the bare message for a single occurrence, and a
