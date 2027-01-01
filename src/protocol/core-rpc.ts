@@ -10,6 +10,14 @@ export type OpenConnectionRecordParams =
   | { tab: string; recordId: string }
   | { tab: string; acpRef: Extract<AcpRef, { scope: 'tab' }> };
 
+export type LayoutSizes = {
+  sidebarLeft: number;
+  sidebarRight: number;
+  tabAreaPct: number;
+  // The left pane's share of the center area when a split is showing.
+  splitPct: number;
+};
+
 // Tab creation/closing flow through `command` (`agent`, `close`); `setActiveTab`/`moveTab` are
 // pure-UI shortcuts.
 export type CoreRpcCall =
@@ -54,9 +62,9 @@ export type CoreRpcCall =
   // records `fg`/`bg` alone.
   | { method: 'reportTerminalColors'; params: { id: string; fg: string; bg: string; palette?: readonly string[] } }
   // Report the client's current sizes on connect and after a manual resize completes, so the server
-  // always holds the latest values for bare `layout` to read synchronously. Client-only, no reply —
+  // always holds the latest values for `layout show` to read synchronously. Client-only, no reply —
   // the reverse of the server->client `layout` event.
-  | { method: 'reportLayout'; params: { sidebarLeft: number; sidebarRight: number; tabAreaPct: number; splitPct: number } }
+  | { method: 'reportLayout'; params: LayoutSizes }
   // Report a shortcut blocked by the client's disabled-command projection, so the server can re-check
   // against its own snapshot and emit the existing command-disabled notification. `tab` is ignored
   // when it names no open tab.

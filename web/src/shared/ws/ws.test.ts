@@ -643,6 +643,18 @@ describe('JanusClient', () => {
     expect(clear).not.toHaveBeenCalled();
   });
 
+  it('sends the four layout measurements by name in a single RPC', () => {
+    const client = new JanusClient();
+    client.reportLayout({ sidebarLeft: 340, sidebarRight: 260, tabAreaPct: 75, splitPct: 62 });
+
+    expect(inst.send).toHaveBeenCalledOnce();
+    expect(JSON.parse(inst.send.mock.calls[0][0])).toEqual({
+      t: 'rpc', id: 1, method: 'reportLayout',
+      params: { sidebarLeft: 340, sidebarRight: 260, tabAreaPct: 75, splitPct: 62 },
+    });
+    client.dispose();
+  });
+
   it('delivers a layout event to its listeners as the update alone, without the wire discriminant', () => {
     const client = new JanusClient();
     const listener = vi.fn();

@@ -5,6 +5,7 @@ import type { TabView, HarnessLaunchView } from './tab.js';
 import type { ScheduleLaunchView } from './schedule.js';
 import type { AgentRunView } from '../agent/types.js';
 import type { DisabledApplicationCommand } from '../shared/application-commands.js';
+import type { LayoutSizes } from './core-rpc.js';
 
 export type StateEvent = {
   t: 'state'; tabs: TabView[]; activeTab: number; secondaryTab?: number;
@@ -37,12 +38,7 @@ export type ByeEvent = { t: 'bye' };
 // The `layout` command's sidebar/tab-area sizes, and which docked tab a sidebar shows. Window sizing
 // is applied directly over CDP and never reaches the client — see
 // product/specs/application-commands.md.
-export type LayoutUpdate = {
-  sidebarLeft?: number;
-  sidebarRight?: number;
-  tabAreaPct?: number;
-  // The left pane's share of the center area when a split is showing.
-  splitPct?: number;
+export type LayoutUpdate = Partial<LayoutSizes> & {
   focusLeft?: 'files' | 'notifications';
   focusRight?: 'files' | 'notifications';
 };

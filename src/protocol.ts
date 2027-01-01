@@ -19,6 +19,7 @@ export type { BufferLine, EditorView, RemoteTarget, TerminalEntry, TaskRow } fro
 export type { FileNavigatorView, FileNavigatorDetail, FileNavigatorRestoreHint, FileNavigatorPullStatus, FileNavigatorCommitStatus, FileNavigatorRow } from './tab/file-navigator-view.js';
 export type { HarnessView } from './tab/harness-view.js';
 export type { DisabledApplicationCommand } from './shared/application-commands.js';
+export type { LayoutSizes } from './protocol/core-rpc.js';
 export type { AgentRunView } from './agent/types.js';
 export { isAgentTerminalStatus, type AgentTerminalStatus } from './agent/outcome.js';
 export type { ProfileRow } from './profile/types.js';

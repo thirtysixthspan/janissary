@@ -18,6 +18,18 @@ export type LayoutState = {
   focusRight?: DockedView;
 };
 
+function reportLayout(
+  client: JanusClient,
+  layout: Pick<LayoutState, 'sidebarLeftWidth' | 'sidebarRightWidth' | 'reportingHeightPct' | 'splitPct'>,
+): void {
+  client.reportLayout({
+    sidebarLeft: layout.sidebarLeftWidth,
+    sidebarRight: layout.sidebarRightWidth,
+    tabAreaPct: 100 - layout.reportingHeightPct,
+    splitPct: layout.splitPct,
+  });
+}
+
 // Sidebar widths, the reporting-section height percentage, the center split, and which docked tab
 // should be visible per side, hoisted so server layout updates can drive them (see the `layout`
 // command in product/specs/application-commands.md). A `layout` WS event patches
@@ -30,7 +42,8 @@ export function useLayoutState(client: JanusClient): LayoutState {
   const [splitPct, setSplitPct] = useState(DEFAULT_SPLIT_PCT);
   const [focusLeft, setFocusLeft] = useState<DockedView | undefined>(undefined);
   const [focusRight, setFocusRight] = useState<DockedView | undefined>(undefined);
-  const layoutRef = useLatestRef({ sidebarLeftWidth, sidebarRightWidth, reportingHeightPct, splitPct });
+  const layout = { sidebarLeftWidth, sidebarRightWidth, reportingHeightPct, splitPct };
+  const layoutRef = useLatestRef(layout);
 
   useEffect(() => client.onLayout((event) => {
     if (event.sidebarLeft !== undefined) setSidebarLeftWidth(event.sidebarLeft);
@@ -44,15 +57,7 @@ export function useLayoutState(client: JanusClient): LayoutState {
   }), [client]);
 
   useEffect(() => {
-    const report = () => {
-      const layout = layoutRef.current;
-      client.reportLayout(
-        layout.sidebarLeftWidth,
-        layout.sidebarRightWidth,
-        100 - layout.reportingHeightPct,
-        layout.splitPct,
-      );
-    };
+    const report = () => reportLayout(client, layoutRef.current);
     const unsubscribe = client.onConnectionStatus((phase) => {
       if (phase === 'connected') report();
     });
@@ -61,30 +66,31 @@ export function useLayoutState(client: JanusClient): LayoutState {
   }, [client, layoutRef]);
 
   // Report a manual resize back to the server (the reverse of the `layout` event above), so
-  // bare `layout` can read the live sizes. Not fired for server-driven updates (the setters
+  // `layout show` can read the live sizes. Not fired for server-driven updates (the setters
   // above, called from onLayout, bypass these wrappers).
   const reportSidebarLeftWidth = (width: number) => {
     setSidebarLeftWidth(width);
-    client.reportLayout(width, sidebarRightWidth, 100 - reportingHeightPct, splitPct);
+    reportLayout(client, { ...layout, sidebarLeftWidth: width });
   };
   const reportSidebarRightWidth = (width: number) => {
     setSidebarRightWidth(width);
-    client.reportLayout(sidebarLeftWidth, width, 100 - reportingHeightPct, splitPct);
+    reportLayout(client, { ...layout, sidebarRightWidth: width });
   };
   const reportReportingHeightPct = (heightPct: number) => {
     setReportingHeightPct(heightPct);
-    client.reportLayout(sidebarLeftWidth, sidebarRightWidth, 100 - heightPct, splitPct);
+    reportLayout(client, { ...layout, reportingHeightPct: heightPct });
   };
   const reportSplitPct = (nextSplitPct: number) => {
     setSplitPct(nextSplitPct);
-    client.reportLayout(sidebarLeftWidth, sidebarRightWidth, 100 - reportingHeightPct, nextSplitPct);
+    reportLayout(client, { ...layout, splitPct: nextSplitPct });
   };
 
   return {
-    sidebarLeftWidth, setSidebarLeftWidth: reportSidebarLeftWidth,
-    sidebarRightWidth, setSidebarRightWidth: reportSidebarRightWidth,
-    reportingHeightPct, setReportingHeightPct: reportReportingHeightPct,
-    splitPct, setSplitPct: reportSplitPct,
+    ...layout,
+    setSidebarLeftWidth: reportSidebarLeftWidth,
+    setSidebarRightWidth: reportSidebarRightWidth,
+    setReportingHeightPct: reportReportingHeightPct,
+    setSplitPct: reportSplitPct,
     focusLeft, focusRight,
   };
 }
