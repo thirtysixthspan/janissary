@@ -59,13 +59,19 @@ describe('Shift+Tab in a pending question panel', () => {
     expect(focusCenter).not.toHaveBeenCalled();
   });
 
-  it('wraps from the first option back to Cancel', async () => {
+  it('wraps from the first option through the collapse button back to Cancel', async () => {
     const user = userEvent.setup();
     const focusCenter = vi.fn();
     render(<Harness question={approve} focusCenter={focusCenter} />);
 
     await user.keyboard('{Tab}');
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveFocus();
+    await user.keyboard('{Tab}');
     expect(screen.getByRole('button', { name: 'yes' })).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveFocus();
+    expect(focusCenter).not.toHaveBeenCalled();
     await user.keyboard('{Shift>}{Tab}{/Shift}');
 
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
@@ -84,12 +90,17 @@ describe('Shift+Tab in a pending question panel', () => {
     expect(focusCenter).not.toHaveBeenCalled();
   });
 
-  it('moves from the Answer field to Cancel, staying inside the panel', async () => {
+  it('moves from the Answer field through the collapse button to Cancel, staying inside the panel', async () => {
     const user = userEvent.setup();
     const focusCenter = vi.fn();
     render(<Harness question={ask} focusCenter={focusCenter} />);
     expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveFocus();
 
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveFocus();
+    expect(inPanel()).toBe(true);
+    expect(focusCenter).not.toHaveBeenCalled();
     await user.keyboard('{Shift>}{Tab}{/Shift}');
 
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
@@ -103,6 +114,11 @@ describe('Shift+Tab in a pending question panel', () => {
     render(<Harness question={choose} focusCenter={focusCenter} />);
     screen.getByRole('radio', { name: CUSTOM_ANSWER_LABEL }).focus();
 
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveFocus();
+    expect(inPanel()).toBe(true);
+    expect(focusCenter).not.toHaveBeenCalled();
     await user.keyboard('{Shift>}{Tab}{/Shift}');
 
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();

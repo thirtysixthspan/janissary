@@ -20,6 +20,7 @@ type Properties = {
   defaultOptions?: string[];
   max?: number;
   cancelRef?: React.RefObject<HTMLButtonElement | null>;
+  collapseRef?: React.RefObject<HTMLButtonElement | null>;
   onSubmit: (answer: string | string[]) => void;
   onCancel: () => void;
   onKeyDown: React.KeyboardEventHandler<HTMLElement>;
@@ -31,6 +32,7 @@ export function PickQuestionForm({
   defaultOptions,
   max,
   cancelRef: externalCancelRef,
+  collapseRef,
   onSubmit,
   onCancel,
   onKeyDown,
@@ -58,7 +60,7 @@ export function PickQuestionForm({
   const onOptionKeyDown = (event: React.KeyboardEvent<HTMLInputElement>, first: boolean) => {
     if (first && event.key === 'Tab' && event.shiftKey) {
       event.preventDefault();
-      cancelRef.current?.focus();
+      (collapseRef?.current ?? cancelRef.current)?.focus();
       return;
     }
     if (event.key === 'Enter' && submitEnabled) {
@@ -70,6 +72,10 @@ export function PickQuestionForm({
   const onCancelKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== 'Tab' || event.shiftKey) return;
     event.preventDefault();
+    if (collapseRef?.current) {
+      collapseRef.current.focus();
+      return;
+    }
     formRef.current?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
   };
 

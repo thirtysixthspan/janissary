@@ -225,6 +225,68 @@ describe('QuestionPanel', () => {
     }
   });
 
+  it('Escape on the collapsed bar button cancels a single question exactly once', async () => {
+    const { value, send } = client();
+    const question: PendingQuestionView = { id: 'question-bar-escape', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    rollDown.focus();
+
+    fireEvent.keyDown(rollDown, { key: 'Escape' });
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      method: 'answerQuestion',
+      params: { tab: 'build', id: 'question-bar-escape', answer: null },
+    });
+  });
+
+  it('Escape on the collapsed bar button cancels the whole batch exactly once', async () => {
+    const { value, send } = client();
+    render(<QuestionPanel question={batchView()} client={value} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    rollDown.focus();
+
+    fireEvent.keyDown(rollDown, { key: 'Escape' });
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      method: 'answerQuestion',
+      params: { tab: 'release', id: 'batch-1', answer: null },
+    });
+  });
+
+  it('Escape on the expanded bar button cancels the question exactly once', () => {
+    const { value, send } = client();
+    const question: PendingQuestionView = { id: 'question-bar-escape-expanded', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
+    rollUp.focus();
+
+    fireEvent.keyDown(rollUp, { key: 'Escape' });
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      method: 'answerQuestion',
+      params: { tab: 'build', id: 'question-bar-escape-expanded', answer: null },
+    });
+  });
+
+  it.each([
+    { composition: 'isComposing', eventInit: { isComposing: true } },
+    { composition: 'keyCode 229', eventInit: { keyCode: 229 } },
+  ])('a composing Escape on the bar button ($composition) sends nothing', async ({ eventInit }) => {
+    const { value, send } = client();
+    const question: PendingQuestionView = { id: 'question-bar-escape-composing', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    rollDown.focus();
+
+    fireEvent.keyDown(rollDown, { key: 'Escape', ...eventInit });
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('keeps the controls reachable through a pointer-transparent layer', () => {
     const { value } = client();
     const question: PendingQuestionView = { id: 'question-fit', tab: 'build', kind: 'ask', question: 'What port?' };
@@ -587,7 +649,7 @@ describe('QuestionPanel', () => {
     expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveFocus();
   });
 
-  it('cycles Tab and ArrowLeft/ArrowRight between the answer buttons, wrapping around', async () => {
+  it('cycles Tab from Cancel through the collapse button to the options, and wraps arrows between the answer buttons', async () => {
     const user = userEvent.setup();
     const { value } = client();
     const question: PendingQuestionView = {
@@ -597,35 +659,52 @@ describe('QuestionPanel', () => {
     const yes = screen.getByRole('button', { name: 'Yes' });
     const no = screen.getByRole('button', { name: 'No' });
     const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
 
     expect(cancel).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(rollUp).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(yes).toHaveFocus();
     await user.keyboard('{ArrowRight}');
     expect(no).toHaveFocus();
     await user.keyboard('{ArrowRight}');
     expect(cancel).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(yes).toHaveFocus();
     await user.keyboard('{ArrowLeft}');
-    expect(no).toHaveFocus();
+    expect(cancel).toHaveFocus();
   });
 
-  it('moves from Submit to Cancel with one Tab after tabbing out of the answer field, then wraps', async () => {
+  it('moves from Submit to Cancel with one Tab after tabbing out of the answer field, then through the collapse button back to the field', async () => {
     const user = userEvent.setup();
     const { value } = client();
     const question: PendingQuestionView = { id: 'question-9', tab: 'build', kind: 'ask', question: 'Your name?' };
     render(<QuestionPanel question={question} client={value} />);
+    const field = screen.getByRole('textbox', { name: 'Answer' });
     const submit = screen.getByRole('button', { name: 'Submit' });
     const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
 
-    expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveFocus();
+    expect(field).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(submit).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(cancel).toHaveFocus();
     await user.keyboard('{Tab}');
-    expect(submit).toHaveFocus();
+    expect(rollUp).toHaveFocus();
     await user.keyboard('{Tab}');
+    expect(field).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(submit).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(field).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(rollUp).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
     expect(cancel).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(submit).toHaveFocus();
   });
 
   it('continues from a clicked button rather than from where Tab last left the row', async () => {
@@ -801,24 +880,71 @@ describe('QuestionPanel', () => {
     expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
   });
 
-  it('wraps Tab from Cancel into the radio group and Shift+Tab back to Cancel', async () => {
+  it('wraps Tab from Cancel through the collapse button into the radio group and Shift+Tab back through the button to Cancel', async () => {
     const user = userEvent.setup();
     const { value } = client();
     render(<QuestionPanel question={chooseQuestion()} client={value} />);
     const first = screen.getByRole('radio', { name: 'First' });
     const second = screen.getByRole('radio', { name: 'Second' });
     const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
 
     expect(first).toHaveFocus();
     cancel.focus();
+    await user.keyboard('{Tab}');
+    expect(rollUp).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(first).toHaveFocus();
 
     await user.click(second);
     cancel.focus();
     await user.keyboard('{Tab}');
+    expect(rollUp).toHaveFocus();
+    await user.keyboard('{Tab}');
     expect(second).toHaveFocus();
 
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(rollUp).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(cancel).toHaveFocus();
+  });
+
+  it('wraps Tab from Cancel through the collapse button to the first checkbox and Shift+Tab back through the button to Cancel in a pick panel', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    render(<QuestionPanel question={pickQuestion()} client={value} />);
+    const first = screen.getByRole('checkbox', { name: /Intro/ });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
+
+    expect(first).toHaveFocus();
+    cancel.focus();
+    await user.keyboard('{Tab}');
+    expect(rollUp).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(first).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(rollUp).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(cancel).toHaveFocus();
+  });
+
+  it('wraps Tab from Cancel through the collapse button to the current batch step first control and Shift+Tab back through the button to Cancel', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    render(<QuestionPanel question={batchView()} client={value} />);
+    const first = screen.getByRole('radio', { name: 'stable' });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
+
+    expect(first).toHaveFocus();
+    cancel.focus();
+    await user.keyboard('{Tab}');
+    expect(rollUp).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(first).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(rollUp).toHaveFocus();
     await user.keyboard('{Shift>}{Tab}{/Shift}');
     expect(cancel).toHaveFocus();
   });

@@ -1,15 +1,19 @@
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { rollDownIcon, rollUpIcon } from '../icons';
+import { formTabStops } from './form-tab-stops';
 
 type Properties = {
   collapsed: boolean;
   barText: string;
   onToggle: () => void;
   buttonRef: React.RefObject<HTMLButtonElement | null>;
+  cancelRef: React.RefObject<HTMLButtonElement | null>;
+  formWrapperRef: React.RefObject<HTMLDivElement | null>;
+  onContentKeyDown: React.KeyboardEventHandler<HTMLElement>;
 };
 
-export function QuestionPanelHeader({ collapsed, barText, onToggle, buttonRef }: Properties) {
+export function QuestionPanelHeader({ collapsed, barText, onToggle, buttonRef, cancelRef, formWrapperRef, onContentKeyDown }: Properties) {
   const label = collapsed ? 'Roll down question' : 'Roll up question';
   const onRowDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (event.target instanceof Element && event.target.closest('button')) return;
@@ -19,8 +23,23 @@ export function QuestionPanelHeader({ collapsed, barText, onToggle, buttonRef }:
     if (event.target instanceof Element && event.target.closest('button')) return;
     event.preventDefault();
   };
+  const onButtonKeyDown: React.KeyboardEventHandler<HTMLButtonElement> = (event) => {
+    onContentKeyDown(event);
+    if (collapsed || event.key !== 'Tab') return;
+    const target = event.shiftKey
+      ? cancelRef.current
+      : (formWrapperRef.current ? formTabStops(formWrapperRef.current)[0] : undefined);
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  };
   return (
-    <div className="question-panel-header" onDoubleClick={onRowDoubleClick} onMouseDown={onRowMouseDown}>
+    <div
+      className="question-panel-header"
+      {...(collapsed ? {} : { 'data-claims-shift-tab': true })}
+      onDoubleClick={onRowDoubleClick}
+      onMouseDown={onRowMouseDown}
+    >
       {collapsed && <span className="question-panel-bar-text">{barText}</span>}
       <button
         type="button"
@@ -30,6 +49,7 @@ export function QuestionPanelHeader({ collapsed, barText, onToggle, buttonRef }:
         aria-label={label}
         title={label}
         onClick={onToggle}
+        onKeyDown={onButtonKeyDown}
       >
         <FontAwesomeIcon icon={collapsed ? rollDownIcon : rollUpIcon} />
       </button>

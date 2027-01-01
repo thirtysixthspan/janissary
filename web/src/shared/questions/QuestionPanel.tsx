@@ -36,7 +36,7 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const expandRestoreForRef = useRef<string | null>(null);
   const optionCount = (question && question.kind !== 'batch' ? question.options?.length ?? 0 : 0) + 1;
-  const options = useAnswerButtons(optionCount);
+  const options = useAnswerButtons(optionCount, { collapseRef: collapseButtonRef });
   const { answer, answerBatch, updateDraft } = useQuestionActions(client);
   const [reportedStep, setReportedStep] = useState<{ batchId: string; step: number } | null>(null);
   const reportedBatchStep = question?.kind === 'batch' && reportedStep?.batchId === question.id ? reportedStep.step : undefined;
@@ -120,6 +120,9 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
           barText={collapsedBarText(question, question.kind === 'batch' ? (reportedBatchStep ?? seedStepIndex(question)) : undefined)}
           onToggle={collapsed ? expandPanel : collapsePanel}
           buttonRef={collapseButtonRef}
+          cancelRef={cancelRef}
+          formWrapperRef={formWrapperRef}
+          onContentKeyDown={onContentKeyDown}
         />
         <div
           className="question-panel-form-wrapper"
@@ -134,6 +137,7 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
               key={question.id}
               batch={question}
               cancelRef={cancelRef}
+              collapseRef={collapseButtonRef}
               onDraft={(step, answers) => updateDraft(question.tab, question.id, step, answers)}
               onAnswer={(answers) => answerBatch(question.tab, question.id, answers)}
               onCancel={cancelBatch}
@@ -141,7 +145,7 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
               onKeyDown={onContentKeyDown}
             />
           ) : (
-            renderSingleQuestionForm(question, { cancelRef, options, optionCount, respond, onContentKeyDown })
+            renderSingleQuestionForm(question, { cancelRef, collapseRef: collapseButtonRef, options, optionCount, respond, onContentKeyDown })
           )}
         </div>
       </ModalDialog>
@@ -149,8 +153,9 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
   );
 });
 
-function renderSingleQuestionForm(question: PendingQuestionView, { cancelRef, options, optionCount, respond, onContentKeyDown }: {
+function renderSingleQuestionForm(question: PendingQuestionView, { cancelRef, collapseRef, options, optionCount, respond, onContentKeyDown }: {
   cancelRef: React.RefObject<HTMLButtonElement | null>;
+  collapseRef: React.RefObject<HTMLButtonElement | null>;
   options: ReturnType<typeof useAnswerButtons>;
   optionCount: number;
   respond: (value: string | string[] | null) => void;
@@ -161,6 +166,7 @@ function renderSingleQuestionForm(question: PendingQuestionView, { cancelRef, op
       key={question.id}
       question={question}
       cancelRef={cancelRef}
+      collapseRef={collapseRef}
       onSubmit={respond}
       onCancel={() => respond(null)}
       onKeyDown={onContentKeyDown}
@@ -170,6 +176,7 @@ function renderSingleQuestionForm(question: PendingQuestionView, { cancelRef, op
       key={question.id}
       question={question.question}
       cancelRef={cancelRef}
+      collapseRef={collapseRef}
       choices={question.choices}
       defaultOptions={question.defaultOptions}
       max={question.max}
@@ -187,6 +194,7 @@ function renderSingleQuestionForm(question: PendingQuestionView, { cancelRef, op
           <FreeTextQuestionForm
             key={question.id}
             cancelRef={cancelRef}
+            collapseRef={collapseRef}
             onSubmit={respond}
             onCancel={() => respond(null)}
           />

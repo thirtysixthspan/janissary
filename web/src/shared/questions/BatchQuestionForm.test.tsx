@@ -432,6 +432,36 @@ describe('BatchQuestionForm keyboard and focus', () => {
     expect(cancel).toHaveFocus();
   });
 
+  it('sends Tab from Cancel and Shift+Tab from the first stop to an external collapse button outside the form when collapseRef is given', async () => {
+    const user = userEvent.setup();
+    const collapseRef = { current: null as HTMLButtonElement | null };
+    const { container } = render(
+      <>
+        <button type="button" ref={(el) => { collapseRef.current = el; }}>Collapse</button>
+        <BatchQuestionForm
+          batch={makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask')])}
+          collapseRef={collapseRef}
+          onDraft={vi.fn()}
+          onAnswer={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      </>,
+    );
+    const collapse = screen.getByRole('button', { name: 'Collapse' });
+    const field = screen.getByRole('textbox', { name: 'Answer' });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+
+    expect(container.querySelector('form')).not.toContainElement(collapse);
+
+    cancel.focus();
+    await user.tab();
+    expect(collapse).toHaveFocus();
+
+    field.focus();
+    await user.tab({ shift: true });
+    expect(collapse).toHaveFocus();
+  });
+
   it('wraps through Back once it is enabled on a later step', async () => {
     const user = userEvent.setup();
     renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask')]));
