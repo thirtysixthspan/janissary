@@ -1,5 +1,6 @@
 import type { ModelCatalog, ModelRecord } from './catalog-file.js';
 import type { ModelCatalogMerge, ModelHarness, ModelRefreshOutcomes } from './merge.js';
+import { errorFirstLine } from '../error-text.js';
 
 export type GroupedModelRecord = { id: string; name: string; disabled?: boolean };
 export type ModelGroup = { key: string; heading: string; records: GroupedModelRecord[] };
@@ -96,7 +97,7 @@ function unreportedPrefixClauses(prefixes: string[]): string[] {
 }
 
 function firstReasonLine(reason: string): string {
-  return reason.split(/\r?\n/u, 1)[0]?.trim().replace(/[.!?]+$/u, '') || 'provider request failed';
+  return errorFirstLine(reason, 'provider request failed');
 }
 
 function openCodePrefix(id: string): string {

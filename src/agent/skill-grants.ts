@@ -2,12 +2,13 @@ import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { containedAbsolute } from '../path-containment.js';
 import type { AgentResolutionOptions, AgentSnapshot } from './types.js';
+import { hasErrorCode } from '../error-text.js';
 
 type Skill = Readonly<{ source: 'project' | 'janissary'; name: string; path: string; instructions: string }>;
 type ResolvedSkill = Readonly<{ skill: Skill; directory: string }>;
 
 function isMissingPath(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+  return hasErrorCode(error, 'ENOENT');
 }
 
 function readContainedSkill(

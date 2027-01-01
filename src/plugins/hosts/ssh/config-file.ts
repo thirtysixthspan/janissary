@@ -1,6 +1,7 @@
 import { lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { replaceFileAtomically } from '../../files.js';
+import { errorCode, hasErrorCode } from '../../../error-text.js';
 
 const MAX_BYTES = 1024 * 1024;
 const TARGET_MODE = 0o600;
@@ -10,11 +11,10 @@ type ReadResult = { text: string; problem?: string };
 type WriteResult = { problem?: string };
 
 function problemFor(error: unknown): string {
-  if (error instanceof Error && 'code' in error) {
-    if (error.code === 'ENOENT') return 'no such file';
-    if (error.code === 'EISDIR') return 'is a directory';
-    if (error.code === 'EACCES') return 'permission denied';
-  }
+  const code = errorCode(error);
+  if (code === 'ENOENT') return 'no such file';
+  if (code === 'EISDIR') return 'is a directory';
+  if (code === 'EACCES') return 'permission denied';
   return 'could not be read';
 }
 
@@ -37,7 +37,7 @@ export function writeSshConfigFile(filePath: string, content: string): WriteResu
         try {
           target = realpathSync(target);
         } catch (error) {
-          if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+          if (hasErrorCode(error, 'ENOENT')) {
             const resolved = path.resolve(path.dirname(target), readlinkSync(target));
             mkdirSync(path.dirname(resolved), { recursive: true, mode: PARENT_MODE });
             target = resolved;

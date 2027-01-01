@@ -4,6 +4,7 @@ import { listTasksFromRoot } from '../tasks.js';
 import { containedAbsolute } from '../path-containment.js';
 import { resolveAgentSkills } from './skill-grants.js';
 import type { AgentResolutionOptions, AgentSnapshot } from './types.js';
+import { hasErrorCode } from '../error-text.js';
 
 function taskError(message: string): Error {
   return new Error(`Agent: ${message}.`);
@@ -49,7 +50,7 @@ function validateTaskRoot(root: string, source: 'project' | 'janissary'): void {
   try {
     statSync(taskRoot);
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return;
+    if (hasErrorCode(error, 'ENOENT')) return;
     throw error;
   }
 

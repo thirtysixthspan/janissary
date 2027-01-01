@@ -9,6 +9,7 @@ import { createLocalExecutor, createRunResourceReader } from './executor.js';
 import type { ScopedBearers } from './guard.js';
 import { createHandler } from './handler.js';
 import { createMcpServer, MCP_HOST } from './listener.js';
+import { hasErrorCode } from '../error-text.js';
 
 // A freshly drawn port is only reserved in this process, so another process on the host can
 // already hold it (a bound socket or an ephemeral allocation) between the draw and the bind.
@@ -43,7 +44,7 @@ function incarnationOf(managers: Managers): (label: string) => string | undefine
 }
 
 function isAddressInUse(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && error.code === 'EADDRINUSE';
+  return hasErrorCode(error, 'EADDRINUSE');
 }
 
 async function bindOnce(

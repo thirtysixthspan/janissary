@@ -1,7 +1,8 @@
 import { getProjectTokens } from '../../project/tokens.js';
 import { isRecord } from '../../value-guards.js';
 import type { ModelRecord } from '../catalog-file.js';
-import { firstLine, isTimeout } from '../../provider-attempts/error-text.js';
+import { errorFirstLine } from '../../error-text.js';
+import { isTimeout } from '../../provider-attempts/error-text.js';
 import { PROVIDER_TIMEOUT_MS, type ProviderOutcome } from './result.js';
 
 const API_URL = 'https://api.anthropic.com/v1/models';
@@ -23,7 +24,7 @@ export async function fetchAnthropicModels(
     return { status: 'ok', records };
   } catch (error) {
     if (isTimeout(error)) return { status: 'failed', reason: 'timed out after 30 s' };
-    return { status: 'failed', reason: firstLine(error) };
+    return { status: 'failed', reason: errorFirstLine(error, 'provider request failed') };
   }
 }
 

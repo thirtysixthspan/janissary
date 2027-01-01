@@ -1,4 +1,4 @@
-import { firstLine } from '../../provider-attempts/error-text.js';
+import { errorFirstLine } from '../../error-text.js';
 import { isRecord } from '../../value-guards.js';
 import { ProviderRequestError } from '../../provider-attempts/contract.js';
 import type { WebFetchPage } from './contract.js';
@@ -38,7 +38,7 @@ export function decodeTinyFishPage(body: unknown, requestedUrl: string): WebFetc
 }
 
 export function couldNotFetch(error: string): ProviderRequestError {
-  return new ProviderRequestError(`could not fetch: ${firstLine(error)}`);
+  return new ProviderRequestError(`could not fetch: ${errorFirstLine(error, 'provider request failed')}`);
 }
 
 function firstRecord(value: unknown): Record<string, unknown> | undefined {

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { readJsonConfigFile, writeJsonConfigFile } from '../files.js';
 import { decodeHosts, formatDestination } from './hosts-values.js';
 import type { SavedHost } from './hosts-values.js';
+import { hasErrorCode } from '../../error-text.js';
 
 const FILE_NAME = 'hosts.json';
 
@@ -30,8 +31,7 @@ type Consulted = { filePath: string; state: FileState };
 const reported = new Map<string, string>();
 
 function isMissing(error: unknown): boolean {
-  if (error instanceof Error && 'code' in error) return error.code === 'ENOENT';
-  return false;
+  return hasErrorCode(error, 'ENOENT');
 }
 
 function withoutPeriod(text: string): string {

@@ -155,7 +155,7 @@ export const serverPluginBoundaries = [
   })),
   // The hosts tab keeps its ssh config exchange one directory deeper, where `../` is still its own
   // plugin and `../../` is the host. The exchange reaches its plugin's own files, the published API,
-  // and the shared file operations.
+  // the shared file operations, and the shared caught-error formatter.
   {
     files: ['src/plugins/hosts/ssh/*.ts'],
     ignores: ['**/*.test.ts'],
@@ -163,7 +163,7 @@ export const serverPluginBoundaries = [
       'no-restricted-imports': ['error', {
         patterns: [{
           ...serverPluginImports,
-          regex: String.raw`^\.\./(?!(?:(?:[\w-]+/)*[\w-]+|\.\./(?:api/index|files))\.js$)`,
+          regex: String.raw`^\.\./(?!(?:(?:[\w-]+/)*[\w-]+|\.\./(?:api/index|files|\.\./error-text))\.js$)`,
           caseSensitive: true,
         }],
       }],

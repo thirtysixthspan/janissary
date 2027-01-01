@@ -2,6 +2,7 @@ import { existsSync, readdirSync, statSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 import { janissaryRoot } from './janissary-root.js';
 import type { TaskRow } from './tab/types.js';
+import { hasErrorCode } from './error-text.js';
 
 const MODULE_ENTRY = 'task.md';
 const TASKS_FOLDER = '/ai/tasks/';
@@ -64,7 +65,7 @@ function listOne(root: string, source: TaskRow['source'], strict: boolean): Task
     try {
       statSync(tasksDir);
     } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return [];
+      if (hasErrorCode(error, 'ENOENT')) return [];
       throw error;
     }
     return walk(readListing(tasksDir), tasksDir, '', 0, source);
