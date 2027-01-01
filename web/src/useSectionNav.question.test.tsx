@@ -20,13 +20,14 @@ function makeTab(overrides: Partial<TabView> = {}): TabView {
   } as TabView;
 }
 
-function Harness({ question, focusCenter, tabs, sidebar = false, panelInSidebar = false, otherPane = false }: {
+function Harness({ question, focusCenter, tabs, sidebar = false, panelInSidebar = false, otherPane = false, nonClaimingTerminal = false }: {
   question: PendingQuestionView;
   focusCenter: () => void;
   tabs?: TabView[];
   sidebar?: boolean;
   panelInSidebar?: boolean;
   otherPane?: boolean;
+  nonClaimingTerminal?: boolean;
 }) {
   const keyboardCapturedRef = React.useRef(false);
   useSectionNav(tabs ?? [makeTab()], focusCenter, keyboardCapturedRef);
@@ -41,6 +42,11 @@ function Harness({ question, focusCenter, tabs, sidebar = false, panelInSidebar 
       )}
       <div className="app-center">
         <textarea aria-label="Command line" />
+        {nonClaimingTerminal && (
+          <div data-tab-label="build">
+            <textarea aria-label="Harness terminal" className="xterm-helper-textarea" />
+          </div>
+        )}
         {!panelInSidebar && panel}
       </div>
       {otherPane && (
@@ -226,6 +232,24 @@ describe('Shift+Tab in a pending question panel', () => {
     await user.keyboard('{Shift>}{Tab}{/Shift}');
     expect(sidebarStop).toHaveFocus();
     expect(focusCenter).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes over a non-claiming terminal in the labelled body from the collapsed bar to the sidebar stop', async () => {
+    const user = userEvent.setup();
+    const focusCenter = vi.fn();
+    const tabs = [makeTab(), makeTab({ label: 'files', dock: 'left' })];
+    render(<Harness question={approve} focusCenter={focusCenter} tabs={tabs} sidebar nonClaimingTerminal />);
+    const sidebarStop = screen.getByText('Sidebar stop');
+    const terminal = screen.getByRole('textbox', { name: 'Harness terminal' });
+    const rollDown = await rollUp(user);
+    rollDown.focus();
+    expect(rollDown).toHaveFocus();
+
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+
+    expect(sidebarStop).toHaveFocus();
+    expect(terminal).not.toHaveFocus();
+    expect(focusCenter).not.toHaveBeenCalled();
   });
 
   it('stops on the collapsed bar right after the sidebar stop when the panel is in the sidebar', async () => {
