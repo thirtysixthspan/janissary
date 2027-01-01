@@ -10,6 +10,7 @@ import { NotificationQueue } from '../../../notifications/queue.js';
 import type { FilesTabState } from '../state.js';
 import type { FileSystemPort } from '../filesystem-port.js';
 import type { Managers } from '../../../managers.js';
+import { deferred } from '../../../deferred.js';
 
 let projects: string[] = [];
 
@@ -64,15 +65,14 @@ describe('openNavigatorFile', () => {
   it('keeps the read destination when the navigator changes root and port before the answer', async () => {
     initRemoteFileCache(project());
     const { managers, edit } = makeManagers();
-    let answer!: (content: Uint8Array) => void;
-    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the project targets ES2023
-    const filesystem = { readFile: vi.fn(() => new Promise<Uint8Array>((resolve) => { answer = resolve; })) };
+    const answer = deferred<Uint8Array>();
+    const filesystem = { readFile: vi.fn(() => answer.promise) };
     const state = remoteState(filesystem, 'joined');
     const opening = openNavigatorFile(managers, state, 'files', 'a.ts', 'edit');
     state.root = '/remote/ws/other';
     state.filesystem = {} as FileSystemPort;
-    await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
-    answer(Buffer.from('original'));
+    await vi.waitFor(() => expect(filesystem.readFile).toHaveBeenCalledWith('/remote/ws', 'a.ts'));
+    answer.resolve(Buffer.from('original'));
     await opening;
     const file = edit.mock.calls[0][1];
     expect(remoteFileFor(file)).toMatchObject({ root: '/remote/ws', filesystem, relPath: 'a.ts' });
@@ -177,14 +177,13 @@ describe('createNavigatorFile', () => {
     initRemoteFileCache(project());
     const { managers, edit } = makeManagers();
     type Created = Awaited<ReturnType<FileSystemPort['createFile']>>;
-    let answer!: (result: Created) => void;
-    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the project targets ES2023
-    const filesystem = { createFile: vi.fn(() => new Promise<Created>((resolve) => { answer = resolve; })) };
+    const answer = deferred<Created>();
+    const filesystem = { createFile: vi.fn(() => answer.promise) };
     const state = remoteState(filesystem, 'joined');
     const creating = createNavigatorFile(managers, state, 'files', 'new.ts');
     state.root = '/remote/ws/other';
     state.filesystem = {} as FileSystemPort;
-    answer({ ok: true, value: { path: 'new.ts' } });
+    answer.resolve({ ok: true, value: { path: 'new.ts' } });
     await creating;
     const file = edit.mock.calls[0][1];
     expect(remoteFileFor(file)).toMatchObject({ root: '/remote/ws', filesystem, relPath: 'new.ts' });

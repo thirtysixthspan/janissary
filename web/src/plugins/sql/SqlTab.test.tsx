@@ -3,20 +3,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { SqlTab } from './SqlTab';
 import { grid, makeCapabilities, payload } from './fixture';
+import { deferred } from '@shared/deferred';
 
 // The tab carries the grid, and the grid scrolls the highlighted row into view, which jsdom neither
 // lays out nor does.
 beforeAll(() => { Element.prototype.scrollIntoView = vi.fn(); });
 
 const highlighted = () => [...document.querySelectorAll('tr.selected')] as HTMLElement[];
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  // The web project's ES2023 library does not include Promise.withResolvers.
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers
-  const promise = new Promise<T>((accept) => { resolve = accept; });
-  return { promise, resolve };
-}
 
 async function submitBar(bar: HTMLElement, sql: string): Promise<void> {
   fireEvent.change(bar, { target: { value: sql } });

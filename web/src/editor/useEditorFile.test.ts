@@ -6,6 +6,7 @@ import type { JanusClient } from '../shared/ws/ws';
 import { fromText, toText } from './model';
 import type { EditorApi } from './useEditor';
 import { useEditorFile } from './useEditorFile';
+import { deferred } from '@shared/deferred';
 
 function makeView(overrides: Partial<EditorView> = {}): EditorView {
   return { name: 'notes.txt', path: '/home/user/notes.txt', size: '12 B', url: '/open/1', ...overrides };
@@ -34,13 +35,6 @@ function makeClient(overrides: Partial<Record<'readFile' | 'saveFile', unknown>>
     readFile: ReturnType<typeof vi.fn>;
     saveFile: ReturnType<typeof vi.fn>;
   };
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web project's ES2023 library excludes Promise.withResolvers
-  const promise = new Promise<T>((accept) => { resolve = accept; });
-  return { promise, resolve };
 }
 
 describe('useEditorFile — load', () => {
@@ -289,10 +283,7 @@ describe('useEditorFile — save', () => {
 
 describe('useEditorFile overlapping saves', () => {
   async function setupPending() {
-    let resolve!: (error: string | undefined) => void;
-    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web project's ES2023 library excludes Promise.withResolvers
-    const promise = new Promise<string | undefined>((accept) => { resolve = accept; });
-    const pending = { promise, resolve };
+    const pending = deferred<string | undefined>();
     const saveFile = vi.fn().mockImplementationOnce(() => pending.promise).mockResolvedValue(undefined);
     const client = makeClient({ saveFile });
     const api = makeApi();

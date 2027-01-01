@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CommandRow, CommandsPayload } from '@shared/plugins/commands/shared';
 import type { TabPluginClientCapabilities } from '../api';
 import { CommandsTab } from './CommandsTab';
+import { deferred } from '@shared/deferred';
 
 function row(overrides: Partial<CommandRow> = {}): CommandRow {
   return {
@@ -47,13 +48,6 @@ function makePayload(overrides: Partial<CommandsPayload> = {}): CommandsPayload 
     path: '/home/me/.janissary/commands.json',
     ...overrides,
   };
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web project's ES2023 library excludes Promise.withResolvers
-  const promise = new Promise<T>((accept) => { resolve = accept; });
-  return { promise, resolve };
 }
 
 function renderTab(

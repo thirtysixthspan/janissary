@@ -1,12 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DraftSync } from './draft-sync';
-
-function deferred() {
-  let resolve!: (accepted: boolean) => void;
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web project's ES2023 library excludes Promise.withResolvers
-  const promise = new Promise<boolean>((accept) => { resolve = accept; });
-  return { promise, resolve };
-}
+import { deferred } from '@shared/deferred';
 
 function setup() {
   const send = vi.fn().mockResolvedValue(true);
@@ -22,7 +16,7 @@ describe('DraftSync', () => {
 
   it('coalesces edits while awaiting acknowledgement and sends the latest afterward', async () => {
     const { sync, send } = setup();
-    const pending = deferred();
+    const pending = deferred<boolean>();
     send.mockImplementationOnce(() => pending.promise);
     sync.update('first');
     await vi.advanceTimersByTimeAsync(500);
@@ -116,8 +110,8 @@ describe('DraftSync', () => {
 
   it('ignores old acknowledgements after reconnecting while a new write is pending', async () => {
     const { sync, send } = setup();
-    const old = deferred();
-    const current = deferred();
+    const old = deferred<boolean>();
+    const current = deferred<boolean>();
     send.mockImplementationOnce(() => old.promise).mockImplementationOnce(() => current.promise);
     sync.update('old draft');
     await vi.advanceTimersByTimeAsync(500);
@@ -136,7 +130,7 @@ describe('DraftSync', () => {
 
   it('invalidates the old transport when a replacement attaches', async () => {
     const { sync, send } = setup();
-    const old = deferred();
+    const old = deferred<boolean>();
     send.mockImplementationOnce(() => old.promise);
     sync.update('draft');
     await vi.advanceTimersByTimeAsync(500);
@@ -152,7 +146,7 @@ describe('DraftSync', () => {
 
   it('detaches pending acknowledgements, timers, and future connection events', async () => {
     const { sync, send } = setup();
-    const pending = deferred();
+    const pending = deferred<boolean>();
     send.mockImplementationOnce(() => pending.promise);
     sync.update('first');
     await vi.advanceTimersByTimeAsync(500);

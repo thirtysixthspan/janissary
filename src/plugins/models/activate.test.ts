@@ -9,6 +9,7 @@ import {
 } from '../api/index.js';
 import { activate } from './activate.js';
 import type { ModelsPayload } from './shared.js';
+import { deferred } from '../../deferred.js';
 
 const DATA: ModelsTopicNotification['data'] = {
   groups: [
@@ -60,13 +61,6 @@ function deleteRequest(activation: ReturnType<typeof activate>, capabilities: Ta
     payload: { harness: 'opencode', id: 'google/gemini' },
     tabPayload: { groups: [], refreshing: false },
   }, capabilities);
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- keep the fixture on the project target.
-  const promise = new Promise<T>((done) => { resolve = done; });
-  return { promise, resolve };
 }
 
 describe('models activation command', () => {

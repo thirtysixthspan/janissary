@@ -2,18 +2,12 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderMarkdown } from '../api';
 import { useMarkdownContent } from './useMarkdownContent';
+import { deferred } from '@shared/deferred';
 
 vi.mock('../api', () => ({ renderMarkdown: vi.fn() }));
 
 function response(text: string): Response {
   return { ok: true, text: () => Promise.resolve(text) } as unknown as Response;
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web project's ES2023 library excludes Promise.withResolvers
-  const promise = new Promise<T>((accept) => { resolve = accept; });
-  return { promise, resolve };
 }
 
 beforeEach(() => {

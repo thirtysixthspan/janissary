@@ -11,6 +11,7 @@ import {
 } from './catalog-file.js';
 import { ModelCatalogManager, type ModelCatalogManagerOptions } from './manager.js';
 import type { ProviderOutcome, ProviderRecord } from './providers/result.js';
+import { deferred } from '../deferred.js';
 
 let projectDir: string;
 let report: ReturnType<typeof vi.spyOn>;
@@ -65,14 +66,6 @@ function watchChanges() {
       for (const subscription of subscriptions) subscription.unsubscribe();
     },
   };
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  // Promise.withResolvers is not available in the configured TypeScript library target.
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers
-  const promise = new Promise<T>((done) => { resolve = done; });
-  return { promise, resolve };
 }
 
 beforeEach(() => {

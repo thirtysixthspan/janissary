@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SqlConsole } from './SqlConsole';
 import { makeCapabilities } from './fixture';
+import { deferred } from '@shared/deferred';
 
 // The console is the host's own command bar and nothing sits beside it. Its keys are its own: a bare
 // `Tab` leaves for the grid, and a held modifier is the host's.
@@ -34,14 +35,6 @@ function shown(onSend?: (sql: string) => Promise<boolean>) {
 
 const line = () => screen.getByLabelText('SQL') as HTMLTextAreaElement;
 const press = (key: string) => fireEvent.keyDown(line(), { key });
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  // The web project's ES2023 library does not include Promise.withResolvers.
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers
-  const promise = new Promise<T>((accept) => { resolve = accept; });
-  return { promise, resolve };
-}
 
 describe('the SQL command bar', () => {
   it('prompts with the word SQL, so a bare chevron is not read as the application command line', () => {

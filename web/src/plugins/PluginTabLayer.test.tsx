@@ -15,6 +15,7 @@ import {
   type ClientPluginProperties,
   type ClientPluginRegistration,
 } from './registry';
+import { deferred } from '@shared/deferred';
 
 // Each case owns its registry and its failure ledger, so a fixture plugin never has to be written
 // into the production map and a disabled plugin cannot leak into the next case.
@@ -89,10 +90,8 @@ describe('PluginTabLayer lazy lifecycle', () => {
   });
 
   it('captures a retained conversation draft from an updated snapshot after a delayed load', async () => {
-    let release!: (module: typeof ConversationsEntry) => void;
-    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web target excludes ES2024.
-    const pending = new Promise<typeof ConversationsEntry>((resolve) => { release = resolve; });
-    registry.set('conversations', clientPlugin(1, () => pending));
+    const pending = deferred<typeof ConversationsEntry>();
+    registry.set('conversations', clientPlugin(1, () => pending.promise));
     const fixture = client();
     const payload: ConversationTabPayload = {
       kind: 'conversation', draftQuery: 'selection\nsecond line',
@@ -115,7 +114,7 @@ describe('PluginTabLayer lazy lifecycle', () => {
     expect(fixture.request).not.toHaveBeenCalled();
 
     const entry = await import('./conversations/index');
-    await act(async () => { release(entry); await pending; });
+    await act(async () => { pending.resolve(entry); await pending.promise; });
 
     expect(await screen.findByText((_, element) =>
       element?.className === 'conversation-query'
@@ -126,15 +125,13 @@ describe('PluginTabLayer lazy lifecycle', () => {
   });
 
   it('renders a loading fallback until the chunk mounts', async () => {
-    let release!: (module: Awaited<ReturnType<ClientPluginLoader>>) => void;
-    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web target excludes ES2024.
-    const pending = new Promise<Awaited<ReturnType<ClientPluginLoader>>>((resolve) => { release = resolve; });
-    registry.set('fixture', registration(() => pending));
+    const pending = deferred<Awaited<ReturnType<ClientPluginLoader>>>();
+    registry.set('fixture', registration(() => pending.promise));
     const fixture = client();
     render(<PluginTabLayer {...properties(tab(), fixture.value)} />);
     expect(screen.getByText('Loading fixture…')).toBeInTheDocument();
 
-    release({
+    pending.resolve({
       default: () => <div>fixture mounted</div>,
       isPayload: acceptsAnyPayload,
     });

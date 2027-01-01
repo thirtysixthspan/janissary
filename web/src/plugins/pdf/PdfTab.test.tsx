@@ -9,6 +9,7 @@ import { loadPdf, type LoadedPdf } from './pdf-document';
 import { PDF_FIND_CURRENT, PDF_FIND_MATCH } from './pdf-find-marks';
 import type { PdfTextItem } from './pdf-find-lines';
 import { PdfTab } from './PdfTab';
+import { deferred } from '@shared/deferred';
 
 // Two stubs make this run. `pdf-document.ts` is mocked, which is exactly what that module exists to
 // make sufficient; and `IntersectionObserver` is stubbed on the jsdom global, which does not
@@ -38,18 +39,6 @@ function makeDocument(pages = 3, pageTexts: string[][] = []): LoadedPdf {
       (pageTexts[index] ?? []).map((text) => ({ text, hasEOL: true, top: 0.5 }))),
     destroy: vi.fn(),
   };
-}
-
-type Deferred<Value> = {
-  promise: Promise<Value>;
-  resolve(value: Value): void;
-};
-
-function deferred<Value>(): Deferred<Value> {
-  let resolve!: (value: Value) => void;
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web target excludes ES2024.
-  const promise = new Promise<Value>((res) => { resolve = res; });
-  return { promise, resolve };
 }
 
 function capabilities(active = true): TabPluginClientCapabilities {
@@ -906,10 +895,8 @@ describe('PdfTab failure', () => {
     ['zoom', async () => { await userEvent.click(screen.getByLabelText('Zoom in')); }],
   ])('ignores a late rejection after %s', async (_change, change) => {
     const document_ = makeDocument();
-    let reject!: (reason: Error) => void;
-    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web target excludes ES2024.
-    const pending = new Promise<void>((_resolve, fail) => { reject = fail; });
-    vi.mocked(document_.renderPage).mockImplementationOnce(() => pending);
+    const pending = deferred<void>();
+    vi.mocked(document_.renderPage).mockImplementationOnce(() => pending.promise);
     const client = capabilities();
     const view = await mount(document_, client);
     // Re-sent until the render is in flight: the page observes itself in an effect, so a single
@@ -919,7 +906,7 @@ describe('PdfTab failure', () => {
       expect(document_.renderPage).toHaveBeenCalledWith(0, expect.any(HTMLCanvasElement), 1, expect.any(HTMLDivElement));
     });
     await change(view);
-    await act(async () => { reject(new Error('late')); });
+    await act(async () => { pending.reject(new Error('late')); });
     expect(client.intent).not.toHaveBeenCalled();
   });
 

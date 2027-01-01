@@ -11,6 +11,7 @@ import { createPluginHost, PluginHostProvider } from './plugins/host';
 import { clientPlugin, createClientPluginRegistry, type ClientPluginProperties } from './plugins/registry';
 import { StatusPanels } from './shared/status-windows/StatusPanels';
 import type { StatusWindowHandlers } from './shared/status-windows/useStatusWindows';
+import { deferred } from '@shared/deferred';
 
 vi.mock('./plugins/PluginBody', async () => {
   const { AppPluginFixture } = await import('./test/AppPluginFixture');
@@ -675,12 +676,10 @@ describe('App docked image quit walk', () => {
   }, 15_000);
 
   it('clears an in-flight image save after docking and quits without a save dialog', async () => {
-    let resolveSave!: (response: { ok: true; value: unknown }) => void;
-    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the web project's ES2023 library excludes Promise.withResolvers
-    const saveResponse = new Promise<{ ok: true; value: unknown }>((resolve) => { resolveSave = resolve; });
+    const save = deferred<{ ok: true; value: unknown }>();
     requestMock.mockReset().mockImplementation((request: { method?: string }) => (
       request.method === 'pluginIntent'
-        ? saveResponse
+        ? save.promise
         : Promise.resolve({ newInput: '', newCursor: 0, matches: [] })
     ));
 
@@ -719,7 +718,7 @@ describe('App docked image quit walk', () => {
     fireEvent.mouseDown(within(sidebar).getByText('notifications'));
     expect(within(sidebar).getByRole('img', { name: 'unsaved changes' })).toBeInTheDocument();
 
-    await act(async () => { resolveSave({ ok: true, value: { name: 'photo.png' } }); });
+    await act(async () => { save.resolve({ ok: true, value: { name: 'photo.png' } }); });
 
     await waitFor(() => {
       expect(within(sidebar).queryByRole('img', { name: 'unsaved changes' })).not.toBeInTheDocument();

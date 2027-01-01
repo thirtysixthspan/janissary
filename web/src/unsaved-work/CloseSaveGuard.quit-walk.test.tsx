@@ -5,6 +5,7 @@ import type { TabView } from '@shared/protocol';
 import type { DirtyTabHandle } from '../shared/tab/handles';
 import { CloseSaveGuard } from './CloseSaveGuard';
 import { walkTitle } from './save-walk';
+import { deferred } from '@shared/deferred';
 
 function tab(label: string, overrides: Partial<TabView> = {}): TabView {
   return {
@@ -16,14 +17,6 @@ function tab(label: string, overrides: Partial<TabView> = {}): TabView {
 
 function makeHandle(save: () => Promise<void> = () => Promise.resolve(), dirty = true) {
   return { isDirty: () => dirty, save: vi.fn(save), focus: vi.fn() };
-}
-
-function deferred() {
-  let resolve = () => {};
-  let reject = (_error: Error) => {};
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the client targets ES2023
-  const promise = new Promise<void>((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
 }
 
 type SetupOptions = {
@@ -198,7 +191,7 @@ describe('CloseSaveGuard quit walk', () => {
   it('waits for each save in turn and quits exactly once after the last one resolves', async () => {
     const alpha = makeHandle();
     const beta = makeHandle();
-    const lastSave = deferred();
+    const lastSave = deferred<void>();
     const gamma = makeHandle(() => lastSave.promise);
     const h = setup(
       [tab('alpha'), tab('beta'), tab('gamma')],
@@ -277,7 +270,7 @@ describe('CloseSaveGuard quit walk', () => {
   });
 
   it.each(['resolve', 'reject'])('ignores a save that %s after Cancel', async (outcome) => {
-    const pending = deferred();
+    const pending = deferred<void>();
     const alpha = makeHandle(() => pending.promise);
     const h = setup([tab('alpha')], new Map([['alpha', alpha]]));
 
@@ -297,7 +290,7 @@ describe('CloseSaveGuard quit walk', () => {
   });
 
   it('submits only one save across repeated clicks and keys while pending', async () => {
-    const pending = deferred();
+    const pending = deferred<void>();
     const alpha = makeHandle(() => pending.promise);
     const h = setup(
       [tab('alpha'), tab('beta')],
@@ -321,7 +314,7 @@ describe('CloseSaveGuard quit walk', () => {
   it.each(['resolve', 'reject'])(
     "advances on Don't Save while a save is pending and ignores the later %s",
     async (outcome) => {
-      const pending = deferred();
+      const pending = deferred<void>();
       const alpha = makeHandle(() => pending.promise);
       const beta = makeHandle();
       const h = setup(
@@ -496,7 +489,7 @@ describe('CloseSaveGuard quit walk', () => {
   it.each(['resolve', 'reject'])(
     'lets a close request replace a walk and ignores the pending walk save (%s)',
     async (outcome) => {
-      const pending = deferred();
+      const pending = deferred<void>();
       const alpha = makeHandle(() => pending.promise);
       const beta = makeHandle();
       const h = setup(
@@ -524,7 +517,7 @@ describe('CloseSaveGuard quit walk', () => {
   );
 
   it('keeps the walk flag true across an advance and while a save is pending', async () => {
-    const pending = deferred();
+    const pending = deferred<void>();
     const h = setup(
       [tab('alpha'), tab('beta')],
       new Map([['alpha', makeHandle(() => pending.promise)], ['beta', makeHandle()]]),
@@ -555,7 +548,7 @@ describe('CloseSaveGuard quit walk', () => {
   });
 
   it.each(['resolve', 'reject'])('ignores a save that %s after unmount', async (outcome) => {
-    const pending = deferred();
+    const pending = deferred<void>();
     const alpha = makeHandle(() => pending.promise);
     const h = setup([tab('alpha')], new Map([['alpha', alpha]]));
 
