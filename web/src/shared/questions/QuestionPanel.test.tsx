@@ -1380,6 +1380,23 @@ describe('QuestionPanel', () => {
     expect(container.querySelector('.question-panel-bar-text')).toBeNull();
   });
 
+  it('shows the current batch step in the collapsed bar after advancing inside the panel', async () => {
+    const { value } = client();
+    const { container } = render(<QuestionPanel question={batchView()} client={value} />);
+
+    expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'stable' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+    expect(container.querySelector('.question-panel-bar-text')?.textContent).toBe('Question 2 of 2 Notes?');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+  });
+
   it('styles the collapsed bar text on one line, pins the header under the overflow class, and keeps the panel relatively positioned', () => {
     const theme = readFileSync('web/src/theme.css', 'utf8');
 
