@@ -92,6 +92,12 @@ describe('notificationText', () => {
       .toBe('MCP server failed to start: EADDRINUSE');
   });
 
+  it('renders the client-call-failed detail verbatim with no tab label repeated', () => {
+    expect(notificationText('client-call-failed', 'janus', 'A client call failed: boom'))
+      .toBe('A client call failed: boom');
+    expect(notificationText('client-call-failed', 'janus')).toBe('');
+  });
+
   it('formats the withdrawn-question message', () => {
     expect(notificationText('question-withdrawn', 'build')).toBe('Question from build withdrawn');
   });

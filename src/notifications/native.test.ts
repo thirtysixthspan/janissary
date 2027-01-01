@@ -152,9 +152,11 @@ describe('native notification delivery', () => {
 
   it('provides defaults for every explicit and ambient event', () => {
     for (const event of Object.keys(EXPLICIT_EVENTS)) {
+      if (event === 'client-call-failed') continue;
       expect(NOTIFICATION_ALERT_DEFAULTS[event as keyof typeof NOTIFICATION_ALERT_DEFAULTS].desktop).toBe(true);
       expect(NOTIFICATION_ALERT_DEFAULTS[event as keyof typeof NOTIFICATION_ALERT_DEFAULTS].sound).not.toBe('none');
     }
+    expect(NOTIFICATION_ALERT_DEFAULTS['client-call-failed']).toEqual({ desktop: false, sound: 'none' });
     for (const event of Object.keys(AMBIENT_EVENTS)) {
       expect(NOTIFICATION_ALERT_DEFAULTS[event as keyof typeof NOTIFICATION_ALERT_DEFAULTS])
         .toEqual({ desktop: false, sound: 'none' });
@@ -181,6 +183,27 @@ describe('native notification delivery', () => {
       notify(fixture.managers, 'command-disabled', 'build', 'Command is disabled: db.');
       expect(fixture.events).toEqual([expect.objectContaining({
         tab: 'build', message: 'Command is disabled: db.', category: 'warning', desktop: true,
+      })]);
+    } finally { fixture.dispose(); }
+  });
+
+  it('keeps client-call-failed alerts muted by default and permits explicit opt-in', () => {
+    const fixture = setup();
+    try {
+      const defaults = config.getConfig();
+      const getConfig = vi.spyOn(config, 'getConfig').mockReturnValue(defaults);
+      expect(NOTIFICATION_ALERT_DEFAULTS['client-call-failed']).toEqual({ desktop: false, sound: 'none' });
+      notify(fixture.managers, 'client-call-failed', 'build', 'A client call failed: boom');
+      expect(fixture.events).toHaveLength(0);
+
+      getConfig.mockReturnValue({ ...defaults, notifications: {
+        ...defaults.notifications!, alerts: {
+          ...defaults.notifications!.alerts, 'client-call-failed': { desktop: true, sound: 'warning' },
+        },
+      } });
+      notify(fixture.managers, 'client-call-failed', 'build', 'A client call failed: boom');
+      expect(fixture.events).toEqual([expect.objectContaining({
+        tab: 'build', message: 'A client call failed: boom', category: 'warning', desktop: true,
       })]);
     } finally { fixture.dispose(); }
   });

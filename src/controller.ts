@@ -74,7 +74,10 @@ export class ControllerCore {
   }
 
   answerQuestion(tab: string, id: string, answer: QuestionAnswer | null): void {
-    if (!this.managers.questions.answer(tab, id, answer)) throw new Error('question not found');
+    if (this.managers.questions.answer(tab, id, answer)) return;
+    const pending = this.managers.questions.pendingFor(tab);
+    if (!pending || pending.id !== id) return;
+    throw new Error('question not found');
   }
 
   // A stale id or step is refused by the manager, not by the wire: saving progress is a no-op there.

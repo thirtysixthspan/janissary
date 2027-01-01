@@ -9,6 +9,7 @@ export const NOTIFICATION_ALERT_DEFAULTS: Record<NotificationEventType, Notifica
   'auto-approve': { desktop: true, sound: 'warning' },
   'auto-approve-no-workspace': { desktop: true, sound: 'warning' },
   'auto-resume': { desktop: true, sound: 'warning' },
+  'client-call-failed': { desktop: false, sound: 'none' },
   'command-disabled': { desktop: false, sound: 'none' },
   'connection-close-failed': { desktop: true, sound: 'error' },
   'connection-closed': { desktop: true, sound: 'success' },

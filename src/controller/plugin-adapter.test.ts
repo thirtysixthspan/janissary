@@ -129,3 +129,20 @@ describe('default-menu plugin eligibility', () => {
     });
   });
 });
+
+describe('pluginFailed', () => {
+  it('does nothing for a label with no open tab', () => {
+    const { host, adapter } = fixture();
+    const clientFailed = vi.spyOn(host, 'clientFailed').mockImplementation(() => {});
+    expect(() => { adapter.pluginFailed('closed-1', 'boom'); }).not.toThrow();
+    expect(clientFailed).not.toHaveBeenCalled();
+  });
+
+  it('forwards a report naming an open tab to the plugin host', () => {
+    const { host, adapter, adapterManagers } = fixture();
+    const clientFailed = vi.spyOn(host, 'clientFailed').mockImplementation(() => {});
+    seedTestTab(adapterManagers.tab, 'image-1');
+    adapter.pluginFailed('image-1', 'boom');
+    expect(clientFailed).toHaveBeenCalledExactlyOnceWith('image-1', 'boom');
+  });
+});

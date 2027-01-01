@@ -40,6 +40,9 @@ export function createPluginControllerAdapter(managers: Managers): PluginControl
       settleInBackground(managers.plugins.runDefaultMenuAction(match.plugin, action, selection, originOf(managers, tab)));
     },
     pluginIntent: (tab, intent, payload) => managers.plugins.intent(tab, intent, payload),
-    pluginFailed: (tab, reason) => managers.plugins.clientFailed(tab, reason),
+    pluginFailed: (tab, reason) => {
+      if (!managers.tab.byLabel(tab)) return;
+      managers.plugins.clientFailed(tab, reason);
+    },
   };
 }
