@@ -37,7 +37,7 @@ describe('typeIntoHarness', () => {
   });
 
   it('writes the text plain for every other harness view target', () => {
-    for (const name of ['claude', 'opencode', 'ssh']) {
+    for (const name of ['opencode', 'ssh']) {
       const { pty, input } = fakePty();
       typeIntoHarness(pty, 'p1', name, 'fix the tests');
       expect(input).toHaveBeenCalledWith('p1', 'fix the tests');
@@ -51,7 +51,7 @@ describe('typeIntoHarness', () => {
   // either way: a held lease blocks every later automated prompt and holds human typing forever.
   it('releases the boundary when the paste write throws', () => {
     const input = vi.fn((_id: string, data: string) => {
-      if (data === 'task') throw new Error('paste failed');
+      if (data === '\u{1B}[200~task\u{1B}[201~') throw new Error('paste failed');
     });
     const boundary = new WriteBoundary((id, data) => { input(id, data); });
 
@@ -102,7 +102,7 @@ describe('typeIntoHarness', () => {
 
   it('signals completion after a failed paste of a waiting write', () => {
     const input = vi.fn((_id: string, data: string) => {
-      if (data === 'second') throw new Error('paste failed');
+      if (data === '\u{1B}[200~second\u{1B}[201~') throw new Error('paste failed');
     });
     const boundary = new WriteBoundary((id, data) => { input(id, data); });
     const finished = vi.fn();
@@ -125,7 +125,7 @@ describe('typeIntoHarness', () => {
     expect(waiting).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(ENTER_DELAY_MS);
-    expect(input).toHaveBeenCalledExactlyOnceWith('p1', 'first');
+    expect(input).toHaveBeenCalledExactlyOnceWith('p1', '\u{1B}[200~first\u{1B}[201~');
     expect(active).toHaveBeenCalledExactlyOnceWith(false);
     expect(waiting).toHaveBeenCalledExactlyOnceWith(false);
     expect(boundary.hold('p1', 'later')).toBe(false);
@@ -135,7 +135,7 @@ describe('typeIntoHarness', () => {
   // write's Enter timer, so its failure must be contained there rather than thrown from a timer.
   it('contains a failed paste of a waiting write without a completion callback', () => {
     const input = vi.fn((_id: string, data: string) => {
-      if (data === 'second') throw new Error('paste failed');
+      if (data === '\u{1B}[200~second\u{1B}[201~') throw new Error('paste failed');
     });
     const boundary = new WriteBoundary((id, data) => { input(id, data); });
 
@@ -193,7 +193,7 @@ describe('typeIntoHarness', () => {
 
   it('raises no prompt-submitted when the paste returns false with rejection detection on', () => {
     const input = vi.fn((_id: string, data: string) => {
-      if (data === 'task') return false;
+      if (data === '\u{1B}[200~task\u{1B}[201~') return false;
     });
     const finished = vi.fn();
 
@@ -250,7 +250,7 @@ describe('typeIntoHarness', () => {
 
   it('raises no prompt-submitted when the paste write throws', () => {
     const input = vi.fn((_id: string, data: string) => {
-      if (data === 'task') throw new Error('paste failed');
+      if (data === '\u{1B}[200~task\u{1B}[201~') throw new Error('paste failed');
     });
     const boundary = new WriteBoundary((id, data) => { input(id, data); });
 
@@ -262,7 +262,7 @@ describe('typeIntoHarness', () => {
 
   it('raises no second prompt-submitted when a waiting write paste throws', () => {
     const input = vi.fn((_id: string, data: string) => {
-      if (data === 'second') throw new Error('paste failed');
+      if (data === '\u{1B}[200~second\u{1B}[201~') throw new Error('paste failed');
     });
     const boundary = new WriteBoundary((id, data) => { input(id, data); });
     const first = vi.fn();

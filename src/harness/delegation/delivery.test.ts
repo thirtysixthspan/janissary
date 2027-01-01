@@ -41,6 +41,10 @@ const RUN_NOTE = 'Janissary delegated run ID: run-1. Report progress with the ja
   + 'progress action and hand in your final answer with its complete action, passing runId "run-1".';
 const LAUNCHED_TASK = `task\n\n${RUN_NOTE}`;
 
+function claudePaste(text: string): string {
+  return `\u{1B}[200~${text}\u{1B}[201~`;
+}
+
 function capture(text: string, capturedAt: number): ScreenCapture {
   return { text, capturedAt };
 }
@@ -126,20 +130,31 @@ describe('delivery loop', () => {
     delivery.start();
     await tick();
     expect(input).toHaveBeenCalledTimes(1);
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste('task'));
     await vi.advanceTimersByTimeAsync(50);
     expect(input).toHaveBeenLastCalledWith('pty-1', '\r');
+  });
+
+  it('submits a long first Claude task, context and run note as one paste with one Enter', async () => {
+    const context = 'Review this change and report the result.\n'.repeat(2500);
+    const { input, delivery } = drain(createDelivery('run-1', 'task', context).prompts);
+    delivery.start();
+    await tick();
+    expect(written(input)).toEqual([claudePaste(`task\n\n${context}\n\n${RUN_NOTE}`)]);
+
+    await tick(2);
+    expect(written(input)).toEqual([claudePaste(`task\n\n${context}\n\n${RUN_NOTE}`), '\r']);
   });
 
   it('submits each queued prompt in order without a terminal capture', async () => {
     const { input, delivery } = drain(['task', 'second']);
     delivery.start();
     await tick();
-    expect(written(input)).toEqual(['task']);
+    expect(written(input)).toEqual([claudePaste('task')]);
     await tick();
-    expect(written(input)).toEqual(['task', '\r', 'second']);
+    expect(written(input)).toEqual([claudePaste('task'), '\r', claudePaste('second')]);
     await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
-    expect(written(input)).toEqual(['task', '\r', 'second', '\r']);
+    expect(written(input)).toEqual([claudePaste('task'), '\r', claudePaste('second'), '\r']);
   });
 
   it('keeps a prompt in flight while the boundary holds its paste and until Enter', async () => {
@@ -158,16 +173,16 @@ describe('delivery loop', () => {
 
     await vi.advanceTimersByTimeAsync(10);
 
-    expect(input).toHaveBeenCalledWith('pty-1', 'holder');
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste('holder'));
     expect(record.delivery?.inFlight).toBe(true);
-    expect(written(input)).toEqual(['holder']);
+    expect(written(input)).toEqual([claudePaste('holder')]);
 
     await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
-    expect(written(input)).toEqual(['holder', '\r', 'task']);
+    expect(written(input)).toEqual([claudePaste('holder'), '\r', claudePaste('task')]);
     expect(record.delivery?.inFlight).toBe(true);
 
     await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
-    expect(written(input)).toEqual(['holder', '\r', 'task', '\r']);
+    expect(written(input)).toEqual([claudePaste('holder'), '\r', claudePaste('task'), '\r']);
     expect(record.delivery?.inFlight).toBe(false);
   });
 
@@ -186,24 +201,24 @@ describe('delivery loop', () => {
     await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS - 10);
     typeIntoHarness({ input, boundary }, 'pty-1', 'claude', 'holder');
     await vi.advanceTimersByTimeAsync(10);
-    expect(writes()).toEqual(['holder']);
+    expect(writes()).toEqual([claudePaste('holder')]);
     expect(record.delivery?.inFlight).toBe(true);
 
     // The replacement drops the queued delivery write, so the loop is free to take the next prompt.
     boundary.invalidate('pty-1');
     await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
-    expect(writes()).toEqual(['holder']);
+    expect(writes()).toEqual([claudePaste('holder')]);
     expect(record.delivery?.inFlight).toBe(false);
     expect(record.delivery?.prompts).toEqual(['second']);
 
     await tick();
-    expect(writes()).toEqual(['holder', 'second', '\r']);
+    expect(writes()).toEqual([claudePaste('holder'), claudePaste('second'), '\r']);
   });
 
   it('drops a failed write and keeps draining the prompt queue', async () => {
     const record = runningRecord(['task', 'second', 'third']);
     const input = vi.fn((_id: string, data: string) => {
-      if (data === 'task' || data === '\r') throw new Error('write failed');
+      if (data === claudePaste('task') || data === '\r') throw new Error('write failed');
     });
     const terminal: TerminalState = {
       ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false,
@@ -212,11 +227,11 @@ describe('delivery loop', () => {
     delivery.start();
 
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste('task'));
     expect(record.delivery?.inFlight).toBe(false);
 
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'second');
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste('second'));
     expect(record.delivery?.inFlight).toBe(true);
 
     // The delayed submit fails; the failed write is dropped rather than wedging the loop.
@@ -224,7 +239,7 @@ describe('delivery loop', () => {
     expect(record.delivery?.inFlight).toBe(false);
 
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'third');
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste('third'));
   });
 
   it('queues follow-ups sent during provisioning behind the first prompt and delivers them in order', async () => {
@@ -238,18 +253,18 @@ describe('delivery loop', () => {
 
     terminal()!.busy = false;
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste('task'));
 
     terminal()!.busy = true;
     await tick();
-    expect(input).not.toHaveBeenCalledWith('pty-1', 'second');
+    expect(input).not.toHaveBeenCalledWith('pty-1', claudePaste('second'));
 
     terminal()!.busy = false;
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'second');
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste('second'));
 
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'third');
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste('third'));
   });
 
   it('writes nothing while the terminal is not live', async () => {
@@ -279,7 +294,7 @@ describe('delivery loop', () => {
     expect(answerClarification(record, questionId!, '3000', () => NOW)).toBe(true);
     expect(record.status).toBe('running');
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste('task'));
   });
 
   it('stays blocked on a usage-limit pause whose screen looks idle until the resume clears', async () => {
@@ -306,7 +321,7 @@ describe('delivery loop', () => {
     expect(record.status).toBe('running');
     expect(record.resumeAt).toBeUndefined();
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', LAUNCHED_TASK);
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste(LAUNCHED_TASK));
     service.dispose();
   });
 
@@ -320,7 +335,7 @@ describe('delivery loop', () => {
 
     terminal()!.needsInput = false;
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste('task'));
     expect(record.status).toBe('running');
   });
 
@@ -328,25 +343,25 @@ describe('delivery loop', () => {
     const { record, input, terminal, delivery } = drain(['task']);
     delivery.start();
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste('task'));
 
     await tick();
     enqueuePrompt(record, 'follow-up');
     terminal()!.needsInput = true;
     await tick(3);
-    expect(input).not.toHaveBeenCalledWith('pty-1', 'follow-up');
+    expect(input).not.toHaveBeenCalledWith('pty-1', claudePaste('follow-up'));
     expect(record.delivery?.prompts).toEqual(['follow-up']);
 
     terminal()!.needsInput = false;
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'follow-up');
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste('follow-up'));
   });
 
   it('keeps a ready child running after its prompt until a terminal outcome', async () => {
     const { record, input, delivery } = drain(['task']);
     delivery.start();
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste('task'));
 
     await tick();
     expect(record.status).toBe('running');
@@ -786,7 +801,7 @@ describe('tab close', () => {
     enqueuePrompt(record, 'follow-up');
     await tick();
     await vi.advanceTimersByTimeAsync(50);
-    expect(input).toHaveBeenCalledWith('pty-1', LAUNCHED_TASK);
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste(LAUNCHED_TASK));
 
     close();
     expect(record).toMatchObject({ status: 'cancelled', reason: 'Child tab closed.' });
@@ -835,7 +850,7 @@ describe('role walk delivery', () => {
     ]);
     expect(record.status).toBe('running');
     expect(closeTab).toHaveBeenCalledTimes(1);
-    expect(input.mock.calls.filter(([, data]) => data === LAUNCHED_TASK)).toHaveLength(1);
+    expect(input.mock.calls.filter(([, data]) => data === claudePaste(LAUNCHED_TASK))).toHaveLength(1);
     service.dispose();
   });
 
@@ -959,7 +974,7 @@ describe('question panel', () => {
 
     setPending(false);
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', LAUNCHED_TASK);
+    expect(input).toHaveBeenCalledWith('pty-1', claudePaste(LAUNCHED_TASK));
     service.dispose();
   });
 });
@@ -1983,7 +1998,7 @@ describe('caller writes', () => {
 
     enqueue({ label: caller.label, incarnation: 'caller-two' });
     await tick();
-    expect(input).toHaveBeenCalledWith('caller-pty', 'prompt');
+    expect(input).toHaveBeenCalledWith('caller-pty', claudePaste('prompt'));
   });
 
   it('starts the next prompt after a waiting caller write is dropped by a PTY replacement', async () => {
@@ -1996,15 +2011,15 @@ describe('caller writes', () => {
     typeIntoHarness({ input, boundary }, 'caller-pty', 'claude', 'holder');
     queue.enqueue('first');
     queue.enqueue('second');
-    expect(input).toHaveBeenCalledWith('caller-pty', 'holder');
-    expect(input).not.toHaveBeenCalledWith('caller-pty', 'first');
+    expect(input).toHaveBeenCalledWith('caller-pty', claudePaste('holder'));
+    expect(input).not.toHaveBeenCalledWith('caller-pty', claudePaste('first'));
 
     boundary.invalidate('caller-pty');
     await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
 
     await tick();
 
-    expect(input.mock.calls.map((call) => call[1])).toEqual(['holder', 'second', '\r']);
+    expect(input.mock.calls.map((call) => call[1])).toEqual([claudePaste('holder'), claudePaste('second'), '\r']);
   });
 
   it('stops the queue and drops its write when the caller terminal is gone for good', async () => {
@@ -2019,35 +2034,35 @@ describe('caller writes', () => {
     terminal.busy = true;
     queue.enqueue('queued');
     await tick();
-    expect(written(input)).toEqual(['prompt', '\r']);
+    expect(written(input)).toEqual([claudePaste('prompt'), '\r']);
     expect(vi.getTimerCount()).toBeGreaterThan(0);
 
     gone = true;
     terminal.busy = false;
     await tick();
     expect(vi.getTimerCount()).toBe(0);
-    expect(written(input)).toEqual(['prompt', '\r']);
+    expect(written(input)).toEqual([claudePaste('prompt'), '\r']);
   });
 
   it('drops a failed caller write and starts the next prompt', async () => {
     const writes = new CallerWrites();
     const input = vi.fn((_id: string, data: string) => {
-      if (data === 'first' || data === '\r') throw new Error('write failed');
+      if (data === claudePaste('first') || data === '\r') throw new Error('write failed');
     });
     const terminal = callerTerminalState();
     const queue = writes.for(caller, { pty: { input }, terminal: () => terminal });
     queue.enqueue('first');
     queue.enqueue('second');
-    expect(input).toHaveBeenCalledWith('caller-pty', 'first');
+    expect(input).toHaveBeenCalledWith('caller-pty', claudePaste('first'));
 
     await tick();
-    expect(input).toHaveBeenCalledWith('caller-pty', 'second');
+    expect(input).toHaveBeenCalledWith('caller-pty', claudePaste('second'));
 
     // The delayed submit fails; the failed write is dropped and a later prompt still starts.
     await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
     queue.enqueue('third');
     await tick();
-    expect(input).toHaveBeenCalledWith('caller-pty', 'third');
+    expect(input).toHaveBeenCalledWith('caller-pty', claudePaste('third'));
   });
 });
 
@@ -2081,23 +2096,23 @@ describe('input serialization', () => {
     typeIntoHarness(pty, 'pty-1', 'claude', 'task');
     expect(boundary.hold('pty-1', 'hel')).toBe(true);
     expect(boundary.hold('pty-1', 'lo')).toBe(true);
-    expect(written(input)).toEqual(['task']);
+    expect(written(input)).toEqual([claudePaste('task')]);
 
     vi.advanceTimersByTime(ENTER_DELAY_MS);
-    expect(written(input)).toEqual(['task', '\r', 'hel', 'lo']);
+    expect(written(input)).toEqual([claudePaste('task'), '\r', 'hel', 'lo']);
   });
 
   it('does not interleave two automated writes; the second waits for the first', () => {
     const { pty, input } = boundaryPty();
     typeIntoHarness(pty, 'pty-1', 'claude', 'first');
     typeIntoHarness(pty, 'pty-1', 'claude', 'second');
-    expect(written(input)).toEqual(['first']);
+    expect(written(input)).toEqual([claudePaste('first')]);
 
     vi.advanceTimersByTime(ENTER_DELAY_MS);
-    expect(written(input)).toEqual(['first', '\r', 'second']);
+    expect(written(input)).toEqual([claudePaste('first'), '\r', claudePaste('second')]);
 
     vi.advanceTimersByTime(ENTER_DELAY_MS);
-    expect(written(input)).toEqual(['first', '\r', 'second', '\r']);
+    expect(written(input)).toEqual([claudePaste('first'), '\r', claudePaste('second'), '\r']);
   });
 
   it('drops the held buffer when the PTY closes during the paste', () => {
@@ -2106,7 +2121,7 @@ describe('input serialization', () => {
     boundary.hold('pty-1', 'typed');
     boundary.invalidate('pty-1');
     vi.advanceTimersByTime(ENTER_DELAY_MS);
-    expect(written(input)).toEqual(['task']);
+    expect(written(input)).toEqual([claudePaste('task')]);
   });
 
   it('drops the held buffer when the PTY is replaced, and the replay never reaches the replacement', () => {
@@ -2117,10 +2132,10 @@ describe('input serialization', () => {
     typeIntoHarness(pty, 'pty-1', 'claude', 'replacement');
 
     vi.advanceTimersByTime(ENTER_DELAY_MS);
-    expect(written(input)).toEqual(['task', 'replacement']);
+    expect(written(input)).toEqual([claudePaste('task'), claudePaste('replacement')]);
 
     vi.advanceTimersByTime(ENTER_DELAY_MS);
-    expect(written(input)).toEqual(['task', 'replacement', '\r']);
+    expect(written(input)).toEqual([claudePaste('task'), claudePaste('replacement'), '\r']);
   });
 
   it('drops the waiting write when the PTY is replaced while another write waits', () => {
@@ -2131,10 +2146,10 @@ describe('input serialization', () => {
     typeIntoHarness(pty, 'pty-1', 'claude', 'replacement');
 
     vi.advanceTimersByTime(ENTER_DELAY_MS);
-    expect(written(input)).toEqual(['first', 'replacement']);
+    expect(written(input)).toEqual([claudePaste('first'), claudePaste('replacement')]);
 
     vi.advanceTimersByTime(ENTER_DELAY_MS);
-    expect(written(input)).toEqual(['first', 'replacement', '\r']);
+    expect(written(input)).toEqual([claudePaste('first'), claudePaste('replacement'), '\r']);
   });
 
   it('writes input straight through after the boundary is released', () => {

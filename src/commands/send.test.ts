@@ -65,15 +65,15 @@ describe('send delivery', () => {
     return input;
   }
 
-  it('frames the text as a bracketed paste when the target is a codex harness', () => {
-    const input = run('send target fix the tests', { name: 'codex', status: 'running' });
+  it.each(['claude', 'codex'])('frames the text as a bracketed paste for %s', (name) => {
+    const input = run('send target fix the tests', { name, status: 'running' });
     expect(input).toHaveBeenCalledWith('p1', '\u{1B}[200~fix the tests\u{1B}[201~');
     vi.advanceTimersByTime(50);
     expect(input).toHaveBeenCalledWith('p1', '\r');
   });
 
-  it('writes the text plain when the target is any other harness', () => {
-    const input = run('send target fix the tests', { name: 'claude', status: 'running' });
+  it('writes the text plain for OpenCode', () => {
+    const input = run('send target fix the tests', { name: 'opencode', status: 'running' });
     expect(input).toHaveBeenCalledWith('p1', 'fix the tests');
     vi.advanceTimersByTime(50);
     expect(input).toHaveBeenCalledWith('p1', '\r');

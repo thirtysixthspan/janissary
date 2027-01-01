@@ -1879,7 +1879,7 @@ describe('delegation on the far host', () => {
     expect(response.isError).toBe(false);
     await vi.advanceTimersByTimeAsync(1000);
     expect(ptyAt(CHILD_PTY).write.mock.calls.map(([text]) => text)).toEqual([
-      expect.stringContaining('fix it'), '\r', 'follow-up', '\r',
+      expect.stringContaining('fix it'), '\r', '\u{1B}[200~follow-up\u{1B}[201~', '\r',
     ]);
     f.processes.killAll();
   });

@@ -323,15 +323,15 @@ describe('run host outstanding delegation', () => {
 
     terminal.busy = false;
     vi.advanceTimersByTime(DELIVERY_RETRY_MS);
-    expect(input).toHaveBeenCalledExactlyOnceWith(ready.ptyId, 'event');
+    expect(input).toHaveBeenCalledExactlyOnceWith(ready.ptyId, '\u{1B}[200~event\u{1B}[201~');
     expect(service.isOutstanding(caller.incarnation)).toBe(true);
     vi.advanceTimersByTime(ENTER_DELAY_MS);
     expect(service.isOutstanding(caller.incarnation)).toBe(false);
   });
 
   it.each([
-    { failure: 'synchronous paste', rejectedInput: 'event', holds: [] },
-    { failure: 'waiting paste', rejectedInput: 'event', holds: [ENTER_DELAY_MS] },
+    { failure: 'synchronous paste', rejectedInput: '\u{1B}[200~event\u{1B}[201~', holds: [] },
+    { failure: 'waiting paste', rejectedInput: '\u{1B}[200~event\u{1B}[201~', holds: [ENTER_DELAY_MS] },
     { failure: 'delayed Enter', rejectedInput: '\r', holds: [] },
   ])('reports a failed $failure after clearing the write slot', ({ rejectedInput, holds }) => {
     const input = vi.fn((_id: string, data: string) => {

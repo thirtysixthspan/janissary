@@ -405,11 +405,11 @@ describe('RemoteProcesses serialized writes', () => {
 
     typeIntoHarness(remotePty(processes), 'r1', 'claude', 'prompt');
     processes.humanInput('r1', 'typed');
-    expect(write.mock.calls).toEqual([['prompt']]);
+    expect(write.mock.calls).toEqual([['\u{1B}[200~prompt\u{1B}[201~']]);
 
     vi.advanceTimersByTime(ENTER_DELAY_MS);
 
-    expect(write.mock.calls).toEqual([['prompt'], ['\r'], ['typed']]);
+    expect(write.mock.calls).toEqual([['\u{1B}[200~prompt\u{1B}[201~'], ['\r'], ['typed']]);
   });
 
   it('raises human-input for held typing and does not raise again on replay or for the automated write', () => {
@@ -427,11 +427,11 @@ describe('RemoteProcesses serialized writes', () => {
       processes.humanInput('r1', 'typed');
 
       expect(seen).toEqual([{ type: 'human-input', id: 'r1', data: 'typed' }]);
-      expect(write.mock.calls).toEqual([['prompt']]);
+      expect(write.mock.calls).toEqual([['\u{1B}[200~prompt\u{1B}[201~']]);
 
       vi.advanceTimersByTime(ENTER_DELAY_MS);
 
-      expect(write.mock.calls).toEqual([['prompt'], ['\r'], ['typed']]);
+      expect(write.mock.calls).toEqual([['\u{1B}[200~prompt\u{1B}[201~'], ['\r'], ['typed']]);
       expect(seen).toEqual([{ type: 'human-input', id: 'r1', data: 'typed' }]);
     } finally {
       subscription.unsubscribe();
@@ -467,7 +467,7 @@ describe('RemoteProcesses serialized writes', () => {
 
     vi.advanceTimersByTime(ENTER_DELAY_MS);
 
-    expect(write.mock.calls).toEqual([['prompt']]);
+    expect(write.mock.calls).toEqual([['\u{1B}[200~prompt\u{1B}[201~']]);
   });
 });
 
@@ -552,6 +552,7 @@ function idleFrame(id: string, unread: boolean, unreadIfClear?: true): ServerFra
 }
 
 describe('RemoteProcesses harness detection', () => {
+  const claudeKeepAlive = `\u{1B}[200~${KEEP_ALIVE_PROMPT}\u{1B}[201~`;
   let write: ReturnType<typeof vi.fn>;
   let send: ReturnType<typeof vi.fn>;
   let onExitHandlers: Array<(id: string, code: number) => void>;
@@ -978,7 +979,7 @@ describe('RemoteProcesses harness detection', () => {
     const { processes } = withFeed(spawnHarness('claude', false, false, undefined, 'r1', { minutes: 1 }));
     await vi.advanceTimersByTimeAsync(125_000);
 
-    expect(write).not.toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    expect(write).not.toHaveBeenCalledWith(claudeKeepAlive);
     expect(processes.detectionFor('r1')?.keepAliveState()).toBe('waiting');
   });
 
@@ -987,7 +988,7 @@ describe('RemoteProcesses harness detection', () => {
     expect(processes.detectionFor('r1')?.keepAliveState()).toBe('active');
 
     await vi.advanceTimersByTimeAsync(62_000);
-    expect(write).toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    expect(write).toHaveBeenCalledWith(claudeKeepAlive);
     await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
     expect(write).toHaveBeenCalledWith('\r');
   });
@@ -1080,10 +1081,10 @@ describe('RemoteProcesses harness detection', () => {
     send.mockClear();
 
     await vi.advanceTimersByTimeAsync(62_000);
-    expect(write).not.toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    expect(write).not.toHaveBeenCalledWith(claudeKeepAlive);
     await vi.advanceTimersByTimeAsync(61_000);
     expect(send).toHaveBeenCalledWith({ type: 'keep-alive-state', id: 'r1', state: 'paused' });
-    expect(write).not.toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    expect(write).not.toHaveBeenCalledWith(claudeKeepAlive);
   });
 
   it('reactivates a paused far-side countdown after a submitted turn seen only in ready captures', async () => {
@@ -1111,10 +1112,10 @@ describe('RemoteProcesses harness detection', () => {
     processes.questions.mark('r1');
 
     await vi.advanceTimersByTimeAsync(62_000);
-    expect(write).not.toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    expect(write).not.toHaveBeenCalledWith(claudeKeepAlive);
     processes.questions.release('r1');
     await vi.advanceTimersByTimeAsync(2000);
-    expect(write).toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    expect(write).toHaveBeenCalledWith(claudeKeepAlive);
     await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
     expect(write).toHaveBeenCalledWith('\r');
   });
@@ -1123,13 +1124,13 @@ describe('RemoteProcesses harness detection', () => {
     await withActiveKeepAlive({ minutes: 1, limitMinutes: 2 });
     await vi.advanceTimersByTimeAsync(62_000);
     await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
-    expect(write.mock.calls.filter(([data]) => data === KEEP_ALIVE_PROMPT)).toHaveLength(1);
+    expect(write.mock.calls.filter(([data]) => data === claudeKeepAlive)).toHaveLength(1);
 
     await vi.advanceTimersByTimeAsync(60_000);
     expect(send).toHaveBeenCalledWith({ type: 'keep-alive-state', id: 'r1', state: 'ended' });
     send.mockClear();
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(write.mock.calls.filter(([data]) => data === KEEP_ALIVE_PROMPT)).toHaveLength(1);
+    expect(write.mock.calls.filter(([data]) => data === claudeKeepAlive)).toHaveLength(1);
     expect(send).not.toHaveBeenCalledWith({ type: 'keep-alive-state', id: 'r1', state: 'ended' });
   });
 
@@ -1153,13 +1154,13 @@ describe('RemoteProcesses harness detection', () => {
     write.mockClear();
 
     await vi.advanceTimersByTimeAsync(120_000);
-    expect(write).not.toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    expect(write).not.toHaveBeenCalledWith(claudeKeepAlive);
     expect(spawned.processes.detectionFor('r1')?.keepAliveState()).toBe('waiting');
     expect(spawned.processes.busyStates()).toEqual([{ id: 'r1', busy: true, unread: false, keepAliveState: 'waiting' }]);
 
     await vi.advanceTimersByTimeAsync(60_000);
     expect(send).toHaveBeenCalledWith({ type: 'keep-alive-state', id: 'r1', state: 'ended' });
-    expect(write).not.toHaveBeenCalledWith(KEEP_ALIVE_PROMPT);
+    expect(write).not.toHaveBeenCalledWith(claudeKeepAlive);
   });
 
   it('includes keepAliveState in busyStates() only for a process with a setting', () => {

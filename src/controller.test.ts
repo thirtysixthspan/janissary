@@ -1208,12 +1208,12 @@ describe('Controller send command', () => {
     });
   });
 
-  it('delivers text to a harness tab as raw PTY input, followed by a separate Enter', async () => {
+  it('delivers text to a harness tab as a bracketed paste, followed by a separate Enter', async () => {
     const { c } = makeController();
     c.dispatch('harness claude --no-workspace --no-auto-approve');
     c.dispatch('send claude /standup');
     const pty = vi.mocked(spawnPty).mock.results[0].value as { write: ReturnType<typeof vi.fn> };
-    expect(pty.write).toHaveBeenCalledWith('/standup');
+    expect(pty.write).toHaveBeenCalledWith('\u{1B}[200~/standup\u{1B}[201~');
     await vi.waitFor(() => expect(pty.write).toHaveBeenCalledWith('\r'));
   });
 
@@ -1242,7 +1242,7 @@ describe('Controller send command', () => {
       c.dispatch('schedule s1 every 1m send claude /standup');
       vi.advanceTimersByTime(61_050);
       const pty = vi.mocked(spawnPty).mock.results[0].value as { write: ReturnType<typeof vi.fn> };
-      expect(pty.write).toHaveBeenCalledWith('/standup');
+      expect(pty.write).toHaveBeenCalledWith('\u{1B}[200~/standup\u{1B}[201~');
       expect(pty.write).toHaveBeenCalledWith('\r');
     } finally {
       vi.useRealTimers();
@@ -1268,6 +1268,20 @@ describe('Controller schedule in another tab', () => {
     expect(allText(c)).toContain('Scheduled sweep in worker');
   });
 
+  it('submits the initial Claude prompt from a with clause once', () => {
+    vi.useFakeTimers();
+    try {
+      const { c } = makeController();
+      c.managers.schedule.start();
+      c.dispatch('harness claude --no-workspace --no-auto-approve with /help');
+      const pty = vi.mocked(spawnPty).mock.results[0].value as { write: ReturnType<typeof vi.fn> };
+      vi.advanceTimersByTime(3000);
+      expect(pty.write.mock.calls).toEqual([['\u{1B}[200~/help\u{1B}[201~'], ['\r']]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a schedule attached to a harness tab types the due command into its PTY', () => {
     vi.useFakeTimers();
     try {
@@ -1279,7 +1293,7 @@ describe('Controller schedule in another tab', () => {
       expect(c.view().find((t) => t.label === 'claude')!.schedule.map((s) => s.id)).toContain('standup');
       vi.advanceTimersByTime(61_050);
       const pty = vi.mocked(spawnPty).mock.results[0].value as { write: ReturnType<typeof vi.fn> };
-      expect(pty.write).toHaveBeenCalledWith('/standup');
+      expect(pty.write).toHaveBeenCalledWith('\u{1B}[200~/standup\u{1B}[201~');
       expect(pty.write).toHaveBeenCalledWith('\r');
     } finally {
       vi.useRealTimers();
