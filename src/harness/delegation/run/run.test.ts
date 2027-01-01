@@ -3296,13 +3296,13 @@ describe('local role walk', () => {
 
     const writes = fx.writtenTo('pty-2');
     const taskAt = writes.findIndex((d) => d.includes('task\n\nwhy'));
-    const oneAt = writes.indexOf('followup-one');
-    const twoAt = writes.indexOf('followup-two');
+    const oneAt = writes.indexOf('\u{1B}[200~followup-one\u{1B}[201~');
+    const twoAt = writes.indexOf('\u{1B}[200~followup-two\u{1B}[201~');
     expect(taskAt).toBeGreaterThanOrEqual(0);
     expect(oneAt).toBeGreaterThan(taskAt);
     expect(twoAt).toBeGreaterThan(oneAt);
-    expect(writes.filter((d) => d === 'followup-one')).toHaveLength(1);
-    expect(writes.filter((d) => d === 'followup-two')).toHaveLength(1);
+    expect(writes.filter((d) => d === '\u{1B}[200~followup-one\u{1B}[201~')).toHaveLength(1);
+    expect(writes.filter((d) => d === '\u{1B}[200~followup-two\u{1B}[201~')).toHaveLength(1);
     expect(fx.writtenTo('pty-1')).toEqual([]);
     fx.service.dispose();
   });

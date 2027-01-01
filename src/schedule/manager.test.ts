@@ -301,7 +301,7 @@ describe('ScheduleManager one-shot prompt injection into a harness', () => {
     mgr.start();
 
     vi.advanceTimersByTime(1000);
-    expect(input).toHaveBeenCalledWith('p1', 'say hello and stop');
+    expect(input).toHaveBeenCalledWith('p1', '\u{1B}[200~say hello and stop\u{1B}[201~');
     vi.advanceTimersByTime(50);
     expect(input).toHaveBeenCalledWith('p1', '\r');
     expect(mgr.get('janus')).toEqual([]);
@@ -322,7 +322,7 @@ describe('ScheduleManager one-shot prompt injection into a harness', () => {
 
     tab.harness!.ptyId = 'p1';
     vi.advanceTimersByTime(1000);
-    expect(input).toHaveBeenCalledWith('p1', 'list files');
+    expect(input).toHaveBeenCalledWith('p1', '\u{1B}[200~list files\u{1B}[201~');
     mgr.stop();
   });
 
@@ -341,7 +341,7 @@ describe('ScheduleManager one-shot prompt injection into a harness', () => {
     tab.harness!.ptyId = 'p1';
     tab.harness!.status = 'running';
     vi.advanceTimersByTime(1000);
-    expect(input).toHaveBeenCalledWith('p1', 'list files');
+    expect(input).toHaveBeenCalledWith('p1', '\u{1B}[200~list files\u{1B}[201~');
     mgr.stop();
   });
 
@@ -352,7 +352,7 @@ describe('ScheduleManager one-shot prompt injection into a harness', () => {
     mgr.start();
 
     vi.advanceTimersByTime(1000);
-    expect(input).toHaveBeenCalledWith('p1', 'fix the tests');
+    expect(input).toHaveBeenCalledWith('p1', '\u{1B}[200~fix the tests\u{1B}[201~');
     expect(input).not.toHaveBeenCalledWith('p1', expect.stringContaining('## scheduled ##'));
     mgr.stop();
   });
@@ -388,13 +388,13 @@ describe('ScheduleManager one-shot prompt injection into a harness', () => {
     mgr.start();
 
     vi.advanceTimersByTime(1000);
-    expect(input).toHaveBeenCalledWith('p1', 'first command');
-    expect(input).not.toHaveBeenCalledWith('p1', 'second command');
+    expect(input).toHaveBeenCalledWith('p1', '\u{1B}[200~first command\u{1B}[201~');
+    expect(input).not.toHaveBeenCalledWith('p1', '\u{1B}[200~second command\u{1B}[201~');
     expect(mgr.get('janus')).toHaveLength(1);
     expect(mocks.notify).toHaveBeenCalledTimes(1);
 
     vi.advanceTimersByTime(1000);
-    expect(input).toHaveBeenNthCalledWith(3, 'p1', 'second command');
+    expect(input).toHaveBeenNthCalledWith(3, 'p1', '\u{1B}[200~second command\u{1B}[201~');
     expect(mgr.get('janus')).toEqual([]);
     expect(mocks.notify).toHaveBeenCalledTimes(2);
     mgr.stop();
@@ -411,14 +411,14 @@ describe('ScheduleManager one-shot prompt injection into a harness', () => {
     mgr.start();
 
     vi.advanceTimersByTime(1000);
-    expect(input).toHaveBeenCalledWith('p1', 'one-shot prompt');
-    expect(input).not.toHaveBeenCalledWith('p1', 'run check');
+    expect(input).toHaveBeenCalledWith('p1', '\u{1B}[200~one-shot prompt\u{1B}[201~');
+    expect(input).not.toHaveBeenCalledWith('p1', '\u{1B}[200~run check\u{1B}[201~');
     const retained = mgr.get('janus')![0];
     expect(retained.id).toBe('tick');
     expect(retained.nextRun).toBe(recurring.nextRun);
 
     vi.advanceTimersByTime(1000);
-    expect(input).toHaveBeenCalledWith('p1', 'run check');
+    expect(input).toHaveBeenCalledWith('p1', '\u{1B}[200~run check\u{1B}[201~');
     const rescheduled = mgr.get('janus')![0];
     expect(rescheduled.recurring).toBe(true);
     expect(rescheduled.nextRun).toBeGreaterThan(recurring.nextRun);
@@ -445,7 +445,7 @@ describe('ScheduleManager one-shot prompt injection into a harness', () => {
     mgr.start();
 
     vi.advanceTimersByTime(1000);
-    expect(input).toHaveBeenCalledWith('p1', 'first tab command');
+    expect(input).toHaveBeenCalledWith('p1', '\u{1B}[200~first tab command\u{1B}[201~');
     expect(input).toHaveBeenCalledWith('p2', '\u{1B}[200~second tab command\u{1B}[201~');
     mgr.stop();
   });

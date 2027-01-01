@@ -296,13 +296,13 @@ describe('createKeepAlive', () => {
     expect(handle.state()).toBe('waiting');
   });
 
-  it('sends the plain prompt at the due tick, not one second before, followed by the delayed Enter', () => {
+  it('sends a framed Claude prompt at the due tick, followed by the delayed Enter', () => {
     const { handle, input } = make();
     activate(handle);
     advance(59_000);
     expect(promptCalls(input)).toHaveLength(0);
     advance(1000);
-    expect(input).toHaveBeenCalledWith('p1', KEEP_ALIVE_PROMPT);
+    expect(input).toHaveBeenCalledWith('p1', `\u{1B}[200~${KEEP_ALIVE_PROMPT}\u{1B}[201~`);
     expect(promptCalls(input)).toHaveLength(1);
     advance(50);
     expect(input).toHaveBeenCalledWith('p1', '\r');

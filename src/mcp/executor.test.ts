@@ -708,7 +708,7 @@ describe('createLocalExecutor', () => {
       function typedQuestions(input: ReturnType<typeof vi.fn>): string[] {
         return input.mock.calls
           .map((call) => call[1] as string)
-          .filter((text) => text.startsWith('Delegated question'));
+          .filter((text) => text.startsWith('\u{1B}[200~Delegated question'));
       }
 
       beforeEach(() => {

@@ -23,7 +23,7 @@ the same file.
 
 | Target tab kind | Delivery |
 | --- | --- |
-| Harness (`view === 'harness'`, `harness.status === 'running'`) | the text typed into the PTY as one burst write, followed by a separately delayed carriage return so the harness executes the line (matches xterm's own Enter key). For codex, whose composer otherwise classifies the burst as a paste and suppresses a quick Enter as a newline, the write is framed with bracketed-paste markers (`ESC[200~ … ESC[201~`) so it takes the explicit-paste path and the delayed Enter always submits. |
+| Running harness | Janissary sends the line as one input followed by a separate Enter. Claude and Codex receive a bracketed paste so the harness treats the complete line as one input before submitting it. OpenCode and SSH receive plain text. |
 | Shell tab (plugin tab with an owned terminal and a command queue) | The text joins the shell tab's FIFO command queue and runs through its command bar: application commands run in the app, and unclaimed lines are submitted to zsh. |
 | Harness that has exited | error: `Tab "<label>" is not a running harness.` |
 | Plugin without an owned terminal, plugin whose terminal takes no input such as a web server tab, image / page / markdown view | error: `Tab "<label>" does not accept input.` |

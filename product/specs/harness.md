@@ -1030,7 +1030,11 @@ cards).
 
 Janissary also writes into a harness on its own behalf: a scheduled command, a `send <label>
 <text>` command, and a delegated run's prompts and events each arrive as a paste followed by a
-delayed submit. Only one such automated write reaches a harness at a time; a second waits until
+delayed submit. Claude and Codex receive each automated prompt as a single bracketed paste
+followed by one Enter. This includes the first prompt from a launch or delegation, even when
+the task and its context span many lines. OpenCode and SSH receive plain text followed by Enter.
+
+Only one such automated write reaches a harness at a time; a second waits until
 the first has submitted instead of interleaving with it. While one is in flight, typing into that
 same harness is held rather than spliced into the paste, and is replayed in the order it was typed
 immediately after the submit. If the harness terminal closes or is replaced before the held
