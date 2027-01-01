@@ -1,4 +1,5 @@
-import type { EditorRpcCall, RpcResults } from '../protocol.js';
+import type { RpcResults } from '../protocol.js';
+import type { EditorRpcCall } from '../protocol/editor.js';
 import { isEditorPluginFailedParams } from '../client-params/editor.js';
 import type { RpcHandlers } from './rpc-handlers.js';
 

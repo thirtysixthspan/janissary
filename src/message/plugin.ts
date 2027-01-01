@@ -1,4 +1,5 @@
-import type { PluginRpcCall, RpcResults } from '../protocol.js';
+import type { RpcResults } from '../protocol.js';
+import type { PluginRpcCall } from '../protocol/plugin.js';
 import { isPluginFailedParams, isPluginIntentParams } from '../client-params/plugin.js';
 import type { RpcHandlers } from './rpc-handlers.js';
 
