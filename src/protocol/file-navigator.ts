@@ -1,5 +1,5 @@
 // File-navigator-domain wire types and RPCs, composed into the shared contract by ../protocol.ts.
-import type { FileNavigatorDetail } from '../tab/types.js';
+import type { FileNavigatorDetail } from '../tab/file-navigator-view.js';
 
 export type FileOpenerChoice = { label: string; command: 'open' | 'edit' | 'edit text' | 'open external' };
 // How activating one file navigator row resolves (see the `fileNavigatorOpeners` RPC): either a

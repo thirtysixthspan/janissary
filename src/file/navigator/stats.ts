@@ -1,5 +1,5 @@
 import { lstatSync } from 'node:fs';
-import type { FileNavigatorDetail, FileNavigatorRow } from '../../tab/types.js';
+import type { FileNavigatorDetail, FileNavigatorRow } from '../../tab/file-navigator-view.js';
 
 // One cached stat result: only the three values a row can display, so the cache holds no more of
 // the `Stats` object than the tree needs.

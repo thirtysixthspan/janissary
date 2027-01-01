@@ -1,4 +1,5 @@
-import type { Tab, PluginTabRecord, EditorView, FileNavigatorView } from './types.js';
+import type { Tab, PluginTabRecord, EditorView } from './types.js';
+import type { FileNavigatorView } from './file-navigator-view.js';
 import {
   makePluginTab, makeEditorTab, makeFilesTab, makeNotificationsTab,
 } from './index.js';

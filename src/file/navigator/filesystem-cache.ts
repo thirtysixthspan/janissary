@@ -3,7 +3,7 @@ import { buildRows, parentPath } from './index.js';
 import { markStats } from './stats.js';
 import { unwatchDir } from './watch.js';
 import type { FilesTabState } from './state.js';
-import type { FileNavigatorRow } from '../../tab/types.js';
+import type { FileNavigatorRow } from '../../tab/file-navigator-view.js';
 
 function isPromise<T>(value: T | Promise<T>): value is Promise<T> {
   return typeof (value as Promise<T>).then === 'function';

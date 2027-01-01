@@ -1,5 +1,5 @@
 import { isFullyQuoted, readToken, skipSpaces, type Token } from '../../command/quoted-token.js';
-import type { FileNavigatorDetail } from '../../tab/types.js';
+import type { FileNavigatorDetail } from '../../tab/file-navigator-view.js';
 import { readViewStep, type ViewStep } from './view-args.js';
 
 export type FileNavigatorOpenArgs = {

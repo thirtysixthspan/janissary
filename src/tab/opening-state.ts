@@ -1,4 +1,5 @@
-import type { Tab, EditorView, FileNavigatorView } from './types.js';
+import type { Tab, EditorView } from './types.js';
+import type { FileNavigatorView } from './file-navigator-view.js';
 import type {
   TabPluginResources, TabPluginTabUpdate, TabPluginTerminal, TabPluginTerminalOptions,
 } from '../plugins/api/index.js';

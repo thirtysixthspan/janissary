@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { abbreviatePath } from '../../paths.js';
-import type { FileNavigatorDetail } from '../../tab/types.js';
+import type { FileNavigatorDetail } from '../../tab/file-navigator-view.js';
 import type { TreeSelection } from './selection/request.js';
 
 export type FilesCommandView = {

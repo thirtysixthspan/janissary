@@ -1,7 +1,6 @@
 import type { GitFileStatus } from '../../git/status.js';
-import type {
-  FileNavigatorCommitStatus, FileNavigatorDetail, FileNavigatorPullStatus, FileNavigatorRestoreHint, RemoteTarget,
-} from '../../tab/types.js';
+import type { RemoteTarget } from '../../tab/types.js';
+import type { FileNavigatorCommitStatus, FileNavigatorDetail, FileNavigatorPullStatus, FileNavigatorRestoreHint } from '../../tab/file-navigator-view.js';
 import type { HistoryStep } from './moves.js';
 import type { RowStat } from './stats.js';
 import type { FileNavigatorEntry } from './index.js';

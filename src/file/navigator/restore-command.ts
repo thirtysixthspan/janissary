@@ -4,7 +4,7 @@ import { collapseTree, expandAndWatch, type NavPort } from './navigation.js';
 import { nextRestoreRevision, stillDirectory } from './restore.js';
 import { selectionAfterCollapse, type CommandSelection } from './selection/fallback.js';
 import type { FilesTabState } from './state.js';
-import type { FileNavigatorRestoreHint } from '../../tab/types.js';
+import type { FileNavigatorRestoreHint } from '../../tab/file-navigator-view.js';
 import type { ViewStep } from './view-args.js';
 
 function visiblePaths(state: FilesTabState, onReady: () => void): Set<string> {

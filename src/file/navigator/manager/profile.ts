@@ -4,7 +4,8 @@ import { forgetRemoteFilesOf } from '../remote/file-cache.js';
 import { unwatchAllDirs } from '../watch.js';
 import { filesStateOf } from './state.js';
 import type { Managers } from '../../../managers.js';
-import type { FileNavigatorDetail, Tab } from '../../../tab/types.js';
+import type { Tab } from '../../../tab/types.js';
+import type { FileNavigatorDetail } from '../../../tab/file-navigator-view.js';
 
 // The tree-view state read back off a navigator, the detail-mode switch its header button drives,
 // and one tab's teardown. Split out of `manager.ts` to keep that file under the size

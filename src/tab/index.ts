@@ -1,4 +1,5 @@
-import type { LogEntry, Tab, PluginTabRecord, EditorView, FileNavigatorView } from './types.js';
+import type { LogEntry, Tab, PluginTabRecord, EditorView } from './types.js';
+import type { FileNavigatorView } from './file-navigator-view.js';
 import type { HarnessView } from './harness-view.js';
 import { defaultGroupName } from './groups.js';
 
