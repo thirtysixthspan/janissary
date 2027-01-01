@@ -1,28 +1,22 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { atomicWriteFile } from '../atomic-write.js';
-import type { FileSystemPort, WatchHandle } from '../file/navigator/filesystem-port.js';
 import { remoteFileFor, type RemoteFileRecord } from '../file/navigator/remote/file-cache.js';
 import { editorSizeRefusal } from '../openers/editor.js';
+import type { Managers } from '../managers.js';
+import { tabRuntime } from '../tab/runtime.js';
+import type { RemoteWatchState, TabRuntime } from '../tab/types.js';
 
 const DEBOUNCE_MS = 100;
 
-type RemoteWatchState = {
-  file: string;
-  filesystem: FileSystemPort;
-  generation: number;
-  seen?: string;
-  debounce?: ReturnType<typeof setTimeout>;
-  handle?: WatchHandle;
-};
-
-// Follows the remote files behind cached editors, keyed by tab label. A change on the host is
-// written into the cached copy, where `EditorWatchManager` sees it like any other external edit.
+// Follows the remote files behind cached editors, held on each tab's runtime. A change on the
+// host is written into the cached copy, where `EditorWatchManager` sees it like any other
+// external edit.
 export class RemoteEditorWatch {
-  private tabs = new Map<string, RemoteWatchState>();
+  constructor(private managers: Managers) {}
 
   watch(label: string, file: string): void {
-    const state = this.tabs.get(label);
+    const state = this.stateFor(label);
     const record = remoteFileFor(file);
     // An editor rename re-arms before the cache record follows it, and never leaves the directory.
     if (state && path.dirname(state.file) === path.dirname(file) && (!record || record.filesystem === state.filesystem)) {
@@ -31,8 +25,10 @@ export class RemoteEditorWatch {
     }
     this.unwatch(label);
     if (!record) return;
+    const runtime = this.runtimeFor(label);
+    if (!runtime) return;
     const next: RemoteWatchState = { file, filesystem: record.filesystem, generation: 0 };
-    this.tabs.set(label, next);
+    runtime.remoteEditorWatch = next;
     void this.acquire(label, next, record);
   }
 
@@ -42,15 +38,33 @@ export class RemoteEditorWatch {
   }
 
   unwatch(label: string): void {
-    const state = this.tabs.get(label);
-    if (!state) return;
-    this.tabs.delete(label);
+    const runtime = this.managers.tab.byLabel(label)?.runtime;
+    const state = runtime?.remoteEditorWatch;
+    if (!runtime || !state) return;
+    runtime.remoteEditorWatch = undefined;
     clearTimeout(state.debounce);
     state.handle?.stop();
   }
 
   dispose(): void {
-    for (const label of this.tabs.keys()) this.unwatch(label);
+    const tabs = this.managers.tab.tabs ?? [];
+    for (const tab of tabs) {
+      const runtime = tab.runtime;
+      const state = runtime?.remoteEditorWatch;
+      if (!runtime || !state) continue;
+      runtime.remoteEditorWatch = undefined;
+      clearTimeout(state.debounce);
+      state.handle?.stop();
+    }
+  }
+
+  private runtimeFor(label: string): TabRuntime | undefined {
+    const tab = this.managers.tab.byLabel(label);
+    return tab ? tabRuntime(tab) : undefined;
+  }
+
+  private stateFor(label: string): RemoteWatchState | undefined {
+    return this.managers.tab.byLabel(label)?.runtime?.remoteEditorWatch;
   }
 
   private async acquire(label: string, state: RemoteWatchState, record: RemoteFileRecord): Promise<void> {
@@ -59,7 +73,7 @@ export class RemoteEditorWatch {
       const handle = await record.filesystem.watch(
         record.root, directory === '.' ? '' : directory, () => this.schedule(label),
       );
-      if (this.tabs.get(label) !== state) { handle.stop(); return; }
+      if (this.stateFor(label) !== state) { handle.stop(); return; }
       state.handle = handle;
       this.schedule(label);
     } catch {
@@ -68,7 +82,7 @@ export class RemoteEditorWatch {
   }
 
   private schedule(label: string): void {
-    const state = this.tabs.get(label);
+    const state = this.stateFor(label);
     if (!state) return;
     state.generation += 1;
     clearTimeout(state.debounce);
@@ -79,7 +93,7 @@ export class RemoteEditorWatch {
     const { filesystem, generation } = state;
     const record = remoteFileFor(state.file);
     if (record?.filesystem !== filesystem) return;
-    const isCurrent = () => this.tabs.get(label) === state && state.generation === generation
+    const isCurrent = () => this.stateFor(label) === state && state.generation === generation
       && remoteFileFor(state.file)?.filesystem === filesystem;
     try {
       const rows = await filesystem.statRows(record.root, [record.relPath]);
