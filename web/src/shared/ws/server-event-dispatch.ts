@@ -33,7 +33,7 @@ function unhandledServerEvent(event: never): never {
 }
 
 export function dispatchServerEvent(
-  client: ServerEventClient, event: Exclude<ServerEvent, { t: 'rpc-reply' }>,
+  client: ServerEventClient, event: ServerEvent,
 ): void {
   switch (event.t) {
   case 'state': {

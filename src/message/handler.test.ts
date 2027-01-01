@@ -1,11 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { handle } from './handler.js';
 import { fileNavigatorHandlers } from './file-navigator.js';
 import { monitorHandlers } from './monitor.js';
 import { scheduleHandlers } from './schedule.js';
 import { sessionHandlers } from './sessions.js';
 import type { Controller } from '../controller.js';
-import type { ClientMessage, ServerEvent, RpcCall } from '../protocol.js';
 import type { SocketSender } from './rpc-handlers.js';
 
 const send: SocketSender = vi.fn();
@@ -93,46 +91,7 @@ const makeController = () =>
     editorPluginFailed: vi.fn(),
   }) as unknown as Controller;
 
-const dispatchCall = (controller: Controller, id: number, call: RpcCall) => {
-  const replies: ServerEvent[] = [];
-  handle(controller, { t: 'rpc', id, ...call } as ClientMessage, (event) => {
-    replies.push(event);
-  });
-  return replies;
-};
-
-describe('handle', () => {
-  it('does not acknowledge an unknown method', () => {
-    const controller = makeController();
-    const replies: ServerEvent[] = [];
-    handle(
-      controller,
-      { t: 'rpc', id: 99, method: 'unknown', params: {} } as unknown as ClientMessage,
-      (event) => { replies.push(event); },
-    );
-    expect(replies).toEqual([]);
-  });
-
-  it('routes setActiveTab and acknowledges', () => {
-    const controller = makeController();
-    const replies = dispatchCall(controller, 1, { method: 'setActiveTab', params: { index: 2 } });
-    expect(controller.setActiveTab).toHaveBeenCalledWith(2);
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 1, result: 'ok' }]);
-  });
-
-  it('returns synchronous result failures as RPC errors', () => {
-    const controller = makeController();
-    vi.mocked(controller.complete).mockImplementationOnce(() => {
-      throw new Error('completion failed');
-    });
-
-    const replies = dispatchCall(controller, 50, {
-      method: 'complete', params: { text: 'op', cursor: 2 },
-    });
-
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 50, error: 'completion failed' }]);
-  });
-
+describe('domain handler maps', () => {
   // One method carries both verbs, so the dispatcher has one arm and the verb rides the params —
   // there is no second decoder and no second controller method saying the same thing.
   it.each(['detach', 'attach'] as const)('routes remoteSession %s to the controller', (action) => {
@@ -173,15 +132,6 @@ describe('handle', () => {
     const result = scheduleHandlers.closeScheduleLaunch(controller, {}, send);
     expect(controller.closeScheduleLaunch).toHaveBeenCalledWith();
     expect(result).toBeUndefined();
-  });
-
-  it('routes client plugin failure reports and acknowledges them', () => {
-    const controller = makeController();
-    const replies = dispatchCall(controller, 18, {
-      method: 'pluginFailed', params: { tab: 'video', reason: 'chunk rejected' },
-    });
-    expect(controller.pluginFailed).toHaveBeenCalledWith('video', 'chunk rejected');
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 18, result: 'ok' }]);
   });
 
   it('routes fileNavigatorToggle to the controller', () => {
@@ -260,32 +210,6 @@ describe('handle', () => {
     expect(result).toBeUndefined();
   });
 
-  it('does not reply to deleteFileNavigatorItem while its promise is pending and acknowledges once it settles', async () => {
-    const controller = makeController();
-    const deleting = Promise.withResolvers<void>();
-    vi.mocked(controller.deleteFileNavigatorItem).mockReturnValueOnce(deleting.promise);
-    const replies = dispatchCall(controller, 54, {
-      method: 'deleteFileNavigatorItem', params: { label: 'files', relPath: 'a' },
-    });
-    expect(controller.deleteFileNavigatorItem).toHaveBeenCalledWith('files', 'a');
-    expect(replies).toEqual([]);
-    deleting.resolve();
-    await vi.waitFor(() => {
-      expect(replies).toEqual([{ t: 'rpc-reply', id: 54, result: 'ok' }]);
-    });
-  });
-
-  it('returns deleteFileNavigatorItem promise rejections as RPC errors', async () => {
-    const controller = makeController();
-    vi.mocked(controller.deleteFileNavigatorItem).mockRejectedValueOnce(new Error('delete failed'));
-    const replies = dispatchCall(controller, 55, {
-      method: 'deleteFileNavigatorItem', params: { label: 'files', relPath: 'a' },
-    });
-    await vi.waitFor(() => {
-      expect(replies).toEqual([{ t: 'rpc-reply', id: 55, error: 'delete failed' }]);
-    });
-  });
-
   it('routes moveFileNavigatorItems and returns its result', () => {
     const controller = makeController();
     (controller.moveFileNavigatorItems as ReturnType<typeof vi.fn>).mockReturnValue({ total: 2, failedPaths: ['b'] });
@@ -357,25 +281,6 @@ describe('handle', () => {
     expect(result).toEqual({});
   });
 
-  it('routes projectFiles to a deferred reply carrying the resolved root and paths', async () => {
-    const controller = makeController();
-    (controller.projectFiles as ReturnType<typeof vi.fn>).mockResolvedValue({ root: '/proj', paths: ['a.ts', 'b.ts'] });
-    const replies: ServerEvent[] = [];
-    handle(controller, { t: 'rpc', id: 29, method: 'projectFiles', params: {} } as ClientMessage, (event) => { replies.push(event); });
-    expect(replies).toEqual([]);
-    await vi.waitFor(() => expect(replies).toHaveLength(1));
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 29, result: { root: '/proj', paths: ['a.ts', 'b.ts'] } }]);
-  });
-
-  it('replies with an empty paths list — never leaving the request pending — when the listing rejects', async () => {
-    const controller = makeController();
-    (controller.projectFiles as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'));
-    const replies: ServerEvent[] = [];
-    handle(controller, { t: 'rpc', id: 30, method: 'projectFiles', params: {} } as ClientMessage, (event) => { replies.push(event); });
-    await vi.waitFor(() => expect(replies).toHaveLength(1));
-    expect(replies).toEqual([{ t: 'rpc-reply', id: 30, result: { root: '/proj', paths: [] } }]);
-  });
-
   it('routes fileNavigatorSearch to the resolved paths', async () => {
     const controller = makeController();
     (controller.fileNavigatorSearch as ReturnType<typeof vi.fn>).mockResolvedValue(['a.ts', 'b.ts']);
@@ -400,44 +305,4 @@ describe('handle', () => {
     expect(result).toBeUndefined();
   });
 
-  it('routes editorSuggest to a deferred reply carrying the callback result', async () => {
-    const controller = makeController();
-    (controller.editorSuggest as ReturnType<typeof vi.fn>).mockImplementation((_params, callback) => {
-      callback({ hunks: [] });
-    });
-    const replies = dispatchCall(controller, 46, {
-      method: 'editorSuggest',
-      params: { url: 'file:///a.ts', persona: 'reviewer', content: 'x', prompt: 'improve' },
-    });
-    expect(controller.editorSuggest).toHaveBeenCalledWith({ url: 'file:///a.ts', persona: 'reviewer', content: 'x', prompt: 'improve' }, expect.any(Function));
-    await vi.waitFor(() => {
-      expect(replies).toEqual([{ t: 'rpc-reply', id: 46, result: { hunks: [] } }]);
-    });
-  });
-
-  it('does not reply to saveFile while its promise is pending and acknowledges once it resolves', async () => {
-    const controller = makeController();
-    const saving = Promise.withResolvers<void>();
-    vi.mocked(controller.saveFile).mockReturnValueOnce(saving.promise);
-    const replies = dispatchCall(controller, 52, {
-      method: 'saveFile', params: { url: 'file:///a.ts', content: 'x' },
-    });
-    expect(controller.saveFile).toHaveBeenCalledWith('file:///a.ts', 'x', undefined);
-    expect(replies).toEqual([]);
-    saving.resolve();
-    await vi.waitFor(() => {
-      expect(replies).toEqual([{ t: 'rpc-reply', id: 52, result: 'ok' }]);
-    });
-  });
-
-  it('returns saveFile promise rejections as RPC errors', async () => {
-    const controller = makeController();
-    vi.mocked(controller.saveFile).mockRejectedValueOnce(new Error('disk full'));
-    const replies = dispatchCall(controller, 53, {
-      method: 'saveFile', params: { url: 'file:///a.ts', content: 'x', expectedHash: '1-abc' },
-    });
-    await vi.waitFor(() => {
-      expect(replies).toEqual([{ t: 'rpc-reply', id: 53, error: 'disk full' }]);
-    });
-  });
 });

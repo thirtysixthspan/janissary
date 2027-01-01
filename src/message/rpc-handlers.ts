@@ -1,8 +1,8 @@
 import type { Controller } from '../controller.js';
 import type { MaybePromise } from '../maybe-promise.js';
-import type { Reply } from './reply.js';
+import type { ServerEvent } from '../protocol.js';
 
-export type SocketSender = Reply;
+export type SocketSender = (event: ServerEvent) => void;
 
 type HandlerParams<Call, Method> = Extract<Call, { method: Method }> extends { params: infer Params }
   ? Params

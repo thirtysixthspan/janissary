@@ -4,7 +4,7 @@
 // The declarations themselves live in per-domain modules under ./protocol/, and each domain's RPC
 // methods and their params come from its schema table under ./protocol-schemas/, so a feature adding
 // an RPC edits its own domain's table instead of colliding with every other feature in this one.
-// This module is the wire boundary: it composes the cross-domain `RpcCall`/`ClientMessage` unions
+// This module is the wire boundary: it composes the cross-domain `RpcCall` union
 // and re-exports the domain types, so every consumer keeps importing from `./protocol.js`
 // (`@shared/protocol` on the client).
 import type { CoreRpcCall } from './protocol/core-rpc.js';
@@ -187,5 +187,3 @@ export type RpcResults = {
   remoteSession: boolean;
   pluginTerminalAttach: boolean;
 };
-
-export type ClientMessage = { t: 'rpc'; id: number } & RpcCall;

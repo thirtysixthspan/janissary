@@ -7,7 +7,7 @@ import { seedRootTab, seedTestTab } from './tab/root-tab-test-fixture.js';
 import { initGlobalHistory, globalCommands } from './global-history.js';
 import { initProfileDir } from './profiles.js';
 import { messageBus } from './bus.js';
-import { handle } from './message/handler.js';
+import { rpcHandlers } from './message/handler.js';
 import { ActivityLogger } from './activity-log/logger.js';
 import { abbreviatePath } from './paths.js';
 import { initDbDir, isConnectionOpen, closeAllConnections } from './connections.js';
@@ -1486,13 +1486,9 @@ describe('Controller files tab', () => {
     expect(trees).toHaveLength(2);
     const [target, other] = trees;
     const position = c.view().findIndex((tab) => tab.label === target.label);
-    const request = {
-      t: 'rpc', id: 1, method: 'fileNavigatorToggle', params: { label: target.label, path: 'src' },
-    } as const;
-
     c.closeTab('closing');
     expect(c.view()[position].label).toBe(other.label);
-    handle(c, request, () => {});
+    rpcHandlers.fileNavigatorToggle(c, { label: target.label, path: 'src' }, () => {});
 
     const rows = (label: string) => c.view().find((tab) => tab.label === label)?.files?.rows.map((row) => row.path);
     expect(rows(target.label)).toEqual(['..', 'src', 'src/beta.ts']);

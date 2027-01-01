@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import type { StateEvent, TabView } from '@shared/protocol';
+import type { TabView } from '@shared/protocol';
 import type { ShellPayload } from '@shared/plugins/shell/shared';
 import { App } from './App';
 import { createPluginHost, PluginHostProvider } from './plugins/host';
@@ -76,11 +76,13 @@ describe('App launched with the janus shell tab', () => {
     view: 'plugin',
     plugin: { id: 'shell', schemaVersion: 5, payload, chords: ['ctrl+r', 'meta+t'], hostsCommandBar: true },
   };
-  const snapshot: StateEvent = {
-    t: 'state', tabs: [tab], activeTab: 0, tabNameMaxLength: 16, activeTabNameMaxLength: 50,
-    clipboardHistoryMaxEntries: 15, globalHistory: [], syntaxTheme: 'github-dark', theme: 'dark', tasks: [], profiles: [],
-    projectDir: '/tmp', version: '1.2.3', harnessLaunch: null, scheduleLaunch: null,
-    disabledApplicationCommands: [],
+  const snapshot = {
+    jsonrpc: '2.0', method: 'state', params: {
+      tabs: [tab], activeTab: 0, tabNameMaxLength: 16, activeTabNameMaxLength: 50,
+      clipboardHistoryMaxEntries: 15, globalHistory: [], syntaxTheme: 'github-dark', theme: 'dark', tasks: [], profiles: [],
+      projectDir: '/tmp', version: '1.2.3', harnessLaunch: null, scheduleLaunch: null,
+      disabledApplicationCommands: [],
+    },
   };
 
   it('puts the keyboard in the janus command bar, not its terminal', async () => {

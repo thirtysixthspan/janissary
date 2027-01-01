@@ -32,7 +32,6 @@ export type StateEvent = {
 };
 export type PtyDataEvent = { t: 'pty'; id: string; data: string };
 export type PtyExitEvent = { t: 'pty-exit'; id: string; exitCode: number };
-export type RpcReply = { t: 'rpc-reply'; id: number; result?: unknown; error?: string };
 // Tells the client to close its window; the server then stops (the `quit`/`exit` command).
 export type ByeEvent = { t: 'bye' };
 // The `layout` command's sidebar/tab-area sizes, and which docked tab a sidebar shows. Window sizing
@@ -67,5 +66,5 @@ export type AgentRunUpdatedEvent = { t: 'agent-run-updated'; tab: string; view: 
 // One tab's refreshed view, sent when only that tab's transcript changed.
 export type TabViewUpdatedEvent = { t: 'tab-view-updated'; tab: TabView };
 export type ServerEvent =
-  StateEvent | TabViewUpdatedEvent | PtyDataEvent | PtyExitEvent | RpcReply | ByeEvent | LayoutEvent | CollectTreeStateEvent
+  StateEvent | TabViewUpdatedEvent | PtyDataEvent | PtyExitEvent | ByeEvent | LayoutEvent | CollectTreeStateEvent
   | ToastEvent | ToastClearEvent | NotificationsRevealEvent | NativeNotificationEvent | AgentRunUpdatedEvent;

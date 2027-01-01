@@ -119,18 +119,13 @@ export class JanusClient {
     if (typeof parsed.method === 'string') {
       const params = isRecord(parsed.params) ? parsed.params : {};
       const event = { t: parsed.method, ...params };
-      this.onEvent(event as Exclude<ServerEvent, { t: 'rpc-reply' }>);
-      return;
-    }
-    if (Object.hasOwn(parsed, 't')) {
-      if (parsed.t === 'rpc-reply') return;
-      this.onEvent(parsed as Exclude<ServerEvent, { t: 'rpc-reply' }>);
+      this.onEvent(event as ServerEvent);
       return;
     }
     this.rpc.receive(parsed);
   }
 
-  private onEvent(event: Exclude<ServerEvent, { t: 'rpc-reply' }>): void {
+  private onEvent(event: ServerEvent): void {
     dispatchServerEvent(this.serverEventClient, event);
   }
 

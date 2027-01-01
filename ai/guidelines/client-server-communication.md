@@ -23,4 +23,9 @@ A new method needs each of these:
 
 ## JSON-RPC 2.0
 
-JSON-RPC 2.0 is the planned message format. The migration to it updates this guideline when it lands.
+Every message on the browser↔server WebSocket is a JSON-RPC 2.0 message (`jsonrpc: "2.0"`); there is no other envelope.
+
+- **Requests carry an `id` and are answered exactly once** with a `result` or an `error` naming that `id` — no request is left unread. Until result schemas land, the result is the handler's value, with `undefined` sent as `null`.
+- **Notifications omit `id` and are never answered**, whether they succeed or fail. Use a notification only for fire-and-forget calls whose caller reads no result.
+- **Error codes:** `-32600` Invalid Request for a frame with a usable `id` that is not a valid request, `-32601` Method not found for an unregistered method, `-32602` for a recognized method whose params fail its schema (the message names the method: `Invalid <method> params`; the handler is not called), and `-32603` for a handler that throws or rejects (the message is the error text).
+- **Server events are notifications** whose method is the event's kind and whose params are the event's remaining fields (`{}` for a fieldless event). A broadcast builds the notification string once and sends that string to every open socket; a single-socket send encodes the same way to that socket only. Neither path uses a per-client library notify.
