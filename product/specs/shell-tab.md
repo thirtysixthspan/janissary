@@ -43,7 +43,9 @@ when the tab opens. Double-click the terminal or press `Shift+Tab` from the comm
 zsh; double-clicking clears any terminal selection made by the gesture. A single click on the terminal
 returns focus to the command bar. A single click never gives the terminal the keyboard, not even while
 the button is held, so its focus line, prompt and cursor do not change. Press `Shift+Tab` again to return
-to the command bar. Both `Shift+Tab` transitions prevent the browser's
+to the command bar. While a question on this tab is collapsed, `Shift+Tab` from the command bar goes to
+the collapsed bar's button instead, and `Shift+Tab` from the bar goes to the terminal, so the cycle is
+terminal, command bar, collapsed bar, terminal. Both `Shift+Tab` transitions prevent the browser's
 default focus traversal, and keystrokes go to whichever surface has focus. A thin line runs down the
 terminal's left edge, just inside the tab's own frame, to show which surface that is: it is lit in the
 tab's colour while the keyboard is in the terminal, and dim while it is in the command bar or anywhere
@@ -56,7 +58,8 @@ running in the terminal is drawn as it is. The mask follows that waiting prompt 
 including output that scrolls the terminal, so an application command's echoed line keeps its own
 prompt and the fresh prompt beneath it stays hidden. Inside a shell tab,
 `Shift+Tab` belongs to the tab: the application's section cycling, which takes the chord everywhere
-else, does not move focus out of it.
+else, does not move focus out of it, not even in the collapsed-bar cycle, and a collapsed bar on
+another pane never joins this tab's cycle.
 
 The command bar offers application commands before sending an unrecognized line to zsh. Typing
 directly in the terminal sends keys to zsh without that application routing.

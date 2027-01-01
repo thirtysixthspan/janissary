@@ -118,6 +118,7 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
         <QuestionPanelHeader
           collapsed={collapsed}
           barText={collapsedBarText(question, question.kind === 'batch' ? (reportedBatchStep ?? seedStepIndex(question)) : undefined)}
+          tabLabel={question.tab}
           onToggle={collapsed ? expandPanel : collapsePanel}
           buttonRef={collapseButtonRef}
           cancelRef={cancelRef}

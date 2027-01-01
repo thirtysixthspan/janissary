@@ -6,6 +6,7 @@ import { formTabStops } from './form-tab-stops';
 type Properties = {
   collapsed: boolean;
   barText: string;
+  tabLabel: string;
   onToggle: () => void;
   buttonRef: React.RefObject<HTMLButtonElement | null>;
   cancelRef: React.RefObject<HTMLButtonElement | null>;
@@ -13,7 +14,7 @@ type Properties = {
   onContentKeyDown: React.KeyboardEventHandler<HTMLElement>;
 };
 
-export function QuestionPanelHeader({ collapsed, barText, onToggle, buttonRef, cancelRef, formWrapperRef, onContentKeyDown }: Properties) {
+export function QuestionPanelHeader({ collapsed, barText, tabLabel, onToggle, buttonRef, cancelRef, formWrapperRef, onContentKeyDown }: Properties) {
   const label = collapsed ? 'Roll down question' : 'Roll up question';
   const onRowDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (event.target instanceof Element && event.target.closest('button')) return;
@@ -37,6 +38,7 @@ export function QuestionPanelHeader({ collapsed, barText, onToggle, buttonRef, c
     <div
       className="question-panel-header"
       {...(collapsed ? {} : { 'data-claims-shift-tab': true })}
+      {...(collapsed ? { 'data-collapsed-question': tabLabel } : {})}
       onDoubleClick={onRowDoubleClick}
       onMouseDown={onRowMouseDown}
     >

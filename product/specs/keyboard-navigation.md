@@ -31,7 +31,7 @@
 | Backspace / Delete | Delete character before cursor |
 | (printable) | Insert character at cursor |
 | Tab | Complete the token at the cursor: a file path, a `connections close` connection string, or a `browser` subcommand / window id |
-| Shift+Tab | Move keyboard focus to the next application section (left sidebar → center → right sidebar → reporting, wrapping back to left, skipping any section that is not currently present). The section's currently-visible tab receives focus. Does nothing while a modal dialog or keyboard-capturing overlay is open, so focus stays with that surface. Left to an editor tab's text buffer, where it outdents (see [[editor-tab]]), to a pending question panel's controls, where it moves backward between the panel's controls and its **Roll up question** button while the panel is expanded (see [[agent-questions]]), and to a shell tab, where it moves between the terminal and the command bar (see [[shell-tab]]); in the nested harness strip on a displayed harness tab it moves backward natively inside the strip. |
+| Shift+Tab | Move keyboard focus to the next application section (left sidebar → center → right sidebar → reporting, wrapping back to left, skipping any section that is not currently present), with a collapsed question bar as an added stop immediately after the usual stop of the section holding it. The section's currently-visible tab receives focus. Does nothing while a modal dialog or keyboard-capturing overlay is open, so focus stays with that surface. Left to an editor tab's text buffer, where it outdents (see [[editor-tab]]), to a pending question panel's controls, where it moves backward between the panel's controls and its **Roll up question** button while the panel is expanded (see [[agent-questions]]), and to a shell tab, where it moves between the terminal and the command bar, or among them and its collapsed question bar while that question is collapsed (see [[shell-tab]]); in the nested harness strip on a displayed harness tab it moves backward natively inside the strip. |
 
 `Ctrl+R`, `Ctrl+A`, `Ctrl+E`, `Cmd+Shift+F`, and `Cmd+T` are command-backed: each runs `hist`, `tasks`, `queue`, `search`, or `shell` respectively. When that command is disabled in the Commands tab, the shortcut is blocked instead of opening its picker or running, and the client reports it to the server so the ordinary `command-disabled` notification can be recorded. A blocked shortcut is attributed to the tab that holds focus, or to the active tab when the key was not pressed inside a tab. Holding a blocked shortcut reports it once per key press: auto-repeated keydowns are still blocked but are not reported again.
 
@@ -53,13 +53,18 @@ A pending question panel's buttons and text field are a second exception: the ch
 through the panel's controls there, so focus stays in the panel. A choice form's radios and typed-answer
 field claim the chord the same way, so it steps among the form's controls instead of cycling sections.
 While the panel is expanded, its **Roll up question** button is part of that claimed panel and steps
-backward to **Cancel**; the collapsed bar makes no such claim and intercepts no Tab chord.
+backward to **Cancel**; the collapsed bar makes no such claim and intercepts no Tab chord. Section
+navigation instead stops on the collapsed bar immediately after the usual stop of the section that
+holds it, then moves on to the following section, wrapping as usual.
 The panel is non-modal, so Shift+Tab from the command line or any other control outside it still moves
-to the next section.
+to the next section (or to that added bar stop).
 A shell tab is the third exception: anywhere inside it, Shift+Tab moves focus between its terminal and
-its command bar (see [[shell-tab]]) rather than to the next section.
+its command bar (see [[shell-tab]]) rather than to the next section. While that shell tab's question is
+collapsed, Shift+Tab cycles among its terminal, command bar, and collapsed bar in that order and back
+to the terminal, never to a bar belonging to another pane.
 These exceptions use the same mechanism: `useSectionNav` stands down when the key lands on or inside an
-element marked `data-claims-shift-tab`.
+element marked `data-claims-shift-tab`, except for the collapsed-bar legs of that shell cycle, which
+move between the terminal, command bar, and bar ahead of the stand-down.
 
 The nested harness strip inside a displayed harness body is a scoped exception of its own. Native
 traversal reaches the parent button first, then each sibling's open button, then each child's open

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { act, cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import type { ShellPayload } from '@shared/plugins/shell/shared';
-import type { BackgroundReplyView, PendingAcpReplyNameView, TabView } from '@shared/protocol';
+import type { BackgroundReplyView, PendingAcpReplyNameView, PendingQuestionView, TabView } from '@shared/protocol';
 import type { PluginTerminal, TabPluginClientCapabilities } from '../api';
 import { disabledApplicationCommand } from '../../shared/command-availability';
 import { PluginChordProvider, createPluginChordRegistry, type PluginChordRegistry } from '../PluginChords';
@@ -13,6 +13,8 @@ import {
   type CommandLineInsertion, type CommandLineReplacement,
 } from '../../shared/command-bar/app-command-bar-scope';
 import { ShellTab } from './ShellTab';
+import { QuestionPanel } from '../../shared/questions/QuestionPanel';
+import type { JanusClient } from '../../shared/ws/ws';
 import { useSectionNav } from '../../useSectionNav';
 import { terminalSelectionText } from '../../shared/terminal/terminal/selection';
 
@@ -512,6 +514,44 @@ describe('ShellTab', () => {
     expect(terminal.focusCalls).toBe(1);
 
     fireEvent.keyDown(document.querySelector('.shell-body')!, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(bar());
+    expect(focusCenter).not.toHaveBeenCalled();
+  });
+
+  it('cycles Shift+Tab from the command bar to a collapsed question bar and back to the terminal', () => {
+    const focusCenter = vi.fn();
+    function SectionNav() {
+      const keyboardCapturedRef = React.useRef(false);
+      useSectionNav([tab('shell1')], focusCenter, keyboardCapturedRef);
+      return null;
+    }
+    render(<SectionNav />);
+    const { container } = renderTab();
+    container.classList.add('app-center');
+    container.dataset.tabLabel = 'shell1';
+    const shellBody = document.querySelector('.shell-body')!;
+    const terminalTextArea = document.createElement('textarea');
+    terminalTextArea.className = 'xterm-helper-textarea';
+    shellBody.append(terminalTextArea);
+    const question: PendingQuestionView = {
+      id: 'question-shell', tab: 'shell1', kind: 'approve', question: 'Ship it?', options: ['yes', 'no'],
+    };
+    render(<QuestionPanel question={question} client={{ send: vi.fn() } as unknown as JanusClient} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    const terminal = terminals.at(-1)!;
+    const focusCalls = terminal.focusCalls;
+
+    fireEvent.keyDown(bar(), { key: 'Tab', shiftKey: true });
+    expect(rollDown).toHaveFocus();
+    expect(terminal.focusCalls).toBe(focusCalls);
+    expect(focusCenter).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(rollDown, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(terminalTextArea);
+    expect(focusCenter).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(shellBody, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(bar());
     expect(focusCenter).not.toHaveBeenCalled();
   });
