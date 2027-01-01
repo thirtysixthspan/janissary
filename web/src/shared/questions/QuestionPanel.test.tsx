@@ -1379,9 +1379,10 @@ describe('QuestionPanel', () => {
     expect(container.querySelector('.question-panel-bar-text')).toBeNull();
   });
 
-  it('styles the collapsed bar text on one line and pins the header under the overflow class', () => {
+  it('styles the collapsed bar text on one line, pins the header under the overflow class, and keeps the panel relatively positioned', () => {
     const theme = readFileSync('web/src/theme.css', 'utf8');
 
+    expect(theme).toContain('.question-panel {\n  position: relative;');
     expect(theme).toContain('.question-panel-layer {\n  display: flex; align-items: flex-start; justify-content: center;');
     expect(theme).toContain('.question-panel-bar-text {\n  flex: 1 1 auto; min-width: 0;\n  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n}');
     expect(theme).toContain('.question-panel-collapse-button {\n  flex-shrink: 0;');

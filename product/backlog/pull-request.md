@@ -2,12 +2,6 @@
 
 # pull-request
 
-* Deleting the question panel's relative positioning would pass every new test while its top offset stops working in the browser.
-Severity: 5/10, Risk: 4/10
-This misses *Rejects a wrong implementation*. In `web/src/shared/questions/QuestionPanel.test.tsx`, the fitted and overflow collapse cases assert the panel's inline top percentages (13.5% and 0%), and the theme case pins the layer's flex-start alignment, the bar text, the collapse button, and the overflow rules, but no case pins `position: relative` on `.question-panel` in `web/src/theme.css`. The inline top that `useQuestionPanelFit` in `web/src/shared/questions/useQuestionPanelFit.ts` sets has no effect on a statically positioned panel, and jsdom checks the inline values without applying the stylesheet, so deleting that one CSS line passes all the new cases.
-The expanded panel would sit at the layer's top instead of centered and the collapsed bar would not keep the expanded panel's top edge, a layout regression on every question panel that only a manual or screenshot check would catch.
-
-
 * The same-top collapse test never asserts the expanded panel's top offset, so a wrong expanded offset would pass.
 Severity: 4/10, Risk: 3/10
 This misses *Tests what its title claims* and *Asserts the specific result*. The case "collapses a fitted panel to a bar at the same width and top, then expands at a resized layer" in `web/src/shared/questions/QuestionPanel.test.tsx` asserts width and height while expanded at both layer sizes and the collapsed top percentage, but never the expanded `panel.style.top` in pixels that `measure` in `web/src/shared/questions/useQuestionPanelFit.ts` now sets from the layer and applied heights. Deleting that line, or computing it from the wrong height, passes every new case — the overflow case never re-expands, and the collapsed top percentage is computed independently from the applied percent — and the older fit cases in the same file likewise assert width, height, and overflow without top.
