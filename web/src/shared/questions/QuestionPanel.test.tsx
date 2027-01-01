@@ -1282,7 +1282,7 @@ describe('QuestionPanel', () => {
 
       act(() => { observers[0]([], {} as ResizeObserver); });
 
-      expect(panel).toHaveStyle({ width: '216.08px', height: '358.43px', overflowY: 'hidden' });
+      expect(panel).toHaveStyle({ width: '216.08px', height: '358.43px', top: '66.285px', overflowY: 'hidden' });
       expect(panel).not.toHaveClass('question-panel--overflow');
       expect(container.querySelector('.question-panel-bar-text')).toBeNull();
       const observerCount = observers.length;
@@ -1308,6 +1308,7 @@ describe('QuestionPanel', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
 
       expect(panel).toHaveStyle({ width: '219.04px', height: '363.34px', overflowY: 'hidden' });
+      expect(Number(panel.style.top.replace(/px$/, ''))).toBeCloseTo(309.33);
       expect(panel).not.toHaveClass('question-panel--overflow');
       expect(body).toHaveStyle({ overflowY: 'hidden' });
       expect(container.querySelector('.question-panel-bar-text')).toBeNull();
