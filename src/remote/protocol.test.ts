@@ -1294,6 +1294,49 @@ describe('frame codec', () => {
   });
 });
 
+describe('remote shell markers', () => {
+  const processState = { id: 'shell1', program: 'zsh', mode: 'pty' };
+  const spawn = { ...processState, type: 'spawn', command: 'zsh', cols: 80, rows: 24 };
+  const nonce = 'a'.repeat(32);
+
+  it.each([
+    { shape: 'null', shell: null },
+    { shape: 'an array', shell: [] },
+    { shape: 'an object without a nonce', shell: {} },
+  ])('rejects a spawn with $shape as the shell marker', ({ shell }) => {
+    expect(decodeFrame(JSON.stringify({ ...spawn, shell }))).toEqual({ error: 'Malformed remote frame "spawn".' });
+  });
+
+  it.each([
+    { shape: 'null', shell: null },
+    { shape: 'an array', shell: [] },
+    { shape: 'an object without a nonce', shell: {} },
+  ])('rejects the whole inventory with $shape as a shell marker', ({ shell }) => {
+    const frame = {
+      type: 'session-state-result',
+      processes: [{ id: 'other', program: 'bash', mode: 'pipe' }, { ...processState, shell }],
+    };
+    expect(decodeFrame(JSON.stringify(frame))).toEqual({ error: 'Malformed remote frame "session-state-result".' });
+  });
+
+  it('keeps only the nonce from the spawn marker', () => {
+    const frame = { ...spawn, shell: { nonce, extra: true } };
+    expect(decodeFrame(JSON.stringify(frame))).toEqual({ ...spawn, shell: { nonce } });
+  });
+
+  it('keeps only the nonce from the inventory marker', () => {
+    const frame = { type: 'session-state-result', processes: [{ ...processState, shell: { nonce, extra: true } }] };
+    expect(decodeFrame(JSON.stringify(frame))).toEqual({
+      type: 'session-state-result', processes: [{ ...processState, shell: { nonce } }],
+    });
+  });
+
+  it('rejects a valid shell marker on a pipe spawn', () => {
+    const frame = { ...spawn, mode: 'pipe', shell: { nonce } };
+    expect(decodeFrame(JSON.stringify(frame))).toEqual({ error: 'Malformed remote frame "spawn".' });
+  });
+});
+
 describe('session-state frames', () => {
   it('round-trips the query', () => {
     expect(roundTrip({ type: 'session-state' })).toEqual({ type: 'session-state' });
