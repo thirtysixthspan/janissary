@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { handle } from './handler.js';
-import { FILE_NAVIGATOR_HANDLERS } from './file-navigator.js';
-import { MONITOR_HANDLERS } from './monitor.js';
-import { SCHEDULE_HANDLERS } from './schedule.js';
-import { SESSION_HANDLERS } from './sessions.js';
+import { fileNavigatorHandlers } from './file-navigator.js';
+import { monitorHandlers } from './monitor.js';
+import { scheduleHandlers } from './schedule.js';
+import { sessionHandlers } from './sessions.js';
 import type { Controller } from '../controller.js';
 import type { ClientMessage, ServerEvent, RpcCall } from '../protocol.js';
 import type { SocketSender } from './rpc-handlers.js';
@@ -138,7 +138,7 @@ describe('handle', () => {
   it.each(['detach', 'attach'] as const)('routes remoteSession %s to the controller', (action) => {
     const controller = makeController();
     vi.mocked(controller.remoteSession).mockReturnValue(true);
-    const result = SESSION_HANDLERS.remoteSession(controller, { action, label: 'claude' }, send);
+    const result = sessionHandlers.remoteSession(controller, { action, label: 'claude' }, send);
     expect(controller.remoteSession).toHaveBeenCalledWith(action, 'claude');
     expect(result).toBe(true);
   });
@@ -148,7 +148,7 @@ describe('handle', () => {
   it('answers remoteSession with the refusal rather than a blanket ok', () => {
     const controller = makeController();
     vi.mocked(controller.remoteSession).mockReturnValue(false);
-    const result = SESSION_HANDLERS.remoteSession(
+    const result = sessionHandlers.remoteSession(
       controller, { action: 'detach', label: 'claude' }, send,
     );
     expect(result).toBe(false);
@@ -156,21 +156,21 @@ describe('handle', () => {
 
   it('routes runSuggestion to the controller', () => {
     const controller = makeController();
-    const result = MONITOR_HANDLERS.runSuggestion(controller, { id: 's1' }, send);
+    const result = monitorHandlers.runSuggestion(controller, { id: 's1' }, send);
     expect(controller.runSuggestion).toHaveBeenCalledWith('s1');
     expect(result).toBeUndefined();
   });
 
   it('routes rateSuggestion to the controller', () => {
     const controller = makeController();
-    const result = MONITOR_HANDLERS.rateSuggestion(controller, { id: 's1', up: true }, send);
+    const result = monitorHandlers.rateSuggestion(controller, { id: 's1', up: true }, send);
     expect(controller.rateSuggestion).toHaveBeenCalledWith('s1', true);
     expect(result).toBeUndefined();
   });
 
   it('routes closeScheduleLaunch to the controller with no arguments', () => {
     const controller = makeController();
-    const result = SCHEDULE_HANDLERS.closeScheduleLaunch(controller, {}, send);
+    const result = scheduleHandlers.closeScheduleLaunch(controller, {}, send);
     expect(controller.closeScheduleLaunch).toHaveBeenCalledWith();
     expect(result).toBeUndefined();
   });
@@ -186,7 +186,7 @@ describe('handle', () => {
 
   it('routes fileNavigatorToggle to the controller', () => {
     const controller = makeController();
-    const result = FILE_NAVIGATOR_HANDLERS.fileNavigatorToggle(
+    const result = fileNavigatorHandlers.fileNavigatorToggle(
       controller, { label: 'files', path: '/a' }, send,
     );
     expect(controller.fileNavigatorToggle).toHaveBeenCalledWith('files', '/a');
@@ -195,21 +195,21 @@ describe('handle', () => {
 
   it('routes fileNavigatorCollapseAll to the controller', () => {
     const controller = makeController();
-    const result = FILE_NAVIGATOR_HANDLERS.fileNavigatorCollapseAll(controller, { label: 'files' }, send);
+    const result = fileNavigatorHandlers.fileNavigatorCollapseAll(controller, { label: 'files' }, send);
     expect(controller.fileNavigatorCollapseAll).toHaveBeenCalledWith('files');
     expect(result).toBeUndefined();
   });
 
   it('routes fileNavigatorPull to the controller', () => {
     const controller = makeController();
-    const result = FILE_NAVIGATOR_HANDLERS.fileNavigatorPull(controller, { label: 'files' }, send);
+    const result = fileNavigatorHandlers.fileNavigatorPull(controller, { label: 'files' }, send);
     expect(controller.fileNavigatorPull).toHaveBeenCalledWith('files');
     expect(result).toBeUndefined();
   });
 
   it('routes fileNavigatorCommit with the message and paths it carried', () => {
     const controller = makeController();
-    const result = FILE_NAVIGATOR_HANDLERS.fileNavigatorCommit(controller, {
+    const result = fileNavigatorHandlers.fileNavigatorCommit(controller, {
       label: 'files', message: 'commit: a.md', paths: ['a.md'],
     }, send);
     expect(controller.fileNavigatorCommit).toHaveBeenCalledWith('files', 'commit: a.md', ['a.md']);
@@ -218,7 +218,7 @@ describe('handle', () => {
 
   it('routes fileNavigatorNothingToCommit to the controller', () => {
     const controller = makeController();
-    const result = FILE_NAVIGATOR_HANDLERS.fileNavigatorNothingToCommit(
+    const result = fileNavigatorHandlers.fileNavigatorNothingToCommit(
       controller, { label: 'files' }, send,
     );
     expect(controller.fileNavigatorNothingToCommit).toHaveBeenCalledWith('files');
@@ -227,14 +227,14 @@ describe('handle', () => {
 
   it('routes fileNavigatorReroot to the controller', () => {
     const controller = makeController();
-    const result = FILE_NAVIGATOR_HANDLERS.fileNavigatorReroot(controller, { label: 'files' }, send);
+    const result = fileNavigatorHandlers.fileNavigatorReroot(controller, { label: 'files' }, send);
     expect(controller.fileNavigatorReroot).toHaveBeenCalledWith('files', undefined);
     expect(result).toBeUndefined();
   });
 
   it('routes moveFileNavigatorItem to the controller', () => {
     const controller = makeController();
-    const result = FILE_NAVIGATOR_HANDLERS.moveFileNavigatorItem(controller, {
+    const result = fileNavigatorHandlers.moveFileNavigatorItem(controller, {
       label: 'files', fromRelPath: 'a', toRelPath: 'b',
     }, send);
     expect(controller.moveFileNavigatorItem).toHaveBeenCalledWith('files', 'a', 'b', undefined);
@@ -244,7 +244,7 @@ describe('handle', () => {
   it('routes moveFileNavigatorItem with its overwrite flag and returns its result', () => {
     const controller = makeController();
     (controller.moveFileNavigatorItem as ReturnType<typeof vi.fn>).mockReturnValue({ conflictPaths: ['a'] });
-    const result = FILE_NAVIGATOR_HANDLERS.moveFileNavigatorItem(controller, {
+    const result = fileNavigatorHandlers.moveFileNavigatorItem(controller, {
       label: 'files', fromRelPath: 'a', toRelPath: 'b', overwrite: true,
     }, send);
     expect(controller.moveFileNavigatorItem).toHaveBeenCalledWith('files', 'a', 'b', true);
@@ -253,7 +253,7 @@ describe('handle', () => {
 
   it('routes deleteFileNavigatorItem to the controller', () => {
     const controller = makeController();
-    const result = FILE_NAVIGATOR_HANDLERS.deleteFileNavigatorItem(
+    const result = fileNavigatorHandlers.deleteFileNavigatorItem(
       controller, { label: 'files', relPath: 'a' }, send,
     );
     expect(controller.deleteFileNavigatorItem).toHaveBeenCalledWith('files', 'a');
@@ -289,7 +289,7 @@ describe('handle', () => {
   it('routes moveFileNavigatorItems and returns its result', () => {
     const controller = makeController();
     (controller.moveFileNavigatorItems as ReturnType<typeof vi.fn>).mockReturnValue({ total: 2, failedPaths: ['b'] });
-    const result = FILE_NAVIGATOR_HANDLERS.moveFileNavigatorItems(controller, {
+    const result = fileNavigatorHandlers.moveFileNavigatorItems(controller, {
       label: 'files', sourcePaths: ['a', 'b'], destinationPath: 'dest',
     }, send);
     expect(controller.moveFileNavigatorItems).toHaveBeenCalledWith('files', ['a', 'b'], 'dest', undefined);
@@ -299,7 +299,7 @@ describe('handle', () => {
   it('routes deleteFileNavigatorItems and returns its result', () => {
     const controller = makeController();
     (controller.deleteFileNavigatorItems as ReturnType<typeof vi.fn>).mockReturnValue({ total: 2, failedPaths: [] });
-    const result = FILE_NAVIGATOR_HANDLERS.deleteFileNavigatorItems(
+    const result = fileNavigatorHandlers.deleteFileNavigatorItems(
       controller, { label: 'files', paths: ['a', 'b'] }, send,
     );
     expect(controller.deleteFileNavigatorItems).toHaveBeenCalledWith('files', ['a', 'b']);
@@ -309,7 +309,7 @@ describe('handle', () => {
   it('routes pasteFileNavigatorItems and returns its result', () => {
     const controller = makeController();
     (controller.pasteFileNavigatorItems as ReturnType<typeof vi.fn>).mockReturnValue({ total: 1, failedPaths: [] });
-    const result = FILE_NAVIGATOR_HANDLERS.pasteFileNavigatorItems(controller, {
+    const result = fileNavigatorHandlers.pasteFileNavigatorItems(controller, {
       label: 'files', sources: ['/a/b.txt'], destinationPath: 'dest', mode: 'copy',
     }, send);
     expect(controller.pasteFileNavigatorItems).toHaveBeenCalledWith('files', ['/a/b.txt'], 'dest', 'copy', undefined);
@@ -318,7 +318,7 @@ describe('handle', () => {
 
   it('routes reportFileNavigatorSelection to the tree-state resolver', () => {
     const controller = makeController();
-    const result = FILE_NAVIGATOR_HANDLERS.reportFileNavigatorSelection(
+    const result = fileNavigatorHandlers.reportFileNavigatorSelection(
       controller, { id: 7, navigators: [] }, send,
     );
     expect(controller.reportFileNavigatorSelection).toHaveBeenCalledWith(7, []);
@@ -327,14 +327,14 @@ describe('handle', () => {
 
   it('routes resetMonitorContext to the controller', () => {
     const controller = makeController();
-    const result = MONITOR_HANDLERS.resetMonitorContext(controller, { name: 'agent-1' }, send);
+    const result = monitorHandlers.resetMonitorContext(controller, { name: 'agent-1' }, send);
     expect(controller.resetMonitorContext).toHaveBeenCalledWith('agent-1');
     expect(result).toBeUndefined();
   });
 
   it('routes monitorContextSnapshot to the controller', () => {
     const controller = makeController();
-    const result = MONITOR_HANDLERS.monitorContextSnapshot(controller, { name: 'agent-1' }, send);
+    const result = monitorHandlers.monitorContextSnapshot(controller, { name: 'agent-1' }, send);
     expect(controller.monitorContextSnapshot).toHaveBeenCalledWith('agent-1');
     expect(result).toBeUndefined();
   });
@@ -342,7 +342,7 @@ describe('handle', () => {
   it('routes undoFileNavigatorItem and returns its result', () => {
     const controller = makeController();
     (controller.undoFileNavigatorItem as ReturnType<typeof vi.fn>).mockReturnValue({ conflict: { fromRelPath: 'a', toRelPath: 'b' } });
-    const result = FILE_NAVIGATOR_HANDLERS.undoFileNavigatorItem(
+    const result = fileNavigatorHandlers.undoFileNavigatorItem(
       controller, { label: 'files', overwrite: true }, send,
     );
     expect(controller.undoFileNavigatorItem).toHaveBeenCalledWith('files', true, undefined);
@@ -352,21 +352,21 @@ describe('handle', () => {
   it('routes redoFileNavigatorItem and returns its result', () => {
     const controller = makeController();
     (controller.redoFileNavigatorItem as ReturnType<typeof vi.fn>).mockReturnValue({});
-    const result = FILE_NAVIGATOR_HANDLERS.redoFileNavigatorItem(controller, { label: 'files' }, send);
+    const result = fileNavigatorHandlers.redoFileNavigatorItem(controller, { label: 'files' }, send);
     expect(controller.redoFileNavigatorItem).toHaveBeenCalledWith('files', undefined, undefined);
     expect(result).toEqual({});
   });
 
   it('routes openFileNavigatorFor to the controller', () => {
     const controller = makeController();
-    const result = FILE_NAVIGATOR_HANDLERS.openFileNavigatorFor(controller, { label: 'janus' }, send);
+    const result = fileNavigatorHandlers.openFileNavigatorFor(controller, { label: 'janus' }, send);
     expect(controller.openFileNavigatorFor).toHaveBeenCalledWith('janus');
     expect(result).toBeUndefined();
   });
 
   it('routes revealInFileNavigator to the controller', () => {
     const controller = makeController();
-    const result = FILE_NAVIGATOR_HANDLERS.revealInFileNavigator(
+    const result = fileNavigatorHandlers.revealInFileNavigator(
       controller, { label: 'editor', requestOrder: 9 }, send,
     );
     expect(controller.revealInFileNavigator).toHaveBeenCalledWith('editor', 9);
@@ -375,7 +375,7 @@ describe('handle', () => {
 
   it('routes fileNavigatorRevealApplied to the controller', () => {
     const controller = makeController();
-    const result = FILE_NAVIGATOR_HANDLERS.fileNavigatorRevealApplied(
+    const result = fileNavigatorHandlers.fileNavigatorRevealApplied(
       controller, { label: 'files', revision: 4 }, send,
     );
     expect(controller.fileNavigatorRevealApplied).toHaveBeenCalledWith('files', 4);
@@ -404,7 +404,7 @@ describe('handle', () => {
   it('routes fileNavigatorSearch to the resolved paths', async () => {
     const controller = makeController();
     (controller.fileNavigatorSearch as ReturnType<typeof vi.fn>).mockResolvedValue(['a.ts', 'b.ts']);
-    const result = FILE_NAVIGATOR_HANDLERS.fileNavigatorSearch(controller, { label: 'files' }, send);
+    const result = fileNavigatorHandlers.fileNavigatorSearch(controller, { label: 'files' }, send);
     expect(controller.fileNavigatorSearch).toHaveBeenCalledWith('files');
     await expect(result).resolves.toEqual({ paths: ['a.ts', 'b.ts'] });
   });
@@ -412,13 +412,13 @@ describe('handle', () => {
   it('replies with an empty paths list for fileNavigatorSearch — never leaving the request pending — when the listing rejects', async () => {
     const controller = makeController();
     (controller.fileNavigatorSearch as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'));
-    const result = FILE_NAVIGATOR_HANDLERS.fileNavigatorSearch(controller, { label: 'files' }, send);
+    const result = fileNavigatorHandlers.fileNavigatorSearch(controller, { label: 'files' }, send);
     await expect(result).resolves.toEqual({ paths: [] });
   });
 
   it('routes revealFileNavigatorItem through the controller façade', () => {
     const controller = makeController();
-    const result = FILE_NAVIGATOR_HANDLERS.revealFileNavigatorItem(
+    const result = fileNavigatorHandlers.revealFileNavigatorItem(
       controller, { label: 'files', relPath: 'src/a.ts' }, send,
     );
     expect(controller.revealFileNavigatorItem).toHaveBeenCalledWith('files', 'src/a.ts');

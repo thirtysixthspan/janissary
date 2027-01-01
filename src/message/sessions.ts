@@ -2,7 +2,7 @@ import type { RpcResults } from '../protocol.js';
 import type { RemoteSessionRpcCall } from '../protocol/sessions.js';
 import type { RpcHandlers } from './rpc-handlers.js';
 
-export const SESSION_HANDLERS = {
+export const sessionHandlers = {
   remoteSession: (controller, params) =>
     controller.remoteSession(params.action, params.label),
 } satisfies RpcHandlers<RemoteSessionRpcCall, RpcResults>;

@@ -14,7 +14,7 @@ async function fileNavigatorSearch(
   }
 }
 
-export const FILE_NAVIGATOR_HANDLERS = {
+export const fileNavigatorHandlers = {
   fileNavigatorToggle: (controller, params) =>
     controller.fileNavigatorToggle(params.label, params.path),
   fileNavigatorCollapseAll: (controller, params) =>

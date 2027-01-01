@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RPC_HANDLERS } from '../message/handler.js';
+import { rpcHandlers } from '../message/handler.js';
 import { CLIENT_PARAMS_DECODERS, clientParamsValid } from './index.js';
 import type { RpcCall } from '../protocol.js';
 
@@ -15,7 +15,7 @@ describe('the client params decoder table', () => {
   it('holds exactly one decoder per handled method', () => {
     const byName = (a: string, b: string) => a.localeCompare(b);
     expect(Object.keys(CLIENT_PARAMS_DECODERS).toSorted(byName))
-      .toEqual(Object.keys(RPC_HANDLERS).toSorted(byName));
+      .toEqual(Object.keys(rpcHandlers).toSorted(byName));
   });
 
   it.each(NO_PARAMS_METHODS)('accepts any object for %s, which reads no params', (method) => {
