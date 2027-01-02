@@ -194,6 +194,34 @@ describe('copyRemoteMedia', () => {
     expect(readFileSync(destination, 'utf8')).toBe('earlier copy');
   });
 
+  it('refuses an empty first chunk for a non-empty file and leaves the earlier copy intact', async () => {
+    const { destination, fake, tool, controller } = harness(programmed([
+      { bytes: new Uint8Array(), modified: MODIFIED, size: 12 },
+    ]));
+    seed(destination, 'earlier copy', EARLIER_MODIFIED);
+
+    const result = await copyRemoteMedia(tool, REL_PATH, controller.signal);
+
+    expect(result).toEqual({ refusal: 'open: clip.mp4 changed while it was being copied. Try again.' });
+    expect(fake.requests).toEqual([0]);
+    expect(readFileSync(destination, 'utf8')).toBe('earlier copy');
+    expect(Math.trunc(statSync(destination).mtimeMs)).toBe(EARLIER_MODIFIED);
+  });
+
+  it('refuses a first chunk longer than the reported size and leaves the earlier copy intact', async () => {
+    const { destination, fake, tool, controller } = harness(programmed([
+      { bytes: Buffer.from('aaaaaaaaaaaaa'), modified: MODIFIED, size: 12 },
+    ]));
+    seed(destination, 'earlier copy', EARLIER_MODIFIED);
+
+    const result = await copyRemoteMedia(tool, REL_PATH, controller.signal);
+
+    expect(result).toEqual({ refusal: 'open: clip.mp4 changed while it was being copied. Try again.' });
+    expect(fake.requests).toEqual([0]);
+    expect(readFileSync(destination, 'utf8')).toBe('earlier copy');
+    expect(Math.trunc(statSync(destination).mtimeMs)).toBe(EARLIER_MODIFIED);
+  });
+
   it('stops after a chunk when cancelled, answers cancelled, and publishes nothing', async () => {
     const controller = new AbortController();
     const content = Buffer.from('aaaabbbbccccdddd');
