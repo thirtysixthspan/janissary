@@ -23,6 +23,12 @@ function mediaDeclaration(file: string): TabPluginDeclaration | undefined {
   return tabPluginCatalog.find((declaration) => declaration.id === opener.name);
 }
 
+export function unplayableMediaRefusal(file: string): string | undefined {
+  const declaration = mediaDeclaration(file);
+  if (declaration === undefined || servesContentType(declaration, file)) return undefined;
+  return `open: ${path.basename(file)}: no in-app player for ${path.extname(file).toLowerCase()} files.`;
+}
+
 export async function openMediaFile(
   managers: Managers, label: string, file: string, signal?: AbortSignal,
 ): Promise<string | undefined> {
@@ -30,9 +36,8 @@ export async function openMediaFile(
   if (declaration === undefined) return undefined;
   if (signal?.aborted) return FILE_CANCELLED;
   const name = path.basename(file);
-  if (!servesContentType(declaration, file)) {
-    return `open: ${name}: no in-app player for ${path.extname(file).toLowerCase()} files.`;
-  }
+  const unplayable = unplayableMediaRefusal(file);
+  if (unplayable !== undefined) return unplayable;
   try {
     if (!statSync(file).isFile()) return `open: ${name}: not a media file.`;
   } catch (error) {
