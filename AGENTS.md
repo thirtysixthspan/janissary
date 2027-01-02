@@ -27,7 +27,7 @@ Read each guideline below before starting work matching its trigger, and also be
 | [Sandboxed browser](ai/guidelines/sandbox-e2e-browser.md) | Using, driving, or debugging the attached `-b` browser or browser tests |
 | [Shared memory](ai/guidelines/shared-memory.md) | Using, searching, recording, or considering a memory note |
 | [Documentation](ai/guidelines/documentation.md), [user docs](ai/guidelines/user-documentation.md), [developer docs](ai/guidelines/developer-documentation.md), [human writing](ai/guidelines/human-writing-guidelines.md) | Writing, editing, or reviewing documentation or help text, matched by audience |
-| [Documenting a feature](ai/guidelines/documenting-a-feature.md) | Writing, restructuring, or reviewing the page that introduces a major product feature, or scripting its demo video |
+| [Documenting a feature](ai/guidelines/documenting-a-feature.md) | Writing, restructuring, or reviewing the page that introduces a major product feature, its landing page section, or scripting its demo video |
 | [Readable summaries](ai/guidelines/strategies-for-readable-summaries.md) | Writing or editing a summary, report, or PR description |
 
 ## Project structure

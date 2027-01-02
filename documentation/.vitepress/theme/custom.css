@@ -80,3 +80,52 @@
 .VPHero.has-image .actions {
   justify-content: center !important;
 }
+
+/* The landing page's feature rows: text above its video on narrow screens, side by side from 960px
+   with the video on alternating sides. The headings' own top border and margin are dropped because
+   the gap between rows separates them. */
+.feature-row {
+  margin-top: 64px;
+}
+
+.feature-row .feature-text {
+  margin-bottom: 24px;
+}
+
+.feature-row h2 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.feature-row h2 + p {
+  color: var(--vp-c-text-1);
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.feature-row p {
+  color: var(--vp-c-text-2);
+}
+
+@media (min-width: 960px) {
+  .feature-row {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 48px;
+    align-items: center;
+    margin-top: 96px;
+  }
+
+  .feature-row .feature-text {
+    margin-bottom: 0;
+  }
+
+  .feature-row:nth-of-type(even) {
+    grid-template-columns: 3fr 2fr;
+  }
+
+  .feature-row:nth-of-type(even) .feature-text {
+    order: 1;
+  }
+}

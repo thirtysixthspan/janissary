@@ -9,11 +9,12 @@ const read = (path) => readFileSync(documentation(path), 'utf8');
 
 describe('the landing page', () => {
   let hero;
+  let html;
 
   beforeAll(async () => {
     const page = {};
     const markdown = await createMarkdownRenderer(documentation(''));
-    await markdown.renderAsync(read('index.md'), page);
+    html = await markdown.renderAsync(read('index.md'), page);
     ({ hero } = page.frontmatter);
   });
 
@@ -39,6 +40,19 @@ describe('the landing page', () => {
   it('shows the work-an-issue video, whose still image exists', () => {
     expect(hero.video).toBe('work-an-issue');
     expect(existsSync(documentation(`public${findVideo(hero.video).still}`))).toBe(true);
+  });
+
+  it('introduces tabs, the text editor, agents and databases, in order, each with its page and video', () => {
+    const rows = html.split('<div class="feature-row">').slice(1);
+
+    expect(
+      rows.map((row) => [/<a href="([^"#]+)"/.exec(row)?.[1], /<DocVideo ([^>]*?) ?\/>/.exec(row)?.[1]]),
+    ).toEqual([
+      ['/user-documentation/getting-started/tabs.html', 'name="use-tabs"'],
+      ['/user-documentation/getting-started/text-editor.html', 'name="use-text-editor"'],
+      ['/user-documentation/getting-started/agents.html', 'name="use-agents"'],
+      ['/user-documentation/getting-started/database.html', 'name="use-database"'],
+    ]);
   });
 });
 

@@ -38,6 +38,8 @@ It stays on the still image, ready to be clicked, in these cases:
 
 The last two cases apply only until the video first plays. After that, the player stays if YouTube reports an error or the browser refuses to continue the video when it returns to view. The visitor can read YouTube's message there, or tap to continue.
 
+Below the buttons, four sections introduce the main features in this order: tabs, the text editor, agents and databases. Each has a title, a one-sentence summary, a more detailed paragraph, a link to the feature's page and the video from that page. From 960 pixels wide, the text and video sit side by side, with the wider video on the right in the first section and on alternating sides after that. On narrower screens the text is above its video. These videos never start by themselves.
+
 ### Playback
 
 YouTube's own captions start turned off, because they would repeat the line below the player. The visitor can turn them on with YouTube's CC button, for example in fullscreen, and they stay on for that playback. YouTube decides whether they show if its player script fails to load, or if its captions load more than two seconds after the player is ready.
