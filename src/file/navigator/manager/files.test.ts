@@ -183,6 +183,34 @@ describe('openNavigatorFile', () => {
     expect(Math.trunc(statSync(cached).mtimeMs)).toBe(modified);
   });
 
+  it('reuses an unchanged cached remote media copy when the row time rounds up to the published time', async () => {
+    initRemoteFileCache(project());
+    const { managers, run } = makeManagers();
+    const modified = 1_700_000_000_000.6;
+    const published = 1_700_000_000_001;
+    const statRows = vi.fn(() => ({ 'photo.png': { size: 12, modified, mode: 0 } }));
+    const readFile = vi.fn().mockResolvedValue(Buffer.from('remote bytes'));
+    const state = remoteState({ readFile, statRows }, 'joined');
+
+    await openNavigatorFile(managers, state, 'files', 'photo.png', 'open');
+
+    const cached = remoteCacheFilePath(
+      { destination: 'alice@devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'creator' },
+      '/remote/ws', 'photo.png',
+    )!;
+    expect(readFile).toHaveBeenCalledTimes(1);
+    expect(Math.trunc(statSync(cached).mtimeMs)).toBe(published);
+    readFile.mockClear();
+    run.mockClear();
+
+    await openNavigatorFile(managers, state, 'files', 'photo.png', 'open');
+
+    expect(readFile).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledExactlyOnceWith(`open ${cached}`, 'files');
+    expect(readFileSync(cached, 'utf8')).toBe('remote bytes');
+    expect(Math.trunc(statSync(cached).mtimeMs)).toBe(published);
+  });
+
   it('transfers a changed remote media file again and republishes it at the new modification time', async () => {
     initRemoteFileCache(project());
     const { managers, run } = makeManagers();
@@ -229,6 +257,29 @@ describe('openNavigatorFile', () => {
     expect(run).toHaveBeenCalledExactlyOnceWith(`open ${cached}`, 'files');
     expect(readFileSync(cached, 'utf8')).toBe('cached bytes');
     expect(Math.trunc(statSync(cached).mtimeMs)).toBe(modified);
+  });
+
+  it('reuses a cached remote media copy when the row time rounds down to the published time', async () => {
+    initRemoteFileCache(project());
+    const { managers, run } = makeManagers();
+    const published = 1_700_000_000_000;
+    const modified = published + 0.4;
+    const statRows = vi.fn(() => ({ 'photo.png': { size: 12, modified, mode: 0 } }));
+    const readFile = vi.fn().mockResolvedValue(Buffer.from('remote bytes'));
+    const filesystem = { readFile, statRows } as unknown as FileSystemPort;
+    const cached = materializeRemoteFile(
+      { destination: 'alice@devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'creator' },
+      'photo.png', Buffer.from('cached bytes'),
+      { filesystem, root: '/remote/ws', relPath: 'photo.png', label: 'files' },
+    );
+    utimesSync(cached, new Date(published), new Date(published));
+
+    await openNavigatorFile(managers, remoteState({ readFile, statRows }, 'joined'), 'files', 'photo.png', 'open');
+
+    expect(readFile).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledExactlyOnceWith(`open ${cached}`, 'files');
+    expect(readFileSync(cached, 'utf8')).toBe('cached bytes');
+    expect(Math.trunc(statSync(cached).mtimeMs)).toBe(published);
   });
 
   it('still transfers a remote media file opened for editing as text', async () => {
