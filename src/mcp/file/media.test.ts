@@ -127,6 +127,24 @@ describe('openMediaFile classification agreement', () => {
     expect(result).toBe(refusal);
     expect(pluginTab(managers, plugin)).toBeUndefined();
   });
+
+  it.each([
+    ['notes.txt'],
+    ['readme.md'],
+    ['archive.zip'],
+  ])('leaves %s, which it classifies as not media, to the fallthrough and opens nothing', async (name) => {
+    const root = tempRoot();
+    const file = mediaFile(root, name);
+    const { managers } = mediaFixture(root);
+    const runOpenerResult = vi.spyOn(managers.plugins, 'runOpenerResult');
+
+    expect(isMediaFile(file)).toBe(false);
+    const result = await openMediaFile(managers, LABEL, file);
+    expect(result).toBeUndefined();
+    expect(runOpenerResult).not.toHaveBeenCalled();
+    expect(managers.tab.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(managers.tab.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+  });
 });
 
 describe('openMediaFile opening', () => {
