@@ -413,6 +413,55 @@ describe('openMediaFile plugin outcomes', () => {
     expect(tm.activeTab).toBe(0);
   });
 
+  it('answers File call cancelled when the signal aborts while a rejected cancelled outcome is in flight', async () => {
+    const root = tempRoot();
+    const file = mediaFile(root, 'photo.png');
+    const { managers, tm } = mediaFixture(root);
+    const controller = new AbortController();
+    vi.spyOn(managers.plugins, 'runOpenerResult').mockImplementation(async () => {
+      controller.abort();
+      return { status: 'rejected', reason: 'cancelled' };
+    });
+
+    const result = await openMediaFile(managers, LABEL, file, controller.signal);
+
+    expect(result).toBe('File call cancelled.');
+    expect(pluginTab(managers, 'image')).toBeUndefined();
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('keeps the plugin failure text when the signal aborts while a failed outcome is in flight', async () => {
+    const root = tempRoot();
+    const file = mediaFile(root, 'photo.png');
+    const { managers } = mediaFixture(root);
+    const controller = new AbortController();
+    vi.spyOn(managers.plugins, 'runOpenerResult').mockImplementation(async () => {
+      controller.abort();
+      return { status: 'failed' as const, error: new Error('boom') };
+    });
+
+    const result = await openMediaFile(managers, LABEL, file, controller.signal);
+
+    expect(result).toBe('Tab plugin "image" disabled: boom.');
+    expect(pluginTab(managers, 'image')).toBeUndefined();
+  });
+
+  it('keeps the thrown error text when the signal aborts while the opener throws', async () => {
+    const root = tempRoot();
+    const file = mediaFile(root, 'photo.png');
+    const { managers } = mediaFixture(root);
+    const controller = new AbortController();
+    vi.spyOn(managers.plugins, 'runOpenerResult').mockImplementation(async () => {
+      controller.abort();
+      throw new Error('kaboom');
+    });
+
+    const result = await openMediaFile(managers, LABEL, file, controller.signal);
+
+    expect(result).toBe('kaboom');
+    expect(pluginTab(managers, 'image')).toBeUndefined();
+  });
+
   it('keeps the failure text when the calling tab is also gone after a failed outcome', async () => {
     const root = tempRoot();
     const file = mediaFile(root, 'photo.png');
