@@ -2,26 +2,12 @@ import { statSync } from 'node:fs';
 import path from 'node:path';
 import { errorCode, errorText } from '../../error-text.js';
 import type { Managers } from '../../managers.js';
-import { openerForExtension } from '../../openers/index.js';
+import { isMediaFile, mediaDeclaration } from '../../openers/index.js';
 import type { OpenContext } from '../../openers/types.js';
-import type { TabPluginDeclaration } from '../../plugins/api/index.js';
-import { tabPluginCatalog } from '../../plugins/catalog.js';
 import { pluginFailureMessage } from '../../plugins/failure.js';
 import { servesContentType } from '../../plugins/files.js';
 import type { PluginCallOutcome } from '../../plugins/invoke.js';
 import { FILE_CANCELLED } from './cancelled.js';
-
-export const MEDIA_PLUGIN_IDS: readonly string[] = ['image', 'video', 'audio'];
-
-export function isMediaFile(file: string): boolean {
-  return mediaDeclaration(file) !== undefined;
-}
-
-function mediaDeclaration(file: string): TabPluginDeclaration | undefined {
-  const opener = openerForExtension(path.extname(file));
-  if (opener === undefined || !MEDIA_PLUGIN_IDS.includes(opener.name)) return undefined;
-  return tabPluginCatalog.find((declaration) => declaration.id === opener.name);
-}
 
 function notMediaFileRefusal(file: string): string {
   return `open: ${path.basename(file)}: not a media file.`;

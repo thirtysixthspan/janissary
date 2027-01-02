@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { playablePluginForExtension } from './index.js';
+import { isMediaFile, isMediaPluginId, playablePluginForExtension } from './index.js';
 
 describe('playablePluginForExtension', () => {
   // Each plugin declares its own claimed types playable, so what `play` reaches is read off the
@@ -30,5 +30,38 @@ describe('playablePluginForExtension', () => {
   it('answers undefined for an extension a core opener claims', () => {
     expect(playablePluginForExtension('.txt')).toBeUndefined();
     expect(playablePluginForExtension('')).toBeUndefined();
+  });
+});
+
+// The dispatch, the MCP file tools, `play` and the file navigator all ask this one registry
+// whether a plugin is a media plugin and whether a file is media, so hand-listed cases pin the
+// two answers to the same list: a plugin ruled media must have its files ruled media, and a
+// non-media plugin — the playable asciicast plugin included — must have neither.
+describe('media plugin agreement', () => {
+  it.each([
+    ['image', '/tmp/photo.png', true],
+    ['video', '/tmp/clip.mp4', true],
+    ['audio', '/tmp/song.mp3', true],
+    ['editor', '/tmp/notes.txt', false],
+    ['asciicast', '/tmp/session.cast', false],
+    ['pdf', '/tmp/paper.pdf', false],
+    ['markdown', '/tmp/readme.md', false],
+    ['', '/tmp/Makefile', false],
+  ] as const)('answers %s and %s as media=%s', (plugin, file, expected) => {
+    expect(isMediaPluginId(plugin)).toBe(expected);
+    expect(isMediaFile(file)).toBe(expected);
+  });
+
+  it.each([
+    ['/tmp/PHOTO.PNG', true],
+    ['/tmp/CLIP.MP4', true],
+    ['/tmp/SONG.MP3', true],
+    ['/tmp/SESSION.CAST', false],
+  ])('decides %s as media=%s by its extension ignoring case', (file, expected) => {
+    expect(isMediaFile(file)).toBe(expected);
+  });
+
+  it('answers an unknown plugin id as not media', () => {
+    expect(isMediaPluginId('unknown-plugin')).toBe(false);
   });
 });

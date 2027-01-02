@@ -9,7 +9,7 @@ import {
   cachedRemoteCopyMatches, materializeRemoteFile, rememberRemoteFile, remoteCacheFilePath,
 } from '../remote/file-cache.js';
 import { editorSizeRefusal } from '../../../openers/editor.js';
-import { isMediaFile } from '../../../mcp/file/media.js';
+import { isMediaFile } from '../../../openers/index.js';
 import { findOpenEditor } from '../../../tab/open-editor-tab.js';
 import { remoteCacheOwner } from '../../../remote/attach.js';
 import { ENDED_REASON } from '../remote/port/requests.js';

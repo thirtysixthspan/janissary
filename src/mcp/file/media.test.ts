@@ -5,7 +5,8 @@ import path from 'node:path';
 import type { TabPluginHost } from '../../plugins/host/index.js';
 import type { Managers } from '../../managers.js';
 import { mcpFileFixture } from './file-test-fixture.js';
-import { isMediaFile, openMediaFile } from './media.js';
+import { isMediaFile } from '../../openers/index.js';
+import { openMediaFile } from './media.js';
 
 const LABEL = 'build';
 

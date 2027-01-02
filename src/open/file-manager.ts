@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { openerForExtension } from '../openers/index.js';
+import { isMediaPluginId, openerForExtension } from '../openers/index.js';
 import type { OpenContext } from '../openers/types.js';
 import type { OpenInvocation } from './types.js';
 import { didOsOpen } from '../openers/os-open.js';
@@ -24,14 +24,12 @@ import { refreshSyncedTabs } from '../editor/refresh-synced.js';
 export type EditResult = { label: string };
 export type OpenDispatch = EditResult | Promise<void> | undefined;
 
-const MEDIA_OPENERS = new Set(['image', 'video', 'audio']);
-
 // A media tab is keyed on the path it is handed, so every route into one must hand it the same
 // spelling — the file's canonical location, as the MCP open route already does. Other openers
 // keep the spelling they were given: the editor's symlink spelling is how a retargeted link
 // reloads, and an external presentation creates no tab to duplicate.
 function canonicalMediaFile(openerName: string, file: string): string {
-  return MEDIA_OPENERS.has(openerName) ? canonicalPathOrSelf(file) : file;
+  return isMediaPluginId(openerName) ? canonicalPathOrSelf(file) : file;
 }
 
 export class OpenFileManager {

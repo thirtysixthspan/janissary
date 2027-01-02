@@ -6,7 +6,8 @@ import { EDIT_TOOL, OPEN_TOOL, type EditArgs } from './tools.js';
 import {
   authorizeFileTarget, harnessFileRoot, resolveAuthorizedFileTarget, resolveRemoteFileTarget, unresolvableFileTarget,
 } from './target.js';
-import { isMediaFile, openMediaFile, unplayableMediaRefusal, unresolvableMediaRefusal } from './media.js';
+import { isMediaFile } from '../../openers/index.js';
+import { openMediaFile, unplayableMediaRefusal, unresolvableMediaRefusal } from './media.js';
 import { copyRemoteMedia } from './remote-media.js';
 import type { ToolIdentity, ToolResult, TypedToolExecutor } from '../tools.js';
 import { tabGroupName } from '../../tab/groups.js';
