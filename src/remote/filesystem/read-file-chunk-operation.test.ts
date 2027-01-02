@@ -150,6 +150,12 @@ describe('readFileChunkOperation', () => {
       .rejects.toThrow('open: pipe.png: not a media file.');
   });
 
+  it('refuses a self-referencing media link as outside the workspace, reading no bytes', async () => {
+    workspace.makeLink('loop.png', 'loop.png');
+
+    await expect(run('loop.png', 0)).rejects.toThrow('Outside the workspace: loop.png.');
+  });
+
   it('refuses a secret file by its own path and through a link, reading no bytes', async () => {
     workspace.makeFile('.env', 'secret-bytes');
     workspace.makeLink('leak.bin', '.env');

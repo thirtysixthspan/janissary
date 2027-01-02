@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import type * as NodeFs from 'node:fs';
 import type * as NodeFsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -7,7 +7,7 @@ import path from 'node:path';
 import { EDITOR_MAX_BYTES } from '../../openers/editor.js';
 import {
   authorizeFileTarget, classifyTextFile, classifyTextFileAsync, harnessFileRoot, resolveAuthorizedFileTarget, resolveFileTarget,
-  resolveRemoteFileTarget, unresolvableFileTarget,
+  resolveRemoteFileTarget,
 } from './target.js';
 
 const reads = vi.hoisted(() => [] as string[]);
@@ -189,7 +189,7 @@ describe('authorizeFileTarget', () => {
     const root = tempRoot();
 
     expect(authorizeFileTarget(root, path.join(root, '..', 'outside.md')))
-      .toEqual({ ok: false, reason: 'Outside the workspace' });
+      .toEqual({ ok: false, reason: 'Outside the workspace', kind: 'outside' });
     expect(reads).toEqual([]);
   });
 
@@ -201,7 +201,7 @@ describe('authorizeFileTarget', () => {
       writeFileSync(outside, 'hello');
       symlinkSync(outside, path.join(root, 'link.md'));
 
-      expect(authorizeFileTarget(root, 'link.md')).toEqual({ ok: false, reason: 'Outside the workspace' });
+      expect(authorizeFileTarget(root, 'link.md')).toEqual({ ok: false, reason: 'Outside the workspace', kind: 'outside' });
       expect(reads).toEqual([]);
     } finally {
       rmSync(outsideRoot, { recursive: true, force: true });
@@ -212,7 +212,7 @@ describe('authorizeFileTarget', () => {
     const root = tempRoot();
     writeFileSync(path.join(root, '.env'), 'SECRET=1');
 
-    expect(authorizeFileTarget(root, '.env')).toEqual({ ok: false, reason: 'Secret file' });
+    expect(authorizeFileTarget(root, '.env')).toEqual({ ok: false, reason: 'Secret file', kind: 'secret' });
     expect(reads).toEqual([]);
   });
 
@@ -221,7 +221,7 @@ describe('authorizeFileTarget', () => {
     mkdirSync(path.join(root, '.git'));
     writeFileSync(path.join(root, '.git', 'config'), 'x');
 
-    expect(authorizeFileTarget(root, path.join('.git', 'config'))).toEqual({ ok: false, reason: 'Protected file' });
+    expect(authorizeFileTarget(root, path.join('.git', 'config'))).toEqual({ ok: false, reason: 'Protected file', kind: 'protected' });
     expect(reads).toEqual([]);
   });
 
@@ -235,7 +235,7 @@ describe('authorizeFileTarget', () => {
     writeFileSync(target, 'x');
     symlinkSync(target, path.join(root, 'link.md'));
 
-    expect(authorizeFileTarget(root, 'link.md')).toEqual({ ok: false, reason: 'Protected file' });
+    expect(authorizeFileTarget(root, 'link.md')).toEqual({ ok: false, reason: 'Protected file', kind: 'protected' });
     expect(reads).toEqual([]);
   });
 
@@ -253,7 +253,7 @@ describe('authorizeFileTarget', () => {
     writeFileSync(path.join(root, 'notes.md'), 'hello');
     rmSync(root, { recursive: true, force: true });
 
-    expect(authorizeFileTarget(root, 'notes.md')).toEqual({ ok: false, reason: 'Outside the workspace' });
+    expect(authorizeFileTarget(root, 'notes.md')).toEqual({ ok: false, reason: 'Outside the workspace', kind: 'outside' });
     expect(reads).toEqual([]);
   });
 
@@ -267,16 +267,17 @@ describe('authorizeFileTarget', () => {
   });
 });
 
-describe('unresolvableFileTarget', () => {
-  it('returns the lexical path for a self-referencing image link', () => {
+describe('authorizeFileTarget unresolvable kind', () => {
+  it('answers the unresolvable kind with the lexical path for a self-referencing image link', () => {
     const root = tempRoot();
     const link = path.join(root, 'loop.png');
     symlinkSync(link, link);
 
-    expect(unresolvableFileTarget(root, 'loop.png')).toBe(link);
+    expect(authorizeFileTarget(root, 'loop.png'))
+      .toEqual({ ok: false, reason: 'Outside the workspace', kind: 'unresolvable', path: link });
   });
 
-  it('declines a media link that resolves outside the root', () => {
+  it('declines a media link that resolves outside the root as outside', () => {
     const root = tempRoot();
     const outsideRoot = mkdtempSync(path.join(tmpdir(), 'janus-file-target-outside-'));
     try {
@@ -284,39 +285,53 @@ describe('unresolvableFileTarget', () => {
       writeFileSync(outside, Buffer.alloc(10));
       symlinkSync(outside, path.join(root, 'link.png'));
 
-      expect(unresolvableFileTarget(root, 'link.png')).toBeUndefined();
+      expect(authorizeFileTarget(root, 'link.png'))
+        .toEqual({ ok: false, reason: 'Outside the workspace', kind: 'outside' });
     } finally {
       rmSync(outsideRoot, { recursive: true, force: true });
     }
   });
 
-  it('declines a missing media target', () => {
+  it('authorizes a missing media target instead of answering unresolvable', () => {
     const root = tempRoot();
+    const target = path.join(realpathSync(root), 'missing.png');
 
-    expect(unresolvableFileTarget(root, 'missing.png')).toBeUndefined();
+    expect(authorizeFileTarget(root, 'missing.png')).toEqual({ ok: true, path: target });
   });
 
-  it('declines a self-referencing link under a protected path', () => {
+  it('declines a self-referencing link under a protected path as outside', () => {
     const root = tempRoot();
     const folder = path.join(root, '.git');
     mkdirSync(folder);
     const link = path.join(folder, 'loop.png');
     symlinkSync(link, link);
 
-    expect(unresolvableFileTarget(root, path.join('.git', 'loop.png'))).toBeUndefined();
+    expect(authorizeFileTarget(root, path.join('.git', 'loop.png')))
+      .toEqual({ ok: false, reason: 'Outside the workspace', kind: 'outside' });
   });
 
-  it('declines an escaping requested path', () => {
+  it('declines a self-referencing secret image link as outside', () => {
+    const root = tempRoot();
+    const link = path.join(root, '.env.png');
+    symlinkSync(link, link);
+
+    expect(authorizeFileTarget(root, '.env.png'))
+      .toEqual({ ok: false, reason: 'Outside the workspace', kind: 'outside' });
+  });
+
+  it('declines an escaping requested path as outside', () => {
     const root = tempRoot();
 
-    expect(unresolvableFileTarget(root, path.join(root, '..', 'loop.png'))).toBeUndefined();
+    expect(authorizeFileTarget(root, path.join(root, '..', 'loop.png')))
+      .toEqual({ ok: false, reason: 'Outside the workspace', kind: 'outside' });
   });
 
-  it('declines a target under a removed root', () => {
+  it('declines a target under a removed root as outside', () => {
     const root = tempRoot();
     rmSync(root, { recursive: true, force: true });
 
-    expect(unresolvableFileTarget(root, 'loop.png')).toBeUndefined();
+    expect(authorizeFileTarget(root, 'loop.png'))
+      .toEqual({ ok: false, reason: 'Outside the workspace', kind: 'outside' });
   });
 });
 

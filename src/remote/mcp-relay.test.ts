@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type * as RolesModule from '../commands/roles.js';
@@ -849,7 +849,7 @@ describe('createMcpRelay', () => {
       expect(Math.trunc(statSync(cached!).mtimeMs)).toBe(REMOTE_MEDIA_MODIFIED);
       expect(readFile).not.toHaveBeenCalled();
       expect(readFileChunk.mock.calls.map((call) => call[2])).toEqual([0, 4, 8, 12, 16]);
-      expect(tab!.plugin?.payload).toMatchObject({ name, path: cached });
+      expect(tab!.plugin?.payload).toMatchObject({ name, path: realpathSync(cached!) });
     } finally {
       rmSync(projectDir, { recursive: true, force: true });
     }
@@ -876,7 +876,7 @@ describe('createMcpRelay', () => {
         tracks: Array<{ name: string; path: string; url: string }>; current: number;
       };
       expect(payload.current).toBe(0);
-      expect(payload.tracks).toMatchObject([{ name: 'song.mp3', path: cached }]);
+      expect(payload.tracks).toMatchObject([{ name: 'song.mp3', path: realpathSync(cached!) }]);
     } finally {
       rmSync(projectDir, { recursive: true, force: true });
     }
@@ -1080,7 +1080,7 @@ describe('createMcpRelay', () => {
 
       expect(again).toEqual({ text: 'Opened photo.png in Janissary.', isError: false });
       expect(managers.tab.tabs.filter((candidate) => candidate.plugin?.id === 'image')).toHaveLength(1);
-      expect(tab.plugin?.payload).toMatchObject({ name: 'photo.png', path: cached });
+      expect(tab.plugin?.payload).toMatchObject({ name: 'photo.png', path: realpathSync(cached) });
       expect((tab.plugin?.payload as { url: string }).url).not.toBe(url);
       expect(readFileSync(cached, 'utf8')).toBe('zzzzYYYYxxxx');
     } finally {
@@ -1117,7 +1117,7 @@ describe('createMcpRelay', () => {
         tracks: Array<{ name: string; path: string; url: string }>; current: number;
       };
       expect(after.tracks.map((track) => track.name)).toEqual(['first.mp3', 'second.mp3']);
-      expect(after.tracks[0]).toMatchObject({ name: 'first.mp3', path: firstCached });
+      expect(after.tracks[0]).toMatchObject({ name: 'first.mp3', path: realpathSync(firstCached) });
       expect(after.tracks[0]?.url).not.toBe(before.tracks[0]?.url);
       expect(after.tracks[1]?.url).toBe(before.tracks[1]?.url);
       expect(after.current).toBe(0);

@@ -525,6 +525,36 @@ describe('MCP file tool media opening', () => {
     expect(tm.activeTab).toBe(0);
   });
 
+  it('keeps the outside refusal for a self-referencing secret image link and opens nothing', async () => {
+    const root = tempRoot();
+    const link = path.join(root, '.env.png');
+    symlinkSync(link, link);
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: '.env.png' }, signal(), identity);
+
+    expect(result).toEqual({ text: OUTSIDE, isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('keeps the outside refusal for a self-referencing protected image link and opens nothing', async () => {
+    const root = tempRoot();
+    const folder = path.join(root, '.git');
+    mkdirSync(folder);
+    const link = path.join(folder, 'loop.png');
+    symlinkSync(link, link);
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: path.join('.git', 'loop.png') }, signal(), identity);
+
+    expect(result).toEqual({ text: OUTSIDE, isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
   it('keeps the outside refusal for a media link that resolves outside the root', async () => {
     const root = tempRoot();
     const outside = writeMedia(tempRoot(), 'photo.png');

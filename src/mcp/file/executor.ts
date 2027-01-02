@@ -4,7 +4,7 @@ import type { OpenContext } from '../../openers/types.js';
 import { FILE_CANCELLED } from './cancelled.js';
 import { EDIT_TOOL, OPEN_TOOL, type EditArgs } from './tools.js';
 import {
-  authorizeFileTarget, harnessFileRoot, resolveAuthorizedFileTarget, resolveRemoteFileTarget, unresolvableFileTarget,
+  authorizeFileTarget, harnessFileRoot, resolveAuthorizedFileTarget, resolveRemoteFileTarget,
 } from './target.js';
 import { isMediaFile } from '../../openers/index.js';
 import { openMediaFile, unplayableMediaRefusal, unresolvableMediaRefusal } from './media.js';
@@ -136,9 +136,8 @@ export function createFileExecutor(managers: Managers): TypedToolExecutor<EditAr
     const root = harnessFileRoot({ workspaceDir: tab?.workspaceDir }, managers.tab.launchDir);
     const authorized = authorizeFileTarget(root, requested);
     if (!authorized.ok) {
-      if (toolName === OPEN_TOOL) {
-        const unresolvable = unresolvableFileTarget(root, requested);
-        const refusal = unresolvable === undefined ? undefined : unresolvableMediaRefusal(unresolvable);
+      if (toolName === OPEN_TOOL && authorized.kind === 'unresolvable') {
+        const refusal = unresolvableMediaRefusal(authorized.path);
         if (refusal !== undefined) return { text: refusal, isError: true };
       }
       return { text: authorized.reason, isError: true };

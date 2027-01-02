@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { canonicalPath } from '../../file/read/canonical.js';
+import { canonicalPath, tryCanonicalPathMissingLeaf } from '../../file/read/canonical.js';
 import {
-  checkProtectedPath, checkRealTarget, createRequestedTargetCheck, isSecretPath, type FilePolicyFailure,
+  checkProtectedPath, checkRealTarget, isSecretPath, type FilePolicyFailure,
 } from '../../file/read/policy.js';
 import { errorCode } from '../../error-text.js';
 import { readBoundedEditorFile, readBoundedEditorFileAsync } from '../../file/write/bounded-read.js';
@@ -14,7 +14,8 @@ export type FileTargetResult =
 
 export type FileTargetAuthorization =
   | { ok: true; path: string }
-  | { ok: false; reason: string };
+  | { ok: false; reason: string; kind: 'outside' | 'secret' | 'protected' }
+  | { ok: false; reason: string; kind: 'unresolvable'; path: string };
 
 export type HarnessLaunch = { workspaceDir?: string };
 
@@ -67,14 +68,8 @@ function missingPath(error: unknown): boolean {
   return code === 'ENOENT' || code === 'ENOTDIR';
 }
 
-function canonicalTarget(location: string): string | undefined {
-  try {
-    return canonicalPath(location);
-  } catch (error) {
-    if (!missingPath(error)) return undefined;
-    const parent = path.dirname(location);
-    return parent === location ? location : path.join(canonicalTarget(parent) ?? location, path.basename(location));
-  }
+function failureKind(reason: FilePolicyFailure): 'outside' | 'secret' | 'protected' {
+  return reason === 'Secret file' ? 'secret' : reason === 'Protected file' ? 'protected' : 'outside';
 }
 
 export function authorizeFileTarget(root: string, requested: string): FileTargetAuthorization {
@@ -83,34 +78,30 @@ export function authorizeFileTarget(root: string, requested: string): FileTarget
     realRoot = canonicalPath(root);
   } catch (error) {
     if (!missingPath(error)) throw error;
-    return { ok: false, reason: OUTSIDE };
+    return { ok: false, reason: OUTSIDE, kind: 'outside' };
   }
   const resolved = requestedRelative(root, requested);
-  if ('reason' in resolved) return { ok: false, reason: resolved.reason };
+  if ('reason' in resolved) return { ok: false, reason: resolved.reason, kind: 'outside' };
   const { relative } = resolved;
-  const refusal = createRequestedTargetCheck(root)(relative) ?? checkProtectedPath(relative);
-  if (refusal !== undefined) return { ok: false, reason: refusal };
-  const realTarget = canonicalTarget(path.resolve(root, relative));
-  if (realTarget === undefined) return { ok: false, reason: OUTSIDE };
-  const canonicalRefusal = checkRealTarget(realRoot, realTarget) ?? checkProtectedPath(path.relative(realRoot, realTarget));
-  if (canonicalRefusal !== undefined) return { ok: false, reason: canonicalRefusal };
-  return { ok: true, path: realTarget };
-}
-
-export function unresolvableFileTarget(root: string, requested: string): string | undefined {
-  try {
-    canonicalPath(root);
-  } catch {
-    return undefined;
-  }
-  const resolved = requestedRelative(root, requested);
-  if ('reason' in resolved) return undefined;
-  const { relative } = resolved;
-  if (isSecretPath(relative) || checkProtectedPath(relative) !== undefined) return undefined;
   const lexical = path.resolve(root, relative);
-  const resolvedRoot = path.resolve(root);
-  if (lexical !== resolvedRoot && !lexical.startsWith(`${resolvedRoot}${path.sep}`)) return undefined;
-  return canonicalTarget(lexical) === undefined ? lexical : undefined;
+  const realTarget = tryCanonicalPathMissingLeaf(lexical);
+  if (realTarget === undefined) {
+    const resolvedRoot = path.resolve(root);
+    const contained = lexical === resolvedRoot || lexical.startsWith(`${resolvedRoot}${path.sep}`);
+    if (!contained || isSecretPath(relative) || checkProtectedPath(relative) !== undefined) {
+      return { ok: false, reason: OUTSIDE, kind: 'outside' };
+    }
+    return { ok: false, reason: OUTSIDE, kind: 'unresolvable', path: lexical };
+  }
+  const requestedRefusal = checkRealTarget(realRoot, realTarget);
+  if (requestedRefusal !== undefined) {
+    return { ok: false, reason: requestedRefusal, kind: failureKind(requestedRefusal) };
+  }
+  const protectedRefusal = checkProtectedPath(relative);
+  if (protectedRefusal !== undefined) return { ok: false, reason: protectedRefusal, kind: 'protected' };
+  const canonicalRefusal = checkProtectedPath(path.relative(realRoot, realTarget));
+  if (canonicalRefusal !== undefined) return { ok: false, reason: canonicalRefusal, kind: 'protected' };
+  return { ok: true, path: realTarget };
 }
 
 export function resolveAuthorizedFileTarget(filePath: string): FileTargetResult {
@@ -119,6 +110,6 @@ export function resolveAuthorizedFileTarget(filePath: string): FileTargetResult 
 
 export function resolveFileTarget(root: string, requested: string): FileTargetResult {
   const authorized = authorizeFileTarget(root, requested);
-  if (!authorized.ok) return authorized;
+  if (!authorized.ok) return { ok: false, reason: authorized.reason };
   return resolveAuthorizedFileTarget(authorized.path);
 }
