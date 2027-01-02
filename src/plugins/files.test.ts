@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type * as Fs from 'node:fs';
@@ -233,7 +233,7 @@ describe('openOrRefreshFileTab', () => {
     expect(build).toHaveBeenCalledTimes(2);
   });
 
-  it('refreshes when a same-size in-place rewrite restores the modification time', () => {
+  it('does not refresh when a same-size in-place rewrite restores the modification time', () => {
     const file = temporaryFile('clip.mp4', 10);
     const stampTime = new Date(1_700_000_000_000);
     utimesSync(file, stampTime, stampTime);
@@ -246,15 +246,60 @@ describe('openOrRefreshFileTab', () => {
     utimesSync(file, stampTime, stampTime);
     openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
 
-    expect(fixture.updated).toEqual([{
-      key: file,
-      payload: { name: 'clip.mp4', path: file, size: '10 B', url: '/open/ref-2' },
-    }]);
-    expect(build).toHaveBeenCalledTimes(2);
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toEqual([]);
+    expect(build).toHaveBeenCalledTimes(1);
+    expect(stamps.get(file)?.size).toBe(10);
+    expect(stamps.get(file)?.modifiedMs).toBe(1_700_000_000_000);
 
     openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
-    expect(fixture.updated).toHaveLength(1);
-    expect(build).toHaveBeenCalledTimes(2);
+    expect(fixture.updated).toEqual([]);
+    expect(build).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing beyond focusing when only the file permissions change', () => {
+    const file = temporaryFile('clip.mp4', 10);
+    const stamps = new Map<string, FileStamp>();
+    const fixture = fakeOpenCapabilities();
+    const build = builderFor(file);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+    const changedBefore = statSync(file).ctimeMs;
+
+    chmodSync(file, 0o400);
+    expect(statSync(file).ctimeMs).not.toBe(changedBefore);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toEqual([]);
+    expect(build).toHaveBeenCalledTimes(1);
+
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+    expect(fixture.updated).toEqual([]);
+    expect(build).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing beyond focusing when only the access time changes', () => {
+    const file = temporaryFile('clip.mp4', 10);
+    const stampTime = new Date(1_700_000_000_000);
+    utimesSync(file, stampTime, stampTime);
+    const stamps = new Map<string, FileStamp>();
+    const fixture = fakeOpenCapabilities();
+    const build = builderFor(file);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+    const changedBefore = statSync(file).ctimeMs;
+
+    utimesSync(file, new Date(1_700_000_060_000), stampTime);
+    expect(statSync(file).ctimeMs).not.toBe(changedBefore);
+    expect(stamps.get(file)?.modifiedMs).toBe(1_700_000_000_000);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toEqual([]);
+    expect(build).toHaveBeenCalledTimes(1);
+
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+    expect(fixture.updated).toEqual([]);
+    expect(build).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing beyond focusing when the file is unchanged', () => {
