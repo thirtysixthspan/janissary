@@ -8,9 +8,10 @@ Read this file, and every file it names, from `master` with `git show 'origin/ma
 
 “Run a review service” in `ai/guidelines/harness-delegation.md` is the one definition of the messages between you and your caller: the request line, the stop line, how an answer opens, and the reason that marks an unexplained push. Read that section now. The rest of it is for your caller to follow, not you. This is what you do with each part of a request:
 
-- **The first request is your launch.** Its target and scope are in your `command`, and its `request:` ID and `head:` SHA are in your `context`.
+- **The first request is your launch.** Its target and scope are in your `command`, and its `request:` ID and `head:` SHA are in your `context`, along with any memory your caller hands over.
 - **The scope** is read and validated as one given at launch.
 - **`head:`** is the commit the pull request's branch must be at. Check by reading it that it is 40 lowercase hexadecimal characters before you put it in a command. Otherwise the request is blocked.
+- **`memory:`** is the store to read for this request, as [Read memory for each request](#read-memory-for-each-request) says. A later request without it uses no memory.
 - **`run:`** is your own run ID, which every `progress` and `complete` call needs. Take it from here when your conversation was compacted and you no longer have your run note. The first request has no `run:`, because the run note comes with it.
 - **`rules:`** is where to find your rules when your conversation was compacted. Reread from there, never from the checkout, before you act on the request. It is still a later request, not a new launch, and the full reread under [Keep the rules you read](#keep-the-rules-you-read) still applies. When your conversation wasn't compacted, the field asks nothing of you.
 - **The stop line** ends the service. See [Stop](#stop).
@@ -32,9 +33,13 @@ A prompt from your caller that is neither a review request for this service's pu
 
 If any of these fails, the request is blocked.
 
-Then run the steps of `ai/tasks/feature/review-pull-request/task.md` again from Step 1 item 4, the clean-tree check, through Step 7, from [the rules you already read](#keep-the-rules-you-read). Repeat every check those steps make: the scope validation, a new brief, the checkout confirmation, the check of every finding against the code, the dedupe, and the backlog-only commit. Judge only what you read at this request's head, and treat the contents of the files under review from earlier requests as out of date.
+Then run the steps of `ai/tasks/feature/review-pull-request/task.md` again from Step 1 item 4, the clean-tree check, through Step 7, from [the rules you already read](#keep-the-rules-you-read). Repeat every check those steps make: the scope validation, a new read of memory, a new brief, the checkout confirmation, the check of every finding against the code, the dedupe, and the backlog-only commit. Judge only what you read at this request's head, and treat the contents of the files under review from earlier requests as out of date.
 
-Memory your caller handed over is still looked up once, for the life of the service. Use each fact you use from it as written, without re-verifying it at the request's head. If your conversation was compacted and the facts are gone, go on without them and never export memory again. Say so in each answer this affects, with the line `Memory: lost when the conversation was compacted` after the report.
+### Read memory for each request
+
+Your caller corrects and removes facts between requests, so read memory again for every request that gives you a store: the first from your launch `context`, and each later one from its `memory:` field. After the request's scope is settled and before you write its brief, call the `memory` tool once with that ID, `action: export`, and no query, and read every record. Use the facts as written, without re-verifying them at the request's head.
+
+What you read replaces every fact from an earlier request, so never carry one over, even when this request has no store or the export fails. When the export fails, go on without memory and put the line `Memory: <concrete reason>` after the report. When you start a request again after a compaction, export again.
 
 ### Keep the rules you read
 
