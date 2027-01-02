@@ -40,14 +40,14 @@ async function readAcceptedRemoteFile(
   const rows = await filesystem.statRows(root, [relPath]);
   const row = rows[relPath];
   const size = row?.size;
+  if (reusableFile !== undefined && row && cachedRemoteCopyMatches(reusableFile, row.size, row.modified)) {
+    return { kind: 'cached', file: reusableFile };
+  }
   const refusal = size === undefined ? undefined : editorSizeRefusal(path.basename(relPath), size);
   if (refusal !== undefined) {
     if (note) note(refusal);
     else notify(managers, 'file-operation', label, refusal);
     return undefined;
-  }
-  if (reusableFile !== undefined && row && cachedRemoteCopyMatches(reusableFile, row.size, row.modified)) {
-    return { kind: 'cached', file: reusableFile };
   }
   const content = await filesystem.readFile(root, relPath);
   return { kind: 'content', content, modified: row?.modified };

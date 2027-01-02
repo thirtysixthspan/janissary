@@ -35,7 +35,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
 let dir: string | undefined;
 function tempRoot(): string {
-  dir = mkdtempSync(path.join(tmpdir(), 'janus-file-target-'));
+  dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'janus-file-target-')));
   return dir;
 }
 

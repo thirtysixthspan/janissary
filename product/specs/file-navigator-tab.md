@@ -171,8 +171,10 @@ relative path, and a detail read that fails is asked for again on the next refre
 Opening or editing a remote file reads it into the local remote-file cache and then uses the normal
 opener for its type. Opening a remote image, video or audio file whose size and modification time
 still match its cached copy reuses that copy without another transfer, so reactivating its row only
-focuses its tab and reloads nothing; other openings transfer the file as usual. Saving a cached
-editor file writes the content back over the channel, and the local cached copy is updated only
+focuses its tab and reloads nothing; that reuse holds even when the matching copy is over the
+editor size limit, since serving it needs no transfer, while an over-limit file whose cached copy
+does not match is refused as too large to edit instead; other openings transfer the file as usual.
+Saving a cached editor file writes the content back over the channel, and the local cached copy is updated only
 once the remote has accepted it. A failed write is reported in the
 notifications feed, leaves the editor dirty, and leaves the cached copy as it was, so it never holds
 content the remote did not receive. When the file changes on the remote host, the cached copy follows

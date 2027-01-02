@@ -11,6 +11,7 @@ import type { FilesTabState } from '../state.js';
 import type { FileSystemPort } from '../filesystem-port.js';
 import type { Managers } from '../../../managers.js';
 import { deferred } from '../../../deferred.js';
+import { EDITOR_MAX_BYTES } from '../../../openers/editor.js';
 
 let projects: string[] = [];
 
@@ -257,6 +258,51 @@ describe('openNavigatorFile', () => {
     expect(run).toHaveBeenCalledExactlyOnceWith(`open ${cached}`, 'files');
     expect(readFileSync(cached, 'utf8')).toBe('cached bytes');
     expect(Math.trunc(statSync(cached).mtimeMs)).toBe(modified);
+  });
+
+  it('reuses a matching cached remote media copy over the editor size limit', async () => {
+    initRemoteFileCache(project());
+    const { managers, run } = makeManagers();
+    const modified = 1_700_000_000_000;
+    const size = EDITOR_MAX_BYTES + 1;
+    const statRows = vi.fn(() => ({ 'clip.mp4': { size, modified, mode: 0 } }));
+    const readFile = vi.fn();
+    const filesystem = { readFile, statRows } as unknown as FileSystemPort;
+    const cached = materializeRemoteFile(
+      { destination: 'alice@devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'creator' },
+      'clip.mp4', Buffer.alloc(size),
+      { filesystem, root: '/remote/ws', relPath: 'clip.mp4', label: 'files' },
+    );
+    utimesSync(cached, new Date(modified), new Date(modified));
+
+    await openNavigatorFile(managers, remoteState({ readFile, statRows }, 'joined'), 'files', 'clip.mp4', 'open');
+
+    expect(readFile).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledExactlyOnceWith(`open ${cached}`, 'files');
+  });
+
+  it('refuses a cached remote media copy that does not match an over-limit row', async () => {
+    initRemoteFileCache(project());
+    const { managers, run } = makeManagers();
+    const modified = 1_700_000_000_000;
+    const statRows = vi.fn(() => ({ 'clip.mp4': { size: EDITOR_MAX_BYTES + 1, modified, mode: 0 } }));
+    const readFile = vi.fn();
+    const filesystem = { readFile, statRows } as unknown as FileSystemPort;
+    const cached = materializeRemoteFile(
+      { destination: 'alice@devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'creator' },
+      'clip.mp4', Buffer.from('cached bytes'),
+      { filesystem, root: '/remote/ws', relPath: 'clip.mp4', label: 'files' },
+    );
+    utimesSync(cached, new Date(modified), new Date(modified));
+    const note = vi.fn();
+
+    await openNavigatorFile(
+      managers, remoteState({ readFile, statRows }, 'joined'), 'files', 'clip.mp4', 'open', { note },
+    );
+
+    expect(note).toHaveBeenCalledWith(expect.stringContaining('too large to edit in-app'));
+    expect(readFile).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('reuses a cached remote media copy when the row time rounds down to the published time', async () => {

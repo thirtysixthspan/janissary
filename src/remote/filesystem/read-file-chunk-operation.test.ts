@@ -1,10 +1,18 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, utimesSync, writeFileSync } from 'node:fs';
+import * as fileSystem from 'node:fs';
+import { chmodSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TestWorkspace } from './descriptor-test-workspace.js';
 import { createWorkspace, STAMP } from './descriptor-test-workspace.js';
 import { readFileChunkOperation } from './read-file-chunk-operation.js';
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof fileSystem>();
+  const native = vi.fn(actual.realpathSync.native);
+  const realpathSync = Object.assign(vi.fn(actual.realpathSync), { native });
+  return { ...actual, realpathSync };
+});
 
 const CHUNK_BYTES = 512 * 1024;
 const MODIFIED_MS = STAMP * 1000;
@@ -221,5 +229,30 @@ describe('readFileChunkOperation', () => {
 
     await expect(run('.janissary/workspace/clone/clip.mp4', 0))
       .rejects.toThrow('Protected file: .janissary/workspace/clone/clip.mp4.');
+  });
+
+  it('derives its authorization setup once per copy, canonicalizing only the target on later chunks', async () => {
+    const size = 2 * CHUNK_BYTES + 12_345;
+    makeBinaryFile('media.bin', Buffer.alloc(size, 65));
+
+    await run('media.bin', 0);
+    const nativeRealpath = vi.mocked(fileSystem.realpathSync.native);
+    nativeRealpath.mockClear();
+    await run('media.bin', CHUNK_BYTES);
+    await run('media.bin', 2 * CHUNK_BYTES);
+
+    expect(nativeRealpath.mock.calls.length).toBe(2);
+  });
+
+  it('refuses a later chunk whose link was swapped to a protected target', async () => {
+    makeBinaryFile('real.bin', Buffer.alloc(CHUNK_BYTES + 1, 65));
+    workspace.makeFile('.git/config', 'protected-bytes');
+    workspace.makeLink('clip.bin', 'real.bin');
+
+    await run('clip.bin', 0);
+    rmSync(path.join(workspace.root, 'clip.bin'));
+    workspace.makeLink('clip.bin', '.git/config');
+
+    await expect(run('clip.bin', CHUNK_BYTES)).rejects.toThrow('Protected file: clip.bin.');
   });
 });
