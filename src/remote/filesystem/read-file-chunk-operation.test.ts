@@ -97,6 +97,20 @@ describe('readFileChunkOperation', () => {
     expect(await run('short.bin', 0)).toEqual({ content: 'YWJj', size: 3, modified: MODIFIED_MS });
   });
 
+  it('rounds a fractional modification time to the nearest whole millisecond', async () => {
+    workspace.makeFile('rounded-up.bin', 'abc');
+    workspace.makeFile('rounded-down.bin', 'abc');
+    utimesSync(path.join(workspace.root, 'rounded-up.bin'), STAMP + 0.0006, STAMP + 0.0006);
+    utimesSync(path.join(workspace.root, 'rounded-down.bin'), STAMP + 0.0004, STAMP + 0.0004);
+
+    expect(await run('rounded-up.bin', 0)).toEqual({
+      content: 'YWJj', size: 3, modified: MODIFIED_MS + 1,
+    });
+    expect(await run('rounded-down.bin', 0)).toEqual({
+      content: 'YWJj', size: 3, modified: MODIFIED_MS,
+    });
+  });
+
   it('answers an offset at the end and one past it with empty content and the file metadata', async () => {
     workspace.makeFile('short.bin', 'abc');
 
