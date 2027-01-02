@@ -2,7 +2,8 @@ import path from 'node:path';
 import type { Managers } from '../../managers.js';
 import type { OpenContext } from '../../openers/types.js';
 import { EDIT_TOOL, OPEN_TOOL, type EditArgs } from './tools.js';
-import { harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget } from './target.js';
+import { authorizeFileTarget, harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget } from './target.js';
+import { isMediaFile, openMediaFile } from './media.js';
 import type { ToolIdentity, ToolResult, TypedToolExecutor } from '../tools.js';
 import { tabGroupName } from '../../tab/groups.js';
 import type { Tab } from '../../tab/types.js';
@@ -109,6 +110,13 @@ export function createFileExecutor(managers: Managers): TypedToolExecutor<EditAr
       );
     }
     const root = harnessFileRoot({ workspaceDir: tab?.workspaceDir }, managers.tab.launchDir);
+    const authorized = authorizeFileTarget(root, requested);
+    if (!authorized.ok) return { text: authorized.reason, isError: true };
+    if (toolName === OPEN_TOOL && isMediaFile(authorized.path)) {
+      const refusal = await openMediaFile(managers, identity.sourceId, authorized.path);
+      if (refusal !== undefined) return { text: refusal, isError: true };
+      return { text: `Opened ${path.basename(authorized.path)} in Janissary.`, isError: false };
+    }
     const target = resolveFileTarget(root, requested);
     if (!target.ok) return { text: target.reason, isError: true };
     const line = toolName === EDIT_TOOL ? args.line : undefined;
