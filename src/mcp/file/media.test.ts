@@ -295,6 +295,36 @@ describe('openMediaFile refusals', () => {
     expect(pluginTab(managers, 'image')).toBeUndefined();
     expect(managers.tab.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
   });
+
+  it('leaves a playable target under a regular file to the no such file refusal and opens nothing', async () => {
+    const root = tempRoot();
+    mediaFile(root, 'blocker');
+    const file = path.join(root, 'blocker', 'photo.png');
+    const { managers } = mediaFixture(root);
+    const runOpenerResult = vi.spyOn(managers.plugins, 'runOpenerResult');
+
+    const result = await openMediaFile(managers, LABEL, file);
+
+    expect(result).toBe(`open: ${file}: no such file`);
+    expect(runOpenerResult).not.toHaveBeenCalled();
+    expect(pluginTab(managers, 'image')).toBeUndefined();
+    expect(managers.tab.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+  });
+
+  it('refuses a self-referencing image link as not a media file and opens nothing', async () => {
+    const root = tempRoot();
+    const file = path.join(root, 'loop.png');
+    symlinkSync(file, file);
+    const { managers } = mediaFixture(root);
+    const runOpenerResult = vi.spyOn(managers.plugins, 'runOpenerResult');
+
+    const result = await openMediaFile(managers, LABEL, file);
+
+    expect(result).toBe('open: loop.png: not a media file.');
+    expect(runOpenerResult).not.toHaveBeenCalled();
+    expect(pluginTab(managers, 'image')).toBeUndefined();
+    expect(managers.tab.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+  });
 });
 
 describe('openMediaFile plugin outcomes', () => {
