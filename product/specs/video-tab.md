@@ -68,9 +68,12 @@ Playback uses the platform's **native video controls** — play/pause, the timel
 and fullscreen — shown on the player itself. There is no custom transport UI and no tab-level
 playback shortcuts; while the player has focus, the keyboard belongs to the native controls.
 
-A video **starts playing as soon as its tab opens**, without a click on the player. Only the tab the
-user is looking at starts this way: a video tab that is restored behind another tab when the web
-client reloads stays paused, so a session holding several videos never starts all of them at once.
+A video **starts playing when a new reference for it arrives**, without a click on the player: as
+soon as its tab opens, and again when reopening a changed file loads the new file in the same tab.
+Only the tab the user is looking at at that moment starts this way — a video tab restored behind
+another tab when the web client reloads stays paused, so a session holding several videos never
+starts all of them at once, and a reference that arrived while its tab was hidden never starts
+when the user switches to the tab later. Re-rendering the same reference never restarts playback.
 Switching to a video tab later never starts it either — a video the user paused stays paused.
 
 A browser may refuse to begin playback with sound under its own autoplay policy. That refusal is
@@ -149,7 +152,9 @@ A container in the playable set can still hold a codec the app cannot decode, an
 corrupt. When playback fails, the player is replaced in place by a short message that the video
 cannot be played in the app, the file's full path, and a button offering to **open it in the
 configured player** (named on the button, or a generic "open externally" when no player is
-configured). Nothing launches on its own — the tab stays open and the user decides. Pressing the
+configured). Nothing launches on its own — the tab stays open and the user decides. When a new
+reference for the file loads, the failure recorded for the earlier reference is cleared: the
+player and its capture button show again for the new file. Pressing the
 button runs the video opener's external presentation for that file, exactly as `open external`
 would.
 

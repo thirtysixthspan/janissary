@@ -47,7 +47,7 @@ export function AudioTab({
     if (!active || !track) return;
     const started: Promise<void> | undefined = playerRef.current?.play();
     void started?.catch(() => {});
-  }, [active, track?.path]); // eslint-disable-line react-hooks/exhaustive-deps -- the track's path is its identity
+  }, [active, track?.url]); // eslint-disable-line react-hooks/exhaustive-deps -- the track's reference is its identity
 
   const source = track ? capabilities.resourceUrl(track.url) : '';
 

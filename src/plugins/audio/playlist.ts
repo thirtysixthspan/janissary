@@ -10,11 +10,16 @@ export function emptyPlaylist(): AudioPayload {
 
 // A newly opened file joins the end of the queue and becomes the playing track. Opening several
 // files in turn — what a wildcard does, dispatching each match separately in sorted order — builds
-// the queue in that order and leaves the last one playing. A path already queued is not duplicated;
-// it simply becomes current, so re-opening a file that is already in the playlist jumps to it.
+// the queue in that order and leaves the last one playing. A path already queued is not duplicated:
+// the track given replaces its queued entry at the same index and becomes current, so re-opening a
+// changed file already in the playlist puts its new reference in place of the old one, and
+// re-opening an unchanged one — where the caller passes the queued entry itself — simply jumps to it.
 export function appendTrack(playlist: AudioPayload, track: AudioTrack, size: string): AudioPayload {
   const existing = playlist.tracks.findIndex((entry) => entry.path === track.path);
-  if (existing !== -1) return { ...playlist, current: existing, size };
+  if (existing !== -1) {
+    const tracks = playlist.tracks.map((entry, index) => (index === existing ? track : entry));
+    return { ...playlist, tracks, current: existing, size };
+  }
   return {
     ...playlist,
     tracks: [...playlist.tracks, track],

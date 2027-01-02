@@ -141,6 +141,75 @@ describe('audio plugin opener', () => {
     expect(playlist.size).toBe('2.9 KB');
   });
 
+  it('registers a changed queued file afresh at its same index instead of queueing it twice', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'janus-audio-'));
+    const first = makeTrack(directory, 'one.mp3');
+    const second = makeTrack(directory, 'two.mp3');
+    const fixture = fakeCapabilities();
+    const plugin = activate();
+
+    plugin.opener.inline(first, fixture.capabilities);
+    plugin.opener.inline(second, fixture.capabilities);
+    writeFileSync(first, Buffer.alloc(3000));
+    plugin.opener.inline(first, fixture.capabilities);
+
+    expect(fixture.registered).toEqual([first, second, first]);
+    const playlist = payloadOf(fixture.updates[1]);
+    expect(playlist.tracks).toHaveLength(2);
+    expect(playlist.tracks).toEqual([
+      { name: 'one.mp3', path: first, url: '/open/ref-3' },
+      { name: 'two.mp3', path: second, url: '/open/ref-2' },
+    ]);
+    expect(playlist.current).toBe(0);
+    expect(playlist.size).toBe('2.9 KB');
+
+    plugin.opener.inline(first, fixture.capabilities);
+    expect(fixture.registered).toEqual([first, second, first]);
+    expect(payloadOf(fixture.updates[2]).tracks[0].url).toBe('/open/ref-3');
+  });
+
+  it('keeps the queued reference and index when a queued file is opened unchanged', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'janus-audio-'));
+    const first = makeTrack(directory, 'one.mp3');
+    const second = makeTrack(directory, 'two.mp3');
+    const fixture = fakeCapabilities();
+    const plugin = activate();
+
+    plugin.opener.inline(first, fixture.capabilities);
+    plugin.opener.inline(second, fixture.capabilities);
+    plugin.opener.inline(first, fixture.capabilities);
+
+    expect(fixture.registered).toEqual([first, second]);
+    const playlist = payloadOf(fixture.updates[1]);
+    expect(playlist.tracks).toEqual([
+      { name: 'one.mp3', path: first, url: '/open/ref-1' },
+      { name: 'two.mp3', path: second, url: '/open/ref-2' },
+    ]);
+    expect(playlist.current).toBe(0);
+    expect(playlist.size).toBe('1.5 KB');
+  });
+
+  it('registers a queued file that held no stamp afresh once it can be read', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'janus-audio-'));
+    const file = path.join(directory, 'late.mp3');
+    const fixture = fakeCapabilities();
+    const plugin = activate();
+
+    plugin.opener.inline(file, fixture.capabilities);
+    writeFileSync(file, Buffer.alloc(1500));
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.registered).toEqual([file, file]);
+    const playlist = payloadOf(fixture.updates[0]);
+    expect(playlist.tracks).toEqual([{ name: 'late.mp3', path: file, url: '/open/ref-2' }]);
+    expect(playlist.current).toBe(0);
+    expect(playlist.size).toBe('1.5 KB');
+
+    plugin.opener.inline(file, fixture.capabilities);
+    expect(fixture.registered).toEqual([file, file]);
+    expect(payloadOf(fixture.updates[1]).tracks[0].url).toBe('/open/ref-2');
+  });
+
   it('reports unknown size when the file disappears during opening', () => {
     const fixture = fakeCapabilities();
     activate().opener.inline('/no/such/file.flac', fixture.capabilities);

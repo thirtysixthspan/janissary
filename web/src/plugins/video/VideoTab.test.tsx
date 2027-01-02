@@ -133,6 +133,47 @@ describe('VideoTab', () => {
     expect(play).toHaveBeenCalledOnce();
   });
 
+  it('starts a new reference while the tab is visible', () => {
+    const { capabilities } = makeCapabilities();
+    const { container, rerender } = render(<VideoTab payload={makeVideo()} capabilities={capabilities} />);
+    expect(play).toHaveBeenCalledOnce();
+    rerender(<VideoTab payload={makeVideo({ url: '/open/2' })} capabilities={capabilities} />);
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('video')).toHaveAttribute('src', '/open/2?token=');
+  });
+
+  it('does not start a reference that arrived while hidden when the tab later becomes active', () => {
+    const hidden = makeCapabilities(undefined, false).capabilities;
+    const visible = makeCapabilities(undefined, true).capabilities;
+    const { rerender } = render(<VideoTab payload={makeVideo()} capabilities={hidden} />);
+    expect(play).not.toHaveBeenCalled();
+    rerender(<VideoTab payload={makeVideo({ url: '/open/2' })} capabilities={hidden} />);
+    expect(play).not.toHaveBeenCalled();
+    rerender(<VideoTab payload={makeVideo({ url: '/open/2' })} capabilities={visible} />);
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('starts a reference that arrives while active after mounting inactive', () => {
+    const hidden = makeCapabilities(undefined, false).capabilities;
+    const visible = makeCapabilities(undefined, true).capabilities;
+    const { rerender } = render(<VideoTab payload={makeVideo()} capabilities={hidden} />);
+    expect(play).not.toHaveBeenCalled();
+    rerender(<VideoTab payload={makeVideo({ url: '/open/2' })} capabilities={visible} />);
+    expect(play).toHaveBeenCalledOnce();
+  });
+
+  it('brings the player and capture button back when a new reference follows a playback failure', () => {
+    const { capabilities } = makeCapabilities();
+    const { container, rerender } = render(<VideoTab payload={makeVideo()} capabilities={capabilities} />);
+    fireEvent.error(container.querySelector('video')!);
+    expect(container.querySelector('video')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Capture frame' })).not.toBeInTheDocument();
+    rerender(<VideoTab payload={makeVideo({ url: '/open/2' })} capabilities={capabilities} />);
+    expect(container.querySelector('video')).toHaveAttribute('src', '/open/2?token=');
+    expect(screen.getByRole('button', { name: 'Capture frame' })).toBeInTheDocument();
+    expect(screen.queryByText('This video cannot be played in the app.')).not.toBeInTheDocument();
+  });
+
   it('survives an environment whose play() answers with nothing at all', () => {
     play.mockReturnValue(undefined as unknown as Promise<void>);
     const { capabilities, reportFailure } = makeCapabilities();

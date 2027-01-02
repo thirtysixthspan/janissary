@@ -155,6 +155,41 @@ describe('AudioTab', () => {
     expect(play).not.toHaveBeenCalled();
   });
 
+  it('starts a new reference for the same path while active', () => {
+    const { capabilities } = makeCapabilities();
+    const changed: AudioPayload = {
+      tracks: [{ name: 'a.mp3', path: '/music/a.mp3', url: '/open/a-new.mp3' }],
+      current: 0,
+      size: '4.2 MB',
+    };
+    const { rerender } = render(<AudioTab payload={makePlaylist(['a.mp3'])} capabilities={capabilities} />);
+    expect(play).toHaveBeenCalledOnce();
+    rerender(<AudioTab payload={changed} capabilities={capabilities} />);
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not restart the same reference when the view re-renders', () => {
+    const { capabilities } = makeCapabilities();
+    const { rerender } = render(<AudioTab payload={makePlaylist(['a.mp3'])} capabilities={capabilities} />);
+    rerender(<AudioTab payload={{ ...makePlaylist(['a.mp3']), size: '5.0 MB' }} capabilities={capabilities} />);
+    expect(play).toHaveBeenCalledOnce();
+  });
+
+  it('starts a new reference received while inactive once the tab becomes active', () => {
+    const hidden = makeCapabilities({ active: false }).capabilities;
+    const visible = makeCapabilities().capabilities;
+    const changed: AudioPayload = {
+      tracks: [{ name: 'a.mp3', path: '/music/a.mp3', url: '/open/a-new.mp3' }],
+      current: 0,
+      size: '4.2 MB',
+    };
+    const { rerender } = render(<AudioTab payload={makePlaylist(['a.mp3'])} capabilities={hidden} />);
+    rerender(<AudioTab payload={changed} capabilities={hidden} />);
+    expect(play).not.toHaveBeenCalled();
+    rerender(<AudioTab payload={changed} capabilities={visible} />);
+    expect(play).toHaveBeenCalledOnce();
+  });
+
   it('lays itself out for a sidebar when the host reports the tab docked', () => {
     const { capabilities } = makeCapabilities({ dock: 'left' });
     const { container } = render(
