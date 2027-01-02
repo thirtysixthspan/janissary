@@ -1,12 +1,13 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { openerForExtension } from '../openers/index.js';
+import { isMediaPluginId, openerForExtension } from '../openers/index.js';
 import type { OpenContext } from '../openers/types.js';
 import type { OpenInvocation } from './types.js';
 import { didOsOpen } from '../openers/os-open.js';
 import { openInDefaultViewer } from '../openers/external-viewer.js';
 import { openInEditor } from '../openers/editor.js';
 import { resolveTabPath } from '../tab/resolve-path.js';
+import { canonicalPathOrSelf } from '../file/read/canonical.js';
 import { containedAbsolute } from '../path-containment.js';
 import { expandGlob } from './glob.js';
 import type { Managers } from '../managers.js';
@@ -22,6 +23,14 @@ import { refreshSyncedTabs } from '../editor/refresh-synced.js';
 
 export type EditResult = { label: string };
 export type OpenDispatch = EditResult | Promise<void> | undefined;
+
+// A media tab is keyed on the path it is handed, so every route into one must hand it the same
+// spelling — the file's canonical location, as the MCP open route already does. Other openers
+// keep the spelling they were given: the editor's symlink spelling is how a retargeted link
+// reloads, and an external presentation creates no tab to duplicate.
+function canonicalMediaFile(openerName: string, file: string): string {
+  return isMediaPluginId(openerName) ? canonicalPathOrSelf(file) : file;
+}
 
 export class OpenFileManager {
   constructor(private managers: Managers) {}
@@ -120,7 +129,7 @@ export class OpenFileManager {
       return undefined;
     }
     if (options.external === true) return opener.external(file, context) ?? undefined;
-    if (opener.name !== 'editor') return opener.inline(file, context) ?? undefined;
+    if (opener.name !== 'editor') return opener.inline(canonicalMediaFile(opener.name, file), context) ?? undefined;
     return 'editor';
   }
 
@@ -131,7 +140,7 @@ export class OpenFileManager {
     const file = resolveTabPath(this.managers, label, target);
     const context = this.buildContext(command, label, runId, registerTab);
     const opener = openerForExtension(path.extname(file));
-    if (opener?.editsOwnFiles) return this.openPluginEdit(opener.name, file, context);
+    if (opener?.editsOwnFiles) return this.openPluginEdit(opener.name, canonicalMediaFile(opener.name, file), context);
     return this.openTextFile(file, label, context, line);
   }
 

@@ -22,9 +22,12 @@ export function isInsideRoot(root: string, candidate: string): boolean {
 
 // The operations every file-backed tab plugin performs, composed once from the capability primitives
 // the contract already supplies. Deliberately plain functions taking a capability object rather than
-// capabilities of their own: nothing here reaches past `openExternally`, `note`, and
-// `configuredViewer`, so widening `TabPluginServerCapabilities` would be an API change under §4 of
-// the plugin guidelines that bought only composition a plugin can already write for itself.
+// capabilities of their own: the external helpers reach only `openExternally`, `note`, and
+// `configuredViewer`; `fileTabPayload` registers through `TabPluginResources`, and
+// `openOrRefreshFileTab` reaches `openOrFocusTab` and `updateTab` as well, passing those resources
+// to its payload builder — so a plugin adopting the refresh helper must declare both of those too.
+// Widening `TabPluginServerCapabilities` would still be an API change under §4 of the plugin
+// guidelines that bought only composition a plugin can already write for itself.
 
 // The size a tab shows for the file it holds. The dispatcher checks existence before it dispatches,
 // so the fallback covers a race with deletion rather than an ordinary miss, and a plugin that hits
@@ -43,6 +46,76 @@ export function fileTabPayload(file: string, resources: TabPluginResources): {
   name: string; path: string; size: string; url: string;
 } {
   return { name: path.basename(file), path: file, size: fileSize(file), url: resources.registerFile(file) };
+}
+
+// A stamp of what a file held when a tab last showed it: its size, its modification time rounded
+// to whole milliseconds, and its device and inode. The device and inode are what tell a same-size
+// replacement apart from the file the tab showed: a replacement is a different file at the path.
+// The change time is deliberately not recorded: permission and ownership changes, a rename away
+// and back, and an access-time update when the file is read all move it without changing the
+// bytes, so counting it would reload an unchanged file instead of only focusing its tab. An
+// unreadable file has no stamp, so it can never trigger a refresh.
+export type FileStamp = { size: number; modifiedMs: number; device: number; inode: number };
+
+export function fileStamp(file: string): FileStamp | undefined {
+  try {
+    const stat = statSync(file);
+    return {
+      size: stat.size, modifiedMs: Math.round(stat.mtimeMs), device: stat.dev, inode: stat.ino,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+export function recordFileStamp(stamps: Map<string, FileStamp>, file: string): void {
+  const stamp = fileStamp(file);
+  if (stamp) stamps.set(file, stamp);
+}
+
+// Drop the stamp recorded for a tab that closed, keyed by the tab's instance key — for a
+// file tab that is the file path its stamp was recorded under. This is the close-time
+// counterpart of `recordFileStamp`: an adopter of `openOrRefreshFileTab` must wire its
+// activation's `tabClosed` through this drop, or the closed tab's stamp lingers and a
+// later tab for the same file can be judged against a version it never showed.
+export function dropFileStamp(stamps: Map<string, FileStamp>, instanceKey: string): void {
+  stamps.delete(instanceKey);
+}
+
+// Whether a recorded stamp still describes the file: the one place that defines when a stamp is
+// unchanged, requiring every field `fileStamp` records to match. A missing stamp on either side is
+// never the same file, so a caller decides for itself what an unreadable file means.
+export function sameFileStamp(recorded: FileStamp | undefined, current: FileStamp | undefined): boolean {
+  return recorded !== undefined && current !== undefined
+    && recorded.size === current.size && recorded.modifiedMs === current.modifiedMs
+    && recorded.device === current.device && recorded.inode === current.inode;
+}
+
+// Open or focus a file's tab, refreshing it when the file changed since the tab last showed it. The
+// host runs the `openOrFocusTab` factory only when it creates the tab, so recording the stamp there
+// marks creation exactly; an existing tab whose stamp differs — or that has none recorded — is
+// updated once with a freshly built payload, which registers the file again under a new reference.
+// An unchanged reopen builds no payload and registers nothing again. The adopter owns one more
+// obligation: drop the stamp when the tab closes, by wiring the activation's `tabClosed` through
+// `dropFileStamp(stamps, instanceKey)` — the helper records on creation and refresh but cannot
+// observe the close itself.
+export function openOrRefreshFileTab(
+  file: string,
+  capabilities: TabPluginServerCapabilities,
+  stamps: Map<string, FileStamp>,
+  buildPayload: (resources: TabPluginResources) => unknown,
+): void {
+  const current = fileStamp(file);
+  let created = false;
+  capabilities.openOrFocusTab(file, (resources) => {
+    created = true;
+    if (current) stamps.set(file, current);
+    return { title: path.basename(file), payload: buildPayload(resources) };
+  });
+  if (created || !current) return;
+  if (sameFileStamp(stamps.get(file), current)) return;
+  stamps.set(file, current);
+  capabilities.updateTab(file, (resources) => ({ payload: buildPayload(resources) }));
 }
 
 // Hand a file to the OS and report what happened. `viewer` names the kind of application in both

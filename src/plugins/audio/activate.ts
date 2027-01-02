@@ -4,7 +4,9 @@ import {
   type TabPluginActivation,
   type TabPluginServerCapabilities,
 } from '../api/index.js';
-import { fileSize, openFileInConfiguredViewer, servesContentType } from '../files.js';
+import {
+  fileSize, fileStamp, openFileInConfiguredViewer, sameFileStamp, servesContentType, type FileStamp,
+} from '../files.js';
 import { audioManifest } from './manifest.js';
 import {
   appendTrack, emptyPlaylist, removeTrack, selectTrack, trackIndex,
@@ -30,20 +32,37 @@ export function activate(): TabPluginActivation {
   // host's own `tabPayload` on every intent, and reset whenever the opener actually creates the tab,
   // so a tab the user closed and reopened starts from an empty queue rather than a stale one.
   let playlist = emptyPlaylist();
+  // The stamp each queued track held when it was queued or last replaced, keyed by path beside the
+  // playlist it describes: reopening a changed track registers it afresh so it plays the new bytes,
+  // while an unchanged one keeps its queued entry and reference. A track with no stamp — its file
+  // could not be read when it was queued — counts as changed on the next open. The map is cleared
+  // by the same created-tab reset that empties the playlist, and a removed track's stamp goes with
+  // it, so it holds exactly the queued tracks.
+  const stamps = new Map<string, FileStamp>();
 
   const queue = (file: string, capabilities: TabPluginServerCapabilities): void => {
     const name = path.basename(file);
     const size = fileSize(file);
+    const currentStamp = fileStamp(file);
     const track = (url: string): AudioTrack => ({ name, path: file, url });
     let created = false;
     capabilities.openOrFocusTab(AUDIO_TAB_KEY, (resources) => {
       created = true;
+      stamps.clear();
+      if (currentStamp) stamps.set(file, currentStamp);
       playlist = appendTrack(emptyPlaylist(), track(resources.registerFile(file)), size);
       return { title: 'audio', payload: playlist };
     });
     if (created) return;
+    const existing = trackIndex(playlist, file);
+    const unchanged = existing !== -1 && sameFileStamp(stamps.get(file), currentStamp);
     capabilities.updateTab(AUDIO_TAB_KEY, (resources) => {
-      playlist = appendTrack(playlist, track(resources.registerFile(file)), size);
+      const entry = unchanged ? playlist.tracks[existing] : track(resources.registerFile(file));
+      if (!unchanged) {
+        if (currentStamp) stamps.set(file, currentStamp);
+        else stamps.delete(file);
+      }
+      playlist = appendTrack(playlist, entry, size);
       return { payload: playlist };
     });
   };
@@ -97,6 +116,7 @@ export function activate(): TabPluginActivation {
           if (payload.unplayable) {
             capabilities.notifyUser(`Dropped ${tabPayload.tracks[index].name} — it could not be played.`);
           }
+          stamps.delete(payload.path);
           return push(removeTrack(tabPayload, index, (track) => fileSize(track.path)), capabilities);
         },
       },

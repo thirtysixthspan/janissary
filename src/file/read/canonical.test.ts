@@ -1,10 +1,10 @@
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { assert, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createPatchView } from '../patch/view.js';
 import { resolveMutationTarget } from '../write/target.js';
-import { canonicalPath, foldCase } from './canonical.js';
+import { canonicalPath, canonicalPathOrSelf, foldCase, tryCanonicalPathMissingLeaf } from './canonical.js';
 import { readWorkspaceCommand } from './read.js';
 
 let root: string;
@@ -22,6 +22,46 @@ describe('canonical file keys', () => {
     const file = path.join(root, 'MixedCase.txt');
     writeFileSync(file, 'one\n');
     expect(canonicalPath(file)).toBe(realpathSync.native(file));
+  });
+
+  it('canonicalPathOrSelf resolves a link to its target and keeps an unresolvable path as given', () => {
+    const file = path.join(root, 'photo.png');
+    writeFileSync(file, 'one\n');
+    const link = path.join(root, 'alias.png');
+    symlinkSync(file, link);
+    const loop = path.join(root, 'loop.png');
+    symlinkSync(loop, loop);
+    const missing = path.join(root, 'missing.png');
+
+    expect(canonicalPathOrSelf(link)).toBe(realpathSync.native(file));
+    expect(canonicalPathOrSelf(missing)).toBe(missing);
+    expect(canonicalPathOrSelf(loop)).toBe(loop);
+  });
+
+  it('canonicalizes a missing leaf under a symlinked directory through the shared walk', () => {
+    const realDir = path.join(root, 'real');
+    mkdirSync(realDir);
+    const linkDir = path.join(root, 'linkdir');
+    symlinkSync(realDir, linkDir);
+    const missing = path.join(linkDir, 'missing.png');
+
+    expect(canonicalPathOrSelf(missing)).toBe(path.join(realDir, 'missing.png'));
+    expect(tryCanonicalPathMissingLeaf(missing)).toBe(path.join(realDir, 'missing.png'));
+  });
+
+  it('answers a self-referencing loop through the shared walk under each error policy', () => {
+    const loop = path.join(root, 'loop.png');
+    symlinkSync(loop, loop);
+
+    expect(canonicalPathOrSelf(loop)).toBe(loop);
+    expect(tryCanonicalPathMissingLeaf(loop)).toBeUndefined();
+  });
+
+  it('canonicalizes a deep missing path from its nearest existing ancestor', () => {
+    const missing = path.join(root, 'no', 'such', 'deep.png');
+
+    expect(canonicalPathOrSelf(missing)).toBe(missing);
+    expect(tryCanonicalPathMissingLeaf(missing)).toBe(missing);
   });
 
   it('foldCase gives a Unicode alias the same key as its ASCII spelling', () => {

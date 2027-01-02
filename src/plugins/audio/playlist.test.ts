@@ -34,6 +34,18 @@ describe('audio playlist — appending', () => {
     expect(playlist.tracks).toHaveLength(2);
     expect(playlist.current).toBe(0);
   });
+
+  it('replaces a queued entry in place when the track given carries a new reference', () => {
+    const replacement: AudioTrack = { name: 'b.mp3', path: '/music/b.mp3', url: '/open/b-new.mp3' };
+    const playlist = appendTrack(queued('a.mp3', 'b.mp3', 'c.mp3'), replacement, '3.0 MB');
+    expect(playlist.tracks).toHaveLength(3);
+    expect(playlist.tracks.map((entry) => entry.name)).toEqual(['a.mp3', 'b.mp3', 'c.mp3']);
+    expect(playlist.tracks[1]).toEqual(replacement);
+    expect(playlist.tracks[0]).toEqual(track('a.mp3'));
+    expect(playlist.tracks[2]).toEqual(track('c.mp3'));
+    expect(playlist.current).toBe(1);
+    expect(playlist.size).toBe('3.0 MB');
+  });
 });
 
 describe('audio playlist — removing', () => {

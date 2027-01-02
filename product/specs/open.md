@@ -139,7 +139,7 @@ Playable types are whatever the owning plugin declares playable: terminal record
 plugin's containers, and the audio plugin's tracks. A container the video plugin can only hand to an
 external player is playable too, and `play` hands it over exactly as `open` does. See [[tab-plugins]].
 
-A path that is already there is played as written. Only a file that is not there falls through to the
+A path that is already there is played as written, except that a video or audio file is handed over at its canonical location, so `play` under another spelling reaches the existing tab or playlist entry; a recording keeps the spelling it resolves to. Only a file that is not there falls through to the
 **search**, which looks in the project's recordings directory — where every session's file is written,
 so `play` learns the path from the recorder that owns it rather than re-deriving it. The name searched
 is the target's **stem**: its filename with any `.cast` suffix removed, so `play devbox`,
@@ -172,11 +172,11 @@ Hands the image to the operating system's default image viewer (on macOS, Previe
 
 ### `open <image>` — image tab
 
-Opens the image in an **image tab**: a non-agent view tab that displays the image with its metadata and no command bar. The new tab is created and focused like a shell tab (placed within the active tab's group, distinct dot color); it is a live, in-memory view and is not persisted or restored. If the image is already open in an image tab, that existing tab is focused instead of opening a duplicate. The image tab — its layout, sizing and zoom, the tab-strip name and close button, how it is closed, and how its bytes are served — is described in [[image-tab]].
+Opens the image in an **image tab**: a non-agent view tab that displays the image with its metadata and no command bar. The new tab is created and focused like a shell tab (placed within the active tab's group, distinct dot color); it is a live, in-memory view and is not persisted or restored. If the image is already open in an image tab, that existing tab is focused instead of opening a duplicate — however the same file is spelled, through a symbolic link, a symlinked directory, or the MCP `open` tool rather than a typed `open` or the file navigator — at the file's canonical location; if the file has changed since the tab last loaded it, the existing tab shows the new image, and if it has not changed, reopening only focuses the tab. The image tab — its layout, sizing and zoom, the tab-strip name and close button, how it is closed, and how its bytes are served — is described in [[image-tab]].
 
 ### `edit <image>` — image editor
 
-Opens the same image tab, already flipped to its **editor**: a canvas and a geometry toolbar in place of the zoom-and-pan stage. The tab is keyed on the file path exactly as the viewer is, so `edit` on an image that is already open focuses that tab and flips it rather than opening a second one. Saving replaces the original file with the edited PNG. See [[image-tab]].
+Opens the same image tab, already flipped to its **editor**: a canvas and a geometry toolbar in place of the zoom-and-pan stage. The tab is keyed on the file path exactly as the viewer is, at the file's canonical location, so `edit` on an image that is already open — however it was spelled when it was opened — focuses that tab and flips it rather than opening a second one. Saving replaces the original file with the edited PNG. See [[image-tab]].
 
 ### `image <path>`
 
@@ -203,7 +203,7 @@ Hands the video to the configured player, launched detached so it never blocks t
 
 ### `open <video>` — video tab
 
-For a **playable** container, opens the video in a **video tab**: a non-agent view tab that plays the file with its metadata and no command bar. The new tab is created and focused like a shell tab (placed within the active tab's group, distinct dot color); it is a live, in-memory view and is not persisted or restored. If the video is already open in a video tab, that existing tab is focused instead of opening a duplicate. The video tab is described in [[video-tab]].
+For a **playable** container, opens the video in a **video tab**: a non-agent view tab that plays the file with its metadata and no command bar. The new tab is created and focused like a shell tab (placed within the active tab's group, distinct dot color); it is a live, in-memory view and is not persisted or restored. If the video is already open in a video tab, that existing tab is focused instead of opening a duplicate — however the same file is spelled, through a symbolic link, a symlinked directory, or the MCP `open` tool rather than a typed `open`, the file navigator, or `play` — at the file's canonical location; if the file has changed since the tab last loaded it, the existing tab loads the new file, and if it has not changed, reopening only focuses the tab. The video tab is described in [[video-tab]].
 
 For an **external-only** container, no tab opens: the file is handed to the configured player exactly as `open external` does. Opening a video therefore always does something useful, whatever the container.
 
@@ -236,7 +236,7 @@ Hands the file to the configured player, launched detached so it never blocks th
 
 ### `open <audio>` — audio tab
 
-For a **playable** file type, opens the file in the **audio tab**: a non-agent view tab holding a playlist, a player, and the playing track's metadata, with no command bar. Unlike every other view tab there is only ever one of them. If no audio tab is open, one is created and focused like a shell tab (placed within the active tab's group, distinct dot color). If one is already open, the file is appended to the end of its playlist and becomes the playing track — a second `open` never produces a second player. Opening a file the playlist already holds jumps to it rather than queueing it twice. The audio tab is a live, in-memory view and is not persisted or restored. It is described in [[audio-tab]].
+For a **playable** file type, opens the file in the **audio tab**: a non-agent view tab holding a playlist, a player, and the playing track's metadata, with no command bar. Unlike every other view tab there is only ever one of them. If no audio tab is open, one is created and focused like a shell tab (placed within the active tab's group, distinct dot color). If one is already open, the file is appended to the end of its playlist and becomes the playing track — a second `open` never produces a second player. Opening a file the playlist already holds jumps to it rather than queueing it twice — however the same file is spelled, through a symbolic link, a symlinked directory, or the MCP `open` tool rather than a typed `open` or the file navigator, at the file's canonical location; if that file has changed since it was queued, the entry is replaced at the same playlist position under a new reference and plays the new bytes from the beginning, and if it has not changed, the entry keeps its reference and opening it only makes it current. The audio tab is a live, in-memory view and is not persisted or restored. It is described in [[audio-tab]].
 
 For an **external-only** file type, no tab opens and nothing is queued: the file is handed to the configured player exactly as `open external` does. Opening an audio file therefore always does something useful, whatever the file type.
 

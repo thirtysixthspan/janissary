@@ -1,6 +1,6 @@
 ### image
 
-Open an image in the bundled image tab. It accepts the same paths and wildcards as `open`. If the image is already open, its tab is focused instead. To use your OS image viewer instead, run `image external <path>`.
+Open an image in the bundled image tab. It accepts the same paths and wildcards as `open`. If the image is already open, its tab is focused instead; if the file has changed since the tab last loaded it, the tab shows the new image. To use your OS image viewer instead, run `image external <path>`.
 
 **Usage**
 

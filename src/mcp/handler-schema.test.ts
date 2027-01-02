@@ -149,7 +149,7 @@ describe('MCP server instructions', () => {
   });
 
   it('pins the open and edit file-tool guidance before the web sentence', () => {
-    const openSentence = 'Use `open` to show a file from your harness in a local editor tab; pass `path` as a literal file path, with wildcard characters kept as part of the name.';
+    const openSentence = 'Use `open` to show a file from your harness in a local editor tab; images, video and audio open in their own tabs and video and audio start playing; pass `path` as a literal file path, with wildcard characters kept as part of the name.';
     const editSentence = 'Use `edit` the same way with a literal `path` and an optional 1-based `line`; the editor saves back to your harness.';
 
     expect(MCP_INSTRUCTIONS).toContain(openSentence);

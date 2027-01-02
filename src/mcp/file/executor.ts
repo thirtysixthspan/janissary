@@ -1,8 +1,14 @@
 import path from 'node:path';
 import type { Managers } from '../../managers.js';
 import type { OpenContext } from '../../openers/types.js';
+import { FILE_CANCELLED } from './cancelled.js';
 import { EDIT_TOOL, OPEN_TOOL, type EditArgs } from './tools.js';
-import { harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget } from './target.js';
+import {
+  authorizeFileTarget, harnessFileRoot, resolveAuthorizedFileTarget, resolveRemoteFileTarget,
+} from './target.js';
+import { isMediaFile } from '../../openers/index.js';
+import { openMediaFile, unplayableMediaRefusal, unresolvableMediaRefusal } from './media.js';
+import { copyRemoteMedia } from './remote-media.js';
 import type { ToolIdentity, ToolResult, TypedToolExecutor } from '../tools.js';
 import { tabGroupName } from '../../tab/groups.js';
 import type { Tab } from '../../tab/types.js';
@@ -10,10 +16,9 @@ import { freshFileNavigatorState } from '../../file/navigator/state.js';
 import { openNavigatorFile } from '../../file/navigator/manager/files.js';
 import { errorText } from '../../error-text.js';
 import { REMOTE_UNAVAILABLE } from '../../file/read/remote-tab-port.js';
-import { remoteFileToolPort } from '../remote-file-port.js';
+import { remoteFileToolPort, type RemoteFileToolPort } from '../remote-file-port.js';
 
 export const FILE_UNAUTHORIZED = 'Unauthorized';
-export const FILE_CANCELLED = 'File call cancelled.';
 export const CHILD_WORKSPACE_UNAVAILABLE =
   "The delegated child runs in its own run clone, outside the remote file navigator's workspace.";
 
@@ -45,6 +50,23 @@ function fileContext(
   };
 }
 
+async function openRemoteMediaFile(
+  managers: Managers, tab: Tab, tool: RemoteFileToolPort, relative: string, signal: AbortSignal,
+): Promise<ToolResult> {
+  try {
+    const unplayable = unplayableMediaRefusal(relative);
+    if (unplayable !== undefined) return { text: unplayable, isError: true };
+    const copied = await copyRemoteMedia(tool, relative, signal);
+    if ('refusal' in copied) return { text: copied.refusal, isError: true };
+    if (signal.aborted) return { text: FILE_CANCELLED, isError: true };
+    const mediaRefusal = await openMediaFile(managers, tab.label, copied.path, signal);
+    if (mediaRefusal !== undefined) return { text: mediaRefusal, isError: true };
+    return { text: `Opened ${path.basename(relative)} in Janissary.`, isError: false };
+  } catch (error) {
+    return { text: errorText(error), isError: true };
+  }
+}
+
 // A remote tab has no local workspace, so its file tools read and write through the navigator port
 // that owns the source host's workspace. The editor uses the same context as a local MCP call, which
 // is what puts it in the calling harness's group and carries the source root and identity on save.
@@ -66,6 +88,9 @@ async function openRemoteFile(
   if (!tool) return { text: REMOTE_UNAVAILABLE, isError: true };
   const target = resolveRemoteFileTarget(tool.root, requested);
   if (!target.ok) return { text: target.reason, isError: true };
+  if (toolName === OPEN_TOOL && isMediaFile(target.relative)) {
+    return await openRemoteMediaFile(managers, tab, tool, target.relative, signal);
+  }
   const refusal: { text?: string } = {};
   const group = tab.group === undefined ? undefined : {
     id: tab.group, name: tabGroupName(tab), color: tab.groupColor,
@@ -109,7 +134,20 @@ export function createFileExecutor(managers: Managers): TypedToolExecutor<EditAr
       );
     }
     const root = harnessFileRoot({ workspaceDir: tab?.workspaceDir }, managers.tab.launchDir);
-    const target = resolveFileTarget(root, requested);
+    const authorized = authorizeFileTarget(root, requested);
+    if (!authorized.ok) {
+      if (toolName === OPEN_TOOL && authorized.kind === 'unresolvable') {
+        const refusal = unresolvableMediaRefusal(authorized.path);
+        if (refusal !== undefined) return { text: refusal, isError: true };
+      }
+      return { text: authorized.reason, isError: true };
+    }
+    if (toolName === OPEN_TOOL && isMediaFile(authorized.path)) {
+      const refusal = await openMediaFile(managers, identity.sourceId, authorized.path, signal);
+      if (refusal !== undefined) return { text: refusal, isError: true };
+      return { text: `Opened ${path.basename(authorized.path)} in Janissary.`, isError: false };
+    }
+    const target = resolveAuthorizedFileTarget(authorized.path);
     if (!target.ok) return { text: target.reason, isError: true };
     const line = toolName === EDIT_TOOL ? args.line : undefined;
     const group = tab?.group === undefined ? undefined : {

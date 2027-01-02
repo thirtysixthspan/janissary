@@ -4,7 +4,7 @@ export const OPEN_TOOL = 'open';
 export const EDIT_TOOL = 'edit';
 
 export const OPEN_DESCRIPTION = [
-  'Open a file in an editor tab.',
+  'Open a file in an editor tab; images, video and audio open in their own tabs and video and audio start playing.',
   'Pass path as a literal file path; wildcard characters stay in the name and are never expanded into a list of files.',
   'open example: {"path":"notes.md"}',
 ].join('\n');

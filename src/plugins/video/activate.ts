@@ -1,11 +1,12 @@
-import path from 'node:path';
 import {
   defineIntents,
   settleInBackground,
   type TabPluginActivation,
   type TabPluginServerCapabilities,
 } from '../api/index.js';
-import { fileTabPayload, openFileInConfiguredViewer, servesContentType } from '../files.js';
+import {
+  dropFileStamp, fileTabPayload, openFileInConfiguredViewer, openOrRefreshFileTab, servesContentType, type FileStamp,
+} from '../files.js';
 import { videoManifest } from './manifest.js';
 import {
   isCaptureFramePayload,
@@ -22,6 +23,11 @@ function openExternal(file: string, capabilities: TabPluginServerCapabilities): 
 }
 
 export function activate(): TabPluginActivation {
+  // The stamp each tab last showed, so reopening a changed video refreshes its tab with a new
+  // reference while an unchanged one is only focused. External-only containers never enter it:
+  // they go to the configured player without opening a tab.
+  const stamps = new Map<string, FileStamp>();
+
   return {
     isPayload: isVideoPayload,
     // `video <path>` is a second route into this plugin's own opener, not a second behavior: the
@@ -45,9 +51,9 @@ export function activate(): TabPluginActivation {
           openExternal(file, capabilities);
           return;
         }
-        capabilities.openOrFocusTab(file, (resources) => ({
-          title: path.basename(file),
-          payload: { ...fileTabPayload(file, resources), player: capabilities.configuredViewer() },
+        openOrRefreshFileTab(file, capabilities, stamps, (resources) => ({
+          ...fileTabPayload(file, resources),
+          player: capabilities.configuredViewer(),
         }));
       },
     },
@@ -66,5 +72,8 @@ export function activate(): TabPluginActivation {
         },
       },
     }),
+    tabClosed(instanceKey) {
+      dropFileStamp(stamps, instanceKey);
+    },
   };
 }

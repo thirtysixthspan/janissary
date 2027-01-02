@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { containedPath, containedStrictly } from '../../../path-containment.js';
@@ -42,6 +42,30 @@ export function remoteCacheFilePath(
   if (!remotePath) return undefined;
   const identity = createHash('sha256').update(remotePath).digest('hex');
   return path.join(ownerDirectory(owner), identity, path.basename(remotePath));
+}
+
+// Whether the cached copy at `file` still holds the remote file described by `size` and
+// `modifiedMs`, comparing modification times rounded to whole milliseconds on both sides: the
+// chunk route reports an already-rounded time while a row stat carries the raw one, and a copy
+// published by either route must match the other's check.
+export function cachedRemoteCopyMatches(file: string, size: number, modifiedMs: number): boolean {
+  try {
+    const stat = statSync(file);
+    return stat.isFile() && stat.size === size && Math.round(stat.mtimeMs) === Math.round(modifiedMs);
+  } catch {
+    return false;
+  }
+}
+
+// Record a cached copy's write-back route without writing it, for a reuse that serves the copy
+// as it stands. Answers the copy's path, or undefined when it lies outside the cache.
+export function rememberRemoteFile(
+  owner: RemoteFileCacheOwner, root: string, relPath: string, record: RemoteFileRecord,
+): string | undefined {
+  const file = remoteCacheFilePath(owner, root, relPath);
+  if (!file) return undefined;
+  records.set(path.resolve(file), record);
+  return file;
 }
 
 export function materializeRemoteFile(

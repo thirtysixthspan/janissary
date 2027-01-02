@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -16,16 +16,26 @@ function fakeCapabilities(options: { openExternally?: (file: string) => boolean 
   const updated: { key: string; payload: unknown }[] = [];
   const claimedOpens: string[] = [];
   const external = vi.fn(options.openExternally ?? (() => true));
+  // Models the host: the factory runs only the first time a key is seen, and every
+  // registration mints a new reference.
+  const seen = new Set<string>();
+  let refs = 0;
+  const registerFile = () => {
+    refs += 1;
+    return `/open/ref-${refs}`;
+  };
   const capabilities: TabPluginServerCapabilities = {
     note: (text) => { notes.push(text); },
     openOrFocusTab: (key, factory) => {
       keys.push(key);
-      opened.push(factory({ registerFile: (file) => `/open/ref-${file.length}` }));
+      if (seen.has(key)) return;
+      seen.add(key);
+      opened.push(factory({ registerFile }));
     },
     updateTab: (key, factory) => {
       updated.push({
         key,
-        payload: factory({ registerFile: (file) => `/open/ref-${file.length}` }).payload,
+        payload: factory({ registerFile }).payload,
       });
     },
     openClaimedFiles: (target) => { claimedOpens.push(target); },
@@ -34,7 +44,10 @@ function fakeCapabilities(options: { openExternally?: (file: string) => boolean 
     rejectRequest: (reason): never => { throw new TabPluginRejection(reason); },
     reportFailure: (reason): never => { throw new Error(String(reason)); },
   };
-  return { capabilities, claimedOpens, external, keys, notes, opened, updated };
+  // Models the host closing a tab: the factory runs again on the next open of that key. The
+  // plugin is told separately, through its own `tabClosed`, as the host calls it.
+  const close = (key: string) => { seen.delete(key); };
+  return { capabilities, claimedOpens, close, external, keys, notes, opened, updated };
 }
 
 function temporaryImage(name: string, bytes: number): string {
@@ -124,6 +137,128 @@ describe('image plugin edit presentation', () => {
 
     expect(fixture.updated).toHaveLength(0);
     expect(Object.hasOwn(fixture.opened[0].payload as object, 'mode')).toBe(false);
+  });
+});
+
+describe('image plugin reopening', () => {
+  it('updates the existing tab with a new reference when the file changed', () => {
+    const plugin = activate();
+    const fixture = fakeCapabilities();
+    const file = temporaryImage('diagram.png', 10);
+
+    plugin.opener.inline(file, fixture.capabilities);
+    const firstUrl = (fixture.opened[0].payload as { url: string }).url;
+    writeFileSync(file, Buffer.alloc(20));
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.keys).toEqual([file, file]);
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toHaveLength(1);
+    expect(fixture.updated[0].key).toBe(file);
+    expect(fixture.updated[0].payload).toMatchObject({ name: 'diagram.png', path: file, size: '20 B' });
+    expect(Object.hasOwn(fixture.updated[0].payload as object, 'mode')).toBe(false);
+    expect((fixture.updated[0].payload as { url: string }).url).not.toBe(firstUrl);
+  });
+
+  it('makes no update when the file is unchanged on reopen', () => {
+    const plugin = activate();
+    const fixture = fakeCapabilities();
+    const file = temporaryImage('diagram.png', 10);
+
+    plugin.opener.inline(file, fixture.capabilities);
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.keys).toEqual([file, file]);
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toEqual([]);
+  });
+
+  it('makes no viewer update on a reopen after edit recorded the changed file', () => {
+    const plugin = activate();
+    const fixture = fakeCapabilities();
+    const file = temporaryImage('diagram.png', 10);
+
+    plugin.opener.inline(file, fixture.capabilities);
+    writeFileSync(file, Buffer.alloc(20));
+    plugin.opener.edit!(file, fixture.capabilities);
+    expect(fixture.updated).toHaveLength(1);
+    expect(fixture.updated[0].payload).toMatchObject({ mode: 'edit' });
+
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toHaveLength(1);
+  });
+
+  it('makes no update on a reopen after save-edit wrote the file', () => {
+    const plugin = activate();
+    const fixture = fakeCapabilities();
+    const file = temporaryImage('pic.png', 10);
+    plugin.opener.inline(file, fixture.capabilities);
+    const tabPayload = fixture.opened[0].payload as {
+      name: string; path: string; size: string; url: string;
+    };
+
+    const result = plugin.intent(
+      {
+        tab: 'image',
+        intent: 'save-edit',
+        payload: { dataUrl: `data:image/png;base64,${Buffer.alloc(4).toString('base64')}` },
+        tabPayload,
+      },
+      fixture.capabilities,
+    );
+    expect(result).toEqual({ name: 'pic.png' });
+    expect(fixture.updated).toHaveLength(1);
+
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toHaveLength(1);
+  });
+
+  // The host reports a close through `tabClosed`, which drops the stamp the plugin kept for that
+  // tab. The drop is observable when the reopened tab is created while the file cannot be read —
+  // so no stamp is recorded then — and the unchanged file becomes readable again: a retained stamp
+  // would still match and leave the unknown size showing, while a dropped one refreshes once.
+  // Moving the file directory aside and back leaves the file itself untouched, so its stamp at the
+  // end is exactly the one recorded when its tab first opened.
+  it('drops the stamp of a closed tab and keeps the stamp of an open tab', () => {
+    const plugin = activate();
+    const fixture = fakeCapabilities();
+    const file = temporaryImage('diagram.png', 10);
+    const other = temporaryImage('other.png', 10);
+
+    plugin.opener.inline(file, fixture.capabilities);
+    plugin.opener.inline(other, fixture.capabilities);
+    fixture.close(file);
+    plugin.tabClosed?.(file);
+    plugin.tabClosed?.('/no/such/image.png');
+
+    plugin.opener.inline(other, fixture.capabilities);
+    expect(fixture.updated).toEqual([]);
+
+    const dir = path.dirname(file);
+    const away = `${dir}-away`;
+    renameSync(dir, away);
+    plugin.opener.inline(file, fixture.capabilities);
+    renameSync(away, dir);
+    expect(fixture.opened.at(-1)?.payload).toMatchObject({ size: 'unknown' });
+
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.updated).toHaveLength(1);
+    expect(fixture.updated[0].key).toBe(file);
+    expect(fixture.updated[0].payload).toMatchObject({
+      name: 'diagram.png', path: file, size: '10 B',
+    });
+    const unknownUrl = (fixture.opened.at(-1)?.payload as { url: string }).url;
+    expect((fixture.updated[0].payload as { url: string }).url).not.toBe(unknownUrl);
+
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.opened).toHaveLength(3);
+    expect(fixture.updated).toHaveLength(1);
   });
 });
 

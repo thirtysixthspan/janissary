@@ -30,7 +30,7 @@ export type RemoteFilesystemOperation =
   | 'read-directory' | 'stat' | 'watch' | 'unwatch' | 'git' | 'git-pull' | 'git-commit' | 'search'
   | 'search-text' | 'read-file' | 'read-lines' | 'glob-paths' | 'grep-files' | 'web-search' | 'web-fetch' | 'write-file' | 'edit-file' | 'apply-patch' | 'tts' | 'move' | 'move-many' | 'delete' | 'delete-many' | 'rename' | 'paste'
   | 'create-file' | 'create-directory' | 'replay' | 'change-set'
-  | 'list-directory' | 'stat-path' | 'path-exists' | 'head-lines' | 'tail-lines';
+  | 'list-directory' | 'stat-path' | 'path-exists' | 'head-lines' | 'tail-lines' | 'read-file-chunk';
 
 // The five activity kinds the ACP mapping produces (`../acp/activity.ts`), which is what travels.
 export type RemoteAcpActivityKind = AcpActivityKind;
@@ -45,6 +45,7 @@ export type RemoteFilesystemArgumentsByOperation = {
   search: Record<string, never>;
   'search-text': SearchRequest & { root: string };
   'read-file': { path: string };
+  'read-file-chunk': { path: string; offset: number };
   'read-lines': { path: string; offset?: number; limit?: number };
   'glob-paths': { pattern: string; dir?: string; hidden?: boolean; dirs?: boolean; limit?: number };
   'list-directory': { path: string };

@@ -2,7 +2,9 @@ import path from 'node:path';
 import {
   defineIntents, type TabPluginActivation, type TabPluginResources, type TabPluginServerCapabilities,
 } from '../api/index.js';
-import { fileSize, fileTabPayload, openFileExternally } from '../files.js';
+import {
+  dropFileStamp, fileSize, fileTabPayload, openFileExternally, openOrRefreshFileTab, recordFileStamp, type FileStamp,
+} from '../files.js';
 import { saveImageEdit } from './edit.js';
 import {
   isImagePayload, isSaveEditPayload, type ImageMode, type ImagePayload, type SaveEditPayload,
@@ -21,20 +23,32 @@ function imagePayload(
   return mode ? { ...payload, mode } : payload;
 }
 
-// Both presentations key the tab on the file path, so the viewer and the editor are the same tab.
-// `edit` on an image already open as a viewer therefore focuses it and flips it, rather than opening
-// a second tab for the same file; the `updateTab` is what carries the mode across for that case.
-function openImageTab(
-  file: string, capabilities: TabPluginServerCapabilities, mode?: ImageMode,
-): void {
-  capabilities.openOrFocusTab(file, (resources) => ({
-    title: path.basename(file),
-    payload: imagePayload(file, resources, mode),
-  }));
-  if (mode) capabilities.updateTab(file, (resources) => ({ payload: imagePayload(file, resources, mode) }));
-}
-
 export function activate(): TabPluginActivation {
+  // The stamp each tab last showed, so reopening a changed image refreshes its tab while an
+  // unchanged one is only focused. The editor records the current stamp too, and a save records it
+  // after the write, so neither counts as a change on the next open.
+  const stamps = new Map<string, FileStamp>();
+
+  // Both presentations key the tab on the file path, so the viewer and the editor are the same tab.
+  // `edit` on an image already open as a viewer therefore focuses it and flips it, rather than opening
+  // a second tab for the same file; the `updateTab` is what carries the mode across for that case, and
+  // it runs whether or not the file changed, so `edit` uses no refresh helper — it only records the
+  // stamp. The viewer goes through the helper, which refreshes a changed file in place.
+  function openImageTab(
+    file: string, capabilities: TabPluginServerCapabilities, mode?: ImageMode,
+  ): void {
+    if (!mode) {
+      openOrRefreshFileTab(file, capabilities, stamps, (resources) => imagePayload(file, resources));
+      return;
+    }
+    recordFileStamp(stamps, file);
+    capabilities.openOrFocusTab(file, (resources) => ({
+      title: path.basename(file),
+      payload: imagePayload(file, resources, mode),
+    }));
+    capabilities.updateTab(file, (resources) => ({ payload: imagePayload(file, resources, mode) }));
+  }
+
   return {
     isPayload: isImagePayload,
     command: (argument, capabilities) => {
@@ -54,6 +68,7 @@ export function activate(): TabPluginActivation {
         payload: isSaveEditPayload,
         run: (tabPayload, payload: SaveEditPayload, capabilities) => {
           const name = saveImageEdit(tabPayload.path, payload.dataUrl);
+          recordFileStamp(stamps, tabPayload.path);
           capabilities.updateTab(tabPayload.path, () => ({
             payload: { ...tabPayload, size: fileSize(tabPayload.path) },
           }));
@@ -61,5 +76,8 @@ export function activate(): TabPluginActivation {
         },
       },
     }),
+    tabClosed(instanceKey) {
+      dropFileStamp(stamps, instanceKey);
+    },
   };
 }

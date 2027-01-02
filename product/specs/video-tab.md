@@ -7,7 +7,18 @@ and command bar, and is controlled by the player's own transport controls rather
 A video tab is created like a shell tab (see Tabs) — placed contiguously within the active tab's
 group, inheriting that group's number and bar color and taking a distinct dot color. Focus moves to
 the new video tab. Opening a video that is already showing in a video tab focuses that tab instead
-of opening a duplicate.
+of opening a duplicate. That holds however the same file is spelled — through a symbolic link, a
+symlinked directory, or the MCP `open` tool rather than a typed `open` or the file navigator.
+If the file has changed since the tab last loaded it, the tab loads the new
+file; if it has not changed, reopening only focuses the tab and registers nothing again. A
+replacement with different bytes counts as changed even when it has the same size and its
+modification time was preserved. A different-size file counts as changed even when its
+modification time was preserved. A change to the file's metadata alone, such as its permissions
+or access time, with the same contents counts as unchanged, so reopening only focuses the tab. A same-size rewrite in place whose modification time is restored
+likewise counts as unchanged, because no stamp field distinguishes it from a metadata-only change. A
+tab opened while its file could not be read has loaded no version, so when a later open can read the
+file, the tab loads it as a changed file. When the tab closes, the version it last loaded is forgotten with
+it, so a later opening of the same file starts from the file as it then is.
 
 Unlike a shell tab, a video tab has no shell, agent session, browser, transcript, or command
 history, and no persisted agent state. It is a **live, in-memory view** — it is not saved and is not
@@ -31,7 +42,7 @@ which adds it to an allow-list and yields a reference the client can request, su
 origin and authentication checks as the rest of the app. Only files the user has explicitly opened
 are served; arbitrary paths are never reachable.
 
-The host checks the video's absolute path as a stable instance key before constructing the payload, so reopening the same file focuses its existing tab without registering a second reference. The reference is owned by that tab and is unregistered whenever the tab closes, including plugin-failure teardown.
+The host checks the video's absolute path as a stable instance key before constructing the payload, so reopening the same file focuses its existing tab. An unchanged file registers no second reference; a changed file is registered again under a new reference, so the tab loads the new bytes. The reference is owned by that tab and is unregistered whenever the tab closes, including plugin-failure teardown.
 
 Video serving additionally honors **partial requests**. When the player asks for a specific byte
 range — which is how seeking works — the server answers just that window rather than the whole
@@ -60,9 +71,12 @@ Playback uses the platform's **native video controls** — play/pause, the timel
 and fullscreen — shown on the player itself. There is no custom transport UI and no tab-level
 playback shortcuts; while the player has focus, the keyboard belongs to the native controls.
 
-A video **starts playing as soon as its tab opens**, without a click on the player. Only the tab the
-user is looking at starts this way: a video tab that is restored behind another tab when the web
-client reloads stays paused, so a session holding several videos never starts all of them at once.
+A video **starts playing when a new reference for it arrives**, without a click on the player: as
+soon as its tab opens, and again when reopening a changed file loads the new file in the same tab.
+Only the tab the user is looking at at that moment starts this way — a video tab restored behind
+another tab when the web client reloads stays paused, so a session holding several videos never
+starts all of them at once, and a reference that arrived while its tab was hidden never starts
+when the user switches to the tab later. Re-rendering the same reference never restarts playback.
 Switching to a video tab later never starts it either — a video the user paused stays paused.
 
 A browser may refuse to begin playback with sound under its own autoplay policy. That refusal is
@@ -141,7 +155,9 @@ A container in the playable set can still hold a codec the app cannot decode, an
 corrupt. When playback fails, the player is replaced in place by a short message that the video
 cannot be played in the app, the file's full path, and a button offering to **open it in the
 configured player** (named on the button, or a generic "open externally" when no player is
-configured). Nothing launches on its own — the tab stays open and the user decides. Pressing the
+configured). Nothing launches on its own — the tab stays open and the user decides. When a new
+reference for the file loads, the failure recorded for the earlier reference is cleared: the
+player and its capture button show again for the new file. Pressing the
 button runs the video opener's external presentation for that file, exactly as `open external`
 would.
 

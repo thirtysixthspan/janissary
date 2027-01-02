@@ -737,6 +737,79 @@ describe('RemoteFileSystemPort.readLines', () => {
   });
 });
 
+describe('RemoteFileSystemPort.readFileChunk', () => {
+  const hasRequest = (sent: ClientFrame[]) => sent.some((frame) => frame.type === 'filesystem-request');
+  const lastRequest = (sent: ClientFrame[]) => sent.findLast((frame) => frame.type === 'filesystem-request');
+
+  it('sends the workspace-mapped path and the given non-zero offset exactly', async () => {
+    const h = harness();
+    const pending = h.port.readFileChunk('/remote/ws/src', 'media/clip.mp4', 12_345);
+    await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
+    const request = lastRequest(h.sent);
+    expect(request).toMatchObject({
+      operation: 'read-file-chunk', args: { path: 'src/media/clip.mp4', offset: 12_345 },
+    });
+    expect(request?.type === 'filesystem-request' && Object.keys(request.args)).toEqual(['path', 'offset']);
+    h.reply({ content: '', size: 0, modified: 0 });
+    await pending;
+  });
+
+  it('sends a zero offset exactly and resolves the first chunk', async () => {
+    const h = harness();
+    const pending = h.port.readFileChunk('/remote/ws/src', 'media/clip.mp4', 0);
+    await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
+    const request = lastRequest(h.sent);
+    expect(request).toMatchObject({
+      operation: 'read-file-chunk', args: { path: 'src/media/clip.mp4', offset: 0 },
+    });
+    expect(request?.type === 'filesystem-request' && Object.keys(request.args)).toEqual(['path', 'offset']);
+    h.reply({ content: Buffer.from([0, 1, 2, 255]).toString('base64'), size: 999, modified: 1_700_000_000_123 });
+    await expect(pending).resolves.toEqual({
+      bytes: Buffer.from([0, 1, 2, 255]), size: 999, modified: 1_700_000_000_123,
+    });
+  });
+
+  it('resolves to the decoded bytes with the reported size and modification time', async () => {
+    const h = harness();
+    const pending = h.port.readFileChunk('/remote/ws/src', 'media/clip.mp4', 12_345);
+    await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
+    h.reply({ content: Buffer.from([0, 1, 2, 255]).toString('base64'), size: 999, modified: 1_700_000_000_123 });
+    await expect(pending).resolves.toEqual({
+      bytes: Buffer.from([0, 1, 2, 255]), size: 999, modified: 1_700_000_000_123,
+    });
+  });
+
+  it('resolves an empty-content reply to empty bytes with the reported size and modification time', async () => {
+    const h = harness();
+    const pending = h.port.readFileChunk('/remote/ws/src', 'media/clip.mp4', 999);
+    await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
+    h.reply({ content: '', size: 999, modified: 1_700_000_000_123 });
+    await expect(pending).resolves.toEqual({
+      bytes: Buffer.from(''), size: 999, modified: 1_700_000_000_123,
+    });
+  });
+
+  it.each([
+    ['a missing file', 'media/missing.mp4', 'open: src/media/missing.mp4: no such file'],
+    ['a non-regular target', 'media/clip.mp4', 'open: clip.mp4: not a media file.'],
+    ['a secret target', 'media/.env', 'Secret file: src/media/.env.'],
+  ] as const)('rejects an error reply for %s with the far-side text exactly', async (_label, relPath, text) => {
+    const h = harness();
+    const pending = h.port.readFileChunk('/remote/ws/src', relPath, 12_345);
+    await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
+    h.reply(undefined, text);
+    await expect(pending).rejects.toThrow(new Error(text));
+  });
+
+  it('rejects with the connection-ended reason when the connection closes in flight', async () => {
+    const h = harness();
+    const pending = h.port.readFileChunk('/remote/ws/src', 'media/clip.mp4', 12_345);
+    await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
+    h.listener()?.onClose?.();
+    await expect(pending).rejects.toThrow(new Error(ENDED_REASON));
+  });
+});
+
 describe('RemoteFileSystemPort.globPaths', () => {
   const hasRequest = (sent: ClientFrame[]) => sent.some((frame) => frame.type === 'filesystem-request');
   const lastRequest = (sent: ClientFrame[]) => sent.findLast((frame) => frame.type === 'filesystem-request');

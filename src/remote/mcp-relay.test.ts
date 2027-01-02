@@ -1,9 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type * as RolesModule from '../commands/roles.js';
 import type { Managers } from '../managers.js';
-import { createFileExecutor, FILE_CANCELLED, FILE_UNAUTHORIZED, CHILD_WORKSPACE_UNAVAILABLE } from '../mcp/file/executor.js';
+import { FILE_CANCELLED } from '../mcp/file/cancelled.js';
+import { createFileExecutor, FILE_UNAUTHORIZED, CHILD_WORKSPACE_UNAVAILABLE } from '../mcp/file/executor.js';
+import { installTestPluginHost } from '../mcp/file/file-test-fixture.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file/tools.js';
 import { remoteFileToolPort } from '../mcp/remote-file-port.js';
 import { initMemoryDirectory } from '../memory/directory.js';
@@ -13,11 +15,12 @@ import { QUESTION_CANCELLED, Questions } from '../questions.js';
 import { TabManager } from '../tab/manager.js';
 import type { Tab } from '../tab/types.js';
 import type { FileSystemPort } from '../file/navigator/filesystem-port.js';
-import { initRemoteFileCache, remoteFileFor } from '../file/navigator/remote/file-cache.js';
+import { initRemoteFileCache, remoteCacheFilePath, remoteFileFor } from '../file/navigator/remote/file-cache.js';
 import { saveFile } from '../editor/save.js';
 import { EDITOR_MAX_BYTES } from '../openers/editor.js';
 import { OpenFileManager } from '../open/file-manager.js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TabPluginHost } from '../plugins/host/index.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RemoteChannel } from './channel/index.js';
 import type { ChannelTransport } from './channel/types.js';
 import { createMcpRelay } from './mcp-relay.js';
@@ -98,6 +101,18 @@ beforeEach(() => {
   rolesListingMock.calls.length = 0;
 });
 
+const pluginHosts: TabPluginHost[] = [];
+
+afterEach(() => {
+  for (const host of pluginHosts) host.dispose();
+  pluginHosts.length = 0;
+});
+
+const REMOTE_MEDIA_MODIFIED = 1_700_000_000_000;
+const REMOTE_MEDIA_OWNER = {
+  destination: 'devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'claude',
+};
+
 function remoteFileFixture(size?: number) {
   const projectDir = mkdtempSync(path.join(tmpdir(), 'relay-remote-file-'));
   initRemoteFileCache(projectDir);
@@ -121,6 +136,14 @@ function remoteFileFixture(size?: number) {
     projectedChildOf: vi.fn(),
   } as unknown as Managers['remote'];
   let remoteContent = 'remote bytes';
+  const remoteFiles = new Map<string, { bytes: Buffer; modified: number }>();
+  let chunkHook: ((root: string, relPath: string, offset: number) => void) | undefined;
+  const readFileChunk = vi.fn(async (root: string, relPath: string, offset: number) => {
+    chunkHook?.(root, relPath, offset);
+    const file = remoteFiles.get(relPath);
+    if (!file) throw new Error(`open: ${relPath}: no such file`);
+    return { bytes: file.bytes.subarray(offset, offset + 4), size: file.bytes.length, modified: file.modified };
+  });
   const readFile = vi.fn(async () => Buffer.from(remoteContent));
   const statRows = vi.fn(async () => ({
     'notes.md': { size: size ?? Buffer.byteLength(remoteContent) },
@@ -129,15 +152,22 @@ function remoteFileFixture(size?: number) {
     remoteContent = Buffer.from(content).toString('utf8');
     return { ok: true };
   });
-  const port = { readFile, statRows, writeFile } as unknown as FileSystemPort;
+  const port = { readFile, readFileChunk, statRows, writeFile } as unknown as FileSystemPort;
   vi.mocked(remoteFileToolPort).mockReturnValue({
-    port, root: '/remote/ws', owner: {
-      destination: 'devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'claude',
-    },
+    port, root: '/remote/ws', owner: REMOTE_MEDIA_OWNER,
   } as unknown as ReturnType<typeof remoteFileToolPort>);
   const send = vi.fn();
   const relay = createMcpRelay(managers, send);
-  return { managers, relay, send, readFile, writeFile, projectDir, remoteContent: () => remoteContent };
+  const setRemoteFile = (relPath: string, content: string, modified = REMOTE_MEDIA_MODIFIED) => {
+    remoteFiles.set(relPath, { bytes: Buffer.from(content), modified });
+  };
+  const setChunkHook = (hook: ((root: string, relPath: string, offset: number) => void) | undefined) => {
+    chunkHook = hook;
+  };
+  return {
+    managers, relay, send, readFile, readFileChunk, writeFile, projectDir, setRemoteFile, setChunkHook,
+    remoteContent: () => remoteContent,
+  };
 }
 
 describe('createMcpRelay', () => {
@@ -791,6 +821,307 @@ describe('createMcpRelay', () => {
         type: 'mcp-result', call: 'child-open', text: CHILD_WORKSPACE_UNAVAILABLE, isError: true,
       });
       expect(readFile).not.toHaveBeenCalled();
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['photo.png', 'image'],
+    ['clip.mp4', 'video'],
+  ])('opens a remote %s in the %s tab in the harness group with focus only after its copy completes', async (name, pluginId) => {
+    const { managers, relay, send, readFile, readFileChunk, projectDir, setRemoteFile } = remoteFileFixture();
+    try {
+      installTestPluginHost(managers, pluginHosts);
+      setRemoteFile(name, 'remote media bytes');
+      relay.handle(fileCall('remote-media-open', OPEN_TOOL, { path: name }));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'remote-media-open', text: `Opened ${name} in Janissary.`, isError: false,
+      }));
+      const tab = managers.tab.tabs.find((candidate) => candidate.plugin?.id === pluginId);
+      expect(tab).toBeDefined();
+      expect(tab!.group).toBe(1);
+      expect(managers.tab.activeTab).toBe(managers.tab.tabs.indexOf(tab!));
+      const cached = remoteCacheFilePath(REMOTE_MEDIA_OWNER, '/remote/ws', name);
+      expect(cached).toBeDefined();
+      expect(readFileSync(cached!, 'utf8')).toBe('remote media bytes');
+      expect(Math.trunc(statSync(cached!).mtimeMs)).toBe(REMOTE_MEDIA_MODIFIED);
+      expect(readFile).not.toHaveBeenCalled();
+      expect(readFileChunk.mock.calls.map((call) => call[2])).toEqual([0, 4, 8, 12, 16]);
+      expect(tab!.plugin?.payload).toMatchObject({ name, path: realpathSync(cached!) });
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('queues a remote audio file as the current track in the harness group with focus only after its copy completes', async () => {
+    const { managers, relay, send, readFile, projectDir, setRemoteFile } = remoteFileFixture();
+    try {
+      installTestPluginHost(managers, pluginHosts);
+      setRemoteFile('song.mp3', 'remote media bytes');
+      relay.handle(fileCall('remote-audio-open', OPEN_TOOL, { path: 'song.mp3' }));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'remote-audio-open', text: 'Opened song.mp3 in Janissary.', isError: false,
+      }));
+      const tab = managers.tab.tabs.find((candidate) => candidate.plugin?.id === 'audio');
+      expect(tab).toBeDefined();
+      expect(tab!.group).toBe(1);
+      expect(managers.tab.activeTab).toBe(managers.tab.tabs.indexOf(tab!));
+      const cached = remoteCacheFilePath(REMOTE_MEDIA_OWNER, '/remote/ws', 'song.mp3');
+      expect(readFileSync(cached!, 'utf8')).toBe('remote media bytes');
+      expect(readFile).not.toHaveBeenCalled();
+      const payload = tab!.plugin?.payload as {
+        tracks: Array<{ name: string; path: string; url: string }>; current: number;
+      };
+      expect(payload.current).toBe(0);
+      expect(payload.tracks).toMatchObject([{ name: 'song.mp3', path: realpathSync(cached!) }]);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([['clip.mkv'], ['CLIP.MKV']])(
+    'refuses a remote unplayable %s before any chunk request, opening nothing and starting no opener',
+    async (name) => {
+      const { managers, relay, send, readFile, readFileChunk, projectDir, setRemoteFile } = remoteFileFixture();
+      try {
+        const host = installTestPluginHost(managers, pluginHosts);
+        const runOpenerResult = vi.spyOn(host, 'runOpenerResult');
+        setRemoteFile(name, 'remote media bytes');
+        relay.handle(fileCall('remote-unplayable', OPEN_TOOL, { path: name }));
+
+        await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
+          type: 'mcp-result', call: 'remote-unplayable',
+          text: `open: ${name}: no in-app player for .mkv files.`, isError: true,
+        }));
+        expect(readFileChunk).not.toHaveBeenCalled();
+        expect(readFile).not.toHaveBeenCalled();
+        expect(runOpenerResult).not.toHaveBeenCalled();
+        expect(managers.tab.tabs.some((tab) => tab.plugin !== undefined)).toBe(false);
+        expect(managers.tab.tabs.some((tab) => tab.editor !== undefined)).toBe(false);
+      } finally {
+        rmSync(projectDir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it('refuses a remote edit of a png as not a text file without a chunk request, an opener, or a tab', async () => {
+    const { managers, relay, send, readFile, readFileChunk, projectDir, setRemoteFile } = remoteFileFixture();
+    try {
+      const host = installTestPluginHost(managers, pluginHosts);
+      const runOpenerResult = vi.spyOn(host, 'runOpenerResult');
+      setRemoteFile('photo.png', 'remote media bytes');
+      readFile.mockResolvedValueOnce(Buffer.from([0xff, 0xfe, 0xfd]));
+      relay.handle(fileCall('remote-media-edit', EDIT_TOOL, { path: 'photo.png' }));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'remote-media-edit', text: 'Not a text file', isError: true,
+      }));
+      expect(readFileChunk).not.toHaveBeenCalled();
+      expect(readFile).toHaveBeenCalledWith('/remote/ws', 'photo.png');
+      expect(readFile).toHaveBeenCalledTimes(1);
+      expect(runOpenerResult).not.toHaveBeenCalled();
+      expect(managers.tab.tabs.some((tab) => tab.plugin !== undefined)).toBe(false);
+      expect(managers.tab.tabs.some((tab) => tab.editor !== undefined)).toBe(false);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('answers File call cancelled and opens nothing when the call aborts during the final chunk of a remote copy', async () => {
+    const { managers, readFileChunk, projectDir, setRemoteFile, setChunkHook } = remoteFileFixture();
+    try {
+      installTestPluginHost(managers, pluginHosts);
+      setRemoteFile('clip.mp4', 'aaaabbbbcccc');
+      const controller = new AbortController();
+      setChunkHook((_root, _relPath, offset) => {
+        if (offset === 8) controller.abort();
+      });
+
+      const result = await createFileExecutor(managers)(
+        OPEN_TOOL, { path: 'clip.mp4' }, controller.signal, { sourceId: 'asker' },
+      );
+
+      expect(result).toEqual({ text: FILE_CANCELLED, isError: true });
+      expect(readFileChunk.mock.calls.map((call) => call[2])).toEqual([0, 4, 8]);
+      expect(managers.tab.tabs.some((tab) => tab.plugin !== undefined)).toBe(false);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('opens nothing and answers an error when the calling tab closes during a remote copy', async () => {
+    const { managers, projectDir, setRemoteFile, setChunkHook } = remoteFileFixture();
+    try {
+      installTestPluginHost(managers, pluginHosts);
+      setRemoteFile('photo.png', 'aaaabbbbcccc');
+      setChunkHook((_root, _relPath, offset) => {
+        if (offset !== 0) return;
+        const index = managers.tab.tabs.findIndex((tab) => tab.label === 'asker');
+        if (index !== -1) managers.tab.tabs.splice(index, 1);
+      });
+
+      const result = await createFileExecutor(managers)(
+        OPEN_TOOL, { path: 'photo.png' }, new AbortController().signal, { sourceId: 'asker' },
+      );
+
+      expect(result).toEqual({ text: FILE_CANCELLED, isError: true });
+      expect(managers.tab.tabs.some((tab) => tab.plugin !== undefined)).toBe(false);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('opens nothing and answers the connection-ended text when the remote session ends during a remote copy', async () => {
+    const { managers, readFileChunk, projectDir, setRemoteFile, setChunkHook } = remoteFileFixture();
+    try {
+      installTestPluginHost(managers, pluginHosts);
+      setRemoteFile('clip.mp4', 'aaaabbbbcccc');
+      setChunkHook((_root, _relPath, offset) => {
+        if (offset > 0) throw new Error('The remote connection ended.');
+      });
+
+      const result = await createFileExecutor(managers)(
+        OPEN_TOOL, { path: 'clip.mp4' }, new AbortController().signal, { sourceId: 'asker' },
+      );
+
+      expect(result).toEqual({ text: 'The remote connection ended.', isError: true });
+      expect(readFileChunk.mock.calls.map((call) => call[2])).toEqual([0, 4]);
+      expect(managers.tab.tabs.some((tab) => tab.plugin !== undefined)).toBe(false);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('answers a missing remote media file with the port rejection unchanged and opens no editor', async () => {
+    const { managers, relay, send, readFile, projectDir } = remoteFileFixture();
+    try {
+      installTestPluginHost(managers, pluginHosts);
+      relay.handle(fileCall('remote-missing-media', OPEN_TOOL, { path: 'missing.png' }));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'remote-missing-media', text: 'open: missing.png: no such file', isError: true,
+      }));
+      expect(readFile).not.toHaveBeenCalled();
+      expect(managers.tab.tabs.some((tab) => tab.editor !== undefined)).toBe(false);
+      expect(managers.tab.tabs.some((tab) => tab.plugin !== undefined)).toBe(false);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('answers a failing media plugin with its failure text and no confirmation on a remote open', async () => {
+    const { managers, projectDir, setRemoteFile } = remoteFileFixture();
+    try {
+      const host = installTestPluginHost(managers, pluginHosts);
+      vi.spyOn(host, 'runOpenerResult').mockResolvedValue({
+        status: 'failed', error: new Error('boom'),
+      });
+      setRemoteFile('photo.png', 'aaaabbbb');
+      const result = await createFileExecutor(managers)(
+        OPEN_TOOL, { path: 'photo.png' }, new AbortController().signal, { sourceId: 'asker' },
+      );
+
+      expect(result).toEqual({ text: 'Tab plugin "image" disabled: boom.', isError: true });
+      expect(managers.tab.tabs.some((tab) => tab.plugin !== undefined)).toBe(false);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('sends exactly one chunk request and reloads nothing when an unchanged remote file opens again', async () => {
+    const { managers, readFileChunk, projectDir, setRemoteFile } = remoteFileFixture();
+    try {
+      installTestPluginHost(managers, pluginHosts);
+      const execute = createFileExecutor(managers);
+      setRemoteFile('photo.png', 'aaaabbbbcccc');
+      const first = await execute(
+        OPEN_TOOL, { path: 'photo.png' }, new AbortController().signal, { sourceId: 'asker' },
+      );
+      expect(first).toEqual({ text: 'Opened photo.png in Janissary.', isError: false });
+      const tab = managers.tab.tabs.find((candidate) => candidate.plugin?.id === 'image')!;
+      const url = (tab.plugin?.payload as { url: string }).url;
+      const cached = remoteCacheFilePath(REMOTE_MEDIA_OWNER, '/remote/ws', 'photo.png')!;
+      readFileChunk.mockClear();
+      managers.tab.activeTab = 0;
+
+      const again = await execute(
+        OPEN_TOOL, { path: 'photo.png' }, new AbortController().signal, { sourceId: 'asker' },
+      );
+
+      expect(again).toEqual({ text: 'Opened photo.png in Janissary.', isError: false });
+      expect(readFileChunk.mock.calls).toEqual([['/remote/ws', 'photo.png', 0]]);
+      expect(managers.tab.tabs.filter((candidate) => candidate.plugin?.id === 'image')).toHaveLength(1);
+      expect((tab.plugin?.payload as { url: string }).url).toBe(url);
+      expect(readFileSync(cached, 'utf8')).toBe('aaaabbbbcccc');
+      expect(managers.tab.activeTab).toBe(managers.tab.tabs.indexOf(tab));
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('recopies a changed remote image into the same tab showing the new bytes', async () => {
+    const { managers, projectDir, setRemoteFile } = remoteFileFixture();
+    try {
+      installTestPluginHost(managers, pluginHosts);
+      const execute = createFileExecutor(managers);
+      setRemoteFile('photo.png', 'aaaabbbb');
+      await execute(OPEN_TOOL, { path: 'photo.png' }, new AbortController().signal, { sourceId: 'asker' });
+      const tab = managers.tab.tabs.find((candidate) => candidate.plugin?.id === 'image')!;
+      const url = (tab.plugin?.payload as { url: string }).url;
+      const cached = remoteCacheFilePath(REMOTE_MEDIA_OWNER, '/remote/ws', 'photo.png')!;
+      setRemoteFile('photo.png', 'zzzzYYYYxxxx', REMOTE_MEDIA_MODIFIED + 60_000);
+
+      const again = await execute(
+        OPEN_TOOL, { path: 'photo.png' }, new AbortController().signal, { sourceId: 'asker' },
+      );
+
+      expect(again).toEqual({ text: 'Opened photo.png in Janissary.', isError: false });
+      expect(managers.tab.tabs.filter((candidate) => candidate.plugin?.id === 'image')).toHaveLength(1);
+      expect(tab.plugin?.payload).toMatchObject({ name: 'photo.png', path: realpathSync(cached) });
+      expect((tab.plugin?.payload as { url: string }).url).not.toBe(url);
+      expect(readFileSync(cached, 'utf8')).toBe('zzzzYYYYxxxx');
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('restarts a changed queued remote audio track in its same playlist position', async () => {
+    const { managers, projectDir, setRemoteFile } = remoteFileFixture();
+    try {
+      installTestPluginHost(managers, pluginHosts);
+      const execute = createFileExecutor(managers);
+      const open = (path: string) => execute(
+        OPEN_TOOL, { path }, new AbortController().signal, { sourceId: 'asker' },
+      );
+      setRemoteFile('first.mp3', 'aaaabbbb');
+      setRemoteFile('second.mp3', 'ccccdddd');
+      await open('first.mp3');
+      await open('second.mp3');
+      const tab = managers.tab.tabs.find((candidate) => candidate.plugin?.id === 'audio')!;
+      const before = (tab.plugin?.payload as {
+        tracks: Array<{ name: string; path: string; url: string }>; current: number;
+      });
+      expect(before.tracks.map((track) => track.name)).toEqual(['first.mp3', 'second.mp3']);
+      expect(before.current).toBe(1);
+      const firstCached = remoteCacheFilePath(REMOTE_MEDIA_OWNER, '/remote/ws', 'first.mp3')!;
+      setRemoteFile('first.mp3', 'zzzzYYYY', REMOTE_MEDIA_MODIFIED + 60_000);
+
+      const again = await open('first.mp3');
+
+      expect(again).toEqual({ text: 'Opened first.mp3 in Janissary.', isError: false });
+      expect(managers.tab.tabs.filter((candidate) => candidate.plugin?.id === 'audio')).toHaveLength(1);
+      const after = tab.plugin?.payload as {
+        tracks: Array<{ name: string; path: string; url: string }>; current: number;
+      };
+      expect(after.tracks.map((track) => track.name)).toEqual(['first.mp3', 'second.mp3']);
+      expect(after.tracks[0]).toMatchObject({ name: 'first.mp3', path: realpathSync(firstCached) });
+      expect(after.tracks[0]?.url).not.toBe(before.tracks[0]?.url);
+      expect(after.tracks[1]?.url).toBe(before.tracks[1]?.url);
+      expect(after.current).toBe(0);
+      expect(readFileSync(firstCached, 'utf8')).toBe('zzzzYYYY');
     } finally {
       rmSync(projectDir, { recursive: true, force: true });
     }

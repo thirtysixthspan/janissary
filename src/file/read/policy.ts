@@ -1,8 +1,7 @@
 import type { Stats } from 'node:fs';
-import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { canonicalPath, foldCase } from './canonical.js';
+import { canonicalPath, canonicalPathOrSelf, foldCase } from './canonical.js';
 import { containedAbsolute } from '../../path-containment.js';
 import { SECRET_DENY_PATHS } from '../../sandbox/paths.js';
 import { errorCode } from '../../error-text.js';
@@ -29,23 +28,14 @@ export function isSecretPath(relative: string): boolean {
   return SECRET_SEGMENT_RUNS.some((run) => containsRun(segments, run));
 }
 
-function resolveExisting(location: string): string {
-  try {
-    return realpathSync(location);
-  } catch {
-    const parent = path.dirname(location);
-    return parent === location ? location : path.join(resolveExisting(parent), path.basename(location));
-  }
-}
-
 // The reader and the tool writer run outside the sandbox on an agent's behalf, so they must deny
 // what the Seatbelt rule built from the same table denies, anchored the same way: each entry under
 // the real home directory, in its literal and resolved forms, whatever root the operation started from.
 function resolveHomeSecretAnchors(): string[] {
-  const home = resolveExisting(homedir());
+  const home = canonicalPathOrSelf(homedir());
   return SECRET_DENY_PATHS.flatMap((entry) => {
     const literal = path.join(home, entry);
-    return [literal, resolveExisting(literal)].map((location) => foldCase(location));
+    return [literal, canonicalPathOrSelf(literal)].map((location) => foldCase(location));
   });
 }
 
@@ -64,7 +54,7 @@ export function checkLexicalPath(root: string, requested: string): FilePolicyFai
   const resolved = path.resolve(root, requested);
   if (!containedAbsolute(root, resolved)) return 'Outside the workspace';
   if (isSecretPath(path.relative(root, resolved))) return 'Secret file';
-  return isUnderHomeSecret(path.join(resolveExisting(root), path.relative(root, resolved))) ? 'Secret file' : undefined;
+  return isUnderHomeSecret(path.join(canonicalPathOrSelf(root), path.relative(root, resolved))) ? 'Secret file' : undefined;
 }
 
 // realRoot and realTarget must already be canonical paths from realpathSync. For a target that does
@@ -100,7 +90,7 @@ export function createRequestedTargetCheck(root: string): (requested: string) =>
     try {
       return check(canonicalPath(target));
     } catch (error) {
-      return isAbsentPathError(error) ? check(resolveExisting(target)) : 'Outside the workspace';
+      return isAbsentPathError(error) ? check(canonicalPathOrSelf(target)) : 'Outside the workspace';
     }
   };
 }

@@ -32,6 +32,7 @@ export const videoManifest = {
   capabilities: [
     'note',
     'openOrFocusTab',
+    'updateTab',
     'openClaimedFiles',
     'configuredViewer',
     'originTab',

@@ -18,7 +18,22 @@ from other plugin tabs, the difference is called out.
 
 An image tab is created like a shell tab (see Tabs) — placed contiguously within the active tab's
 group, inheriting that group's number and bar color and taking a distinct dot color. Focus moves
-to the new image tab.
+to the new image tab. Opening an image that is already open focuses its existing tab instead of
+opening a second one. That holds however the same file is spelled — through a symbolic link, a
+symlinked directory, or the MCP `open` tool rather than a typed `open` or the file navigator.
+If the file has changed since the tab last loaded it, the tab shows the new
+image; if it has not changed, reopening only focuses the tab and reloads nothing, so the view stays
+as it was. A replacement with different bytes counts as changed even when it has the same size and
+its modification time was preserved. A different-size file counts as changed even when
+its modification time was preserved. A change to the file's metadata alone, such as its
+permissions or access time, with the same contents counts as unchanged, so reopening only
+focuses the tab. A same-size rewrite in place whose modification time is restored likewise counts as
+unchanged, because no stamp field distinguishes it from a metadata-only change. A tab opened while
+its file could not be read has loaded no version, so when a later open can read the file, the tab is
+refreshed as a changed file. When the tab closes, the version it last loaded is forgotten
+with it, so a later opening of the same file starts from the file as it then is. Opening the tab
+for editing, or saving an edit in it, does not by itself count as the file changing on the next
+open.
 
 Unlike a shell tab, an image tab has no shell, agent session, browser, transcript, or command
 history, and no persisted agent state. It is a **live, in-memory view** — like browser windows

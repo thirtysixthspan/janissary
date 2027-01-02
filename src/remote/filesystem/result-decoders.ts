@@ -54,6 +54,10 @@ export const resultDecoders = {
   search: decodeResult<string[]>(strings),
   'search-text': decodeResult<SearchMatch[]>(searchMatches),
   'read-file': decodeResult<{ content: string }>((value): value is { content: string } => record(value) && typeof value.content === 'string'),
+  'read-file-chunk': decodeResult<{ content: string; size: number; modified: number }>(
+    (value): value is { content: string; size: number; modified: number } => record(value)
+      && typeof value.content === 'string' && typeof value.size === 'number' && typeof value.modified === 'number',
+  ),
   'read-lines': decodeResult<{ text: string }>((value): value is { text: string } => record(value) && typeof value.text === 'string'),
   'glob-paths': decodeResult<{ text: string }>((value): value is { text: string } => record(value) && typeof value.text === 'string'),
   'list-directory': decodeResult<{ text: string }>((value): value is { text: string } => record(value) && typeof value.text === 'string'),

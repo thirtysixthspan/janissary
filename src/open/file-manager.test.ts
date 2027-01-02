@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import path from 'node:path';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { OpenFileManager } from './file-manager.js';
 import type { Managers } from '../managers.js';
@@ -484,9 +484,23 @@ describe('OpenFileManager.run (video)', () => {
     await mgr.run('open clip.mp4', 'janus');
 
     expect(opened).toHaveLength(1);
-    expect(opened[0].path).toBe(path.join(dir, 'clip.mp4'));
+    expect(opened[0].path).toBe(realpathSync(path.join(dir, 'clip.mp4')));
     expect(opened[0].player).toBe('QuickTime Player');
     expect(osOpen.didOsOpen).not.toHaveBeenCalled();
+  });
+
+  it('opens a video spelled through a link at its canonical target', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'janus-video-'));
+    const file = path.join(dir, 'clip.mp4');
+    writeFileSync(file, Buffer.alloc(10));
+    symlinkSync(file, path.join(dir, 'alias.mp4'));
+    const opened: { path: string; player: string }[] = [];
+    const mgr = new OpenFileManager(makeVideoManagers(dir, opened, []));
+
+    await mgr.run('open alias.mp4', 'janus');
+
+    expect(opened).toHaveLength(1);
+    expect(opened[0].path).toBe(realpathSync(file));
   });
 
   it('hands a video to the configured player on `open external`, opening no tab', async () => {

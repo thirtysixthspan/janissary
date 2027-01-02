@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   EDIT_TOOL,
+  OPEN_DESCRIPTION,
   OPEN_TOOL,
   editInputSchema,
   openInputSchema,
@@ -12,17 +13,16 @@ import {
 } from './tools.js';
 import { resolveFileTarget } from './target.js';
 import { createFileExecutor } from './executor.js';
-import { OpenFileManager } from '../../open/file-manager.js';
-import { TabManager } from '../../tab/manager.js';
-import { makeHarnessTab } from '../../tab/index.js';
-import { seedRootTab } from '../../tab/root-tab-test-fixture.js';
-import type { Managers } from '../../managers.js';
+import type { TabManager } from '../../tab/manager.js';
+import type { TabPluginHost } from '../../plugins/host/index.js';
+import { mcpFileFixture } from './file-test-fixture.js';
 
 const FILE = 'notes.md';
 const OUTSIDE = 'Outside the workspace';
 const NOT_TEXT = 'Not a text file';
 
 const roots: string[] = [];
+const hosts: TabPluginHost[] = [];
 function tempRoot(): string {
   const root = mkdtempSync(path.join(tmpdir(), 'janus-mcp-file-tool-'));
   roots.push(root);
@@ -30,6 +30,8 @@ function tempRoot(): string {
 }
 
 afterEach(() => {
+  for (const host of hosts) host.dispose();
+  hosts.length = 0;
   for (const root of roots) rmSync(root, { recursive: true, force: true });
   roots.length = 0;
 });
@@ -52,6 +54,12 @@ describe('open tool contract', () => {
   ])('refuses a $label path in both the schema and the validator', ({ args }) => {
     expect(openInputSchema.safeParse(args).success).toBe(false);
     expect(validateOpenArgs(args)).toEqual({ error: expect.any(String) });
+  });
+
+  it('describes media opening in their own tabs with playback', () => {
+    expect(OPEN_DESCRIPTION).toContain('images, video and audio open in their own tabs');
+    expect(OPEN_DESCRIPTION).toContain('video and audio start playing');
+    expect(OPEN_DESCRIPTION).toContain('open example: {"path":"notes.md"}');
   });
 
   it('keeps wildcard characters literal without expanding them', () => {
@@ -158,19 +166,9 @@ describe('file target resolution', () => {
   });
 });
 
-function executorFixture(root: string) {
-  const managers = {} as Managers;
-  managers.tab = new TabManager(managers, root);
-  seedRootTab(managers.tab);
-  managers.tab.tabs.push(makeHarnessTab(
-    'build', '#00f', 2, 2, '#0f0',
-    { name: 'claude', program: 'claude', ptyId: 'pty-1', status: 'running' },
-    root, 'review',
-  ));
-  managers.tab.activeTab = 0;
-  Object.assign(managers, { editorWatch: { watch: vi.fn() } } as unknown as Managers);
-  managers.openFile = new OpenFileManager(managers);
-  return { execute: createFileExecutor(managers), tm: managers.tab };
+function executorFixture(root: string, withWorkspace = true) {
+  const { managers, tm } = mcpFileFixture(root, hosts, withWorkspace ? root : undefined);
+  return { execute: createFileExecutor(managers), tm, managers };
 }
 
 const identity = { sourceId: 'build' };
@@ -246,5 +244,386 @@ describe('MCP file tool tab placement', () => {
     expect(result.isError).toBe(true);
     expect(result.text).toContain('no such file');
     expect(tm.tabs.filter((tab) => tab.view === 'editor')).toHaveLength(0);
+  });
+});
+
+describe('MCP file tool media opening', () => {
+  function mediaTab(tm: TabManager, id: string) {
+    return tm.tabs.find((tab) => tab.plugin?.id === id);
+  }
+
+  function writeMedia(root: string, name: string, bytes: Buffer = Buffer.alloc(10)): string {
+    const file = path.join(root, name);
+    writeFileSync(file, bytes);
+    return file;
+  }
+
+  it.each([
+    ['photo.png', 'image'],
+    ['clip.mp4', 'video'],
+  ])('opens a local %s in its %s tab in the calling harness group with focus', async (name, id) => {
+    const root = tempRoot();
+    const file = writeMedia(root, name);
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: name }, signal(), identity);
+
+    expect(result).toEqual({ text: `Opened ${name} in Janissary.`, isError: false });
+    const tab = mediaTab(tm, id);
+    expect(tab).toBeDefined();
+    expect(tm.tabs.filter((candidate) => candidate.plugin?.id === id)).toHaveLength(1);
+    expect(tab?.group).toBe(2);
+    expect(tab?.groupName).toBe('review');
+    expect(tm.activeTab).toBe(tm.tabs.indexOf(tab!));
+    expect(tab?.plugin?.payload).toMatchObject({ name, path: realpathSync(file) });
+    expect(tm.tabs.filter((candidate) => candidate.editor !== undefined)).toHaveLength(0);
+  });
+
+  it('queues a local audio file as the current track in the single audio tab', async () => {
+    const root = tempRoot();
+    const file = writeMedia(root, 'song.mp3');
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: 'song.mp3' }, signal(), identity);
+
+    expect(result).toEqual({ text: 'Opened song.mp3 in Janissary.', isError: false });
+    const tab = mediaTab(tm, 'audio');
+    expect(tab).toBeDefined();
+    expect(tm.tabs.filter((candidate) => candidate.plugin?.id === 'audio')).toHaveLength(1);
+    expect(tab?.group).toBe(2);
+    expect(tab?.groupName).toBe('review');
+    expect(tm.activeTab).toBe(tm.tabs.indexOf(tab!));
+    const payload = tab?.plugin?.payload as {
+      tracks: Array<{ name: string; path: string; url: string }>;
+      current: number;
+    };
+    expect(payload.current).toBe(0);
+    expect(payload.tracks).toHaveLength(1);
+    expect(payload.tracks[0]).toMatchObject({ name: 'song.mp3', path: realpathSync(file) });
+    expect(payload.tracks[0].url).toMatch(/^\/open\//u);
+    expect(tm.tabs.filter((candidate) => candidate.editor !== undefined)).toHaveLength(0);
+  });
+
+  it('opens a media file against the launch directory for a harness without a workspace', async () => {
+    const root = tempRoot();
+    const file = writeMedia(root, 'photo.png');
+    const { execute, tm } = executorFixture(root, false);
+
+    const result = await execute(OPEN_TOOL, { path: 'photo.png' }, signal(), identity);
+
+    expect(result).toEqual({ text: 'Opened photo.png in Janissary.', isError: false });
+    const tab = mediaTab(tm, 'image');
+    expect(tab?.plugin?.payload).toMatchObject({ name: 'photo.png', path: realpathSync(file) });
+    expect(tab?.group).toBe(2);
+    expect(tm.activeTab).toBe(tm.tabs.indexOf(tab!));
+  });
+
+  it('opens an svg in the image tab and edits the same file in the editor', async () => {
+    const root = tempRoot();
+    const file = path.join(root, 'icon.svg');
+    writeFileSync(file, '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    const { execute, tm } = executorFixture(root);
+
+    const opened = await execute(OPEN_TOOL, { path: 'icon.svg' }, signal(), identity);
+
+    expect(opened).toEqual({ text: 'Opened icon.svg in Janissary.', isError: false });
+    expect(mediaTab(tm, 'image')?.plugin?.payload).toMatchObject({ name: 'icon.svg', path: realpathSync(file) });
+
+    const edited = await execute(EDIT_TOOL, { path: 'icon.svg' }, signal(), identity);
+
+    expect(edited).toEqual({ text: 'Opened icon.svg in Janissary.', isError: false });
+    const editor = tm.tabs.find((tab) => tab.editor?.path === realpathSync(file));
+    expect(editor).toBeDefined();
+    expect(editor?.group).toBe(2);
+    expect(tm.tabs.filter((tab) => tab.plugin?.id === 'image')).toHaveLength(1);
+  });
+
+  it('still refuses edit on a png as not a text file and opens nothing', async () => {
+    const root = tempRoot();
+    writeMedia(root, 'photo.png', Buffer.from([0xff, 0xfe, 0xfd]));
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(EDIT_TOOL, { path: 'photo.png' }, signal(), identity);
+
+    expect(result).toEqual({ text: NOT_TEXT, isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+  });
+
+  it('refuses open on an mkv with the media refusal and no fallback tab', async () => {
+    const root = tempRoot();
+    writeMedia(root, 'clip.mkv');
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: 'clip.mkv' }, signal(), identity);
+
+    expect(result).toEqual({ text: 'open: clip.mkv: no in-app player for .mkv files.', isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('judges a link by the media file it points at', async () => {
+    const root = tempRoot();
+    const file = writeMedia(root, 'photo.png');
+    symlinkSync(file, path.join(root, 'shortcut.txt'));
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: 'shortcut.txt' }, signal(), identity);
+
+    expect(result).toEqual({ text: 'Opened photo.png in Janissary.', isError: false });
+    expect(mediaTab(tm, 'image')?.plugin?.payload).toMatchObject({ name: 'photo.png', path: realpathSync(file) });
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+  });
+
+  it.each([
+    ['photo.png', 'image', 'alias.png'],
+    ['clip.mp4', 'video', 'alias.mp4'],
+  ])('focuses the same %s tab when MCP and typed opens spell it through a link, in either order', async (name, id, alias) => {
+    const root = tempRoot();
+    const file = writeMedia(root, name);
+    const link = path.join(root, alias);
+    symlinkSync(file, link);
+    const { execute, tm, managers } = executorFixture(root);
+
+    const viaMcp = await execute(OPEN_TOOL, { path: name }, signal(), identity);
+    expect(viaMcp).toEqual({ text: `Opened ${name} in Janissary.`, isError: false });
+    await managers.openFile.run(`open ${link}`, 'build');
+    expect(tm.tabs.filter((tab) => tab.plugin?.id === id)).toHaveLength(1);
+    expect(mediaTab(tm, id)?.plugin?.payload).toMatchObject({ name, path: realpathSync(file) });
+    expect(tm.activeTab).toBe(tm.tabs.indexOf(mediaTab(tm, id)!));
+
+    const second = executorFixture(root);
+    await second.managers.openFile.run(`open ${link}`, 'build');
+    const viaTypedFirst = await second.execute(OPEN_TOOL, { path: name }, signal(), identity);
+    expect(viaTypedFirst).toEqual({ text: `Opened ${name} in Janissary.`, isError: false });
+    expect(second.tm.tabs.filter((tab) => tab.plugin?.id === id)).toHaveLength(1);
+    expect(mediaTab(second.tm, id)?.plugin?.payload).toMatchObject({ name, path: realpathSync(file) });
+    expect(second.tm.activeTab).toBe(second.tm.tabs.indexOf(mediaTab(second.tm, id)!));
+  });
+
+  it('refreshes the same image tab when the file changes and a link spelling reopens it', async () => {
+    const root = tempRoot();
+    const file = writeMedia(root, 'photo.png');
+    const link = path.join(root, 'alias.png');
+    symlinkSync(file, link);
+    const { execute, tm, managers } = executorFixture(root);
+
+    await execute(OPEN_TOOL, { path: 'photo.png' }, signal(), identity);
+    const firstUrl = (mediaTab(tm, 'image')?.plugin?.payload as { url: string }).url;
+    writeFileSync(file, Buffer.alloc(20));
+
+    await managers.openFile.run(`open ${link}`, 'build');
+
+    expect(tm.tabs.filter((tab) => tab.plugin?.id === 'image')).toHaveLength(1);
+    const payload = mediaTab(tm, 'image')?.plugin?.payload as { url: string; size: string };
+    expect(payload.size).toBe('20 B');
+    expect(payload.url).not.toBe(firstUrl);
+  });
+
+  it('flips the same image tab to its editor when a link spelling edits it', async () => {
+    const root = tempRoot();
+    const file = writeMedia(root, 'photo.png');
+    const link = path.join(root, 'alias.png');
+    symlinkSync(file, link);
+    const { execute, tm, managers } = executorFixture(root);
+
+    await execute(OPEN_TOOL, { path: 'photo.png' }, signal(), identity);
+    await managers.openFile.editForCommand(`edit ${link}`, link, 'build');
+
+    expect(tm.tabs.filter((tab) => tab.plugin?.id === 'image')).toHaveLength(1);
+    expect(mediaTab(tm, 'image')?.plugin?.payload).toMatchObject({ path: realpathSync(file), mode: 'edit' });
+  });
+
+  it('queues one audio entry when MCP and typed opens spell the file through a link, in either order', async () => {
+    const root = tempRoot();
+    const file = writeMedia(root, 'song.mp3');
+    const link = path.join(root, 'alias.mp3');
+    symlinkSync(file, link);
+    const trackPaths = (tm: TabManager) => {
+      const payload = mediaTab(tm, 'audio')?.plugin?.payload as {
+        tracks: Array<{ name: string; path: string; url: string }>;
+        current: number;
+      };
+      return payload;
+    };
+
+    const first = executorFixture(root);
+    await first.execute(OPEN_TOOL, { path: 'song.mp3' }, signal(), identity);
+    await first.managers.openFile.run(`open ${link}`, 'build');
+    expect(trackPaths(first.tm).tracks).toHaveLength(1);
+    expect(trackPaths(first.tm).tracks[0]).toMatchObject({ name: 'song.mp3', path: realpathSync(file) });
+    expect(trackPaths(first.tm).current).toBe(0);
+    const firstUrl = trackPaths(first.tm).tracks[0].url;
+    writeFileSync(file, Buffer.alloc(20));
+    await first.managers.openFile.run(`open ${link}`, 'build');
+    expect(trackPaths(first.tm).tracks).toHaveLength(1);
+    expect(trackPaths(first.tm).current).toBe(0);
+    expect(trackPaths(first.tm).tracks[0].url).not.toBe(firstUrl);
+
+    const second = executorFixture(root);
+    await second.managers.openFile.run(`open ${link}`, 'build');
+    await second.execute(OPEN_TOOL, { path: 'song.mp3' }, signal(), identity);
+    expect(trackPaths(second.tm).tracks).toHaveLength(1);
+    expect(trackPaths(second.tm).tracks[0]).toMatchObject({ name: 'song.mp3', path: realpathSync(file) });
+    expect(trackPaths(second.tm).current).toBe(0);
+  });
+
+  it('refuses a self-referencing image link as not a media file and opens nothing', async () => {
+    const root = tempRoot();
+    const link = path.join(root, 'loop.png');
+    symlinkSync(link, link);
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: 'loop.png' }, signal(), identity);
+
+    expect(result).toEqual({ text: 'open: loop.png: not a media file.', isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('refuses a self-referencing mkv link with the no-player refusal and opens nothing', async () => {
+    const root = tempRoot();
+    const link = path.join(root, 'loop.mkv');
+    symlinkSync(link, link);
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: 'loop.mkv' }, signal(), identity);
+
+    expect(result).toEqual({ text: 'open: loop.mkv: no in-app player for .mkv files.', isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('keeps the outside refusal for a self-referencing non-media link', async () => {
+    const root = tempRoot();
+    const link = path.join(root, 'loop.txt');
+    symlinkSync(link, link);
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: 'loop.txt' }, signal(), identity);
+
+    expect(result).toEqual({ text: OUTSIDE, isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('keeps the outside refusal for edit on a self-referencing image link', async () => {
+    const root = tempRoot();
+    const link = path.join(root, 'loop.png');
+    symlinkSync(link, link);
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(EDIT_TOOL, { path: 'loop.png' }, signal(), identity);
+
+    expect(result).toEqual({ text: OUTSIDE, isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('keeps the outside refusal for a self-referencing secret image link and opens nothing', async () => {
+    const root = tempRoot();
+    const link = path.join(root, '.env.png');
+    symlinkSync(link, link);
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: '.env.png' }, signal(), identity);
+
+    expect(result).toEqual({ text: OUTSIDE, isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('keeps the outside refusal for a self-referencing protected image link and opens nothing', async () => {
+    const root = tempRoot();
+    const folder = path.join(root, '.git');
+    mkdirSync(folder);
+    const link = path.join(folder, 'loop.png');
+    symlinkSync(link, link);
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: path.join('.git', 'loop.png') }, signal(), identity);
+
+    expect(result).toEqual({ text: OUTSIDE, isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('keeps the outside refusal for a media link that resolves outside the root', async () => {
+    const root = tempRoot();
+    const outside = writeMedia(tempRoot(), 'photo.png');
+    symlinkSync(outside, path.join(root, 'link.png'));
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: 'link.png' }, signal(), identity);
+
+    expect(result).toEqual({ text: OUTSIDE, isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('keeps the protected refusal for a media link that resolves to a protected path', async () => {
+    const root = tempRoot();
+    mkdirSync(path.join(root, '.git'));
+    const target = writeMedia(root, path.join('.git', 'config.png'));
+    symlinkSync(target, path.join(root, 'link.png'));
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: 'link.png' }, signal(), identity);
+
+    expect(result).toEqual({ text: 'Protected file', isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('answers File call cancelled and opens nothing when the call is cancelled while an image is opening', async () => {
+    const root = tempRoot();
+    writeMedia(root, 'photo.png');
+    const { execute, tm, managers } = executorFixture(root);
+    const controller = new AbortController();
+    vi.spyOn(managers.plugins, 'runOpenerResult').mockImplementation(async () => {
+      controller.abort();
+      return { status: 'ok', value: undefined };
+    });
+
+    const result = await execute(OPEN_TOOL, { path: 'photo.png' }, controller.signal, identity);
+
+    expect(result).toEqual({ text: 'File call cancelled.', isError: true });
+    expect(mediaTab(tm, 'image')).toBeUndefined();
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('focuses the same image tab with a new reference after a change and the same reference when unchanged', async () => {
+    const root = tempRoot();
+    const file = writeMedia(root, 'photo.png');
+    const { execute, tm } = executorFixture(root);
+
+    const first = await execute(OPEN_TOOL, { path: 'photo.png' }, signal(), identity);
+    expect(first).toEqual({ text: 'Opened photo.png in Janissary.', isError: false });
+    const firstUrl = (mediaTab(tm, 'image')!.plugin!.payload as { url: string }).url;
+
+    writeFileSync(file, Buffer.alloc(20, 1));
+    const changed = await execute(OPEN_TOOL, { path: 'photo.png' }, signal(), identity);
+
+    expect(changed).toEqual({ text: 'Opened photo.png in Janissary.', isError: false });
+    expect(tm.tabs.filter((tab) => tab.plugin?.id === 'image')).toHaveLength(1);
+    const changedUrl = (mediaTab(tm, 'image')!.plugin!.payload as { url: string }).url;
+    expect(changedUrl).not.toBe(firstUrl);
+    expect(mediaTab(tm, 'image')?.plugin?.payload).toMatchObject({ path: realpathSync(file) });
+
+    const unchanged = await execute(OPEN_TOOL, { path: 'photo.png' }, signal(), identity);
+
+    expect(unchanged).toEqual({ text: 'Opened photo.png in Janissary.', isError: false });
+    expect(tm.tabs.filter((tab) => tab.plugin?.id === 'image')).toHaveLength(1);
+    expect((mediaTab(tm, 'image')!.plugin!.payload as { url: string }).url).toBe(changedUrl);
   });
 });

@@ -1,5 +1,7 @@
+import path from 'node:path';
 import type { Opener } from './types.js';
 import { opener as editor } from './editor.js';
+import type { TabPluginDeclaration } from '../plugins/api/index.js';
 import { tabPluginCatalog } from '../plugins/catalog.js';
 import { createPluginOpeners, playablePluginIds } from '../plugins/opener-adapter.js';
 import { resolveWebClaim } from '../plugins/web-adapter.js';
@@ -45,4 +47,23 @@ export function playablePluginForExtension(extension: string): string | undefine
   const lowerExtension = extension.toLowerCase();
   const opener = pluginOpeners.find((entry) => entry.extensions.includes(lowerExtension));
   return opener && playablePlugins.has(opener.name) ? opener.name : undefined;
+}
+
+// The plugins whose files are media, defined once in the registry every route resolves through
+// — the dispatch, the MCP file tools, `play` and the file navigator — so no route restates the
+// names and they cannot disagree about which plugin is a media plugin.
+const mediaPluginIds = new Set(['image', 'video', 'audio']);
+
+export function isMediaPluginId(pluginId: string): boolean {
+  return mediaPluginIds.has(pluginId);
+}
+
+export function mediaDeclaration(file: string): TabPluginDeclaration | undefined {
+  const opener = openerForExtension(path.extname(file));
+  if (opener === undefined || !isMediaPluginId(opener.name)) return undefined;
+  return tabPluginCatalog.find((declaration) => declaration.id === opener.name);
+}
+
+export function isMediaFile(file: string): boolean {
+  return mediaDeclaration(file) !== undefined;
 }

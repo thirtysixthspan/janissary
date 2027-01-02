@@ -281,6 +281,128 @@ describe('TabPluginHost commands', () => {
   });
 });
 
+describe('TabPluginHost opener outcomes', () => {
+  it('returns a completed opener outcome', async () => {
+    const inline = vi.fn();
+    const { managers } = makeManagers();
+    const host = new TabPluginHost(
+      managers, [declaration()], { fixture: loader(activation({ opener: { inline, external: () => {} } })) },
+    );
+
+    await expect(host.runOpenerResult('fixture', 'inline', '/tmp/a.fixture', origin))
+      .resolves.toEqual({ status: 'ok', value: undefined });
+    expect(inline).toHaveBeenCalledWith('/tmp/a.fixture', expect.any(Object));
+    expect(host.statusFor('fixture')?.state).toBe('active');
+  });
+
+  it('does not invoke the opener when the call is cancelled while the plugin activates', async () => {
+    const { append, managers, openPluginTab } = makeManagers();
+    const deferred = Promise.withResolvers<{ activate(): TabPluginActivation }>();
+    const inline = vi.fn((_file: string, capabilities: TabPluginServerCapabilities) => {
+      capabilities.openOrFocusTab('one', () => ({ title: 'Fixture', payload: {} }));
+    });
+    const controller = new AbortController();
+    const host = new TabPluginHost(managers, [declaration()], { fixture: async () => deferred.promise });
+
+    const running = host.runOpenerResult('fixture', 'inline', '/tmp/a.fixture', origin, controller.signal);
+    controller.abort();
+    deferred.resolve({ activate: () => activation({ opener: { inline, external: () => {} } }) });
+
+    await expect(running).resolves.toEqual({ status: 'rejected', reason: 'cancelled' });
+    expect(inline).not.toHaveBeenCalled();
+    expect(openPluginTab).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+    expect(host.statusFor('fixture')?.state).toBe('active');
+  });
+
+  it('does not invoke the opener for an already-cancelled call', async () => {
+    const { managers, openPluginTab } = makeManagers();
+    const inline = vi.fn();
+    const controller = new AbortController();
+    controller.abort();
+    const host = new TabPluginHost(
+      managers, [declaration()], { fixture: loader(activation({ opener: { inline, external: () => {} } })) },
+    );
+
+    await expect(host.runOpenerResult('fixture', 'inline', '/tmp/a.fixture', origin, controller.signal))
+      .resolves.toEqual({ status: 'rejected', reason: 'cancelled' });
+    expect(inline).not.toHaveBeenCalled();
+    expect(openPluginTab).not.toHaveBeenCalled();
+    expect(host.statusFor('fixture')?.state).toBe('active');
+  });
+
+  it('returns the opener rejection reason while leaving the plugin enabled and noting it in the originating tab', async () => {
+    const { append, managers } = makeManagers();
+    const host = new TabPluginHost(managers, [declaration()], {
+      fixture: loader(activation({
+        opener: {
+          external: () => {},
+          inline: (_file, capabilities) => capabilities.rejectRequest('not a fixture file'),
+        },
+      })),
+    });
+
+    await expect(host.runOpenerResult('fixture', 'inline', '/tmp/a.fixture', origin))
+      .resolves.toEqual({ status: 'rejected', reason: 'not a fixture file' });
+    expect(append).toHaveBeenCalledWith('janus', { input: origin.command, output: 'not a fixture file' });
+    expect(host.statusFor('fixture')?.state).toBe('active');
+  });
+
+  it('returns the opener failure and disables the plugin', async () => {
+    const error = new Error('opener exploded');
+    const { managers } = makeManagers();
+    const host = new TabPluginHost(managers, [declaration()], {
+      fixture: loader(activation({
+        opener: {
+          external: () => {},
+          inline: () => { throw error; },
+        },
+      })),
+    });
+
+    const outcome = await host.runOpenerResult('fixture', 'inline', '/tmp/a.fixture', origin);
+
+    expect(outcome).toEqual({ status: 'failed', error });
+    expect(host.statusFor('fixture')).toMatchObject({ state: 'disabled', reason: 'opener exploded' });
+  });
+
+  it('returns the activation failure reason', async () => {
+    const error = new Error('activation exploded');
+    const { managers } = makeManagers();
+    const host = new TabPluginHost(managers, [declaration()], {
+      fixture: async () => ({ activate: () => { throw error; } }),
+    });
+
+    const outcome = await host.runOpenerResult('fixture', 'inline', '/tmp/a.fixture', origin);
+
+    expect(outcome).toEqual({ status: 'failed', error: 'activation exploded' });
+    expect(host.statusFor('fixture')).toMatchObject({ state: 'disabled', reason: 'activation exploded' });
+  });
+
+  it('returns an explicit failure for an already-disabled plugin', async () => {
+    const load = vi.fn(loader(activation()));
+    const { managers } = makeManagers();
+    const host = new TabPluginHost(
+      managers, [declaration({ apiVersion: TAB_PLUGIN_API_VERSION + 1 })],
+      { fixture: load },
+    );
+
+    const outcome = await host.runOpenerResult('fixture', 'inline', '/tmp/a.fixture', origin);
+
+    expect(outcome).toEqual({ status: 'failed', error: `requires tab plugin API ${TAB_PLUGIN_API_VERSION + 1}; host provides ${TAB_PLUGIN_API_VERSION}` });
+    expect(load).not.toHaveBeenCalled();
+    expect(host.statusFor('fixture')?.state).toBe('disabled');
+  });
+
+  it('rejects its promise only for an undeclared plugin id', async () => {
+    const { managers } = makeManagers();
+    const host = new TabPluginHost(managers, [declaration()], { fixture: loader(activation()) });
+
+    await expect(host.runOpenerResult('ghost', 'inline', '/tmp/a.fixture', origin))
+      .rejects.toThrow('Unknown tab plugin "ghost"');
+  });
+});
+
 describe('the runscripts change signal', () => {
   function projectWithScript(): string {
     const root = mkdtempSync(path.join(tmpdir(), 'host-runscripts-'));

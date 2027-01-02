@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Managers } from '../managers.js';
@@ -187,13 +187,25 @@ describe('runPlay — video and audio', () => {
     runPlay(managers, 'play clip.mp4', 'janus');
     runPlay(managers, 'play song.mp3', 'janus');
     expect(runOpener.mock.calls.map((call) => [call[0], call[2]]))
-      .toEqual([['video', video], ['audio', track]]);
+      .toEqual([['video', realpathSync(video)], ['audio', realpathSync(track)]]);
   });
 
   it('hands an external-only container to its plugin, which launches the configured player', () => {
     const { managers, runOpener, cwd } = makeManagers();
     const video = recording(cwd, 'archive.mkv');
     runPlay(managers, 'play archive.mkv', 'janus');
-    expect(runOpener).toHaveBeenCalledWith('video', 'inline', video, expect.anything());
+    expect(runOpener).toHaveBeenCalledWith('video', 'inline', realpathSync(video), expect.anything());
+  });
+
+  it('hands a video and a track spelled through links at their canonical targets', () => {
+    const { managers, runOpener, cwd } = makeManagers();
+    const video = recording(cwd, 'clip.mp4');
+    const track = recording(cwd, 'song.mp3');
+    symlinkSync(video, path.join(cwd, 'alias.mp4'));
+    symlinkSync(track, path.join(cwd, 'alias.mp3'));
+    runPlay(managers, 'play alias.mp4', 'janus');
+    runPlay(managers, 'play alias.mp3', 'janus');
+    expect(runOpener.mock.calls.map((call) => [call[0], call[2]]))
+      .toEqual([['video', realpathSync(video)], ['audio', realpathSync(track)]]);
   });
 });

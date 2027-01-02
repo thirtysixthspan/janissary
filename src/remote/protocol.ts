@@ -11,10 +11,10 @@
 // upgrade is refused at relay time by the version its peer record carries, not by the version the
 // relaying process announces.
 //
-// Version 57 is the current version. Its per-version rationale, and that of every version before
+// Version 58 is the current version. Its per-version rationale, and that of every version before
 // it, lives in the protocol-versions section of `product/specs/remote-server.md`, not here: add
 // the next bump's entry there, and leave only this invariant beside the constant.
-export const REMOTE_PROTOCOL_VERSION = 57;
+export const REMOTE_PROTOCOL_VERSION = 58;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it
 // cannot occur in ordinary ssh banner, motd, or authentication output.
