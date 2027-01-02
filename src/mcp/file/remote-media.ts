@@ -1,7 +1,7 @@
-import { mkdirSync, statSync, utimesSync } from 'node:fs';
+import { mkdirSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { atomicWriteFile } from '../../atomic-write.js';
-import { remoteCacheFilePath } from '../../file/navigator/remote/file-cache.js';
+import { cachedRemoteCopyMatches, remoteCacheFilePath } from '../../file/navigator/remote/file-cache.js';
 import { humanSize } from '../../openers/size.js';
 import type { RemoteFileToolPort } from '../remote-file-port.js';
 import { FILE_CANCELLED } from './cancelled.js';
@@ -43,15 +43,6 @@ function publish(destination: string, chunks: Uint8Array[], size: number, modifi
   utimesSync(destination, new Date(modified), new Date(modified));
 }
 
-function cachedCopyMatches(destination: string, size: number, modified: number): boolean {
-  try {
-    const stat = statSync(destination);
-    return stat.isFile() && stat.size === size && Math.trunc(stat.mtimeMs) === Math.trunc(modified);
-  } catch {
-    return false;
-  }
-}
-
 export async function copyRemoteMedia(
   tool: RemoteFileToolPort, relPath: string, signal: AbortSignal,
 ): Promise<RemoteMediaCopyResult> {
@@ -66,7 +57,7 @@ export async function copyRemoteMedia(
       refusal: `open: ${name} is ${humanSize(first.size)} — too large to open from a remote workspace (limit ${humanSize(REMOTE_MEDIA_MAX_BYTES)}).`,
     };
   }
-  if (cachedCopyMatches(destination, first.size, first.modified)) return { path: destination };
+  if (cachedRemoteCopyMatches(destination, first.size, first.modified)) return { path: destination };
   if (firstChunkInvalid(first)) return changed(name);
   const chunks: Uint8Array[] = [first.bytes];
   let held = first.bytes.byteLength;

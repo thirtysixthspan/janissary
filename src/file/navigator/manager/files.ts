@@ -1,11 +1,15 @@
+import { utimesSync } from 'node:fs';
 import path from 'node:path';
 import type { Managers } from '../../../managers.js';
 import { notify } from '../../../notifications/index.js';
 import { settleInBackground } from '../../../background.js';
 import type { FileOpenerChoice } from '../../../protocol.js';
 import { mapMaybe, type MaybePromise } from '../../../maybe-promise.js';
-import { materializeRemoteFile, remoteCacheFilePath } from '../remote/file-cache.js';
+import {
+  cachedRemoteCopyMatches, materializeRemoteFile, rememberRemoteFile, remoteCacheFilePath,
+} from '../remote/file-cache.js';
 import { editorSizeRefusal } from '../../../openers/editor.js';
+import { isMediaFile } from '../../../mcp/file/media.js';
 import { findOpenEditor } from '../../../tab/open-editor-tab.js';
 import { remoteCacheOwner } from '../../../remote/attach.js';
 import { ENDED_REASON } from '../remote/port/requests.js';
@@ -21,21 +25,32 @@ export type NavigatorFileOptions = {
   open?: (file: string) => void;
 };
 
+type AcceptedRemoteFile =
+  | { kind: 'cached'; file: string }
+  | { kind: 'content'; content: Uint8Array; modified: number | undefined };
+
 // The size comes from the source host, so the ceiling can refuse before a body crosses the channel.
-// A host that cannot stat reports no size and leaves the check to the source-side read.
+// A host that cannot stat reports no size and leaves the check to the source-side read. A reusable
+// cached copy whose size and modification time still match the source answers from the cache alone,
+// so the file the caller is about to open is neither transferred nor rewritten.
 async function readAcceptedRemoteFile(
   managers: Managers, filesystem: FilesTabState['filesystem'], root: string, relPath: string, label: string,
-  note?: (text: string) => void,
-): Promise<Uint8Array | undefined> {
+  reusableFile: string | undefined, note?: (text: string) => void,
+): Promise<AcceptedRemoteFile | undefined> {
   const rows = await filesystem.statRows(root, [relPath]);
-  const size = rows[relPath]?.size;
+  const row = rows[relPath];
+  const size = row?.size;
   const refusal = size === undefined ? undefined : editorSizeRefusal(path.basename(relPath), size);
   if (refusal !== undefined) {
     if (note) note(refusal);
     else notify(managers, 'file-operation', label, refusal);
     return undefined;
   }
-  return await filesystem.readFile(root, relPath);
+  if (reusableFile !== undefined && row && cachedRemoteCopyMatches(reusableFile, row.size, row.modified)) {
+    return { kind: 'cached', file: reusableFile };
+  }
+  const content = await filesystem.readFile(root, relPath);
+  return { kind: 'content', content, modified: row?.modified };
 }
 
 export function openNavigatorFile(
@@ -67,15 +82,26 @@ export function openNavigatorFile(
     });
     return;
   }
+  const mediaOpen = command === 'open' && isMediaFile(relPath);
   return mapMaybe(
-    readAcceptedRemoteFile(managers, filesystem, root, relPath, label, options.note),
-    (content) => {
+    readAcceptedRemoteFile(managers, filesystem, root, relPath, label, mediaOpen ? cached : undefined, options.note),
+    (accepted) => {
       if (entry.closed) { options.note?.(ENDED_REASON); return; }
-      if (content === undefined) return;
+      if (accepted === undefined) return;
+      if (accepted.kind === 'cached') {
+        rememberRemoteFile(owner, root, relPath, { filesystem, root, relPath, label, ...options.authorization });
+        if (options.open) options.open(accepted.file);
+        else openMaterialized(managers, label, accepted.file, command);
+        return;
+      }
       const file = materializeRemoteFile(
-        owner, relPath, content,
+        owner, relPath, accepted.content,
         { filesystem, root, relPath, label, ...options.authorization },
       );
+      if (mediaOpen && accepted.modified !== undefined) {
+        const modified = new Date(Math.round(accepted.modified));
+        utimesSync(file, modified, modified);
+      }
       if (options.open) options.open(file);
       else openMaterialized(managers, label, file, command);
     },
