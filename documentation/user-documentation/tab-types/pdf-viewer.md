@@ -46,7 +46,7 @@ Pages stay fitted to the stage's available width and height as you show or hide 
 | `Cmd`/`Ctrl` + scroll wheel | Zoom in / out |
 | `Escape` | Back to 100% |
 
-100% is the fit: the whole page on one page at a time, the page's width in continuous scroll. Zoom runs from 10% to 800% and stops at either end rather than overshooting. Past 100% the stage scrolls in both directions to reach the rest of the page: move it with the scrollbars or the wheel, since dragging the page does not pan it. While you are away from 100%, the current percentage is shown on the view. A plain scroll wheel always scrolls — it never zooms, unlike the [image viewer](/user-documentation/tab-types/image-viewer).
+100% is the fit: the whole page on one page at a time, the page's width in continuous scroll. Zoom runs from 10% to 800% and stops at either end rather than overshooting. Past 100% the stage scrolls in both directions to reach the rest of the page: move it with the scrollbars or the wheel, since dragging the page does not pan it. While you are away from 100%, the current percentage is shown on the view. A plain scroll wheel always scrolls — it never zooms, unlike the [image tab](/user-documentation/tab-types/image-tab).
 
 ## Selecting text
 
@@ -84,10 +84,10 @@ If the document can't be rendered, the tab stays open and the body reads `Failed
 
 Closing a PDF tab also stops any document load still in progress. A result that arrives after the tab is gone changes nothing and reports nothing.
 
-A PDF tab is a live view, not saved state: the layout, zoom, and page you were on belong to that tab and are not restored. A second PDF you open starts on page one, fitted, with the strip hidden, whatever you switched the first one to. A [profile](/user-documentation/automation/profiles) is the exception: it can open a PDF tab by its file on launch, even though the tab is otherwise a live view. Closing a tab, via its × button or `close`, just removes the view; the file is untouched. Only files you've explicitly opened are ever served to the viewer, and everything needed to render them ships with the app, so a PDF opens the same way offline or on a remote server.
+A PDF tab is a live view, not saved state: the layout, zoom, and page you were on belong to that tab and are not restored. A second PDF you open starts on page one, fitted, with the strip hidden, whatever you switched the first one to. A [profile](/user-documentation/in-depth/profiles) is the exception: it can open a PDF tab by its file on launch, even though the tab is otherwise a live view. Closing a tab, via its × button or `close`, just removes the view; the file is untouched. Only files you've explicitly opened are ever served to the viewer, and everything needed to render them ships with the app, so a PDF opens the same way offline or on a remote server.
 
 Two things about the file itself are worth knowing. The document is the file as it was when you opened it, so a PDF that is regenerated on disk keeps showing you the old copy until you open it again. And pages are drawn only as they come close to the view, in the stage and in the strip alike, so a long document doesn't draw every page up front. A page you have scrolled past stays drawn. The tab still reads every page's size before it shows the document, so a document of several hundred pages takes longer to appear than a short one. Until it has loaded, the document area is empty and the header shows the file's name, size, and location beside the Split action when the tab shows one.
 
 <img class="agent-float" src="/agents/tahir-south.png" alt="" />
 
-To hand a PDF to your system's PDF application instead, use `open external <file>.pdf` — see [Opening files and pages](/user-documentation/tab-types/opening-files). You can name which application that should be with the `externalViewers` setting. If nothing can open the file, you get `No PDF viewer available. The file is at <file>`.
+To hand a PDF to your system's PDF application instead, use `open external <file>.pdf` — see [Opening files and pages](/user-documentation/command-bar/opening-files). You can name which application that should be with the `externalViewers` setting. If nothing can open the file, you get `No PDF viewer available. The file is at <file>`.

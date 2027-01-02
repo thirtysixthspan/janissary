@@ -1,5 +1,7 @@
 # Shell commands
 
+This page covers every rule and option for shell tabs. If you're new to them, start with [Shell tab](/user-documentation/tab-types/shell-tab).
+
 ## Open a shell tab
 
 Type `shell` to open a separate tab with a live zsh terminal. Application commands run in the command bar; unclaimed input runs directly in zsh. To run a shell command from another tab's command bar, prefix it with `!`. Spaces after the `!` are dropped, so `! git status` works like `!git status`. A bare `!` runs an empty command and prints nothing.
@@ -76,7 +78,7 @@ Press `Cmd+T`, or the new-shell button in the metadata row, to open another zsh 
 
 `Cmd+T` belongs to the visible shell tab, or to the selected shell when it is docked. A docked shell doesn't take the shortcut from another tab's command bar. When a shell is docked, bare `close` and `Cmd+W` act on the shell tab whose command bar has focus. The metadata row also offers **Open file navigator here**, **new shell here**, a split control, and connection and schedule windows. A remote shell shows its host and connection state; **Detach** closes every tab sharing that remote session after confirmation, and **Attach** is available while it reconnects.
 
-With the command bar focused, `Ctrl+C` sends an interrupt to zsh, unless text is selected in the bar, when it copies that text. `Ctrl+D` sends end-of-input, and `Ctrl+Z` suspends the running command. See [Keyboard shortcuts](/user-documentation/getting-started/keyboard) for these keys and the other shell-tab shortcuts.
+With the command bar focused, `Ctrl+C` sends an interrupt to zsh, unless text is selected in the bar, when it copies that text. `Ctrl+D` sends end-of-input, and `Ctrl+Z` suspends the running command. See [Keyboard shortcuts](/user-documentation/in-depth/keyboard) for these keys and the other shell-tab shortcuts.
 
 Select text in the terminal or a rendered reply, then press `Ctrl+Shift+C` to copy it. On macOS, press `Cmd+C`. If the browser blocks the system copy, you can still paste the text from [clipboard history](/user-documentation/command-bar/clipboard).
 
@@ -96,7 +98,7 @@ The file lives at `.janissary/transcripts/shell/<name>-<timestamp>.txt` on the m
 
 Be careful with secrets. A secret you type on a command line, such as `export TOKEN=…`, ends up in the file. A password typed at a prompt that hides your typing, like `sudo` or `ssh`, doesn't. The file never leaves your machine.
 
-Transcripts and recordings stay on disk across launches and are swept by age at startup. To stop writing them, set `"logEnabled": false` in `.janissary/config.json` and restart. That also stops activity logs and turns off recording in harness and ssh tabs. See [app configuration](/user-documentation/getting-started/configuration) for `logRetentionInDays` and the other settings.
+Transcripts and recordings stay on disk across launches and are swept by age at startup. To stop writing them, set `"logEnabled": false` in `.janissary/config.json` and restart. That also stops activity logs and turns off recording in harness and ssh tabs. See [app configuration](/user-documentation/in-depth/configuration) for `logRetentionInDays` and the other settings.
 
 The transcript file has no size cap. It stops for the rest of the session, keeping the rows already saved, in three cases: its folder can't be written, more than 4 MiB is waiting to reach disk, or output arrives faster than it can be transcribed. The unfinished row isn't saved after a failure. The notifications feed then shows `shell transcript failed`, once per open tab however many times it fails, and the shell and its recording keep running. The button still opens whatever was saved before the failure.
 

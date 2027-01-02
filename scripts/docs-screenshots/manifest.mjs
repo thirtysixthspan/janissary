@@ -78,6 +78,16 @@ export default [
     settle: 1500,
     target: 'search-tab',
   },
+  { name: 'shell-tab', setup: ['ls', 'git log --stat --oneline'], settle: 1000, target: 'page' },
+  {
+    // Two project tasks above the folders and tasks that ship with the app. The list travels with
+    // the app's state updates, so the `ls` is there to send one after the files exist.
+    name: 'task-picker',
+    setup: ['mkdir -p ai/tasks', 'touch ai/tasks/weekly-summary.md ai/tasks/check-a-page.md'],
+    settle: 2500,
+    actions: [{ type: 'ls' }, { press: 'Enter' }, { wait: 1500 }, { press: 'Control+a' }, { wait: 1000 }, { press: 'ArrowDown' }],
+    target: 'task-overlay',
+  },
   // View tabs.
   { name: 'image-tab', setup: ['open ./sample.png'], actions: [{ press: 'PageUp' }], target: 'image-view' },
   { name: 'markdown-tab', setup: ['open ./sample.md'], target: 'markdown-view' },

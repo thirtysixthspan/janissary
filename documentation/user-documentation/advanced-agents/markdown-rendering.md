@@ -16,7 +16,7 @@ Replies come back structured because the app asks for that before your prompt re
 
 ## Read autonomous-agent activity
 
-In an autonomous-agent monitor tab, the agent's message activity renders as Markdown. Other activity, such as commands and results, stays plain text. This is separate from the periodic `monitor` command and its suggestion feed; see [Monitoring with personas](/user-documentation/automation/monitoring).
+In an autonomous-agent monitor tab, the agent's message activity renders as Markdown. Other activity, such as commands and results, stays plain text. This is separate from the periodic `monitor` command and its suggestion feed; see [Monitoring with personas](/user-documentation/advanced-agents/monitoring).
 
 ## Read usage messages as written
 

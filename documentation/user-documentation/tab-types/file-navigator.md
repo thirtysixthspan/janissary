@@ -62,7 +62,7 @@ Moves and copies stay on one machine. A drag onto a tree on another host has no 
 
 An agent's text edit or text write on a remote tree is bounded by the tree's own root, exactly as on a local tree: an absolute path, or one that climbs above the root, is refused as outside the workspace before anything is sent to the remote host, even when it would still land inside the remote workspace.
 
-A navigator opened from a remote tab's 📁 button closes when that tab closes, even if another joined tab keeps using the shared connection. Retargeting the navigator to a local directory removes that tie. Explicitly closing the SSH connection closes every tree and tab using it, and so does a connection lost before the workspace was ready. Once the workspace is ready, a dropped connection does not close the tree. Janissary reconnects on its own and the tree stays open (see [Sleep and resume](/user-documentation/getting-started/sleep-and-resume#remote-sessions)).
+A navigator opened from a remote tab's 📁 button closes when that tab closes, even if another joined tab keeps using the shared connection. Retargeting the navigator to a local directory removes that tie. Explicitly closing the SSH connection closes every tree and tab using it, and so does a connection lost before the workspace was ready. Once the workspace is ready, a dropped connection does not close the tree. Janissary reconnects on its own and the tree stays open (see [Sleep and resume](/user-documentation/in-depth/sleep-and-resume#remote-sessions)).
 
 ## Docking to a sidebar
 
@@ -78,7 +78,7 @@ closing it. A docked tree is never the active tab; `files <same path>` (no `left
 it back to center and focuses it. See [Tabs in depth](/user-documentation/in-depth/tabs#docking-tabs-in-a-sidebar) for more on sidebars.
 
 The sidebars are shared with the [notifications](/user-documentation/tab-types/notifications) feed and the
-[schedules](/user-documentation/automation/scheduling) tab, which dock the same way — a sidebar can hold a
+[schedules](/user-documentation/command-bar/scheduling) tab, which dock the same way — a sidebar can hold a
 tree together with a notifications feed and/or a schedules tab, all at once, side by side in that
 sidebar's own tab strip. Docking a second tree into an already-occupied side displaces the first
 tree back to center; it never displaces a different kind. See
@@ -101,7 +101,7 @@ A row with nothing to show for the current mode shows a blank column rather than
 
 The header's detail button cycles a tree through the four modes, one click at a time, with a tooltip naming what the next click shows (`Show size`, `Show modified`, `Show permissions`, `Show name only`). Re-running `files with <mode>` on an already-open tree is a second way to switch it, and `in`/`on`/`with` clauses can combine in any order (`files in claude on left with size`).
 
-A [profile](/user-documentation/automation/profiles) can open a tree in a detail mode, with directories expanded and rows selected, by running the same `files` clauses.
+A [profile](/user-documentation/in-depth/profiles) can open a tree in a detail mode, with directories expanded and rows selected, by running the same `files` clauses.
 
 You can also restore a local tree's view with `files` clauses. Clause paths are relative to the tree root and are normalized before use. `..` names the parent row. An absolute path, a `~` path, or a `$root` path becomes tree-relative only when it lands inside the tree. The tree root is accepted by `collapse` and names no row for the other view clauses. A path outside the tree, or one that no longer exists, is dropped silently. Quote paths that contain spaces or quotes. Clauses take effect in the order you write them.
 
@@ -132,7 +132,7 @@ The header has no close button of its own. A tree in the center strip is closed 
 
 ## Opening the repository on GitHub
 
-When the tree is rooted inside a git repository whose `origin` remote points at GitHub, its header shows a **GitHub** button (tooltip "Open on GitHub") before the search button. Clicking it opens the repository's commits page for the branch you currently have checked out, in a page tab inside the app rather than your OS browser.
+When the tree is rooted inside a git repository whose `origin` remote points at GitHub, its header shows a **GitHub** button (tooltip "Open on GitHub") before the search button. Clicking it opens the repository's commits page for the branch you currently have checked out, in a browser tab inside the app rather than your OS browser.
 
 The button doesn't show up for a directory with no `origin` remote, a remote that isn't a `github.com` URL, or a branch the app can't determine. It refreshes along with the rest of the header whenever the tree does.
 
@@ -142,7 +142,7 @@ Anywhere the header shows a branch name, it also shows a **Pull from origin** bu
 
 Files the pull added appear and files it removed disappear, at the top level and inside every folder you had open — and the folders you had open stay open. A folder only closes on a refresh when it is really gone from the folder that held it.
 
-The button tells you how the pull is going. Its icon spins while the pull runs, turns green when the pull works, and turns red when it doesn't — the same signals a [git-synced](/user-documentation/tab-types/editor-git-sync) editor tab's sync icon gives. Hovering names the state. A few seconds after the pull settles the button goes back to normal, so a green or red button always means "just now" rather than "at some point today".
+The button tells you how the pull is going. Its icon spins while the pull runs, turns green when the pull works, and turns red when it doesn't — the same signals a [git-synced](/user-documentation/in-depth/editor-git-sync) editor tab's sync icon gives. Hovering names the state. A few seconds after the pull settles the button goes back to normal, so a green or red button always means "just now" rather than "at some point today".
 
 Clicking again while a pull is still running does nothing, so overlapping pulls can't collide — and neither can a pull collide with a commit that is still running, so pulling is also a no-op while a commit is in flight.
 
@@ -190,7 +190,7 @@ Two rows behave differently from what their name suggests. A **symlink** is show
 
 If the parent directory cannot be read, the tree stays at its current root and the notifications feed reports `Could not navigate to <path>: <reason>.` A remote tree can return to its workspace root, where the `..` row is hidden so you cannot go above it.
 
-The header shows the **branch** from the last tree refresh. If you switch branches in a shell, the header can still show the previous branch. Opening a [file eligible for syncing](/user-documentation/tab-types/editor-git-sync) checks the current branch separately. On a detached checkout the header reads `HEAD`. Outside a git repository it shows just the path. The branch and status reads behind the header text and the row coloring have a 60-second deadline. A read that exceeds it counts as undeterminable for that refresh, so the tree renders without branch text or coloring rather than waiting on it indefinitely. The git buttons use the same branch readout as the header.
+The header shows the **branch** from the last tree refresh. If you switch branches in a shell, the header can still show the previous branch. Opening a [file eligible for syncing](/user-documentation/in-depth/editor-git-sync) checks the current branch separately. On a detached checkout the header reads `HEAD`. Outside a git repository it shows just the path. The branch and status reads behind the header text and the row coloring have a 60-second deadline. A read that exceeds it counts as undeterminable for that refresh, so the tree renders without branch text or coloring rather than waiting on it indefinitely. The git buttons use the same branch readout as the header.
 
 Inside a git repository, a file's name is colored by its git status: **green** for a staged change, **red** for an unresolved merge conflict, and **yellow** for anything else changed — an unstaged modification or an untracked file — the same way an editor's Explorer highlights dirty files. A directory takes the color of the most urgent status found beneath it (a conflict beats a staged change, which beats a plain change), even deep inside a collapsed folder, so you can spot changes without expanding everything. Coloring always reflects the git repository the navigator's own root sits in, so it stays accurate when you have more than one navigator open on different folders or repositories. This coloring refreshes along with the tree. A directory that isn't in a git repository simply shows no coloring — nothing is colored and no error appears.
 
@@ -211,7 +211,7 @@ Inside a git repository, a file's name is colored by its git status: **green** f
 
 Click a row to replace the selection, and see [Selecting more than one row](#selecting-more-than-one-row)
 below for building a bigger one. This row menu is the tree's own; see
-[Right-click menus](/user-documentation/getting-started/context-menus) for the default Copy/Paste menu
+[Right-click menus](/user-documentation/in-depth/context-menus) for the default Copy/Paste menu
 that answers a right-click everywhere else in the app. The tree's own menu takes the keyboard too:
 `↑`/`↓` move through its entries, `Enter` chooses one, and `Escape`, a click elsewhere, or a choice all
 put your cursor back in the tree.
@@ -420,7 +420,7 @@ If a file operation fails, its notification names the affected item, gives the f
 
 If a move, paste, undo, or redo gets no reply, there is no overwrite dialog or per-item report. The operation may still have completed before its reply was lost. Check your files before trying it again; Janissary does not retry it.
 
-The command-line view clauses restore a **local** tree's view with `expand`, `collapse`, `cursor`, `anchor`, and `select`. Use paths relative to the tree root, quote paths with spaces, and expand a directory before selecting a row inside it. Clauses run in order: repeat `expand`, `collapse`, or `select` for multiple paths; `collapse .` closes every folder. Missing paths are ignored, and a collapse removes hidden rows from the selection. A collapse also moves a hidden cursor to its nearest visible ancestor and resets a hidden anchor to the current cursor. A command selection never moves keyboard focus. A tree waiting for its root gets no restore and does not retry when the root appears. A [profile](/user-documentation/automation/profiles) can run the same command to open a tree with its view in place. The undo/redo history is never restored. It stays in memory and dies with the tab. On an already-open tree, the command changes only the view parts named; a clause for a path that no longer exists is ignored. View clauses on remote trees are ignored.
+The command-line view clauses restore a **local** tree's view with `expand`, `collapse`, `cursor`, `anchor`, and `select`. Use paths relative to the tree root, quote paths with spaces, and expand a directory before selecting a row inside it. Clauses run in order: repeat `expand`, `collapse`, or `select` for multiple paths; `collapse .` closes every folder. Missing paths are ignored, and a collapse removes hidden rows from the selection. A collapse also moves a hidden cursor to its nearest visible ancestor and resets a hidden anchor to the current cursor. A command selection never moves keyboard focus. A tree waiting for its root gets no restore and does not retry when the root appears. A [profile](/user-documentation/in-depth/profiles) can run the same command to open a tree with its view in place. The undo/redo history is never restored. It stays in memory and dies with the tab. On an already-open tree, the command changes only the view parts named; a clause for a path that no longer exists is ignored. View clauses on remote trees are ignored.
 
 `files print <tab>` prints a command in the issuing tab's transcript without opening or changing a tree. `<tab>` can be the tab's name or its display alias. It includes the root, dock side, non-default detail mode, expanded folders, cursor, anchor, and selected rows. A local root inside `.janissary` keeps that segment in its `$root` form. A printed path that contains whitespace or a quote is double-quoted, with each double quote escaped as `\"`. A printed path that ends in a backslash does not read back as the same path. A remote tree prints its owner, dock, detail mode, and root, but no view clauses. If the tree does not answer the selection request before its short timeout, the command still prints without selection clauses. The reply is omitted if the tree closes, is re-rooted, or is retargeted while the command waits. Reordering tabs while the command waits does not substitute another tree's selection. No tab with that name or alias reports `No tab named "<name>".` A tab that is not an open navigator reports `files: "<name>" is not a file navigator`; malformed input reports `Usage: files print <tab>.` or `files: unterminated quote`.
 

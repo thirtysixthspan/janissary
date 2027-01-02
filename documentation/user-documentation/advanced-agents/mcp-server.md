@@ -142,7 +142,7 @@ The server answers only the `/mcp` path, with or without a query string, over pl
 
 On a first start the server picks a free loopback port from the range harnesses can reach and saves it with its token in `.janissary/mcp.json`. Later starts reuse both. The server holds that port in the same reservation as browser guards for as long as it listens, so a `-b` harness's guard is never handed the port the server is using, and the port returns to the pool when the server stops or fails to start. Only you can read or write that file, which Janissary keeps at mode `0600`.
 
-A hand-edited `mcpPort` in your [app configuration](/user-documentation/getting-started/configuration) overrides the saved port. Use a whole number from 1 to 65535. Zero, fractional values, out-of-range values, and non-numbers are treated as absent. The override is never saved. If the first start uses an override, the file holds only the token; the first start without the override then picks a port and saves it beside that token.
+A hand-edited `mcpPort` in your [app configuration](/user-documentation/in-depth/configuration) overrides the saved port. Use a whole number from 1 to 65535. Zero, fractional values, out-of-range values, and non-numbers are treated as absent. The override is never saved. If the first start uses an override, the file holds only the token; the first start without the override then picks a port and saves it beside that token.
 
 ## When the server can't start
 

@@ -1,6 +1,6 @@
 # Contributing
 
-Contributions to Janissary are welcome — but the shape they take is deliberately unusual. Janissary is built by driving agents through a [product development workflow](/user-documentation/workflows/product-development): work is thought through as a **plan** first, and an agent turns that plan into code. Contributions follow the same model. What we ask you to contribute is a **draft plan**, not a patch.
+Contributions to Janissary are welcome — but the shape they take is deliberately unusual. Janissary is built by driving agents through a [product development workflow](/user-documentation/getting-started/product-workflows): work is thought through as a **plan** first, and an agent turns that plan into code. Contributions follow the same model. What we ask you to contribute is a **draft plan**, not a patch.
 
 ## What to contribute, and how
 
@@ -32,7 +32,7 @@ Think of it this way: if a sentence would still be true after the code was rewri
 
 ## What happens to your plan
 
-A contributed plan lands in `product/plans/draft/` — the same place the project's own draft plans start. From there it goes through the normal [workflow](/user-documentation/workflows/product-development): the project reviews and hardens the draft against the current state of the codebase, resolves anything ambiguous, and — once nothing is left unresolved — an agent implements it and writes the resulting behavior into a spec. Your contribution is the plan; the project supplies the code.
+A contributed plan lands in `product/plans/draft/` — the same place the project's own draft plans start. From there it goes through the normal [workflow](/user-documentation/getting-started/product-workflows): the project reviews and hardens the draft against the current state of the codebase, resolves anything ambiguous, and — once nothing is left unresolved — an agent implements it and writes the resulting behavior into a spec. Your contribution is the plan; the project supplies the code.
 
 Because of this split, **pull requests that contain source code, tests, or configuration changes are not the contribution path.** A change arrives as a plan and leaves as code written by the project. If you've written code to prove an idea works, that's useful background — describe what you learned in the plan's prose, but keep the diff itself to the single plan file.
 

@@ -39,7 +39,7 @@ The typed address takes no SSH options at all. No ports, no identity files, no j
 harness claude on my-devbox
 ```
 
-Addresses accept letters, digits, and `. - _ / ~`, plus `@` in the host part and the one `:` separator. Anything else is refused by name rather than escaped, since an address can come from a [profile](/user-documentation/automation/profiles) on disk as well as from something you just typed:
+Addresses accept letters, digits, and `. - _ / ~`, plus `@` in the host part and the one `:` separator. Anything else is refused by name rather than escaped, since an address can come from a [profile](/user-documentation/in-depth/profiles) on disk as well as from something you just typed:
 
 ```
 Invalid remote address "dev box". Use [user@]host[:path] with letters, digits, and . - _ / ~ only.
@@ -62,7 +62,7 @@ A path you name is used exactly as given, with no walk upward from it. `on devbo
 
 Janissary first checks the name against your open tabs and the [Sessions](/user-documentation/tab-types/sessions) list. A name you typed that's already taken is refused, and no tab opens. Otherwise the tab opens right away, before the host has checked anything, and shows the live SSH session as its body. Whatever SSH asks for appears there: a password, a key passphrase, host key verification, a 2FA code. Answer by typing into the tab. There's no dialog and nothing is asked in the tab you launched from.
 
-Each independent remote launch opens its own session, so a [profile](/user-documentation/automation/profiles) that opens several remote tabs asks you several times. Shells created with a remote tab's ➕ button share that tab's existing workspace and session, so they do not ask you to sign in again.
+Each independent remote launch opens its own session, so a [profile](/user-documentation/in-depth/profiles) that opens several remote tabs asks you several times. Shells created with a remote tab's ➕ button share that tab's existing workspace and session, so they do not ask you to sign in again.
 
 Once the far side answers, the tab stops showing raw terminal output and starts running the shell or harness. A shell tab queues input while provisioning and starts delivery at zsh’s first prompt. A harness schedule stays due until the harness is running. Use the terminal to answer SSH password and host-key prompts.
 
@@ -177,9 +177,9 @@ Every one of those lines goes to the notifications feed, attributed to the tab y
 
 ## Lifecycle
 
-A remote workspace and its SSH session can be shared by the launching tab, shells joined with ➕, and its file navigator. Closing the launching tab leaves joined shells running; a navigator opened from that tab's 📁 button closes with it. Closing the final tab or explicitly closing `ssh:<address>` stops the remaining remote processes, removes the remote workspace, and then closes SSH. A lost connection retries automatically. See [Sleep and resume](/user-documentation/getting-started/sleep-and-resume#remote-sessions) for what that reconnect covers and what it doesn't.
+A remote workspace and its SSH session can be shared by the launching tab, shells joined with ➕, and its file navigator. Closing the launching tab leaves joined shells running; a navigator opened from that tab's 📁 button closes with it. Closing the final tab or explicitly closing `ssh:<address>` stops the remaining remote processes, removes the remote workspace, and then closes SSH. A lost connection retries automatically. See [Sleep and resume](/user-documentation/in-depth/sleep-and-resume#remote-sessions) for what that reconnect covers and what it doesn't.
 
-When `janus remote-serve` settles the host's project root, it runs the same age-based sweep the local app runs at launch. Old captures, recordings, transcripts, activity logs, server logs, and memory stores on that host are removed using that host's `logRetentionInDays`. It clears no per-run folders, since a live session may own one. See [App configuration](/user-documentation/getting-started/configuration) for the setting.
+When `janus remote-serve` settles the host's project root, it runs the same age-based sweep the local app runs at launch. Old captures, recordings, transcripts, activity logs, server logs, and memory stores on that host are removed using that host's `logRetentionInDays`. It clears no per-run folders, since a live session may own one. See [App configuration](/user-documentation/in-depth/configuration) for the setting.
 
 See [Sessions](/user-documentation/tab-types/sessions) for the full list of remote sessions this project holds, and how to detach, attach, terminate, or forget one.
 
@@ -187,7 +187,7 @@ Attaching a harness redraws its retained terminal output and restores its recent
 
 Remote harnesses can detect permission prompts and usage limits while detached. A limit report is queued until you attach again; if its reset time has passed, the harness resumes one minute after reattachment. The resume is scheduled on the local tab, so cancel it there with `schedule cancel auto-resume in <label>` before it fires if needed.
 
-The remote deletes its workspace clone when the session is terminated. A detached session can wait up to seven days for an attach before expiring. When it expires, the host stops the session's processes and removes its workspace clone. A session that Janissary confirms has ended leaves its tab open with a notification such as `Remote harness 'build' on devbox terminated.` or `Remote shell on devbox terminated.`; [Sleep and resume](/user-documentation/getting-started/sleep-and-resume#remote-sessions) lists the variants. Attaching a shell returns to its existing terminal and workspace, including after repeated detaches. Remote files opened for viewing or editing are cached locally and cleared at startup, on detach, or when the session is terminated. Profiles do not restore remote navigators.
+The remote deletes its workspace clone when the session is terminated. A detached session can wait up to seven days for an attach before expiring. When it expires, the host stops the session's processes and removes its workspace clone. A session that Janissary confirms has ended leaves its tab open with a notification such as `Remote harness 'build' on devbox terminated.` or `Remote shell on devbox terminated.`; [Sleep and resume](/user-documentation/in-depth/sleep-and-resume#remote-sessions) lists the variants. Attaching a shell returns to its existing terminal and workspace, including after repeated detaches. Remote files opened for viewing or editing are cached locally and cleared at startup, on detach, or when the session is terminated. Profiles do not restore remote navigators.
 
 ## Coming back after a restart
 

@@ -76,7 +76,7 @@ Set the per-type alert channels in `.janissary/notifications.json` and the maste
 | `terminalBellVolumeSuccess` | `config.json` | `0.8` | Success-sound volume, from `0` to `1`. |
 | `terminalBellVolumeWarning` | `config.json` | `0.8` | Warning-sound volume, from `0` to `1`. |
 | `terminalBellVolumeError` | `config.json` | `0.8` | Error-sound volume, from `0` to `1`. |
-`osNotifications` and `terminalBell` are master switches for every type's configured banner and cue. Per-type settings can move a notification to a different bundled sound or silence its sound without disabling its banner. See [app configuration](/user-documentation/getting-started/configuration)
+`osNotifications` and `terminalBell` are master switches for every type's configured banner and cue. Per-type settings can move a notification to a different bundled sound or silence its sound without disabling its banner. See [app configuration](/user-documentation/in-depth/configuration)
 for how to edit and validate these settings.
 
 The notifications file lists every notification type with its default. For example:
@@ -131,7 +131,7 @@ Click or move keyboard focus into the feed. While it has focus, `↑` and `↓` 
 
 ## What it reports
 
-The five ambient event toggles default to `false`. The separate `systemScheduleFire` and `modelsRefresh` toggles both default to `true`. Edit `.janissary/notifications.json` to choose which background events you want and whether to silence system schedule or Models refresh notices; see [app configuration](/user-documentation/getting-started/configuration) for desktop banners and sound settings too:
+The five ambient event toggles default to `false`. The separate `systemScheduleFire` and `modelsRefresh` toggles both default to `true`. Edit `.janissary/notifications.json` to choose which background events you want and whether to silence system schedule or Models refresh notices; see [app configuration](/user-documentation/in-depth/configuration) for desktop banners and sound settings too:
 
 ```json
 {
@@ -173,7 +173,7 @@ The five ambient events read like this in the feed:
 
 `notifications.events.rateLimited` covers interactive `ask` queries, periodic monitor queries, and `monitor ask` queries. It recognizes rate limits from error text, and also from an interactive query's ordinary reply text. The feed says `Agent '<tab>' is being rate limited`; the original in-tab output stays available. Other failures don't produce this event.
 
-A tab-owned scheduled command that fires more than five seconds late ignores the ambient toggles and posts regardless, even from the active tab. See [Sleep and resume](/user-documentation/getting-started/sleep-and-resume#overdue-scheduled-commands) for when that happens.
+A tab-owned scheduled command that fires more than five seconds late ignores the ambient toggles and posts regardless, even from the active tab. See [Sleep and resume](/user-documentation/in-depth/sleep-and-resume#overdue-scheduled-commands) for when that happens.
 
 ### System schedule notices
 
@@ -226,7 +226,7 @@ Typing either `notifications` or `notify` also writes one line into the transcri
 
 These diagnostics bypass the seven configured event toggles and focus suppression, and they land in the queue and toast the same way other notifications do.
 
-`No opener for ".xyz" files.` means you opened a file type Janissary has no viewer for, whether you typed `open` or double-clicked a row in the [file navigator](/user-documentation/tab-types/file-navigator). It arrives here rather than in the tab you opened from, because a file navigator has no transcript of its own to print it in. See [Opening files and pages](/user-documentation/tab-types/opening-files).
+`No opener for ".xyz" files.` means you opened a file type Janissary has no viewer for, whether you typed `open` or double-clicked a row in the [file navigator](/user-documentation/tab-types/file-navigator). It arrives here rather than in the tab you opened from, because a file navigator has no transcript of its own to print it in. See [Opening files and pages](/user-documentation/command-bar/opening-files).
 
 A launch that never opened reports here too. `Cannot launch "<name>": …` means a harness or agent launch was refused because that name was already taken, because a leftover workspace of that name couldn't be removed, or because the host had no project root the launch could use. A shell tab never reports a used-up name pool: it takes a numbered `shell` label instead. `Removed leftover workspace "<name>" ($workspace/<name>) before launching.` says a leftover folder with nothing running in it was removed to clear the way, with ` on <host>` after the name when the folder was on a remote host. `Cloned <url> into $root on <host>.` says you accepted an offer to clone a missing project root onto a remote host. `Remote janus on <host> refused a request: <message>` means the host turned a request down after its workspace was ready, and the session is still alive. `All agent names are in use.` means the pool of launch names is exhausted, so there is no free name for a harness or agent launch. See [Tab names](/user-documentation/in-depth/tabs#tab-names), [Harness tabs](/user-documentation/advanced-agents/harness#labels), and [Remote agents](/user-documentation/advanced-agents/remote-agents#when-the-name-is-already-in-use) for the full set of lines.
 
@@ -242,7 +242,7 @@ Two kinds of arranging command report failures here instead of in the tab. `layo
 
 A local web search or web fetch that disables a provider reports `Web provider "<name>" disabled: <reason>.` in the feed, attributed to the tab that ran the command. The reason is the provider's own failure text. The line is not also written into that tab's transcript. See [Plugins](/user-documentation/command-bar/plugins) for how a plugin's failure reaches the feed.
 
-Other messages are explained with the feature that produces them: [harness approvals and browser failures](/user-documentation/advanced-agents/harness), [agent questions](/user-documentation/advanced-agents/agent-questions), [editor persona queries](/user-documentation/tab-types/editor-persona-query), [file operations](/user-documentation/tab-types/file-navigator), [unplayable audio](/user-documentation/tab-types/audio-player), and [plugin failures](/user-documentation/command-bar/plugins).
+Other messages are explained with the feature that produces them: [harness approvals and browser failures](/user-documentation/advanced-agents/harness), [agent questions](/user-documentation/advanced-agents/agent-questions), [editor persona queries](/user-documentation/in-depth/editor-persona-query), [file operations](/user-documentation/tab-types/file-navigator), [unplayable audio](/user-documentation/tab-types/audio-player), and [plugin failures](/user-documentation/command-bar/plugins).
 
 ## Docking to a sidebar
 
@@ -250,7 +250,7 @@ Other messages are explained with the feature that produces them: [harness appro
 
 The notifications feed can sit in the central tab strip or dock into the left or right sidebar, exactly like the [file navigator](/user-documentation/tab-types/file-navigator). `notifications left` and `notifications right` open or move it into that sidebar; bare `notifications` brings a docked feed back to center and focuses it.
 
-The feed can share a sidebar with the [file navigator](/user-documentation/tab-types/file-navigator), [schedules](/user-documentation/automation/scheduling), and [conversation list](/user-documentation/tab-types/conversations). Docking the feed leaves those views in place. While docked, its header contains only the dock-cycle button, which moves it to the other side. Close the feed with the **×** beside its label in the sidebar's tab strip. See [Tabs in depth](/user-documentation/in-depth/tabs#docking-tabs-in-a-sidebar) for more on sidebars.
+The feed can share a sidebar with the [file navigator](/user-documentation/tab-types/file-navigator), [schedules](/user-documentation/command-bar/scheduling), and [conversation list](/user-documentation/tab-types/conversations). Docking the feed leaves those views in place. While docked, its header contains only the dock-cycle button, which moves it to the other side. Close the feed with the **×** beside its label in the sidebar's tab strip. See [Tabs in depth](/user-documentation/in-depth/tabs#docking-tabs-in-a-sidebar) for more on sidebars.
 
 ![Notifications and a file navigator sharing a sidebar, with close buttons beside their tab labels and a separate dock-cycle button below.](/screenshots/sidebar-shared.png)
 

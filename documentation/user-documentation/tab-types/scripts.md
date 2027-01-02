@@ -16,7 +16,7 @@ scripts
 
 A row appears for every regular `.rs` file in `.janissary/scripts/` whose name is a valid runscript name: lowercase letters and digits, with single hyphens between words. Rows sort alphabetically and are numbered `1)`, `2)`, and so on. A symlink, a folder, or a file with any other name never shows up.
 
-When a [system schedule](/user-documentation/automation/scheduling#project-system-schedules) runs a script, a clock icon follows its name. Its tooltip and screen-reader name both read `Used by a system schedule`. Nothing else appears on a row.
+When a [system schedule](/user-documentation/command-bar/scheduling#project-system-schedules) runs a script, a clock icon follows its name. Its tooltip and screen-reader name both read `Used by a system schedule`. Nothing else appears on a row.
 
 With no runscripts, the list reads `No runscripts yet. Press + to create one.` The tab stays open.
 

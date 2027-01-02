@@ -3,7 +3,7 @@
 Use `agent` to run an AI task and wait for its final result:
 
 ```text
-agent with skill ask-user using model google/gemini-3.1-flash-lite with effort medium execute research/find-bugs.md --area "command dispatch"
+agent with skill ask-user using model google/gemini-3.1-flash-lite with effort medium execute feature/research-a-feature.md "search recipes by ingredient"
 ```
 
 Launch options can appear in any order before `execute`. A local run creates a fresh workspace clone and looks for its task and selected skills there before falling back to Janissary's installed files. The clone is shallow: it holds only the newest ten commits of the primary branch. A task that needs another branch can run `git fetch origin <branch>` inside it, and one that needs older history can run `git fetch --unshallow origin <primary branch>`. Files in your current directory are not copied into the new workspace or used for lookup. If you are already running in a Janissary-tracked workspace, the run uses that workspace and releases its own reference when it ends. Text after the task name or path is passed to the task unchanged. Without `using model <model id>`, Janissary prefers `google/gemini-3.1-flash-lite` when it is enabled, then uses the first enabled OpenCode model. If no OpenCode model is enabled, automatic selection fails and no run or record is created. The default effort is `medium`: Janissary selects the requested effort from the model's advertised `thought_level` values before prompting, and if the model does not advertise that effort, the run reports `Agent: unsupported effort "<level>" for model "<model>".`.

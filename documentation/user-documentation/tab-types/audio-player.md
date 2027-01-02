@@ -23,7 +23,7 @@ Open a whole folder's worth at once with a wildcard, and each match queues in so
 audio ~/music/*.flac
 ```
 
-The same 10-match limit applies as anywhere else you [open files](/user-documentation/tab-types/opening-files#wildcards). Opening a file the playlist already holds jumps to it rather than queueing it twice.
+The same 10-match limit applies as anywhere else you [open files](/user-documentation/command-bar/opening-files#wildcards). Opening a file the playlist already holds jumps to it rather than queueing it twice.
 
 The tab is always named `audio`, whatever is playing.
 
@@ -88,7 +88,7 @@ The player also docks into a sidebar, so it can sit beside your work. Run `tab d
 open external track.mp3
 ```
 
-By default that's whatever your operating system opens audio with. To name a player, add an `audio` entry under `externalViewers` in [`.janissary/config.json`](/user-documentation/getting-started/startup#configuration):
+By default that's whatever your operating system opens audio with. To name a player, add an `audio` entry under `externalViewers` in [`.janissary/config.json`](/user-documentation/in-depth/configuration):
 
 ```json
 {
@@ -112,6 +112,6 @@ A track that won't decode is an ordinary media outcome, not a failure of the pla
 
 ## Lifecycle
 
-An audio tab is a live view, not saved state. The playlist belongs to the open tab, not to the files: close it and open the same track again and you start a fresh queue from the beginning. Audio tabs are not restored, and a [profile](/user-documentation/automation/profiles) will not bring your playlist back either.
+An audio tab is a live view, not saved state. The playlist belongs to the open tab, not to the files: close it and open the same track again and you start a fresh queue from the beginning. Audio tabs are not restored, and a [profile](/user-documentation/in-depth/profiles) will not bring your playlist back either.
 
 Closing the tab stops playback and releases every file it was serving. Only files you've explicitly opened are ever served to the player.

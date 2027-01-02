@@ -22,7 +22,7 @@ open https://example.com    a live web page
 
 The new tab comes to the front, ready to use. Each tab then keeps its own place while you work elsewhere. A shell holds on to its terminal, history, and working directory, an agent keeps its live session, and a file or page stays as you left it. Even a half-typed command is still in the command bar when you come back, unless you reload the window or close the tab.
 
-See [What a tab keeps](/user-documentation/in-depth/tabs#what-a-tab-keeps) for more on what each kind of tab remembers, and [Opening files](/user-documentation/tab-types/opening-files) for the file types you can open.
+See [What a tab keeps](/user-documentation/in-depth/tabs#what-a-tab-keeps) for more on what each kind of tab remembers, and [Opening files](/user-documentation/command-bar/opening-files) for the file types you can open.
 
 ## See what every tab is doing
 

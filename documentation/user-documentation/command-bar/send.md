@@ -35,7 +35,7 @@ Your own transcript records what you sent:
 → claude: /standup
 ```
 
-That's the whole acknowledgement. `send` is fire-and-forget: the target's output stays in the target's tab, and nothing is read back to you. To watch what a tab does with what you sent, switch to it, or point a [monitor](/user-documentation/automation/monitoring) at it.
+That's the whole acknowledgement. `send` is fire-and-forget: the target's output stays in the target's tab, and nothing is read back to you. To watch what a tab does with what you sent, switch to it, or point a [monitor](/user-documentation/advanced-agents/monitoring) at it.
 
 Errors land in *your* transcript rather than the target's, so a send that went nowhere is always visible — including one fired by a schedule while you were elsewhere:
 
@@ -49,7 +49,7 @@ Errors land in *your* transcript rather than the target's, so a send that went n
 
 ## Send on a schedule
 
-`send` is an ordinary command, so [`schedule`](/user-documentation/automation/scheduling) drives it like any other:
+`send` is an ordinary command, so [`schedule`](/user-documentation/command-bar/scheduling) drives it like any other:
 
 ```
 schedule standup every day at 9am send claude /standup

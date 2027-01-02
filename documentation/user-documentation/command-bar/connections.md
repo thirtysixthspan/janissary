@@ -136,7 +136,7 @@ A `connections` panel floats at the top right of a shell tab or an editor tab an
 
 - Its shell and working directory, such as `bash:~/dir`.
 - Its ACP agents, as `acp:ask:<provider/model>` and `acp:tell:<provider/model>`.
-- Each [monitor](/user-documentation/automation/monitoring) it started, as `monitor:<name>`. The name is the monitor's runtime name, which is what `unmonitor` and `monitor ask` address. The provider and model belong to the tab's core role row, not to this one.
+- Each [monitor](/user-documentation/advanced-agents/monitoring) it started, as `monitor:<name>`. The name is the monitor's runtime name, which is what `unmonitor` and `monitor ask` address. The provider and model belong to the tab's core role row, not to this one.
 - Each browser window with its mode, such as `browser:w1 (headless)`.
 - Each terminal the tab runs, as `terminal:<program>`.
 - On a [remote](/user-documentation/advanced-agents/remote-agents) tab, the `ssh:<address>` transport it runs over, next to its terminals.
@@ -146,7 +146,7 @@ Open a row by clicking it, or by focusing it and pressing Enter or Space. A row 
 
 Hover over a row that opens a connection tab to see a pointer cursor and underlined text. The text also underlines when you Tab to the row.
 
-An [editor tab](/user-documentation/tab-types/editor-persona-query) shows the core role sessions its persona queries run on, named `acp:<role>:<provider/model>`. It has no `<persona> (acp)` row and no × close control on any row: a persona query shares the tab's core session under that persona's role, and you close it with `connections close acp:<role>:<provider/model>`. A running agent row has no × there either; its **Terminate** is in its record tab. Browser, terminal, and SQLite rows cannot be opened from that window.
+An [editor tab](/user-documentation/in-depth/editor-persona-query) shows the core role sessions its persona queries run on, named `acp:<role>:<provider/model>`. It has no `<persona> (acp)` row and no × close control on any row: a persona query shares the tab's core session under that persona's role, and you close it with `connections close acp:<role>:<provider/model>`. A running agent row has no × there either; its **Terminate** is in its record tab. Browser, terminal, and SQLite rows cannot be opened from that window.
 
 <img class="agent-float" src="/agents/selim-south-west.png" alt="" />
 
@@ -163,7 +163,7 @@ A plain-text snapshot is not a connection tab and not a live view. It is a point
 Click the clipboard button to open the snapshot. What you get depends on the row:
 
 - The core role row a persona query runs under gives you that session's shared transcript, not the persona's exchange alone.
-- A monitor row gives you the same kind of exchange, but only for a monitor that reports in a [reporting tab](/user-documentation/automation/monitoring). An inline monitor, which posts into the tab you started it from, has nothing to show and opens `No transcript yet.`. The monitor snapshot tags each block as `SENT TO MODEL` or `MODEL RESPONSE`, with begin and end separators, so you can tell what the monitor sent from what the model replied.
+- A monitor row gives you the same kind of exchange, but only for a monitor that reports in a [reporting tab](/user-documentation/advanced-agents/monitoring). An inline monitor, which posts into the tab you started it from, has nothing to show and opens `No transcript yet.`. The monitor snapshot tags each block as `SENT TO MODEL` or `MODEL RESPONSE`, with begin and end separators, so you can tell what the monitor sent from what the model replied.
 - The tab's own row gives you the tab's whole transcript, since the session and the tab are the same conversation.
 
 What you get is a snapshot taken at the moment you clicked, not a live view. Click again for a fresh one; the first tab stays as it was. A session that hasn't exchanged anything yet still opens a tab, reading `No transcript yet.`, so the button always does something visible.

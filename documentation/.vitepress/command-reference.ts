@@ -29,7 +29,7 @@ function escapeHtml(value: string): string {
 
 export function commandReferenceSidebar(names = commandNames()) {
   return {
-    text: 'Command Reference',
+    text: 'Shell Command Reference',
     collapsed: true,
     items: names.map((name) => ({
       text: `<code>${escapeHtml(name)}</code>`,

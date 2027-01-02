@@ -10,7 +10,7 @@ play clip.mp4
 play song.mp3
 ```
 
-`play` accepts one path, including a path with spaces. It doesn't expand wildcards. The file extension selects its player: recordings open in an asciicast tab, video in a video tab, and audio in the audio tab. An external-only video or audio format goes to its configured player instead. See [Opening files and pages](/user-documentation/tab-types/opening-files) for supported formats and viewer settings.
+`play` accepts one path, including a path with spaces. It doesn't expand wildcards. The file extension selects its player: recordings open in an asciicast tab, video in a video tab, and audio in the audio tab. An external-only video or audio format goes to its configured player instead. See [Opening files and pages](/user-documentation/command-bar/opening-files) for supported formats and viewer settings.
 
 ## Find a session recording
 

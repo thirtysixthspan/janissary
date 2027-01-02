@@ -28,7 +28,7 @@ See [Workspaces](/user-documentation/advanced-agents/harness#workspaces) for the
 
 The sibling shell is an ordinary shell in the clone, so it can run the project's dev server (`npm run dev` in the video). Open the served address with `open` from the command bar — `open http://localhost:5173` — and the site appears in a web tab of its own. Scroll it where you like, for instance down to the list of tacos. Leave the tab there: when the harness finishes, switch back to it and the same list shows the change, because the shell tab kept serving the same workspace the harness edited.
 
-See [Embedded web pages](/user-documentation/tab-types/web-pages) for opening and reloading web pages in Janissary tabs.
+See [Browser tab](/user-documentation/tab-types/browser-tab) for opening and reloading web pages in Janissary tabs.
 
 ## Run harnesses side by side, including on another machine
 

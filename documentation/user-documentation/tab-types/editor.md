@@ -45,7 +45,7 @@ Double-click a word to select it. Triple-click, or click the line number in the 
 
 While you drag a selection, moving the pointer off the editor tab freezes the selection at the last position reached inside the tab. It does not jump to the start or end of the buffer, and it follows the pointer again once the pointer returns over the tab.
 
-With text selected, press `Cmd+I` on macOS or `Ctrl+I` elsewhere to start a new chat with that text. Right-clicking opens the app's default menu and leaves the selection in place. It offers **Copy**, **Paste**, and **Paste from clipboard…**, followed by **Search for this** and **Chat about this** when text is selected. With no selection, **Copy**, **Search for this**, and **Chat about this** are absent, but the menu still offers **Paste** and **Paste from clipboard…**. Paste targets the editor buffer even though the pointer is over rendered text. See [Right-click menus](/user-documentation/getting-started/context-menus) for the other menu behavior.
+With text selected, press `Cmd+I` on macOS or `Ctrl+I` elsewhere to start a new chat with that text. Right-clicking opens the app's default menu and leaves the selection in place. It offers **Copy**, **Paste**, and **Paste from clipboard…**, followed by **Search for this** and **Chat about this** when text is selected. With no selection, **Copy**, **Search for this**, and **Chat about this** are absent, but the menu still offers **Paste** and **Paste from clipboard…**. Paste targets the editor buffer even though the pointer is over rendered text. See [Right-click menus](/user-documentation/in-depth/context-menus) for the other menu behavior.
 
 A plain click on the header (the file name, size, or location) puts focus straight back in the buffer once you release the mouse, so your cursor and typing pick up right where they were. If you drag to select header text instead, for example to copy the file's path, focus stays in the header so the selection sticks.
 
@@ -241,7 +241,7 @@ If you do have unsaved changes, your edits are left alone. The next time you try
 
 Every save also checks the file on disk at the moment you save. If the file no longer matches what your buffer was loaded from or last saved as, nothing is written and the same dialog appears, even if the change was never picked up while it happened. A save can't quietly replace content you never saw. For a remote file, that check runs on the remote machine, and a refused save changes neither the remote file nor your local copy.
 
-As you type, the editor also keeps a transient, unsaved copy of your buffer synced to the server a moment after you stop, so a [monitor](/user-documentation/automation/monitoring#what-a-monitor-sees) watching the tab can see your in-progress edits without you having to save. The monitor gets the full buffer the first time, then a size-capped diff only when the content changes. That draft is never written to disk and never shown back in the editor; it's cleared the moment you do save.
+As you type, the editor also keeps a transient, unsaved copy of your buffer synced to the server a moment after you stop, so a [monitor](/user-documentation/advanced-agents/monitoring#what-a-monitor-sees) watching the tab can see your in-progress edits without you having to save. The monitor gets the full buffer the first time, then a size-capped diff only when the content changes. That draft is never written to disk and never shown back in the editor; it's cleared the moment you do save.
 
 If the connection drops, a monitor may temporarily see an older draft. Once reconnected, the current draft is sent again automatically, even if you have stopped typing.
 
@@ -260,11 +260,11 @@ One theme applies to every editor and diff tab at once. Switch it with `syntax t
 ## Ask a persona for a change
 
 
-Press `>` at the very start of an empty line to open a request line, right there in the buffer, and ask an AI persona to make a change — for example `> assistant tighten this paragraph`. The persona's proposed edits preview inline for you to accept or decline. See [Asking a persona for a change](/user-documentation/tab-types/editor-persona-query) for the full syntax, keyboard shortcuts, and review flow.
+Press `>` at the very start of an empty line to open a request line, right there in the buffer, and ask an AI persona to make a change — for example `> assistant tighten this paragraph`. The persona's proposed edits preview inline for you to accept or decline. See [Asking a persona for a change](/user-documentation/in-depth/editor-persona-query) for the full syntax, keyboard shortcuts, and review flow.
 
 ## Keeping a file synced with GitHub
 
-Saving a synced file automatically commits and pushes the change to the project's default branch on `origin`. When you open a file, Janissary checks both its path in the app's [configuration](/user-documentation/getting-started/startup#configuration) and the branch currently checked out. On a feature branch, a newly opened file saves locally. See [Git-synced files](/user-documentation/tab-types/editor-git-sync) for the branch rules and what happens on save.
+Saving a synced file automatically commits and pushes the change to the project's default branch on `origin`. When you open a file, Janissary checks both its path in the app's [configuration](/user-documentation/in-depth/configuration) and the branch currently checked out. On a feature branch, a newly opened file saves locally. See [Git-synced files](/user-documentation/in-depth/editor-git-sync) for the branch rules and what happens on save.
 
 ## Lifecycle
 

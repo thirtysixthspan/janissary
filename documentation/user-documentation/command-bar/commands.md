@@ -2,7 +2,7 @@
 
 <img class="agent-float" src="/agents/mahir-south-west.png" alt="" />
 
-These commands manage the app itself — the current tab's transcript and name, the syntax theme, and quitting. For creating tabs see [Tabs in depth](/user-documentation/in-depth/tabs#creating-shell-tabs); for opening files and pages see [Opening files and pages](/user-documentation/tab-types/opening-files).
+These commands manage the app itself — the current tab's transcript and name, the syntax theme, and quitting. For creating tabs see [Tabs in depth](/user-documentation/in-depth/tabs#creating-shell-tabs); for opening files and pages see [Opening files and pages](/user-documentation/command-bar/opening-files).
 
 | Command | What it does |
 |---|---|
@@ -11,9 +11,9 @@ These commands manage the app itself — the current tab's transcript and name, 
 | `help keys` | List every key binding |
 | `layout` | `layout window <width> <height>`, `layout sidebar left\|right <width>`, `layout split <percent>`, or `layout reporting <percent>` sets a size; `layout show` prints the current ones |
 | `diff [path]` | Open the [diff tab](/user-documentation/tab-types/diff-tab) on the project's changes, optionally scoped to a directory |
-| `open [external] [page] <target>` | Open a file, a web page, or an external application; see [Opening files and pages](/user-documentation/tab-types/opening-files) |
-| `edit <file>[:line]` | Open a file for editing; a bare existing runscript name opens that script when no exact file exists; see [Opening files](/user-documentation/tab-types/opening-files#opening-a-file-to-change-it-edit) |
-| `execute <name>` | Run an existing project runscript immediately in the system shell; see [Scheduling](/user-documentation/automation/scheduling#run-a-runscript-now) |
+| `open [external] [page] <target>` | Open a file, a web page, or an external application; see [Opening files and pages](/user-documentation/command-bar/opening-files) |
+| `edit <file>[:line]` | Open a file for editing; a bare existing runscript name opens that script when no exact file exists; see [Opening files](/user-documentation/command-bar/opening-files#opening-a-file-to-change-it-edit) |
+| `execute <name>` | Run an existing project runscript immediately in the system shell; see [Scheduling](/user-documentation/command-bar/scheduling#run-a-runscript-now) |
 | `create script <name>` | Make an empty runscript and open it in an editor; see [Runscripts](#edit-and-execute-runscripts) |
 | `scripts` | Open a list of the project's runscripts. Use a row's buttons to run, duplicate, or delete one, or **+** to create one. |
 | `clear` | Empty the current tab's transcript; other tabs are unaffected. In a shell tab, `clear` clears the terminal, even when `clear` is disabled; use `/clear` to empty the transcript |
@@ -43,11 +43,11 @@ execute deploy
 
 `create script deploy` writes an empty `.janissary/scripts/deploy.rs` and opens it in an editor tab. It makes `.janissary/` and `.janissary/scripts/` first if they're missing. If the runscript already exists, Janissary prints `Runscript "deploy" already exists.` and opens it as it is. It never overwrites one. The command words ignore case, so `CREATE script deploy` works, and a word such as `created` does not match. The name stays lowercase-validated. Three replies mean nothing was created: `Usage: create script <name>`, `Invalid runscript name "<name>". Use lowercase words separated by single hyphens.`, and `Could not create runscript "<name>".` That last reply also covers unsafe paths: a symlinked or non-directory `.janissary` or `.janissary/scripts`, or a symlinked or non-regular target file.
 
-A runscript holds one command per line. Janissary skips only blank lines and lines that start with `#`. A `#` partway through a line stays as an inline shell comment in the command that runs. When you create or read a runscript in a Git project, Janissary checks whether Git already ignores `.janissary/scripts/`. If needed, it tries to add the folder to your clone's `.git/info/exclude` to keep new runscripts out of your commits. Janissary never edits `.gitignore`. If you want to share a runscript, [profiles](/user-documentation/automation/profiles) live in a committed `profiles/` folder instead. [Scheduling](/user-documentation/automation/scheduling#project-system-schedules) covers a folder that Git already tracks.
+A runscript holds one command per line. Janissary skips only blank lines and lines that start with `#`. A `#` partway through a line stays as an inline shell comment in the command that runs. When you create or read a runscript in a Git project, Janissary checks whether Git already ignores `.janissary/scripts/`. If needed, it tries to add the folder to your clone's `.git/info/exclude` to keep new runscripts out of your commits. Janissary never edits `.gitignore`. If you want to share a runscript, [profiles](/user-documentation/in-depth/profiles) live in a committed `profiles/` folder instead. [Scheduling](/user-documentation/command-bar/scheduling#project-system-schedules) covers a folder that Git already tracks.
 
 The commands in `execute <name>` run in the project shell, including when you type `execute` from a workspaced shell. The runscript name uses lowercase letters and digits, with single hyphens between words. A successful run prints nothing.
 
-Three replies mean nothing ran: `Usage: execute <name>` for a missing or invalid name, `No runscript named "<name>".` when the script doesn't exist, and `Could not read runscript "<name>".` when it exists but can't be read. [Scheduling](/user-documentation/automation/scheduling#run-a-runscript-now) has the details.
+Three replies mean nothing ran: `Usage: execute <name>` for a missing or invalid name, `No runscript named "<name>".` when the script doesn't exist, and `Could not read runscript "<name>".` when it exists but can't be read. [Scheduling](/user-documentation/command-bar/scheduling#run-a-runscript-now) has the details.
 
 Use `edit <name>` to open an existing runscript. If a file with that exact name already exists at the path your working directory resolves to, Janissary opens that file instead. Other paths such as `edit notes/new-idea.md` keep the usual editor behavior.
 
@@ -65,7 +65,7 @@ If the help files can't be read, `help` falls back to a single summary line nami
 
 If `help` is disabled in the [Commands tab](/user-documentation/tab-types/commands), it stops answering with help text. Bare `help` and `help <command>` both return `Command is disabled: help.` instead of a list, a page, or an unknown-command reply.
 
-Every command's page is also on this site, under **Command Reference** in the sidebar.
+Every command's page is also on this site, under **Shell Command Reference** in the sidebar.
 
 ## `commands`
 
@@ -142,7 +142,7 @@ Sizes apply exactly as you give them, with none of the limits the drag handles e
 
 ## `theme`
 
-`theme <name>` sets the application's color theme — the tab strip, transcript colors, connections/schedule panel backgrounds, borders, pickers, dialogs, and editor chrome — and applies it immediately, with no restart. It persists to the `theme` key in [app configuration](/user-documentation/getting-started/configuration), so it survives a restart. Names match case-insensitively. There are six built-in themes: `dark` (the default, matching the application's original appearance), `light`, `solarized-dark`, `solarized-light`, `nord`, and `dracula`. Each is a finished palette picked by name. You can't edit its individual colors, and there are no custom themes.
+`theme <name>` sets the application's color theme — the tab strip, transcript colors, connections/schedule panel backgrounds, borders, pickers, dialogs, and editor chrome — and applies it immediately, with no restart. It persists to the `theme` key in [app configuration](/user-documentation/in-depth/configuration), so it survives a restart. Names match case-insensitively. There are six built-in themes: `dark` (the default, matching the application's original appearance), `light`, `solarized-dark`, `solarized-light`, `nord`, and `dracula`. Each is a finished palette picked by name. You can't edit its individual colors, and there are no custom themes.
 
 An unrecognized name shows an error that lists all six, with the active theme marked by `*`:
 
@@ -168,7 +168,7 @@ Could not save theme "light" to .janissary/config.json — theme unchanged.
 
 `syntax theme <name>` and `theme sync` answer the same way for the syntax theme. Check that the file and its `.janissary` folder are writable, then run the command again.
 
-The theme applies to the whole window — there is no per-tab or per-workspace theming. Rendered Markdown documents follow the active theme too. Embedded web pages and ANSI-colored shell output are deliberately outside the theme — a web page keeps its own paper-white background whatever you pick, and shell output keeps the standard 16 terminal colors — and so are tab dot colors, which are assigned per tab to tell tabs apart rather than drawn from the theme; status indicators such as the running-command highlight, editor saved/error notices, and search-hit highlighting are theme-driven.
+The theme applies to the whole window — there is no per-tab or per-workspace theming. Rendered Markdown documents follow the active theme too. Browser tabs and ANSI-colored shell output are deliberately outside the theme — a web page keeps its own paper-white background whatever you pick, and shell output keeps the standard 16 terminal colors — and so are tab dot colors, which are assigned per tab to tell tabs apart rather than drawn from the theme; status indicators such as the running-command highlight, editor saved/error notices, and search-hit highlighting are theme-driven.
 
 **Harness and ssh terminals are the other thing that stays outside it.** A [harness](/user-documentation/advanced-agents/harness) tab and an [ssh](/user-documentation/advanced-agents/harness#ssh-sessions) session keep the same dark background and light text in all six themes, because a terminal's own palette is the terminal's. Pick `light` and open a harness and the pane stays dark; that is the boundary working, not the theme failing. The one part that does follow the theme is the highlight over text you have selected in a harness terminal, so it stays visible against the terminal's own colors.
 
@@ -178,9 +178,9 @@ A [shell](/user-documentation/command-bar/shell) tab works the other way. Its te
 
 <img class="agent-float left" src="/agents/orhan-south-east.png" alt="" />
 
-`syntax theme <name>` sets the syntax-highlighting theme used by every open [editor tab](/user-documentation/tab-types/editor) and diff tab, and persists it so it survives a restart. Names match case-insensitively. An unrecognized name shows an error listing the available themes — which is also a quick way to see what's on offer. Bare `syntax theme` opens a picker overlay instead: arrows move, `Return` picks, `Escape` closes, and clicking a row picks it directly. The active theme is marked with a checkmark. Any other `syntax` subcommand prints `Usage: syntax theme [name]`. See [app configuration](/user-documentation/getting-started/configuration) for the setting and its default.
+`syntax theme <name>` sets the syntax-highlighting theme used by every open [editor tab](/user-documentation/tab-types/editor) and diff tab, and persists it so it survives a restart. Names match case-insensitively. An unrecognized name shows an error listing the available themes — which is also a quick way to see what's on offer. Bare `syntax theme` opens a picker overlay instead: arrows move, `Return` picks, `Escape` closes, and clicking a row picks it directly. The active theme is marked with a checkmark. Any other `syntax` subcommand prints `Usage: syntax theme [name]`. See [app configuration](/user-documentation/in-depth/configuration) for the setting and its default.
 
-A picker needs a screen, so a command that arrives from somewhere without one answers with the list instead of opening anything. Another agent running `syntax theme`, or a [schedule](/user-documentation/automation/scheduling) firing it, gets the available themes printed with the active one marked `*`. The same is true of bare `theme`.
+A picker needs a screen, so a command that arrives from somewhere without one answers with the list instead of opening anything. Another agent running `syntax theme`, or a [schedule](/user-documentation/command-bar/scheduling) firing it, gets the available themes printed with the active one marked `*`. The same is true of bare `theme`.
 
 ## `quit` and the confirmation dialog
 
@@ -190,7 +190,7 @@ Typed by you, `quit` (or `/quit`) is the only command that exits the whole app, 
 
 Cancelling closes the dialog, changes nothing, and puts the cursor back in the command line.
 
-A `quit` nobody typed is not asked about. A [schedule](/user-documentation/automation/scheduling) that fires a `quit`, or another tab telling this one to `quit`, exits the app outright, with no dialog and no unsaved-changes guard.
+A `quit` nobody typed is not asked about. A [schedule](/user-documentation/command-bar/scheduling) that fires a `quit`, or another tab telling this one to `quit`, exits the app outright, with no dialog and no unsaved-changes guard.
 
 Don't reach for `exit` to leave the app: `exit` is an alias of `close` and closes the current *tab*. The one overlap is the last tab — closing it exits the app, so `close`, `exit`, the tab strip's × and `Cmd+W`/`Ctrl+W` all show the same confirmation dialog there (see [Closing tabs](/user-documentation/in-depth/tabs#closing-tabs)). Docked sidebar tabs and the `system` shell tab, hidden or revealed, don't count as remaining tabs.
 
@@ -202,14 +202,14 @@ Choosing another entry in a sidebar does not drop a docked tab with unsaved work
 
 Cancel or a failed save stops the quit, dismisses the dialog, and leaves the app open with the tab being asked about focused; after a failed save, that tab's error or overwrite prompt is visible. Files saved earlier stay saved. There is no progress line, no **Save All**, and no **Don't Save All**. After the last tab is answered, the app exits without another confirmation. If you quit again after cancelling or a failed save, the app starts over with every tab that still has unsaved work. If the center tab being asked about has not become current yet when Cancel or a failed save ends the walk, focus can return to the command line once the tab change finishes.
 
-Unsaved work means an [editor tab](/user-documentation/tab-types/editor) holding a buffer you haven't written, or an [image tab](/user-documentation/tab-types/image-viewer) holding edits you haven't saved. Both kinds of tab are asked about. Closing one tab while others remain shows the same dialog for that tab alone and closes it after the answer. The quit walk never closes a tab: each answer leaves that tab in place, and the app tears down tabs only when it exits.
+Unsaved work means an [editor tab](/user-documentation/tab-types/editor) holding a buffer you haven't written, or an [image tab](/user-documentation/tab-types/image-tab) holding edits you haven't saved. Both kinds of tab are asked about. Closing one tab while others remain shows the same dialog for that tab alone and closes it after the answer. The quit walk never closes a tab: each answer leaves that tab in place, and the app tears down tabs only when it exits.
 
 Closing the browser window or reloading the page while work is unsaved gets you the browser's own "leave site?" prompt, which is the one close path the app can't put a dialog in front of.
 
 ## `notifications` and `notify`
 
 
-`notifications` opens a single feed tab for background activity: an agent finishing, a message arriving, a scheduled command firing, an agent starting a turn, a model query being rate limited, or a disabled command being refused. It also reports explicit results from Models refreshes and system schedules. The five ambient event toggles in `.janissary/notifications.json` default off; the system-schedule and Models-refresh toggles default on. Rate-limit reports use `notifications.events.rateLimited`. `notifications left` or `notifications right` docks the feed into a sidebar, and `notifications clear` empties the queue, the record file, and any toasts on screen. `notify <message>` and diagnostic messages bypass event toggles and focus suppression. A notification with no feed on screen appears as a toast instead. When three arrive within ten seconds, the feed is made visible (docked on the right if it didn't exist yet) and the toasts clear. See [Notifications](/user-documentation/tab-types/notifications) for delivery details and [app configuration](/user-documentation/getting-started/configuration) for the settings.
+`notifications` opens a single feed tab for background activity: an agent finishing, a message arriving, a scheduled command firing, an agent starting a turn, a model query being rate limited, or a disabled command being refused. It also reports explicit results from Models refreshes and system schedules. The five ambient event toggles in `.janissary/notifications.json` default off; the system-schedule and Models-refresh toggles default on. Rate-limit reports use `notifications.events.rateLimited`. `notifications left` or `notifications right` docks the feed into a sidebar, and `notifications clear` empties the queue, the record file, and any toasts on screen. `notify <message>` and diagnostic messages bypass event toggles and focus suppression. A notification with no feed on screen appears as a toast instead. When three arrive within ten seconds, the feed is made visible (docked on the right if it didn't exist yet) and the toasts clear. See [Notifications](/user-documentation/tab-types/notifications) for delivery details and [app configuration](/user-documentation/in-depth/configuration) for the settings.
 
 ## Command comments
 

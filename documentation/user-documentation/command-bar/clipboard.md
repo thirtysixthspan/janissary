@@ -34,7 +34,7 @@ To copy selected terminal text, press `Ctrl+Shift+C`, or `Cmd+C` on macOS. `Ctrl
 
 If you opened the popup from the right-click menu, how you choose matters. Clicking an entry pastes into the editor or text field you right-clicked, even if the keyboard was somewhere else. Choosing with `Return` pastes at the keyboard cursor instead, because the menu has closed by then. If you right-clicked something that isn't a text field, such as a transcript, both ways paste at the keyboard cursor.
 
-The window takes the keyboard while it is open, even in an editor or a terminal. `↑`/`↓` move the selection and stop at the ends, `Return` pastes, and `Escape` or `Tab` closes without pasting anything. With nothing in the list, `Return` just closes it. `Shift+Tab` does not move between [sections](/user-documentation/getting-started/keyboard#move-focus-between-application-sections) while the popup is open, and `Ctrl+W` closes no tab. Switching to another tab closes the popup without pasting.
+The window takes the keyboard while it is open, even in an editor or a terminal. `↑`/`↓` move the selection and stop at the ends, `Return` pastes, and `Escape` or `Tab` closes without pasting anything. With nothing in the list, `Return` just closes it. `Shift+Tab` does not move between [sections](/user-documentation/in-depth/keyboard#move-focus-between-application-sections) while the popup is open, and `Ctrl+W` closes no tab. Switching to another tab closes the popup without pasting.
 
 When it closes after `Return`, a click, `Escape`, or `Tab`, the keyboard goes back to where you were typing: the command bar, the editor, or the terminal. The exception is a paste that lands in a different text field, such as the field you right-clicked. The cursor stays there. After a tab switch, the keyboard goes to the new tab.
 
@@ -64,7 +64,7 @@ The popup starts when the window opens, so a failure at launch is reported befor
 
 ## Keeping more or fewer
 
-Fifteen entries by default, with the oldest falling off. To keep more, set `clipboardHistoryMaxEntries` in `.janissary/config.json` (see [app configuration](/user-documentation/getting-started/configuration)):
+Fifteen entries by default, with the oldest falling off. To keep more, set `clipboardHistoryMaxEntries` in `.janissary/config.json` (see [app configuration](/user-documentation/in-depth/configuration)):
 
 ```json
 { "clipboardHistoryMaxEntries": 40 }

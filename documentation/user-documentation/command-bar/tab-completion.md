@@ -19,7 +19,7 @@ Type `help s`, then press `Tab` to see matching help pages.
 | Context | Candidates |
 |---|---|
 | The first word of a command | Names and aliases of enabled application commands, then matching paths |
-| The target of [`send`](/user-documentation/command-bar/send), [`queue`](/user-documentation/command-bar/queue), `close` / `exit`, or [`schedule … in <tab>`](/user-documentation/automation/scheduling#scheduling-into-another-tab) | Labels and display titles of open tabs, including hidden tabs |
+| The target of [`send`](/user-documentation/command-bar/send), [`queue`](/user-documentation/command-bar/queue), `close` / `exit`, or [`schedule … in <tab>`](/user-documentation/command-bar/scheduling#scheduling-into-another-tab) | Labels and display titles of open tabs, including hidden tabs |
 | After `tab`, or at the target of a `tab` subcommand | The eight subcommands, then open tab labels and display titles; names with spaces are quoted |
 | After a target in `tab pane` or `tab dock` | `left` and `right` |
 | The first argument of `monitor` or `unmonitor` | Monitor persona names and `ask`; current monitor names and `--all` for `unmonitor` |

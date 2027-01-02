@@ -18,11 +18,11 @@ It's looked up through your own shell, started interactively, so your startup fi
 
 It's started interactively but not as a login shell, and that second part matters if you have the same harness installed twice — say a fresh install in `~/.local/bin` and an older packaged one in `/opt/homebrew/bin`. A login shell rebuilds `PATH` from the system's own list of directories and tacks yours on the end, which can flip which copy wins. Skipping that keeps your `PATH` exactly as your terminal has it, so the copy you get in a harness tab is the copy you get when you type the name yourself.
 
-Claude Code does not update itself during a Janissary session. This applies whether you launch it with `harness claude` or from a [profile](/user-documentation/automation/profiles).
+Claude Code does not update itself during a Janissary session. This applies whether you launch it with `harness claude` or from a [profile](/user-documentation/in-depth/profiles).
 
 ## Typing into a harness
 
-Everything you type goes to the harness — including `Ctrl+C`, `Ctrl+D`, and `Ctrl+R`. A few things are held back for the app: `Shift+←`/`Shift+→` and `Cmd+Shift+[`/`Cmd+Shift+]` still switch tabs, `Ctrl+A` and `Ctrl+G` still open the task picker and tab navigator, `Ctrl+Shift+V`/`Cmd+Shift+V` still open the clipboard-history popup, clicks on the tab strip still work, and the copy chords below are taken while text is selected. [Keyboard shortcuts](/user-documentation/getting-started/keyboard) has the full table. Switching to a harness tab focuses its terminal automatically, so you can type immediately. `Shift+Enter` is delivered as a line continuation rather than a submit, which is how you compose multi-line prompts in harnesses like claude.
+Everything you type goes to the harness — including `Ctrl+C`, `Ctrl+D`, and `Ctrl+R`. A few things are held back for the app: `Shift+←`/`Shift+→` and `Cmd+Shift+[`/`Cmd+Shift+]` still switch tabs, `Ctrl+A` and `Ctrl+G` still open the task picker and tab navigator, `Ctrl+Shift+V`/`Cmd+Shift+V` still open the clipboard-history popup, clicks on the tab strip still work, and the copy chords below are taken while text is selected. [Keyboard shortcuts](/user-documentation/in-depth/keyboard) has the full table. Switching to a harness tab focuses its terminal automatically, so you can type immediately. `Shift+Enter` is delivered as a line continuation rather than a submit, which is how you compose multi-line prompts in harnesses like claude.
 
 Tab reordering (`Ctrl+←/→`) isn't available while a harness has focus — switch to another tab first.
 
@@ -53,7 +53,7 @@ automatically, offering **Copy**, **Paste from clipboard…**, **Search for this
 this** (also `Cmd+I` on macOS, `Ctrl+I` elsewhere), but not **Paste**. Right-clicking the held
 selection afterward opens the same menu again instead of the browser's. Copy releases the selection
 there too; choosing Search for this or Chat about this does not. Pressing `Escape` while that menu is open closes it and releases the selection. `Cmd+I` on macOS (`Ctrl+I` elsewhere) runs Chat about this directly on the selection without opening the menu, and leaves the selection in place.
-See [Right-click menus](/user-documentation/getting-started/context-menus).
+See [Right-click menus](/user-documentation/in-depth/context-menus).
 
 The copy chords are taken only while something is selected. With nothing selected they go straight
 to the harness, so `Ctrl+C` never stops being the interrupt. An `Escape` pressed anywhere else —
@@ -95,7 +95,7 @@ harness opencode as quality   → refused: Cannot launch "quality": a tab named 
 
 A default label walks past everything in use to the next free `-2`, `-3`, and so on. A label is in use when an open tab has it, when the [sessions](/user-documentation/tab-types/sessions) tab holds a harness or shell row with it that is provisioning, active, reconnecting, or detached, or when something with that name is already running on the host a remote launch targets. A terminated, ssh, or file-navigator row never takes a label, and labels compare without regard to case. [Tab names](/user-documentation/in-depth/tabs#tab-names) covers the refusal lines and what happens when the name pool runs out.
 
-Two cases change the rule for a label you typed. The reserved name `system` is always refused with `Cannot use "system": that name is reserved for the system tab.` And a `harness` line that a [system schedule](/user-documentation/automation/scheduling) delivers from its runscript keeps its label when it is free and takes the smallest free number when it isn't, so `as quality` can become `quality-2`. Only that scheduled delivery gets this. Typing the same line yourself, in the `system` tab or anywhere else, or running it through `execute`, `send`, `queue`, or a timer on a tab, still gets the refusal. So does a scheduled line you edit while it waits in the [system shell's queue](/user-documentation/command-bar/queue#edit-queued-commands), because an edited row is no longer a scheduled one. The reserved name `system` is refused even then.
+Two cases change the rule for a label you typed. The reserved name `system` is always refused with `Cannot use "system": that name is reserved for the system tab.` And a `harness` line that a [system schedule](/user-documentation/command-bar/scheduling) delivers from its runscript keeps its label when it is free and takes the smallest free number when it isn't, so `as quality` can become `quality-2`. Only that scheduled delivery gets this. Typing the same line yourself, in the `system` tab or anywhere else, or running it through `execute`, `send`, `queue`, or a timer on a tab, still gets the refusal. So does a scheduled line you edit while it waits in the [system shell's queue](/user-documentation/command-bar/queue#edit-queued-commands), because an edited row is no longer a scheduled one. The reserved name `system` is refused even then.
 
 - `harness` with no name opens the **New harness** dialog in the app (see below). The classic terminal UI instead prints `Usage: harness <claude|opencode|codex> [as <label>] [-w] [-y].`.
 - An unknown name: `Unknown harness "foo". Choose from: claude, opencode, codex.`
@@ -280,7 +280,7 @@ The prompt is held as a one-shot scheduled command on the new tab. It is typed a
 
 - `harness claude with` (nothing after `with`): `Usage: harness <claude|opencode|codex> [options] with <prompt>.`
 
-Wrapping the whole launch in a [`schedule`](/user-documentation/automation/scheduling) command runs it — fresh harness plus prompt — at a future time: `schedule deploy at 5pm harness claude with fix the failing tests`.
+Wrapping the whole launch in a [`schedule`](/user-documentation/command-bar/scheduling) command runs it — fresh harness plus prompt — at a future time: `schedule deploy at 5pm harness claude with fix the failing tests`.
 
 ## Lifecycle
 
@@ -290,9 +290,9 @@ The tab lives exactly as long as the harness process. When the harness exits —
 
 Ending a harness ends everything it started. Its helpers, MCP servers, and the commands it runs all go with it, so nothing is left behind holding a port or a file. That holds whether you close the tab or the harness quits on its own. Each process is asked to stop first, and anything still running two seconds later is killed. The one thing out of reach is a process that deliberately detaches itself, like a background daemon. The same cleanup applies to every program Janissary runs in a terminal, including an [SSH session](#ssh-sessions), an inline terminal card, and a remote harness on its own host.
 
-A [schedule](/user-documentation/automation/scheduling) attached to a harness tab lives no longer than the tab does. When the harness exits, its scheduled commands go with it rather than firing later — and because harness tabs are never restored, there is no tab left to carry them.
+A [schedule](/user-documentation/command-bar/scheduling) attached to a harness tab lives no longer than the tab does. When the harness exits, its scheduled commands go with it rather than firing later — and because harness tabs are never restored, there is no tab left to carry them.
 
-Other tabs can drive a harness: `send <tab> <text>` types a line into it, and [scheduled commands](/user-documentation/automation/scheduling) targeted at a harness tab are typed into it the same way. A [profile](/user-documentation/automation/profiles) launches a harness with the same `harness` command you would type, so it takes the same options.
+Other tabs can drive a harness: `send <tab> <text>` types a line into it, and [scheduled commands](/user-documentation/command-bar/scheduling) targeted at a harness tab are typed into it the same way. A [profile](/user-documentation/in-depth/profiles) launches a harness with the same `harness` command you would type, so it takes the same options.
 
 ## Recordings
 
@@ -302,7 +302,7 @@ Recording covers named harness tabs, dedicated SSH tabs, and [shell tabs](/user-
 
 A recording captures terminal output, not keystrokes. Text that a program displays is still output, though: shell tabs show command lines as zsh echoes them, and an interactive program can also display text you type. Don't type secrets into a recorded session unless you are comfortable with them appearing in its recording. A password prompt that hides your typing does not display the password. Recordings stay under `.janissary/recordings/` across launches and quitting. Once per launch Janissary removes recordings older than `logRetentionInDays` days (default `7`); a value of `0` removes those from earlier launches but keeps files from the current run. The sweep runs in the background, so startup does not wait for it, and it runs whether recording is on or off. It looks only at files directly in the recordings directory: subfolders, links, and other file types are left alone, and a file it cannot read or delete is skipped. Because earlier runs are kept, playing a session by name finds its newest recording from any run.
 
-To turn off recording for every tab and the activity log, set `"logEnabled": false` in `.janissary/config.json` and restart. Shell, harness, and ssh tabs then write no recording, and their recording flags read `not recording`. Shell and harness tabs write no transcript file, and a shell tab draws no **Open transcript** button. Captures and per-run server logs are still written and swept, and monitors keep receiving transcript entries either way. An older shell-only `recordShellTabs` setting is ignored: a project that set it to `false` while `logEnabled` was on records shell tabs again. See [app configuration](/user-documentation/getting-started/configuration#editing-and-validation) for how the old key is dropped.
+To turn off recording for every tab and the activity log, set `"logEnabled": false` in `.janissary/config.json` and restart. Shell, harness, and ssh tabs then write no recording, and their recording flags read `not recording`. Shell and harness tabs write no transcript file, and a shell tab draws no **Open transcript** button. Captures and per-run server logs are still written and swept, and monitors keep receiving transcript entries either way. An older shell-only `recordShellTabs` setting is ignored: a project that set it to `false` while `logEnabled` was on records shell tabs again. See [app configuration](/user-documentation/in-depth/configuration#editing-and-validation) for how the old key is dropped.
 
 Closing the harness tab or quitting the app closes the recording before the process ends.
 
@@ -507,10 +507,12 @@ If the transcript file cannot be written or more than 4 MiB would wait to reach 
 
 ## Watching a harness with a monitor
 
-You can point a monitor at a harness tab — `monitor <persona> <harness-label>` — to have a persona watch the harness's session history and current screen. The monitor receives transcript history before the latest screen, so it gets both what the harness has done and its current interactive state. SSH tabs can be watched the same way for screen output only. See [Monitoring with personas](/user-documentation/automation/monitoring) for the full picture.
+You can point a monitor at a harness tab — `monitor <persona> <harness-label>` — to have a persona watch the harness's session history and current screen. The monitor receives transcript history before the latest screen, so it gets both what the harness has done and its current interactive state. SSH tabs can be watched the same way for screen output only. See [Monitoring with personas](/user-documentation/advanced-agents/monitoring) for the full picture.
 
 ## SSH sessions
 
+
+If you're new to SSH tabs, start with [SSH tab](/user-documentation/tab-types/ssh-tab).
 
 `ssh <destination>` opens the same kind of full-tab terminal running a real `ssh` session:
 

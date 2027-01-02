@@ -134,5 +134,5 @@ Spawn an agent in an isolated git clone of your repo. If it breaks things, your 
 - [Starting the app](/user-documentation/getting-started/startup) — Get Janissary running
 - [Tabs](/user-documentation/getting-started/tabs) — Understand how tabs work
 - [Harness tabs](/user-documentation/advanced-agents/harness) — Spawn and manage AI agents
-- [Scheduling](/user-documentation/automation/scheduling) — Automate tasks with built-in timing
-- [Profiles](/user-documentation/automation/profiles) — Recreate multi-tab setups from a file
+- [Scheduling](/user-documentation/command-bar/scheduling) — Automate tasks with built-in timing
+- [Profiles](/user-documentation/getting-started/profiles) — Recreate multi-tab setups from a file

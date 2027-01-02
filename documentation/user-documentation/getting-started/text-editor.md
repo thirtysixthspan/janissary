@@ -19,7 +19,7 @@ edit src/cart.ts:118      the same, with the cursor on line 118
 
 `open` picks a viewer to suit the file. A picture is shown, a song plays, and a Markdown file is laid out with its headings and lists. Code and other plain text have no separate viewer, so they open in the editor either way. `edit` also works on files that `open` doesn't recognize, such as a `Makefile`. If the file is already open, `edit` takes you to its tab instead of opening another, and moves to the line you asked for. When a file name and line number, such as `cart.ts:118`, appear in a terminal or an agent's reply, you can click them to go there.
 
-See [Supported file formats](/user-documentation/tab-types/opening-files#supported-file-formats) for what opens each kind of file, and [Opening a file to change it](/user-documentation/tab-types/opening-files#opening-a-file-to-change-it-edit) for everything `edit` accepts.
+See [Supported file formats](/user-documentation/command-bar/opening-files#supported-file-formats) for what opens each kind of file, and [Opening a file to change it](/user-documentation/command-bar/opening-files#opening-a-file-to-change-it-edit) for everything `edit` accepts.
 
 ## Find files in your project
 
@@ -65,7 +65,7 @@ The save button at the top of the tab lights up when you have changes that aren'
 
 If a save fails, the reason appears in the same place and your changes stay in the editor, so you can try again. Next to the save button is **Commit to origin**. It saves the file, commits just that file with Git, and pushes it to the branch you're on, which suits a small fix you want to share right away. Editor tabs don't come back after you quit Janissary, so save before you leave.
 
-See [Saving](/user-documentation/tab-types/editor#saving) for what happens when a save goes wrong, and [Git-synced files](/user-documentation/tab-types/editor-git-sync) for files that are committed every time you save.
+See [Saving](/user-documentation/tab-types/editor#saving) for what happens when a save goes wrong, and [Git-synced files](/user-documentation/in-depth/editor-git-sync) for files that are committed every time you save.
 
 ## Start a new file
 
@@ -109,7 +109,7 @@ The suggested edit appears in the file, with the old text struck through and the
 
 The assistant reads the whole file, including changes you haven't saved, and can suggest edits anywhere in it. When it suggests several, you decide on each one separately, and you can't type in the file until you've dealt with them all. An accepted edit isn't saved until you save it, and `Cmd+Z` takes it back. Your request never becomes part of the file. The assistant uses the AI model set for the **ask** role, which you can change in the [Roles tab](/user-documentation/tab-types/roles).
 
-See [Asking a persona for a change](/user-documentation/tab-types/editor-persona-query) for longer requests, reviewing several edits, and what the assistant remembers.
+See [Asking a persona for a change](/user-documentation/in-depth/editor-persona-query) for longer requests, reviewing several edits, and what the assistant remembers.
 
 ## Rename a file from its tab
 
@@ -132,4 +132,4 @@ See [Closing with unsaved changes](/user-documentation/tab-types/editor#closing-
 ## Learn more
 
 - [Editor](/user-documentation/tab-types/editor): every shortcut, rule, and exception in the editor.
-- [Opening files and pages](/user-documentation/tab-types/opening-files): everything `open` and `edit` can do, with each supported file type.
+- [Opening files and pages](/user-documentation/command-bar/opening-files): everything `open` and `edit` can do, with each supported file type.

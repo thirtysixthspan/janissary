@@ -28,7 +28,7 @@ Queued lines run one at a time when zsh returns to its prompt. A command answere
 
 A queued command is checked again when its turn comes, not when you queue it. If the command it names is disabled by then, that line is consumed and prints `Command is disabled: <command>.`. It does not fall through to zsh.
 
-[`send`](/user-documentation/command-bar/send) to a shell joins the same queue. This works when the shell is current, docked in a sidebar, or hidden behind another tab. Keys typed directly into the terminal bypass the queue, and so does a [timer scheduled in a shell tab](/user-documentation/automation/scheduling#how-firing-behaves).
+[`send`](/user-documentation/command-bar/send) to a shell joins the same queue. This works when the shell is current, docked in a sidebar, or hidden behind another tab. Keys typed directly into the terminal bypass the queue, and so does a [timer scheduled in a shell tab](/user-documentation/command-bar/scheduling#how-firing-behaves).
 
 Shell tabs have a command queue; harness tabs do not. Other tab types can offer a queue when they support it.
 
@@ -36,7 +36,7 @@ Shell tabs have a command queue; harness tabs do not. Other tab types can offer 
 
 <img class="agent-float left" src="/agents/hakim-south-east.png" alt="" />
 
-[`execute <name>`](/user-documentation/automation/scheduling#run-a-runscript-now) and a due [system schedule](/user-documentation/automation/scheduling) both queue a runscript's lines in the hidden `system` shell. The system shell drains its queue without being shown or focused.
+[`execute <name>`](/user-documentation/command-bar/scheduling#run-a-runscript-now) and a due [system schedule](/user-documentation/command-bar/scheduling) both queue a runscript's lines in the hidden `system` shell. The system shell drains its queue without being shown or focused.
 
 All lines of one runscript join the end of the queue together, so another run can't slip a line in between them. A line that fails doesn't stop the lines after it, and a scheduled run doesn't post a failure notice for any single line. An empty runscript adds nothing. A system-scheduled line keeps its scheduled origin when the command it runs starts a child command, so rules that apply only to scheduled lines still apply to that child command.
 

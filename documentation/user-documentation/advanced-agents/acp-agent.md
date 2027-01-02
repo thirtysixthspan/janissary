@@ -116,7 +116,7 @@ ask or approve a question. Tell has those commands plus database create/delete, 
 writing and editing workspace files, and applying a multi-file patch. If the model
 tries a known command its role doesn't allow, it receives `Command not allowed for role "<role>": <subcommand>.` and can choose another action. The result of each allowed tool step goes back to the model,
 up to the `maxToolTurns` limit per prompt. That limit defaults to 20 and is set in `.janissary/config.json`; see
-[Configuration](/user-documentation/getting-started/configuration). If a prompt reaches that cap, the settled shell reply ends with a
+[Configuration](/user-documentation/in-depth/configuration). If a prompt reaches that cap, the settled shell reply ends with a
 `(stopped after N tool steps)` paragraph naming the limit, so you can tell the answer was
 cut short and retry a narrower request.
 

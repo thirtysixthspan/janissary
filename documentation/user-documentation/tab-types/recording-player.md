@@ -134,5 +134,5 @@ No recording file is written for shell, harness, or ssh tabs, and each tab's rec
 but any text a program displays is part of its output. The setting is on unless a project turns it off.
 It also turns off the shell tab's
 [text transcript](/user-documentation/command-bar/shell#read-a-shell-session-s-transcript). See
-[app configuration](/user-documentation/getting-started/configuration) for `logRetentionInDays`, which
+[app configuration](/user-documentation/in-depth/configuration) for `logRetentionInDays`, which
 controls how long older files are kept.

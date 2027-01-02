@@ -37,7 +37,7 @@ A search returns at most 10 hits by default, or at most the `--limit` you give, 
 
 **Retention**
 
-A store stays on disk across launches and is not cleared by a launch. At launch Janissary removes a store only when the newest of its `.sqlite`, `-wal`, and `-shm` files was last modified more than `logRetentionInDays` days before launch (default `7`). It removes the `-wal` file first, then the `-shm` file, then the database file, and a failed removal ends that store's sweep so a later launch retries what remains. A `logRetentionInDays` of `0` removes every store last modified before launch. See [Agent memory](/user-documentation/advanced-agents/agent-memory#retention) for the full behavior and [App configuration](/user-documentation/getting-started/configuration) for the setting.
+A store stays on disk across launches and is not cleared by a launch. At launch Janissary removes a store only when the newest of its `.sqlite`, `-wal`, and `-shm` files was last modified more than `logRetentionInDays` days before launch (default `7`). It removes the `-wal` file first, then the `-shm` file, then the database file, and a failed removal ends that store's sweep so a later launch retries what remains. A `logRetentionInDays` of `0` removes every store last modified before launch. See [Agent memory](/user-documentation/advanced-agents/agent-memory#retention) for the full behavior and [App configuration](/user-documentation/in-depth/configuration) for the setting.
 
 **Refusals**
 
