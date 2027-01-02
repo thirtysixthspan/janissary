@@ -113,7 +113,7 @@ export function createFileExecutor(managers: Managers): TypedToolExecutor<EditAr
     const authorized = authorizeFileTarget(root, requested);
     if (!authorized.ok) return { text: authorized.reason, isError: true };
     if (toolName === OPEN_TOOL && isMediaFile(authorized.path)) {
-      const refusal = await openMediaFile(managers, identity.sourceId, authorized.path);
+      const refusal = await openMediaFile(managers, identity.sourceId, authorized.path, signal);
       if (refusal !== undefined) return { text: refusal, isError: true };
       return { text: `Opened ${path.basename(authorized.path)} in Janissary.`, isError: false };
     }

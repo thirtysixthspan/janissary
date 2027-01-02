@@ -186,7 +186,7 @@ function executorFixture(root: string, withWorkspace = true) {
   } as unknown as Managers['nativeCommandSettings'];
   managers.plugins = new TabPluginHost(managers);
   hosts.push(managers.plugins);
-  return { execute: createFileExecutor(managers), tm: managers.tab };
+  return { execute: createFileExecutor(managers), tm: managers.tab, managers };
 }
 
 const identity = { sourceId: 'build' };
@@ -392,6 +392,24 @@ describe('MCP file tool media opening', () => {
     expect(result).toEqual({ text: 'Opened photo.png in Janissary.', isError: false });
     expect(mediaTab(tm, 'image')?.plugin?.payload).toMatchObject({ name: 'photo.png', path: realpathSync(file) });
     expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+  });
+
+  it('answers File call cancelled and opens nothing when the call is cancelled while an image is opening', async () => {
+    const root = tempRoot();
+    writeMedia(root, 'photo.png');
+    const { execute, tm, managers } = executorFixture(root);
+    const controller = new AbortController();
+    vi.spyOn(managers.plugins, 'runOpenerResult').mockImplementation(async () => {
+      controller.abort();
+      return { status: 'ok', value: undefined };
+    });
+
+    const result = await execute(OPEN_TOOL, { path: 'photo.png' }, controller.signal, identity);
+
+    expect(result).toEqual({ text: 'File call cancelled.', isError: true });
+    expect(mediaTab(tm, 'image')).toBeUndefined();
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
   });
 
   it('focuses the same image tab with a new reference after a change and the same reference when unchanged', async () => {

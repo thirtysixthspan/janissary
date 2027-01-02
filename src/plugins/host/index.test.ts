@@ -295,6 +295,42 @@ describe('TabPluginHost opener outcomes', () => {
     expect(host.statusFor('fixture')?.state).toBe('active');
   });
 
+  it('does not invoke the opener when the call is cancelled while the plugin activates', async () => {
+    const { append, managers, openPluginTab } = makeManagers();
+    const deferred = Promise.withResolvers<{ activate(): TabPluginActivation }>();
+    const inline = vi.fn((_file: string, capabilities: TabPluginServerCapabilities) => {
+      capabilities.openOrFocusTab('one', () => ({ title: 'Fixture', payload: {} }));
+    });
+    const controller = new AbortController();
+    const host = new TabPluginHost(managers, [declaration()], { fixture: async () => deferred.promise });
+
+    const running = host.runOpenerResult('fixture', 'inline', '/tmp/a.fixture', origin, controller.signal);
+    controller.abort();
+    deferred.resolve({ activate: () => activation({ opener: { inline, external: () => {} } }) });
+
+    await expect(running).resolves.toEqual({ status: 'rejected', reason: 'cancelled' });
+    expect(inline).not.toHaveBeenCalled();
+    expect(openPluginTab).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+    expect(host.statusFor('fixture')?.state).toBe('active');
+  });
+
+  it('does not invoke the opener for an already-cancelled call', async () => {
+    const { managers, openPluginTab } = makeManagers();
+    const inline = vi.fn();
+    const controller = new AbortController();
+    controller.abort();
+    const host = new TabPluginHost(
+      managers, [declaration()], { fixture: loader(activation({ opener: { inline, external: () => {} } })) },
+    );
+
+    await expect(host.runOpenerResult('fixture', 'inline', '/tmp/a.fixture', origin, controller.signal))
+      .resolves.toEqual({ status: 'rejected', reason: 'cancelled' });
+    expect(inline).not.toHaveBeenCalled();
+    expect(openPluginTab).not.toHaveBeenCalled();
+    expect(host.statusFor('fixture')?.state).toBe('active');
+  });
+
   it('returns the opener rejection reason while leaving the plugin enabled and noting it in the originating tab', async () => {
     const { append, managers } = makeManagers();
     const host = new TabPluginHost(managers, [declaration()], {

@@ -5,8 +5,9 @@ import {
   type TabPluginReattachRecord,
 } from '../api/index.js';
 import { disposePluginHost } from './dispose.js';
+import { ensurePluginActive } from './activation.js';
 import { tabPluginCatalog } from '../catalog.js';
-import { reportPluginFailure, type PluginFailureOrigin } from '../failure.js';
+import type { PluginFailureOrigin } from '../failure.js';
 import { invokePlugin, type PluginCallOutcome } from '../invoke.js';
 import { openerPresentation } from '../presentation.js';
 import { tabPluginLoaders } from '../loaders.js';
@@ -18,7 +19,6 @@ import { closedTabReason, reportClientFailure, runPluginIntent, type PluginReque
 import type { Subscription } from '../../bus.js';
 import { runPluginSelectionAction } from '../selection.js';
 import { recordStatus, type PluginRecord, type TabPluginStatus } from '../status.js';
-import { startPluginActivation } from '../start-activation.js';
 import { buildPluginRecords } from './records.js';
 import { disablePluginRecord } from '../teardown.js';
 import { noteInOriginTab } from '../transcript-note.js';
@@ -77,9 +77,10 @@ export class TabPluginHost {
 
   runOpenerResult(
     id: string, presentation: TabPluginPresentation, file: string, origin: PluginFailureOrigin,
+    signal?: AbortSignal,
   ): Promise<PluginCallOutcome<void>> {
     return this.runGuarded(id, origin, (activation, capabilities) =>
-      openerPresentation(id, activation, presentation)(file, capabilities));
+      openerPresentation(id, activation, presentation)(file, capabilities), signal);
   }
 
   async runCommand(id: string, command: string, origin: PluginFailureOrigin): Promise<void> { await this.runCommandResult(id, command, origin); }
@@ -157,11 +158,13 @@ export class TabPluginHost {
     call: (
       activation: TabPluginActivation, capabilities: TabPluginServerCapabilities,
     ) => void | Promise<void>,
+    signal?: AbortSignal,
   ): Promise<PluginCallOutcome<void>> {
     const record = this.records.get(id);
     if (!record) throw new Error(`Unknown tab plugin "${id}"`);
     const activation = await this.ensureActive(record, origin);
     if (!activation) return { status: 'failed', error: record.reason ?? `Tab plugin "${id}" did not activate` };
+    if (signal?.aborted) return { status: 'rejected', reason: 'cancelled' };
     const outcome = await this.invoke(record, activation, origin,
       (capabilities) => call(activation, capabilities));
     if (outcome.status === 'failed') this.disable(record, outcome.error, origin);
@@ -188,36 +191,17 @@ export class TabPluginHost {
     );
   }
 
-  private async ensureActive(
+  private ensureActive(
     record: PluginRecord,
     origin: PluginFailureOrigin,
   ): Promise<TabPluginActivation | undefined> {
-    if (record.state === 'disabled') {
-      reportPluginFailure(this.managers, record.declaration.id, record.reason, origin);
-      return undefined;
-    }
-    if (record.activation) return record.activation;
-    record.activating ??= this.startActivation(record, origin);
-    return record.activating;
-  }
-
-  private async startActivation(
-    record: PluginRecord,
-    origin: PluginFailureOrigin,
-  ): Promise<TabPluginActivation | undefined> {
-    try {
-      const activation = await startPluginActivation(
-        record,
-        this.loaders,
-        origin,
-        this.activationTimeoutMs,
-        () => !this.disposed,
-        (candidate, error, failureOrigin) => this.disable(candidate, error, failureOrigin),
-      );
-      return activation;
-    } finally {
-      record.activating = undefined;
-    }
+    return ensurePluginActive({
+      managers: this.managers,
+      loaders: this.loaders,
+      activationTimeoutMs: this.activationTimeoutMs,
+      isLive: () => !this.disposed,
+      disable: (candidate, error, failureOrigin) => this.disable(candidate, error, failureOrigin),
+    }, record, origin);
   }
 
   private disable(record: PluginRecord, error: unknown, origin: PluginFailureOrigin): string {

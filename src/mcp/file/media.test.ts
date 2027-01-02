@@ -380,6 +380,39 @@ describe('openMediaFile plugin outcomes', () => {
     expect(pluginTab(managers, 'image')).toBeUndefined();
   });
 
+  it('answers File call cancelled for an already-cancelled call and never calls the opener', async () => {
+    const root = tempRoot();
+    const file = mediaFile(root, 'photo.png');
+    const { managers, tm } = mediaFixture(root);
+    const runOpenerResult = vi.spyOn(managers.plugins, 'runOpenerResult');
+    const controller = new AbortController();
+    controller.abort();
+
+    const result = await openMediaFile(managers, LABEL, file, controller.signal);
+
+    expect(result).toBe('File call cancelled.');
+    expect(runOpenerResult).not.toHaveBeenCalled();
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+  });
+
+  it('answers File call cancelled when the signal aborts while a successful opener outcome is in flight', async () => {
+    const root = tempRoot();
+    const file = mediaFile(root, 'photo.png');
+    const { managers, tm } = mediaFixture(root);
+    const controller = new AbortController();
+    vi.spyOn(managers.plugins, 'runOpenerResult').mockImplementation(async () => {
+      controller.abort();
+      return { status: 'ok', value: undefined };
+    });
+
+    const result = await openMediaFile(managers, LABEL, file, controller.signal);
+
+    expect(result).toBe('File call cancelled.');
+    expect(pluginTab(managers, 'image')).toBeUndefined();
+    expect(tm.activeTab).toBe(0);
+  });
+
   it('keeps the failure text when the calling tab is also gone after a failed outcome', async () => {
     const root = tempRoot();
     const file = mediaFile(root, 'photo.png');

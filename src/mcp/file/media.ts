@@ -24,10 +24,11 @@ function mediaDeclaration(file: string): TabPluginDeclaration | undefined {
 }
 
 export async function openMediaFile(
-  managers: Managers, label: string, file: string,
+  managers: Managers, label: string, file: string, signal?: AbortSignal,
 ): Promise<string | undefined> {
   const declaration = mediaDeclaration(file);
   if (declaration === undefined) return undefined;
+  if (signal?.aborted) return FILE_CANCELLED;
   const name = path.basename(file);
   if (!servesContentType(declaration, file)) {
     return `open: ${name}: no in-app player for ${path.extname(file).toLowerCase()} files.`;
@@ -41,37 +42,45 @@ export async function openMediaFile(
   const refusal: { text?: string } = {};
   let outcome: PluginCallOutcome<void> | undefined;
   let outcomePluginId = declaration.id;
-  let thrown: unknown;
-  let hasThrown = false;
+  let failure: { error: unknown } | undefined;
   const context: OpenContext = {
     note: (text) => { refusal.text = text; },
     openEditorTab: (view) => managers.tab.openEditorTab(view),
     registerFile: (absPath) => managers.tab.registerFile(absPath),
     openExternally: () => false,
     runPluginOpener: async (pluginId, presentation, openerFile) => {
+      if (signal?.aborted) { refusal.text = FILE_CANCELLED; return; }
       outcomePluginId = pluginId;
       try {
         outcome = await managers.plugins.runOpenerResult(pluginId, presentation, openerFile, {
           label, command: `open ${file}`,
-        });
+        }, signal);
       } catch (error) {
-        thrown = error;
-        hasThrown = true;
+        failure = { error };
       }
     },
   };
   try {
     await managers.openFile.openResolved(label, file, context, { refuseMissing: true });
   } catch (error) {
-    if (!hasThrown) {
-      thrown = error;
-      hasThrown = true;
-    }
+    failure ??= { error };
   }
+  return mappedRefusal(refusal, failure, outcome, outcomePluginId, signal, managers.tab.byLabel(label) === undefined);
+}
+
+function mappedRefusal(
+  refusal: { text?: string },
+  failure: { error: unknown } | undefined,
+  outcome: PluginCallOutcome<void> | undefined,
+  outcomePluginId: string,
+  signal: AbortSignal | undefined,
+  callingTabGone: boolean,
+): string | undefined {
   if (refusal.text !== undefined) return refusal.text;
-  if (hasThrown) return errorText(thrown);
+  if (failure !== undefined) return errorText(failure.error);
   if (outcome?.status === 'failed') return pluginFailureMessage(outcomePluginId, outcome.error);
+  if (signal?.aborted) return FILE_CANCELLED;
   if (outcome?.status === 'rejected') return outcome.reason;
-  if (outcome?.status === 'ok' && managers.tab.byLabel(label) === undefined) return FILE_CANCELLED;
+  if (outcome?.status === 'ok' && callingTabGone) return FILE_CANCELLED;
   return undefined;
 }
