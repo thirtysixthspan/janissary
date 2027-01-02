@@ -76,5 +76,8 @@ export function activate(): TabPluginActivation {
         },
       },
     }),
+    tabClosed(instanceKey) {
+      stamps.delete(instanceKey);
+    },
   };
 }

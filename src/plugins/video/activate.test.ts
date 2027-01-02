@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -44,7 +44,10 @@ function fakeCapabilities(options: {
     rejectRequest: (reason): never => { throw new TabPluginRejection(reason); },
     reportFailure: (reason): never => { throw new Error(String(reason)); },
   };
-  return { capabilities, claimedOpens, external, keys, notes, opened, updated };
+  // Models the host closing a tab: the factory runs again on the next open of that key. The
+  // plugin is told separately, through its own `tabClosed`, as the host calls it.
+  const close = (key: string) => { seen.delete(key); };
+  return { capabilities, claimedOpens, close, external, keys, notes, opened, updated };
 }
 
 describe('video opener registration', () => {
@@ -149,6 +152,50 @@ describe('video plugin reopening', () => {
     expect(fixture.keys).toEqual([file, file]);
     expect(fixture.opened).toHaveLength(1);
     expect(fixture.updated).toEqual([]);
+  });
+
+  // The host reports a close through `tabClosed`, which drops the stamp the plugin kept for that
+  // tab. The drop is observable when the reopened tab is created while the file cannot be read —
+  // so no stamp is recorded then — and the unchanged file becomes readable again: a retained stamp
+  // would still match and leave the unknown size showing, while a dropped one refreshes once.
+  // Moving the file directory aside and back leaves the file itself untouched, so its stamp at the
+  // end is exactly the one recorded when its tab first opened.
+  it('drops the stamp of a closed tab and keeps the stamp of an open tab', () => {
+    const plugin = activate();
+    const fixture = fakeCapabilities();
+    const file = temporaryVideo(10);
+    const other = temporaryVideo(10);
+
+    plugin.opener.inline(file, fixture.capabilities);
+    plugin.opener.inline(other, fixture.capabilities);
+    fixture.close(file);
+    plugin.tabClosed?.(file);
+    plugin.tabClosed?.('/no/such/clip.mp4');
+
+    plugin.opener.inline(other, fixture.capabilities);
+    expect(fixture.updated).toEqual([]);
+
+    const dir = path.dirname(file);
+    const away = `${dir}-away`;
+    renameSync(dir, away);
+    plugin.opener.inline(file, fixture.capabilities);
+    renameSync(away, dir);
+    expect(fixture.opened.at(-1)?.payload).toMatchObject({ size: 'unknown' });
+
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.updated).toHaveLength(1);
+    expect(fixture.updated[0].key).toBe(file);
+    expect(fixture.updated[0].payload).toMatchObject({
+      name: 'clip.mp4', path: file, size: '10 B', player: 'QuickTime Player',
+    });
+    const unknownUrl = (fixture.opened.at(-1)?.payload as { url: string }).url;
+    expect((fixture.updated[0].payload as { url: string }).url).not.toBe(unknownUrl);
+
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.opened).toHaveLength(3);
+    expect(fixture.updated).toHaveLength(1);
   });
 });
 
