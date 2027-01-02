@@ -172,7 +172,7 @@ Hands the image to the operating system's default image viewer (on macOS, Previe
 
 ### `open <image>` — image tab
 
-Opens the image in an **image tab**: a non-agent view tab that displays the image with its metadata and no command bar. The new tab is created and focused like a shell tab (placed within the active tab's group, distinct dot color); it is a live, in-memory view and is not persisted or restored. If the image is already open in an image tab, that existing tab is focused instead of opening a duplicate. The image tab — its layout, sizing and zoom, the tab-strip name and close button, how it is closed, and how its bytes are served — is described in [[image-tab]].
+Opens the image in an **image tab**: a non-agent view tab that displays the image with its metadata and no command bar. The new tab is created and focused like a shell tab (placed within the active tab's group, distinct dot color); it is a live, in-memory view and is not persisted or restored. If the image is already open in an image tab, that existing tab is focused instead of opening a duplicate; if the file has changed since the tab last loaded it, the existing tab shows the new image, and if it has not changed, reopening only focuses the tab. The image tab — its layout, sizing and zoom, the tab-strip name and close button, how it is closed, and how its bytes are served — is described in [[image-tab]].
 
 ### `edit <image>` — image editor
 
@@ -203,7 +203,7 @@ Hands the video to the configured player, launched detached so it never blocks t
 
 ### `open <video>` — video tab
 
-For a **playable** container, opens the video in a **video tab**: a non-agent view tab that plays the file with its metadata and no command bar. The new tab is created and focused like a shell tab (placed within the active tab's group, distinct dot color); it is a live, in-memory view and is not persisted or restored. If the video is already open in a video tab, that existing tab is focused instead of opening a duplicate. The video tab is described in [[video-tab]].
+For a **playable** container, opens the video in a **video tab**: a non-agent view tab that plays the file with its metadata and no command bar. The new tab is created and focused like a shell tab (placed within the active tab's group, distinct dot color); it is a live, in-memory view and is not persisted or restored. If the video is already open in a video tab, that existing tab is focused instead of opening a duplicate; if the file has changed since the tab last loaded it, the existing tab loads the new file, and if it has not changed, reopening only focuses the tab. The video tab is described in [[video-tab]].
 
 For an **external-only** container, no tab opens: the file is handed to the configured player exactly as `open external` does. Opening a video therefore always does something useful, whatever the container.
 

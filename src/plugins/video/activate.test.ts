@@ -17,12 +17,26 @@ function fakeCapabilities(options: {
   const opened: TabPluginPayload[] = [];
   const keys: string[] = [];
   const claimedOpens: string[] = [];
+  const updated: Array<{ key: string; payload: unknown }> = [];
   const external = vi.fn(options.openExternally ?? (() => true));
+  // Models the host: the factory runs only the first time a key is seen, and every
+  // registration mints a new reference.
+  const seen = new Set<string>();
+  let refs = 0;
+  const registerFile = () => {
+    refs += 1;
+    return `/open/ref-${refs}`;
+  };
   const capabilities: TabPluginServerCapabilities = {
     note: (text) => { notes.push(text); },
     openOrFocusTab: (key, factory) => {
       keys.push(key);
-      opened.push(factory({ registerFile: (file) => `/open/ref-${file.length}` }));
+      if (seen.has(key)) return;
+      seen.add(key);
+      opened.push(factory({ registerFile }));
+    },
+    updateTab: (key, factory) => {
+      updated.push({ key, payload: factory({ registerFile }).payload });
     },
     openClaimedFiles: (target) => { claimedOpens.push(target); },
     configuredViewer: () => options.player ?? 'QuickTime Player',
@@ -30,7 +44,7 @@ function fakeCapabilities(options: {
     rejectRequest: (reason): never => { throw new TabPluginRejection(reason); },
     reportFailure: (reason): never => { throw new Error(String(reason)); },
   };
-  return { capabilities, claimedOpens, external, keys, notes, opened };
+  return { capabilities, claimedOpens, external, keys, notes, opened, updated };
 }
 
 describe('video opener registration', () => {
@@ -48,6 +62,10 @@ describe('video opener registration', () => {
     expect(playablePluginForExtension('.mp4')).toBe('video');
     // The external-only containers are playable through the configured player rather than in a tab.
     expect(playablePluginForExtension('.mkv')).toBe('video');
+  });
+
+  it('declares updateTab so a changed reopen can refresh its tab', () => {
+    expect(videoManifest.capabilities).toContain('updateTab');
   });
 });
 
@@ -90,6 +108,47 @@ describe('video plugin opener', () => {
     expect(fixture.opened).toHaveLength(0);
     expect(fixture.external).toHaveBeenCalledWith('/tmp/show.mkv', 'QuickTime Player');
     expect(fixture.notes).toEqual(['Opening show.mkv in QuickTime Player…']);
+  });
+});
+
+describe('video plugin reopening', () => {
+  function temporaryVideo(bytes: number): string {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'janus-video-')), 'clip.mp4');
+    writeFileSync(file, Buffer.alloc(bytes));
+    return file;
+  }
+
+  it('updates the existing tab with a new reference when the file changed', () => {
+    const plugin = activate();
+    const fixture = fakeCapabilities();
+    const file = temporaryVideo(10);
+
+    plugin.opener.inline(file, fixture.capabilities);
+    const firstUrl = (fixture.opened[0].payload as { url: string }).url;
+    writeFileSync(file, Buffer.alloc(20));
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.keys).toEqual([file, file]);
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toHaveLength(1);
+    expect(fixture.updated[0].key).toBe(file);
+    expect(fixture.updated[0].payload).toMatchObject({
+      name: 'clip.mp4', path: file, size: '20 B', player: 'QuickTime Player',
+    });
+    expect((fixture.updated[0].payload as { url: string }).url).not.toBe(firstUrl);
+  });
+
+  it('makes no update when the file is unchanged on reopen', () => {
+    const plugin = activate();
+    const fixture = fakeCapabilities();
+    const file = temporaryVideo(10);
+
+    plugin.opener.inline(file, fixture.capabilities);
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.keys).toEqual([file, file]);
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toEqual([]);
   });
 });
 

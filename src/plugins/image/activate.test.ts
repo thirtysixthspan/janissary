@@ -16,16 +16,26 @@ function fakeCapabilities(options: { openExternally?: (file: string) => boolean 
   const updated: { key: string; payload: unknown }[] = [];
   const claimedOpens: string[] = [];
   const external = vi.fn(options.openExternally ?? (() => true));
+  // Models the host: the factory runs only the first time a key is seen, and every
+  // registration mints a new reference.
+  const seen = new Set<string>();
+  let refs = 0;
+  const registerFile = () => {
+    refs += 1;
+    return `/open/ref-${refs}`;
+  };
   const capabilities: TabPluginServerCapabilities = {
     note: (text) => { notes.push(text); },
     openOrFocusTab: (key, factory) => {
       keys.push(key);
-      opened.push(factory({ registerFile: (file) => `/open/ref-${file.length}` }));
+      if (seen.has(key)) return;
+      seen.add(key);
+      opened.push(factory({ registerFile }));
     },
     updateTab: (key, factory) => {
       updated.push({
         key,
-        payload: factory({ registerFile: (file) => `/open/ref-${file.length}` }).payload,
+        payload: factory({ registerFile }).payload,
       });
     },
     openClaimedFiles: (target) => { claimedOpens.push(target); },
@@ -124,6 +134,84 @@ describe('image plugin edit presentation', () => {
 
     expect(fixture.updated).toHaveLength(0);
     expect(Object.hasOwn(fixture.opened[0].payload as object, 'mode')).toBe(false);
+  });
+});
+
+describe('image plugin reopening', () => {
+  it('updates the existing tab with a new reference when the file changed', () => {
+    const plugin = activate();
+    const fixture = fakeCapabilities();
+    const file = temporaryImage('diagram.png', 10);
+
+    plugin.opener.inline(file, fixture.capabilities);
+    const firstUrl = (fixture.opened[0].payload as { url: string }).url;
+    writeFileSync(file, Buffer.alloc(20));
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.keys).toEqual([file, file]);
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toHaveLength(1);
+    expect(fixture.updated[0].key).toBe(file);
+    expect(fixture.updated[0].payload).toMatchObject({ name: 'diagram.png', path: file, size: '20 B' });
+    expect(Object.hasOwn(fixture.updated[0].payload as object, 'mode')).toBe(false);
+    expect((fixture.updated[0].payload as { url: string }).url).not.toBe(firstUrl);
+  });
+
+  it('makes no update when the file is unchanged on reopen', () => {
+    const plugin = activate();
+    const fixture = fakeCapabilities();
+    const file = temporaryImage('diagram.png', 10);
+
+    plugin.opener.inline(file, fixture.capabilities);
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.keys).toEqual([file, file]);
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toEqual([]);
+  });
+
+  it('makes no viewer update on a reopen after edit recorded the changed file', () => {
+    const plugin = activate();
+    const fixture = fakeCapabilities();
+    const file = temporaryImage('diagram.png', 10);
+
+    plugin.opener.inline(file, fixture.capabilities);
+    writeFileSync(file, Buffer.alloc(20));
+    plugin.opener.edit!(file, fixture.capabilities);
+    expect(fixture.updated).toHaveLength(1);
+    expect(fixture.updated[0].payload).toMatchObject({ mode: 'edit' });
+
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toHaveLength(1);
+  });
+
+  it('makes no update on a reopen after save-edit wrote the file', () => {
+    const plugin = activate();
+    const fixture = fakeCapabilities();
+    const file = temporaryImage('pic.png', 10);
+    plugin.opener.inline(file, fixture.capabilities);
+    const tabPayload = fixture.opened[0].payload as {
+      name: string; path: string; size: string; url: string;
+    };
+
+    const result = plugin.intent(
+      {
+        tab: 'image',
+        intent: 'save-edit',
+        payload: { dataUrl: `data:image/png;base64,${Buffer.alloc(4).toString('base64')}` },
+        tabPayload,
+      },
+      fixture.capabilities,
+    );
+    expect(result).toEqual({ name: 'pic.png' });
+    expect(fixture.updated).toHaveLength(1);
+
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toHaveLength(1);
   });
 });
 

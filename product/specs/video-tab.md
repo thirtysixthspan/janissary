@@ -7,7 +7,8 @@ and command bar, and is controlled by the player's own transport controls rather
 A video tab is created like a shell tab (see Tabs) — placed contiguously within the active tab's
 group, inheriting that group's number and bar color and taking a distinct dot color. Focus moves to
 the new video tab. Opening a video that is already showing in a video tab focuses that tab instead
-of opening a duplicate.
+of opening a duplicate. If the file has changed since the tab last loaded it, the tab loads the new
+file; if it has not changed, reopening only focuses the tab and registers nothing again.
 
 Unlike a shell tab, a video tab has no shell, agent session, browser, transcript, or command
 history, and no persisted agent state. It is a **live, in-memory view** — it is not saved and is not
@@ -31,7 +32,7 @@ which adds it to an allow-list and yields a reference the client can request, su
 origin and authentication checks as the rest of the app. Only files the user has explicitly opened
 are served; arbitrary paths are never reachable.
 
-The host checks the video's absolute path as a stable instance key before constructing the payload, so reopening the same file focuses its existing tab without registering a second reference. The reference is owned by that tab and is unregistered whenever the tab closes, including plugin-failure teardown.
+The host checks the video's absolute path as a stable instance key before constructing the payload, so reopening the same file focuses its existing tab. An unchanged file registers no second reference; a changed file is registered again under a new reference, so the tab loads the new bytes. The reference is owned by that tab and is unregistered whenever the tab closes, including plugin-failure teardown.
 
 Video serving additionally honors **partial requests**. When the player asks for a specific byte
 range — which is how seeking works — the server answers just that window rather than the whole

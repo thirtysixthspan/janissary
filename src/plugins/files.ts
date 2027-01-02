@@ -45,6 +45,49 @@ export function fileTabPayload(file: string, resources: TabPluginResources): {
   return { name: path.basename(file), path: file, size: fileSize(file), url: resources.registerFile(file) };
 }
 
+// A stamp of what a file held when a tab last showed it: its size and its modification time rounded
+// to whole milliseconds. An unreadable file has no stamp, so it can never trigger a refresh.
+export type FileStamp = { size: number; modifiedMs: number };
+
+export function fileStamp(file: string): FileStamp | undefined {
+  try {
+    const stat = statSync(file);
+    return { size: stat.size, modifiedMs: Math.round(stat.mtimeMs) };
+  } catch {
+    return undefined;
+  }
+}
+
+export function recordFileStamp(stamps: Map<string, FileStamp>, file: string): void {
+  const stamp = fileStamp(file);
+  if (stamp) stamps.set(file, stamp);
+}
+
+// Open or focus a file's tab, refreshing it when the file changed since the tab last showed it. The
+// host runs the `openOrFocusTab` factory only when it creates the tab, so recording the stamp there
+// marks creation exactly; an existing tab whose stamp differs — or that has none recorded — is
+// updated once with a freshly built payload, which registers the file again under a new reference.
+// An unchanged reopen builds no payload and registers nothing again.
+export function openOrRefreshFileTab(
+  file: string,
+  capabilities: TabPluginServerCapabilities,
+  stamps: Map<string, FileStamp>,
+  buildPayload: (resources: TabPluginResources) => unknown,
+): void {
+  const current = fileStamp(file);
+  let created = false;
+  capabilities.openOrFocusTab(file, (resources) => {
+    created = true;
+    if (current) stamps.set(file, current);
+    return { title: path.basename(file), payload: buildPayload(resources) };
+  });
+  if (created || !current) return;
+  const recorded = stamps.get(file);
+  if (recorded?.size === current.size && recorded.modifiedMs === current.modifiedMs) return;
+  stamps.set(file, current);
+  capabilities.updateTab(file, (resources) => ({ payload: buildPayload(resources) }));
+}
+
 // Hand a file to the OS and report what happened. `viewer` names the kind of application in both
 // messages — "audio player", "image viewer", "viewer".
 export function openFileExternally(

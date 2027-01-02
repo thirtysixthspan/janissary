@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type * as Fs from 'node:fs';
-import type { TabPluginServerCapabilities } from './api/index.js';
+import type { TabPluginResources, TabPluginServerCapabilities } from './api/index.js';
 import { audioManifest } from './audio/manifest.js';
 import { markdownManifest } from './markdown/manifest.js';
 import {
-  fileSize, fileTabPayload, isInsideRoot, openFileExternally, openFileInConfiguredViewer, readJsonConfigFile, readProjectOrHomeFile, replaceFileAtomically, servesContentType,
+  fileSize, fileTabPayload, isInsideRoot, openFileExternally, openFileInConfiguredViewer, openOrRefreshFileTab, readJsonConfigFile, readProjectOrHomeFile, replaceFileAtomically, servesContentType,
 } from './files.js';
-import type { ProjectOrHomeAttempt, ProjectOrHomeSource } from './files.js';
+import type { FileStamp, ProjectOrHomeAttempt, ProjectOrHomeSource } from './files.js';
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof Fs>();
@@ -89,6 +89,139 @@ describe('fileTabPayload', () => {
       name: 'clip.mp4', path: file, size: '1.5 KB', url: '/resource/url',
     });
     expect(registerFile).toHaveBeenCalledWith(file);
+  });
+});
+
+// Models the host the helper relies on: `openOrFocusTab` runs its factory only the first time a
+// key is seen and only focuses it after that, `updateTab` calls are recorded, and `registerFile`
+// mints a new reference on every call so a changed reopen shows up as a different reference.
+describe('openOrRefreshFileTab', () => {
+  function fakeOpenCapabilities() {
+    const seen = new Set<string>();
+    const opened: Array<{ title: string; payload: unknown }> = [];
+    const updated: Array<{ key: string; payload: unknown }> = [];
+    let refs = 0;
+    const resources = {
+      registerFile: () => {
+        refs += 1;
+        return `/open/ref-${refs}`;
+      },
+      spawnTerminal: () => { throw new Error('unexpected terminal'); },
+    };
+    const capabilities = {
+      openOrFocusTab: (key: string, factory: (resources: TabPluginResources) => { title: string; payload: unknown }) => {
+        if (seen.has(key)) return;
+        seen.add(key);
+        opened.push(factory(resources));
+      },
+      updateTab: (key: string, factory: (resources: TabPluginResources) => { payload: unknown }) => {
+        updated.push({ key, payload: factory(resources).payload });
+      },
+    } as unknown as TabPluginServerCapabilities;
+    return { capabilities, opened, updated };
+  }
+
+  function builderFor(file: string) {
+    return vi.fn((resources: TabPluginResources) => fileTabPayload(file, resources));
+  }
+
+  it('records a stamp when it creates the tab', () => {
+    const file = temporaryFile('clip.mp4', 1500);
+    const stamps = new Map<string, FileStamp>();
+    const fixture = fakeOpenCapabilities();
+    const build = builderFor(file);
+
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    expect(fixture.opened).toEqual([{
+      title: 'clip.mp4',
+      payload: { name: 'clip.mp4', path: file, size: '1.5 KB', url: '/open/ref-1' },
+    }]);
+    expect(fixture.updated).toEqual([]);
+    expect(build).toHaveBeenCalledTimes(1);
+    expect(stamps.get(file)?.size).toBe(1500);
+    expect(Number.isSafeInteger(stamps.get(file)?.modifiedMs)).toBe(true);
+  });
+
+  it('refreshes once with a new reference when the file changes, then not again', () => {
+    const file = temporaryFile('clip.mp4', 10);
+    const stamps = new Map<string, FileStamp>();
+    const fixture = fakeOpenCapabilities();
+    const build = builderFor(file);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    writeFileSync(file, Buffer.alloc(20));
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toEqual([{
+      key: file,
+      payload: { name: 'clip.mp4', path: file, size: '20 B', url: '/open/ref-2' },
+    }]);
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(stamps.get(file)?.size).toBe(20);
+
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+    expect(fixture.updated).toHaveLength(1);
+    expect(build).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes when only the modification time changes', () => {
+    const file = temporaryFile('clip.mp4', 10);
+    utimesSync(file, new Date(1_700_000_000_000), new Date(1_700_000_000_000));
+    const stamps = new Map<string, FileStamp>();
+    const fixture = fakeOpenCapabilities();
+    const build = builderFor(file);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    utimesSync(file, new Date(1_700_000_060_000), new Date(1_700_000_060_000));
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    expect(fixture.updated).toHaveLength(1);
+    expect(stamps.get(file)?.modifiedMs).toBe(1_700_000_060_000);
+  });
+
+  it('does nothing beyond focusing when the file is unchanged', () => {
+    const file = temporaryFile('clip.mp4', 10);
+    const stamps = new Map<string, FileStamp>();
+    const fixture = fakeOpenCapabilities();
+    const build = builderFor(file);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toEqual([]);
+    expect(build).toHaveBeenCalledTimes(1);
+  });
+
+  it('records no stamp for a file that cannot be read when its tab is created', () => {
+    const stamps = new Map<string, FileStamp>();
+    const fixture = fakeOpenCapabilities();
+    const build = builderFor('/no/such/clip.mp4');
+
+    openOrRefreshFileTab('/no/such/clip.mp4', fixture.capabilities, stamps, build);
+    openOrRefreshFileTab('/no/such/clip.mp4', fixture.capabilities, stamps, build);
+
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toEqual([]);
+    expect(build).toHaveBeenCalledTimes(1);
+    expect(stamps.get('/no/such/clip.mp4')).toBeUndefined();
+  });
+
+  it('never refreshes for a file that can no longer be read', () => {
+    const file = temporaryFile('clip.mp4', 10);
+    const stamps = new Map<string, FileStamp>();
+    const fixture = fakeOpenCapabilities();
+    const build = builderFor(file);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+    rmSync(file);
+
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toEqual([]);
+    expect(build).toHaveBeenCalledTimes(1);
   });
 });
 

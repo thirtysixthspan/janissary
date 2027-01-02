@@ -18,7 +18,11 @@ from other plugin tabs, the difference is called out.
 
 An image tab is created like a shell tab (see Tabs) — placed contiguously within the active tab's
 group, inheriting that group's number and bar color and taking a distinct dot color. Focus moves
-to the new image tab.
+to the new image tab. Opening an image that is already open focuses its existing tab instead of
+opening a second one. If the file has changed since the tab last loaded it, the tab shows the new
+image; if it has not changed, reopening only focuses the tab and reloads nothing, so the view stays
+as it was. Opening the tab for editing, or saving an edit in it, does not by itself count as the
+file changing on the next open.
 
 Unlike a shell tab, an image tab has no shell, agent session, browser, transcript, or command
 history, and no persisted agent state. It is a **live, in-memory view** — like browser windows
