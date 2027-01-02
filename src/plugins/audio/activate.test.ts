@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, renameSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -162,6 +162,98 @@ describe('audio plugin opener', () => {
     ]);
     expect(playlist.current).toBe(0);
     expect(playlist.size).toBe('2.9 KB');
+
+    plugin.opener.inline(first, fixture.capabilities);
+    expect(fixture.registered).toEqual([first, second, first]);
+    expect(payloadOf(fixture.updates[2]).tracks[0].url).toBe('/open/ref-3');
+  });
+
+  it('registers a queued file afresh at its same index when a rewrite changes only its size', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'janus-audio-'));
+    const first = makeTrack(directory, 'one.mp3');
+    const second = makeTrack(directory, 'two.mp3');
+    const stampTime = new Date(1_700_000_000_000);
+    utimesSync(first, stampTime, stampTime);
+    const fixture = fakeCapabilities();
+    const plugin = activate();
+
+    plugin.opener.inline(first, fixture.capabilities);
+    plugin.opener.inline(second, fixture.capabilities);
+    writeFileSync(first, Buffer.alloc(3000));
+    utimesSync(first, stampTime, stampTime);
+    plugin.opener.inline(first, fixture.capabilities);
+
+    expect(fixture.registered).toEqual([first, second, first]);
+    const playlist = payloadOf(fixture.updates[1]);
+    expect(playlist.tracks).toHaveLength(2);
+    expect(playlist.tracks).toEqual([
+      { name: 'one.mp3', path: first, url: '/open/ref-3' },
+      { name: 'two.mp3', path: second, url: '/open/ref-2' },
+    ]);
+    expect(playlist.current).toBe(0);
+    expect(playlist.size).toBe('2.9 KB');
+
+    plugin.opener.inline(first, fixture.capabilities);
+    expect(fixture.registered).toEqual([first, second, first]);
+    expect(payloadOf(fixture.updates[2]).tracks[0].url).toBe('/open/ref-3');
+  });
+
+  it('registers a queued file afresh at its same index when only its modification time changed', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'janus-audio-'));
+    const first = makeTrack(directory, 'one.mp3');
+    const second = makeTrack(directory, 'two.mp3');
+    const stampTime = new Date(1_700_000_000_000);
+    utimesSync(first, stampTime, stampTime);
+    const fixture = fakeCapabilities();
+    const plugin = activate();
+
+    plugin.opener.inline(first, fixture.capabilities);
+    plugin.opener.inline(second, fixture.capabilities);
+    const laterTime = new Date(1_700_000_060_000);
+    utimesSync(first, laterTime, laterTime);
+    plugin.opener.inline(first, fixture.capabilities);
+
+    expect(fixture.registered).toEqual([first, second, first]);
+    const playlist = payloadOf(fixture.updates[1]);
+    expect(playlist.tracks).toHaveLength(2);
+    expect(playlist.tracks).toEqual([
+      { name: 'one.mp3', path: first, url: '/open/ref-3' },
+      { name: 'two.mp3', path: second, url: '/open/ref-2' },
+    ]);
+    expect(playlist.current).toBe(0);
+    expect(playlist.size).toBe('1.5 KB');
+
+    plugin.opener.inline(first, fixture.capabilities);
+    expect(fixture.registered).toEqual([first, second, first]);
+    expect(payloadOf(fixture.updates[2]).tracks[0].url).toBe('/open/ref-3');
+  });
+
+  it('registers a queued file afresh at its same index when a same-size replacement preserves its modification time', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'janus-audio-'));
+    const first = makeTrack(directory, 'one.mp3');
+    const second = makeTrack(directory, 'two.mp3');
+    const stampTime = new Date(1_700_000_000_000);
+    utimesSync(first, stampTime, stampTime);
+    const fixture = fakeCapabilities();
+    const plugin = activate();
+
+    plugin.opener.inline(first, fixture.capabilities);
+    plugin.opener.inline(second, fixture.capabilities);
+    const replacement = path.join(directory, 'replacement.mp3');
+    writeFileSync(replacement, Buffer.alloc(1500, 1));
+    utimesSync(replacement, stampTime, stampTime);
+    renameSync(replacement, first);
+    plugin.opener.inline(first, fixture.capabilities);
+
+    expect(fixture.registered).toEqual([first, second, first]);
+    const playlist = payloadOf(fixture.updates[1]);
+    expect(playlist.tracks).toHaveLength(2);
+    expect(playlist.tracks).toEqual([
+      { name: 'one.mp3', path: first, url: '/open/ref-3' },
+      { name: 'two.mp3', path: second, url: '/open/ref-2' },
+    ]);
+    expect(playlist.current).toBe(0);
+    expect(playlist.size).toBe('1.5 KB');
 
     plugin.opener.inline(first, fixture.capabilities);
     expect(fixture.registered).toEqual([first, second, first]);
