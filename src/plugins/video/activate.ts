@@ -5,7 +5,7 @@ import {
   type TabPluginServerCapabilities,
 } from '../api/index.js';
 import {
-  fileTabPayload, openFileInConfiguredViewer, openOrRefreshFileTab, servesContentType, type FileStamp,
+  dropFileStamp, fileTabPayload, openFileInConfiguredViewer, openOrRefreshFileTab, servesContentType, type FileStamp,
 } from '../files.js';
 import { videoManifest } from './manifest.js';
 import {
@@ -73,7 +73,7 @@ export function activate(): TabPluginActivation {
       },
     }),
     tabClosed(instanceKey) {
-      stamps.delete(instanceKey);
+      dropFileStamp(stamps, instanceKey);
     },
   };
 }

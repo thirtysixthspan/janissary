@@ -13,12 +13,9 @@ import {
 } from './tools.js';
 import { resolveFileTarget } from './target.js';
 import { createFileExecutor } from './executor.js';
-import { OpenFileManager } from '../../open/file-manager.js';
-import { TabManager } from '../../tab/manager.js';
-import { makeHarnessTab } from '../../tab/index.js';
-import { seedRootTab } from '../../tab/root-tab-test-fixture.js';
-import type { Managers } from '../../managers.js';
-import { TabPluginHost } from '../../plugins/host/index.js';
+import type { TabManager } from '../../tab/manager.js';
+import type { TabPluginHost } from '../../plugins/host/index.js';
+import { mcpFileFixture } from './file-test-fixture.js';
 
 const FILE = 'notes.md';
 const OUTSIDE = 'Outside the workspace';
@@ -170,23 +167,8 @@ describe('file target resolution', () => {
 });
 
 function executorFixture(root: string, withWorkspace = true) {
-  const managers = {} as Managers;
-  managers.tab = new TabManager(managers, root);
-  seedRootTab(managers.tab);
-  managers.tab.tabs.push(makeHarnessTab(
-    'build', '#00f', 2, 2, '#0f0',
-    { name: 'claude', program: 'claude', ptyId: 'pty-1', status: 'running' },
-    withWorkspace ? root : undefined, 'review',
-  ));
-  managers.tab.activeTab = 0;
-  Object.assign(managers, { editorWatch: { watch: vi.fn() } } as unknown as Managers);
-  managers.openFile = new OpenFileManager(managers);
-  managers.nativeCommandSettings = {
-    subscribe: () => () => {},
-  } as unknown as Managers['nativeCommandSettings'];
-  managers.plugins = new TabPluginHost(managers);
-  hosts.push(managers.plugins);
-  return { execute: createFileExecutor(managers), tm: managers.tab, managers };
+  const { managers, tm } = mcpFileFixture(root, hosts, withWorkspace ? root : undefined);
+  return { execute: createFileExecutor(managers), tm, managers };
 }
 
 const identity = { sourceId: 'build' };

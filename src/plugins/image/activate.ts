@@ -3,7 +3,7 @@ import {
   defineIntents, type TabPluginActivation, type TabPluginResources, type TabPluginServerCapabilities,
 } from '../api/index.js';
 import {
-  fileSize, fileTabPayload, openFileExternally, openOrRefreshFileTab, recordFileStamp, type FileStamp,
+  dropFileStamp, fileSize, fileTabPayload, openFileExternally, openOrRefreshFileTab, recordFileStamp, type FileStamp,
 } from '../files.js';
 import { saveImageEdit } from './edit.js';
 import {
@@ -77,7 +77,7 @@ export function activate(): TabPluginActivation {
       },
     }),
     tabClosed(instanceKey) {
-      stamps.delete(instanceKey);
+      dropFileStamp(stamps, instanceKey);
     },
   };
 }

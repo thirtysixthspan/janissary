@@ -5,6 +5,7 @@ import type * as RolesModule from '../commands/roles.js';
 import type { Managers } from '../managers.js';
 import { FILE_CANCELLED } from '../mcp/file/cancelled.js';
 import { createFileExecutor, FILE_UNAUTHORIZED, CHILD_WORKSPACE_UNAVAILABLE } from '../mcp/file/executor.js';
+import { installTestPluginHost } from '../mcp/file/file-test-fixture.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file/tools.js';
 import { remoteFileToolPort } from '../mcp/remote-file-port.js';
 import { initMemoryDirectory } from '../memory/directory.js';
@@ -18,7 +19,7 @@ import { initRemoteFileCache, remoteCacheFilePath, remoteFileFor } from '../file
 import { saveFile } from '../editor/save.js';
 import { EDITOR_MAX_BYTES } from '../openers/editor.js';
 import { OpenFileManager } from '../open/file-manager.js';
-import { TabPluginHost } from '../plugins/host/index.js';
+import type { TabPluginHost } from '../plugins/host/index.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RemoteChannel } from './channel/index.js';
 import type { ChannelTransport } from './channel/types.js';
@@ -106,15 +107,6 @@ afterEach(() => {
   for (const host of pluginHosts) host.dispose();
   pluginHosts.length = 0;
 });
-
-function installPluginHost(managers: Managers): TabPluginHost {
-  managers.nativeCommandSettings = {
-    subscribe: () => () => {},
-  } as unknown as Managers['nativeCommandSettings'];
-  managers.plugins = new TabPluginHost(managers);
-  pluginHosts.push(managers.plugins);
-  return managers.plugins;
-}
 
 const REMOTE_MEDIA_MODIFIED = 1_700_000_000_000;
 const REMOTE_MEDIA_OWNER = {
@@ -840,7 +832,7 @@ describe('createMcpRelay', () => {
   ])('opens a remote %s in the %s tab in the harness group with focus only after its copy completes', async (name, pluginId) => {
     const { managers, relay, send, readFile, readFileChunk, projectDir, setRemoteFile } = remoteFileFixture();
     try {
-      installPluginHost(managers);
+      installTestPluginHost(managers, pluginHosts);
       setRemoteFile(name, 'remote media bytes');
       relay.handle(fileCall('remote-media-open', OPEN_TOOL, { path: name }));
 
@@ -866,7 +858,7 @@ describe('createMcpRelay', () => {
   it('queues a remote audio file as the current track in the harness group with focus only after its copy completes', async () => {
     const { managers, relay, send, readFile, projectDir, setRemoteFile } = remoteFileFixture();
     try {
-      installPluginHost(managers);
+      installTestPluginHost(managers, pluginHosts);
       setRemoteFile('song.mp3', 'remote media bytes');
       relay.handle(fileCall('remote-audio-open', OPEN_TOOL, { path: 'song.mp3' }));
 
@@ -895,7 +887,7 @@ describe('createMcpRelay', () => {
     async (name) => {
       const { managers, relay, send, readFile, readFileChunk, projectDir, setRemoteFile } = remoteFileFixture();
       try {
-        const host = installPluginHost(managers);
+        const host = installTestPluginHost(managers, pluginHosts);
         const runOpenerResult = vi.spyOn(host, 'runOpenerResult');
         setRemoteFile(name, 'remote media bytes');
         relay.handle(fileCall('remote-unplayable', OPEN_TOOL, { path: name }));
@@ -918,7 +910,7 @@ describe('createMcpRelay', () => {
   it('refuses a remote edit of a png as not a text file without a chunk request, an opener, or a tab', async () => {
     const { managers, relay, send, readFile, readFileChunk, projectDir, setRemoteFile } = remoteFileFixture();
     try {
-      const host = installPluginHost(managers);
+      const host = installTestPluginHost(managers, pluginHosts);
       const runOpenerResult = vi.spyOn(host, 'runOpenerResult');
       setRemoteFile('photo.png', 'remote media bytes');
       readFile.mockResolvedValueOnce(Buffer.from([0xff, 0xfe, 0xfd]));
@@ -941,7 +933,7 @@ describe('createMcpRelay', () => {
   it('answers File call cancelled and opens nothing when the call aborts during the final chunk of a remote copy', async () => {
     const { managers, readFileChunk, projectDir, setRemoteFile, setChunkHook } = remoteFileFixture();
     try {
-      installPluginHost(managers);
+      installTestPluginHost(managers, pluginHosts);
       setRemoteFile('clip.mp4', 'aaaabbbbcccc');
       const controller = new AbortController();
       setChunkHook((_root, _relPath, offset) => {
@@ -963,7 +955,7 @@ describe('createMcpRelay', () => {
   it('opens nothing and answers an error when the calling tab closes during a remote copy', async () => {
     const { managers, projectDir, setRemoteFile, setChunkHook } = remoteFileFixture();
     try {
-      installPluginHost(managers);
+      installTestPluginHost(managers, pluginHosts);
       setRemoteFile('photo.png', 'aaaabbbbcccc');
       setChunkHook((_root, _relPath, offset) => {
         if (offset !== 0) return;
@@ -985,7 +977,7 @@ describe('createMcpRelay', () => {
   it('opens nothing and answers the connection-ended text when the remote session ends during a remote copy', async () => {
     const { managers, readFileChunk, projectDir, setRemoteFile, setChunkHook } = remoteFileFixture();
     try {
-      installPluginHost(managers);
+      installTestPluginHost(managers, pluginHosts);
       setRemoteFile('clip.mp4', 'aaaabbbbcccc');
       setChunkHook((_root, _relPath, offset) => {
         if (offset > 0) throw new Error('The remote connection ended.');
@@ -1006,7 +998,7 @@ describe('createMcpRelay', () => {
   it('answers a missing remote media file with the port rejection unchanged and opens no editor', async () => {
     const { managers, relay, send, readFile, projectDir } = remoteFileFixture();
     try {
-      installPluginHost(managers);
+      installTestPluginHost(managers, pluginHosts);
       relay.handle(fileCall('remote-missing-media', OPEN_TOOL, { path: 'missing.png' }));
 
       await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
@@ -1023,7 +1015,7 @@ describe('createMcpRelay', () => {
   it('answers a failing media plugin with its failure text and no confirmation on a remote open', async () => {
     const { managers, projectDir, setRemoteFile } = remoteFileFixture();
     try {
-      const host = installPluginHost(managers);
+      const host = installTestPluginHost(managers, pluginHosts);
       vi.spyOn(host, 'runOpenerResult').mockResolvedValue({
         status: 'failed', error: new Error('boom'),
       });
@@ -1042,7 +1034,7 @@ describe('createMcpRelay', () => {
   it('sends exactly one chunk request and reloads nothing when an unchanged remote file opens again', async () => {
     const { managers, readFileChunk, projectDir, setRemoteFile } = remoteFileFixture();
     try {
-      installPluginHost(managers);
+      installTestPluginHost(managers, pluginHosts);
       const execute = createFileExecutor(managers);
       setRemoteFile('photo.png', 'aaaabbbbcccc');
       const first = await execute(
@@ -1073,7 +1065,7 @@ describe('createMcpRelay', () => {
   it('recopies a changed remote image into the same tab showing the new bytes', async () => {
     const { managers, projectDir, setRemoteFile } = remoteFileFixture();
     try {
-      installPluginHost(managers);
+      installTestPluginHost(managers, pluginHosts);
       const execute = createFileExecutor(managers);
       setRemoteFile('photo.png', 'aaaabbbb');
       await execute(OPEN_TOOL, { path: 'photo.png' }, new AbortController().signal, { sourceId: 'asker' });
@@ -1099,7 +1091,7 @@ describe('createMcpRelay', () => {
   it('restarts a changed queued remote audio track in its same playlist position', async () => {
     const { managers, projectDir, setRemoteFile } = remoteFileFixture();
     try {
-      installPluginHost(managers);
+      installTestPluginHost(managers, pluginHosts);
       const execute = createFileExecutor(managers);
       const open = (path: string) => execute(
         OPEN_TOOL, { path }, new AbortController().signal, { sourceId: 'asker' },

@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { EDITOR_MAX_BYTES } from '../../openers/editor.js';
 import {
-  authorizeFileTarget, classifyTextFile, classifyTextFileAsync, harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget,
-  unresolvableFileTarget,
+  authorizeFileTarget, classifyTextFile, classifyTextFileAsync, harnessFileRoot, resolveAuthorizedFileTarget, resolveFileTarget,
+  resolveRemoteFileTarget, unresolvableFileTarget,
 } from './target.js';
 
 const reads = vi.hoisted(() => [] as string[]);
@@ -317,6 +317,34 @@ describe('unresolvableFileTarget', () => {
     rmSync(root, { recursive: true, force: true });
 
     expect(unresolvableFileTarget(root, 'loop.png')).toBeUndefined();
+  });
+});
+
+describe('resolveAuthorizedFileTarget', () => {
+  it('accepts an existing text file at its authorized path and reads that path', () => {
+    const root = tempRoot();
+    const target = path.join(root, 'notes.md');
+    writeFileSync(target, 'hello');
+
+    expect(resolveAuthorizedFileTarget(target)).toEqual({ ok: true, path: target, newFile: false });
+    expect(reads).toEqual([target]);
+  });
+
+  it('refuses a non-text file at its authorized path as today', () => {
+    const root = tempRoot();
+    const target = path.join(root, 'bad.bin');
+    writeFileSync(target, Buffer.from([0xff, 0xfe, 0xfd]));
+
+    expect(resolveAuthorizedFileTarget(target)).toEqual({ ok: false, reason: 'Not a text file' });
+  });
+
+  it('answers a missing authorized path as a new file without creating it', () => {
+    const root = tempRoot();
+    const target = path.join(root, 'missing.txt');
+
+    expect(resolveAuthorizedFileTarget(target)).toEqual({ ok: true, path: target, newFile: true });
+    expect(existsSync(target)).toBe(false);
+    expect(reads).toEqual([]);
   });
 });
 

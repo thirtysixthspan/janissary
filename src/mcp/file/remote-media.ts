@@ -57,8 +57,8 @@ export async function copyRemoteMedia(
       refusal: `open: ${name} is ${humanSize(first.size)} — too large to open from a remote workspace (limit ${humanSize(REMOTE_MEDIA_MAX_BYTES)}).`,
     };
   }
-  if (cachedRemoteCopyMatches(destination, first.size, first.modified)) return { path: destination };
   if (firstChunkInvalid(first)) return changed(name);
+  if (cachedRemoteCopyMatches(destination, first.size, first.modified)) return { path: destination };
   const chunks: Uint8Array[] = [first.bytes];
   let held = first.bytes.byteLength;
   while (held < first.size) {

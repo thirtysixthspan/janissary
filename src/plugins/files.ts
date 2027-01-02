@@ -73,6 +73,15 @@ export function recordFileStamp(stamps: Map<string, FileStamp>, file: string): v
   if (stamp) stamps.set(file, stamp);
 }
 
+// Drop the stamp recorded for a tab that closed, keyed by the tab's instance key — for a
+// file tab that is the file path its stamp was recorded under. This is the close-time
+// counterpart of `recordFileStamp`: an adopter of `openOrRefreshFileTab` must wire its
+// activation's `tabClosed` through this drop, or the closed tab's stamp lingers and a
+// later tab for the same file can be judged against a version it never showed.
+export function dropFileStamp(stamps: Map<string, FileStamp>, instanceKey: string): void {
+  stamps.delete(instanceKey);
+}
+
 // Whether a recorded stamp still describes the file: the one place that defines when a stamp is
 // unchanged, requiring every field `fileStamp` records to match. A missing stamp on either side is
 // never the same file, so a caller decides for itself what an unreadable file means.
@@ -86,7 +95,10 @@ export function sameFileStamp(recorded: FileStamp | undefined, current: FileStam
 // host runs the `openOrFocusTab` factory only when it creates the tab, so recording the stamp there
 // marks creation exactly; an existing tab whose stamp differs — or that has none recorded — is
 // updated once with a freshly built payload, which registers the file again under a new reference.
-// An unchanged reopen builds no payload and registers nothing again.
+// An unchanged reopen builds no payload and registers nothing again. The adopter owns one more
+// obligation: drop the stamp when the tab closes, by wiring the activation's `tabClosed` through
+// `dropFileStamp(stamps, instanceKey)` — the helper records on creation and refresh but cannot
+// observe the close itself.
 export function openOrRefreshFileTab(
   file: string,
   capabilities: TabPluginServerCapabilities,

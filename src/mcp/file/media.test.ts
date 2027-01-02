@@ -2,12 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { OpenFileManager } from '../../open/file-manager.js';
-import { TabPluginHost } from '../../plugins/host/index.js';
+import type { TabPluginHost } from '../../plugins/host/index.js';
 import type { Managers } from '../../managers.js';
-import { TabManager } from '../../tab/manager.js';
-import { makeHarnessTab } from '../../tab/index.js';
-import { seedRootTab } from '../../tab/root-tab-test-fixture.js';
+import { mcpFileFixture } from './file-test-fixture.js';
 import { isMediaFile, openMediaFile } from './media.js';
 
 const LABEL = 'build';
@@ -29,23 +26,7 @@ afterEach(() => {
 });
 
 function mediaFixture(root: string) {
-  const managers = {} as Managers;
-  managers.tab = new TabManager(managers, root);
-  seedRootTab(managers.tab);
-  managers.tab.tabs.push(makeHarnessTab(
-    LABEL, '#00f', 2, 2, '#0f0',
-    { name: 'claude', program: 'claude', ptyId: 'pty-1', status: 'running' },
-    root, 'review',
-  ));
-  managers.tab.activeTab = 0;
-  Object.assign(managers, { editorWatch: { watch: vi.fn() } } as unknown as Managers);
-  managers.openFile = new OpenFileManager(managers);
-  managers.nativeCommandSettings = {
-    subscribe: () => () => {},
-  } as unknown as Managers['nativeCommandSettings'];
-  managers.plugins = new TabPluginHost(managers);
-  hosts.push(managers.plugins);
-  return { managers, tm: managers.tab };
+  return mcpFileFixture(root, hosts);
 }
 
 function mediaFile(root: string, name: string): string {

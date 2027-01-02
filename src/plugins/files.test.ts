@@ -7,7 +7,7 @@ import type { TabPluginResources, TabPluginServerCapabilities } from './api/inde
 import { audioManifest } from './audio/manifest.js';
 import { markdownManifest } from './markdown/manifest.js';
 import {
-  fileSize, fileTabPayload, isInsideRoot, openFileExternally, openFileInConfiguredViewer, openOrRefreshFileTab, readJsonConfigFile, readProjectOrHomeFile, replaceFileAtomically, sameFileStamp, servesContentType,
+  dropFileStamp, fileSize, fileTabPayload, isInsideRoot, openFileExternally, openFileInConfiguredViewer, openOrRefreshFileTab, readJsonConfigFile, readProjectOrHomeFile, replaceFileAtomically, sameFileStamp, servesContentType,
 } from './files.js';
 import type { FileStamp, ProjectOrHomeAttempt, ProjectOrHomeSource } from './files.js';
 
@@ -125,6 +125,27 @@ describe('sameFileStamp', () => {
 
   it('answers changed when both stamps are missing', () => {
     expect(sameFileStamp(undefined, undefined)).toBe(false);
+  });
+});
+
+describe('dropFileStamp', () => {
+  const stamp: FileStamp = { size: 10, modifiedMs: 1_700_000_000_000, device: 1, inode: 42 };
+
+  it('removes only the named stamp and keeps a sibling stamp for an open tab', () => {
+    const stamps = new Map<string, FileStamp>([['/a/clip.mp4', stamp], ['/b/clip.mp4', stamp]]);
+
+    dropFileStamp(stamps, '/a/clip.mp4');
+
+    expect(stamps.get('/a/clip.mp4')).toBeUndefined();
+    expect(stamps.get('/b/clip.mp4')).toBe(stamp);
+  });
+
+  it('tolerates a key with no recorded stamp', () => {
+    const stamps = new Map<string, FileStamp>([['/b/clip.mp4', stamp]]);
+
+    dropFileStamp(stamps, '/no/such/clip.mp4');
+
+    expect(stamps.get('/b/clip.mp4')).toBe(stamp);
   });
 });
 

@@ -4,7 +4,7 @@ import type { OpenContext } from '../../openers/types.js';
 import { FILE_CANCELLED } from './cancelled.js';
 import { EDIT_TOOL, OPEN_TOOL, type EditArgs } from './tools.js';
 import {
-  authorizeFileTarget, harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget, unresolvableFileTarget,
+  authorizeFileTarget, harnessFileRoot, resolveAuthorizedFileTarget, resolveRemoteFileTarget, unresolvableFileTarget,
 } from './target.js';
 import { isMediaFile, openMediaFile, unplayableMediaRefusal, unresolvableMediaRefusal } from './media.js';
 import { copyRemoteMedia } from './remote-media.js';
@@ -147,7 +147,7 @@ export function createFileExecutor(managers: Managers): TypedToolExecutor<EditAr
       if (refusal !== undefined) return { text: refusal, isError: true };
       return { text: `Opened ${path.basename(authorized.path)} in Janissary.`, isError: false };
     }
-    const target = resolveFileTarget(root, requested);
+    const target = resolveAuthorizedFileTarget(authorized.path);
     if (!target.ok) return { text: target.reason, isError: true };
     const line = toolName === EDIT_TOOL ? args.line : undefined;
     const group = tab?.group === undefined ? undefined : {

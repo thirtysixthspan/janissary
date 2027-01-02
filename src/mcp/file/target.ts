@@ -113,8 +113,12 @@ export function unresolvableFileTarget(root: string, requested: string): string 
   return canonicalTarget(lexical) === undefined ? lexical : undefined;
 }
 
+export function resolveAuthorizedFileTarget(filePath: string): FileTargetResult {
+  return existsSync(filePath) ? classifyTextFile(filePath) : { ok: true, path: filePath, newFile: true };
+}
+
 export function resolveFileTarget(root: string, requested: string): FileTargetResult {
   const authorized = authorizeFileTarget(root, requested);
   if (!authorized.ok) return authorized;
-  return existsSync(authorized.path) ? classifyTextFile(authorized.path) : { ok: true, path: authorized.path, newFile: true };
+  return resolveAuthorizedFileTarget(authorized.path);
 }
