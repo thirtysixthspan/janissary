@@ -7,6 +7,7 @@ import path from 'node:path';
 import { EDITOR_MAX_BYTES } from '../../openers/editor.js';
 import {
   authorizeFileTarget, classifyTextFile, classifyTextFileAsync, harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget,
+  unresolvableFileTarget,
 } from './target.js';
 
 const reads = vi.hoisted(() => [] as string[]);
@@ -263,6 +264,59 @@ describe('authorizeFileTarget', () => {
 
     expect(authorizeFileTarget(root, 'bad.bin')).toEqual({ ok: true, path: target });
     expect(reads).toEqual([]);
+  });
+});
+
+describe('unresolvableFileTarget', () => {
+  it('returns the lexical path for a self-referencing image link', () => {
+    const root = tempRoot();
+    const link = path.join(root, 'loop.png');
+    symlinkSync(link, link);
+
+    expect(unresolvableFileTarget(root, 'loop.png')).toBe(link);
+  });
+
+  it('declines a media link that resolves outside the root', () => {
+    const root = tempRoot();
+    const outsideRoot = mkdtempSync(path.join(tmpdir(), 'janus-file-target-outside-'));
+    try {
+      const outside = path.join(outsideRoot, 'photo.png');
+      writeFileSync(outside, Buffer.alloc(10));
+      symlinkSync(outside, path.join(root, 'link.png'));
+
+      expect(unresolvableFileTarget(root, 'link.png')).toBeUndefined();
+    } finally {
+      rmSync(outsideRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('declines a missing media target', () => {
+    const root = tempRoot();
+
+    expect(unresolvableFileTarget(root, 'missing.png')).toBeUndefined();
+  });
+
+  it('declines a self-referencing link under a protected path', () => {
+    const root = tempRoot();
+    const folder = path.join(root, '.git');
+    mkdirSync(folder);
+    const link = path.join(folder, 'loop.png');
+    symlinkSync(link, link);
+
+    expect(unresolvableFileTarget(root, path.join('.git', 'loop.png'))).toBeUndefined();
+  });
+
+  it('declines an escaping requested path', () => {
+    const root = tempRoot();
+
+    expect(unresolvableFileTarget(root, path.join(root, '..', 'loop.png'))).toBeUndefined();
+  });
+
+  it('declines a target under a removed root', () => {
+    const root = tempRoot();
+    rmSync(root, { recursive: true, force: true });
+
+    expect(unresolvableFileTarget(root, 'loop.png')).toBeUndefined();
   });
 });
 

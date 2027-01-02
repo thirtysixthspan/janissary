@@ -97,6 +97,22 @@ export function authorizeFileTarget(root: string, requested: string): FileTarget
   return { ok: true, path: realTarget };
 }
 
+export function unresolvableFileTarget(root: string, requested: string): string | undefined {
+  try {
+    canonicalPath(root);
+  } catch {
+    return undefined;
+  }
+  const resolved = requestedRelative(root, requested);
+  if ('reason' in resolved) return undefined;
+  const { relative } = resolved;
+  if (isSecretPath(relative) || checkProtectedPath(relative) !== undefined) return undefined;
+  const lexical = path.resolve(root, relative);
+  const resolvedRoot = path.resolve(root);
+  if (lexical !== resolvedRoot && !lexical.startsWith(`${resolvedRoot}${path.sep}`)) return undefined;
+  return canonicalTarget(lexical) === undefined ? lexical : undefined;
+}
+
 export function resolveFileTarget(root: string, requested: string): FileTargetResult {
   const authorized = authorizeFileTarget(root, requested);
   if (!authorized.ok) return authorized;

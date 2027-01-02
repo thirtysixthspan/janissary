@@ -23,6 +23,17 @@ function mediaDeclaration(file: string): TabPluginDeclaration | undefined {
   return tabPluginCatalog.find((declaration) => declaration.id === opener.name);
 }
 
+function notMediaFileRefusal(file: string): string {
+  return `open: ${path.basename(file)}: not a media file.`;
+}
+
+export function unresolvableMediaRefusal(file: string): string | undefined {
+  if (!isMediaFile(file)) return undefined;
+  const unplayable = unplayableMediaRefusal(file);
+  if (unplayable !== undefined) return unplayable;
+  return notMediaFileRefusal(file);
+}
+
 export function unplayableMediaRefusal(file: string): string | undefined {
   const declaration = mediaDeclaration(file);
   if (declaration === undefined || servesContentType(declaration, file)) return undefined;
@@ -35,14 +46,13 @@ export async function openMediaFile(
   const declaration = mediaDeclaration(file);
   if (declaration === undefined) return undefined;
   if (signal?.aborted) return FILE_CANCELLED;
-  const name = path.basename(file);
   const unplayable = unplayableMediaRefusal(file);
   if (unplayable !== undefined) return unplayable;
   try {
-    if (!statSync(file).isFile()) return `open: ${name}: not a media file.`;
+    if (!statSync(file).isFile()) return notMediaFileRefusal(file);
   } catch (error) {
     const code = errorCode(error);
-    if (code !== 'ENOENT' && code !== 'ENOTDIR') return `open: ${name}: not a media file.`;
+    if (code !== 'ENOENT' && code !== 'ENOTDIR') return notMediaFileRefusal(file);
   }
   const refusal: { text?: string } = {};
   let outcome: PluginCallOutcome<void> | undefined;

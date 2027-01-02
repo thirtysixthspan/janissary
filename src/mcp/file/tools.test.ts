@@ -394,6 +394,91 @@ describe('MCP file tool media opening', () => {
     expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
   });
 
+  it('refuses a self-referencing image link as not a media file and opens nothing', async () => {
+    const root = tempRoot();
+    const link = path.join(root, 'loop.png');
+    symlinkSync(link, link);
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: 'loop.png' }, signal(), identity);
+
+    expect(result).toEqual({ text: 'open: loop.png: not a media file.', isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('refuses a self-referencing mkv link with the no-player refusal and opens nothing', async () => {
+    const root = tempRoot();
+    const link = path.join(root, 'loop.mkv');
+    symlinkSync(link, link);
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: 'loop.mkv' }, signal(), identity);
+
+    expect(result).toEqual({ text: 'open: loop.mkv: no in-app player for .mkv files.', isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('keeps the outside refusal for a self-referencing non-media link', async () => {
+    const root = tempRoot();
+    const link = path.join(root, 'loop.txt');
+    symlinkSync(link, link);
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: 'loop.txt' }, signal(), identity);
+
+    expect(result).toEqual({ text: OUTSIDE, isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('keeps the outside refusal for edit on a self-referencing image link', async () => {
+    const root = tempRoot();
+    const link = path.join(root, 'loop.png');
+    symlinkSync(link, link);
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(EDIT_TOOL, { path: 'loop.png' }, signal(), identity);
+
+    expect(result).toEqual({ text: OUTSIDE, isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('keeps the outside refusal for a media link that resolves outside the root', async () => {
+    const root = tempRoot();
+    const outside = writeMedia(tempRoot(), 'photo.png');
+    symlinkSync(outside, path.join(root, 'link.png'));
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: 'link.png' }, signal(), identity);
+
+    expect(result).toEqual({ text: OUTSIDE, isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
+  it('keeps the protected refusal for a media link that resolves to a protected path', async () => {
+    const root = tempRoot();
+    mkdirSync(path.join(root, '.git'));
+    const target = writeMedia(root, path.join('.git', 'config.png'));
+    symlinkSync(target, path.join(root, 'link.png'));
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: 'link.png' }, signal(), identity);
+
+    expect(result).toEqual({ text: 'Protected file', isError: true });
+    expect(tm.tabs.filter((tab) => tab.plugin !== undefined)).toHaveLength(0);
+    expect(tm.tabs.filter((tab) => tab.editor !== undefined)).toHaveLength(0);
+    expect(tm.activeTab).toBe(0);
+  });
+
   it('answers File call cancelled and opens nothing when the call is cancelled while an image is opening', async () => {
     const root = tempRoot();
     writeMedia(root, 'photo.png');
