@@ -2,17 +2,42 @@ import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import path from 'node:path';
 import { errorCode } from '../../error-text.js';
-import { createRequestedTargetCheck } from '../../file/read/policy.js';
+import { canonicalPath, foldCase } from '../../file/read/canonical.js';
+import { checkProtectedPath, createRequestedTargetCheck } from '../../file/read/policy.js';
 import { boundedInteger, requireBoundedInteger, requireString, stringValue } from './argument-checks.js';
 import { descriptorFor, type OperationContext } from './operation-types.js';
 import { resultDecoders } from './result-decoders.js';
 
 const CHUNK_BYTES = 512 * 1024;
 
+function canonicalTarget(location: string): string {
+  try {
+    return canonicalPath(location);
+  } catch {
+    const parent = path.dirname(location);
+    return parent === location ? location : path.join(canonicalTarget(parent), path.basename(location));
+  }
+}
+
+function canonicalProtectedFailure(root: string, requested: string) {
+  const relative = path.relative(canonicalPath(root), canonicalTarget(path.resolve(root, requested)));
+  const segments = relative.split(path.sep);
+  const clone = segments[2];
+  const rest = foldCase(segments[0] ?? '') === '.janissary'
+    && foldCase(segments[1] ?? '') === 'workspace'
+    && clone !== undefined
+    && foldCase(clone) !== '.git'
+    && foldCase(clone) !== '.janissary'
+    ? segments.slice(3)
+    : segments;
+  return checkProtectedPath(rest.join(path.sep));
+}
+
 async function readFileChunk(
   context: OperationContext, args: { path: string; offset: number },
 ): Promise<{ content: string; size: number; modified: number }> {
-  const failure = createRequestedTargetCheck(context.root)(args.path);
+  const failure = createRequestedTargetCheck(context.root)(args.path)
+    ?? canonicalProtectedFailure(context.root, args.path);
   if (failure !== undefined) throw new Error(`${failure}: ${args.path}.`);
   let handle;
   try {

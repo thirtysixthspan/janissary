@@ -158,6 +158,25 @@ describe('readFileChunkOperation', () => {
     await expect(run('leak.bin', 0)).rejects.toThrow('Secret file: leak.bin.');
   });
 
+  it('refuses a protected file by its own path and through a link, reading no bytes', async () => {
+    workspace.makeFile('.git/config', 'protected-bytes');
+    workspace.makeLink('clip.mp4', '.git/config');
+
+    await expect(run('.git/config', 0)).rejects.toThrow('Protected file: .git/config.');
+    await expect(run('clip.mp4', 0)).rejects.toThrow('Protected file: clip.mp4.');
+  });
+
+  it('refuses a link to Janissary state and a protected clone segment', async () => {
+    workspace.makeFile('.janissary/opencode-token', 'token-bytes');
+    workspace.makeLink('clip.mp4', '.janissary/opencode-token');
+    workspace.makeFile('.janissary/workspace/.git/config', 'protected-bytes');
+
+    await expect(run('.janissary/opencode-token', 0)).rejects.toThrow('Protected file: .janissary/opencode-token.');
+    await expect(run('clip.mp4', 0)).rejects.toThrow('Protected file: clip.mp4.');
+    await expect(run('.janissary/workspace/.git/config', 0))
+      .rejects.toThrow('Protected file: .janissary/workspace/.git/config.');
+  });
+
   it('answers a link to a regular in-workspace file with its target bytes and metadata', async () => {
     workspace.makeFile('real.bin', 'target-bytes');
     workspace.makeLink('link.bin', 'real.bin');
@@ -177,5 +196,24 @@ describe('readFileChunkOperation', () => {
     expect(decodeContent(result.content).toString('utf8')).toBe('nested-bytes');
     expect(result.size).toBe(12);
     expect(result.modified).toBe(MODIFIED_MS);
+  });
+
+  it('answers a link to a regular file inside a clone under .janissary', async () => {
+    workspace.makeFile('.janissary/workspace/clone/real.mp4', 'clone-bytes');
+    workspace.makeLink('clip.mp4', '.janissary/workspace/clone/real.mp4');
+
+    const result = await run('clip.mp4', 0);
+
+    expect(decodeContent(result.content).toString('utf8')).toBe('clone-bytes');
+    expect(result.size).toBe(11);
+    expect(result.modified).toBe(MODIFIED_MS);
+  });
+
+  it('refuses a link inside a clone to the clone protected file', async () => {
+    workspace.makeFile('.janissary/workspace/clone/.git/config', 'protected-bytes');
+    workspace.makeLink('.janissary/workspace/clone/clip.mp4', '.git/config');
+
+    await expect(run('.janissary/workspace/clone/clip.mp4', 0))
+      .rejects.toThrow('Protected file: .janissary/workspace/clone/clip.mp4.');
   });
 });
