@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { TabView } from '@shared/protocol';
 import { useDialogKeyboard } from './shared/useDialogKeyboard';
-import { getPresentSections, resolveCurrentSection, nextSection, useSectionNav } from './useSectionNav';
+import { getPresentSections, resolveCurrentSection, useSectionNav } from './useSectionNav';
 import { keyboardCaptured, type OverlayOpenState } from './pickers/overlay-registry';
 import { openContributedOverlay, registerContributedOverlay } from './shared/contributed-overlays';
 
@@ -52,20 +52,6 @@ describe('getPresentSections', () => {
       makeTab({ label: 'system-report', view: 'monitor', hidden: true }),
       makeTab({ label: 'system-right', dock: 'right', hidden: true }),
     ])).toEqual(['center']);
-  });
-});
-
-describe('nextSection', () => {
-  it('wraps the last present section back to the first', () => {
-    expect(nextSection('reporting', ['left', 'center', 'right', 'reporting'])).toBe('left');
-  });
-
-  it('advances to the next present section', () => {
-    expect(nextSection('left', ['left', 'center', 'right', 'reporting'])).toBe('center');
-  });
-
-  it('returns center when the current section is not in the present list', () => {
-    expect(nextSection('left', ['center'])).toBe('center');
   });
 });
 
@@ -192,6 +178,21 @@ describe('useSectionNav', () => {
 
     expect(focusCenter).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('falls back to center when the focused section is not present', () => {
+    document.body.innerHTML = '<div class="app-center"></div><div class="sidebar-left"><div class="files-tab" tabindex="0" id="files-target"></div></div><div class="reporting-section"><div class="reporting-body" tabindex="0" id="reporting-target"></div></div>';
+    const tabs = [makeTab({ dock: 'left', view: 'files' })];
+    const focusCenter = vi.fn();
+    renderSectionNav(tabs, focusCenter);
+    document.querySelector<HTMLElement>('#reporting-target')?.focus();
+
+    const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+    document.dispatchEvent(event);
+
+    expect(focusCenter).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(document.querySelector('#reporting-target'));
+    expect(document.activeElement).not.toBe(document.querySelector('#files-target'));
   });
 
   it('is a no-op when center is the only present section', () => {

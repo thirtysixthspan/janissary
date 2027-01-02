@@ -1,15 +1,17 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useAnswerButtons } from './useAnswerButtons';
 
 type Properties = {
   cancelRef: React.RefObject<HTMLButtonElement | null>;
+  collapseRef?: React.RefObject<HTMLButtonElement | null>;
   onSubmit: (answer: string) => void;
   onCancel: () => void;
 };
 
-export function FreeTextQuestionForm({ cancelRef, onSubmit, onCancel }: Properties) {
+export function FreeTextQuestionForm({ cancelRef, collapseRef, onSubmit, onCancel }: Properties) {
   const [answer, setAnswer] = useState('');
-  const buttons = useAnswerButtons(2);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const buttons = useAnswerButtons(2, { collapseRef, beforeFirstRef: inputRef });
 
   return (
     <form
@@ -21,6 +23,7 @@ export function FreeTextQuestionForm({ cancelRef, onSubmit, onCancel }: Properti
       }}
     >
       <input
+        ref={inputRef}
         aria-label="Answer"
         value={answer}
         onChange={(event) => setAnswer(event.target.value)}

@@ -6,12 +6,13 @@ import { ChoiceFieldset } from './ChoiceFieldset';
 type Properties = {
   question: PendingQuestionView;
   cancelRef?: React.RefObject<HTMLButtonElement | null>;
+  collapseRef?: React.RefObject<HTMLButtonElement | null>;
   onSubmit: (answer: string) => void;
   onCancel: () => void;
   onKeyDown: React.KeyboardEventHandler<HTMLElement>;
 };
 
-export function ChoiceQuestionForm({ question, cancelRef: externalCancelRef, onSubmit, onCancel, onKeyDown }: Properties) {
+export function ChoiceQuestionForm({ question, cancelRef: externalCancelRef, collapseRef, onSubmit, onCancel, onKeyDown }: Properties) {
   const [selection, setSelection] = useState(question.defaultOption);
   const [customText, setCustomText] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
@@ -33,7 +34,7 @@ export function ChoiceQuestionForm({ question, cancelRef: externalCancelRef, onS
   const onRadioKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Tab' && event.shiftKey) {
       event.preventDefault();
-      cancelRef.current?.focus();
+      (collapseRef?.current ?? cancelRef.current)?.focus();
     } else if (event.key === 'Enter') {
       event.preventDefault();
       event.currentTarget.form?.requestSubmit();
@@ -43,6 +44,10 @@ export function ChoiceQuestionForm({ question, cancelRef: externalCancelRef, onS
   const onCancelKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== 'Tab' || event.shiftKey) return;
     event.preventDefault();
+    if (collapseRef?.current) {
+      collapseRef.current.focus();
+      return;
+    }
     const radios = formRef.current?.querySelectorAll<HTMLInputElement>('input[type="radio"]');
     const checked = formRef.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked');
     (checked ?? radios?.[0])?.focus();

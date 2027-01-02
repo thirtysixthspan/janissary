@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PendingBatchView, PendingQuestionView, TabView } from '@shared/protocol';
 import { QuestionPanel } from './shared/questions/QuestionPanel';
@@ -42,7 +43,9 @@ function setup(pending: PendingQuestionView | PendingBatchView = question) {
     const onBeforeRemove = useQuestionFocusReturn(currentRef, harnessHandles, inputReference);
     return (
       <>
-        <textarea aria-label="Harness terminal" ref={terminalRef} />
+        <div data-tab-label="claude">
+          <textarea aria-label="Harness terminal" ref={terminalRef} />
+        </div>
         <textarea aria-label="Other pane command line" ref={inputReference} />
         {current.pendingQuestion && (
           <QuestionPanel
@@ -103,6 +106,30 @@ describe('useQuestionFocusReturn', () => {
     resolve(harnessTab('other'));
 
     expect(focus).not.toHaveBeenCalled();
+  });
+
+  it('focuses the same harness terminal when its focused collapsed bar goes away', async () => {
+    const { resolve } = setup();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    screen.getByRole('button', { name: 'Roll down question' }).focus();
+    expect(screen.getByRole('button', { name: 'Roll down question' })).toHaveFocus();
+
+    resolve();
+
+    expect(screen.getByRole('textbox', { name: 'Harness terminal' })).toHaveFocus();
+  });
+
+  it('leaves focus in the terminal behind a collapsed panel at resolution', async () => {
+    const { focus, resolve } = setup();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(screen.getByRole('textbox', { name: 'Harness terminal' })).toHaveFocus();
+
+    resolve();
+
+    expect(focus).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Harness terminal' })).toHaveFocus();
   });
 
   it('focuses the same harness terminal when its focused batch panel goes away', () => {

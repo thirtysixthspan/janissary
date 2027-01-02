@@ -13,11 +13,17 @@ function makeEvent(key: string, target: EventTarget | null = null, shiftKey = fa
   return { key, shiftKey, target, preventDefault: vi.fn() } as unknown as React.KeyboardEvent;
 }
 
-function makeRow(count: number) {
-  const { result } = renderHook(() => useAnswerButtons(count));
+function makeRow(count: number, options?: Parameters<typeof useAnswerButtons>[1]) {
+  const { result } = renderHook(() => useAnswerButtons(count, options));
   const buttons = Array.from({ length: count }, () => makeButton());
   for (const [i, button] of buttons.entries()) result.current.getRef(i)(button);
   return { result, buttons };
+}
+
+function makeField(): HTMLInputElement {
+  const field = document.createElement('input');
+  field.focus = vi.fn();
+  return field;
 }
 
 describe('useAnswerButtons', () => {
@@ -96,5 +102,70 @@ describe('useAnswerButtons', () => {
     const e = makeEvent('Enter');
     result.current.onKeyDown(e);
     expect(e.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('sends Tab forward from the last button and Shift+Tab backward from the first to the collapse button', () => {
+    const collapse = makeButton();
+    const { result, buttons } = makeRow(3, { collapseRef: { current: collapse } });
+
+    result.current.onKeyDown(makeEvent('Tab', buttons[2]));
+    expect(collapse.focus).toHaveBeenCalledOnce();
+    expect(buttons[0].focus).not.toHaveBeenCalled();
+
+    result.current.onKeyDown(makeEvent('Tab', buttons[0], true));
+    expect(collapse.focus).toHaveBeenCalledTimes(2);
+    expect(buttons[2].focus).not.toHaveBeenCalled();
+  });
+
+  it('sends Shift+Tab backward from the first button to the field before the row when one is given', () => {
+    const collapse = makeButton();
+    const field = makeField();
+    const { result, buttons } = makeRow(2, { collapseRef: { current: collapse }, beforeFirstRef: { current: field } });
+
+    result.current.onKeyDown(makeEvent('Tab', buttons[0], true));
+
+    expect(field.focus).toHaveBeenCalledOnce();
+    expect(collapse.focus).not.toHaveBeenCalled();
+    expect(buttons[1].focus).not.toHaveBeenCalled();
+  });
+
+  it('sends Shift+Tab from a preceding field to the collapse button', () => {
+    const collapse = makeButton();
+    const { result, buttons } = makeRow(2, { collapseRef: { current: collapse } });
+
+    result.current.onFieldKeyDown(makeEvent('Tab', null, true));
+
+    expect(collapse.focus).toHaveBeenCalledOnce();
+    expect(buttons[1].focus).not.toHaveBeenCalled();
+  });
+
+  it('still wraps arrows within the counted buttons, ignoring the collapse button and the field before the row', () => {
+    const collapse = makeButton();
+    const field = makeField();
+    const { result, buttons } = makeRow(3, { collapseRef: { current: collapse }, beforeFirstRef: { current: field } });
+
+    result.current.onKeyDown(makeEvent('ArrowRight', buttons[2]));
+    expect(buttons[0].focus).toHaveBeenCalledOnce();
+
+    result.current.onKeyDown(makeEvent('ArrowLeft', buttons[0]));
+    expect(buttons[2].focus).toHaveBeenCalledOnce();
+    expect(collapse.focus).not.toHaveBeenCalled();
+    expect(field.focus).not.toHaveBeenCalled();
+  });
+
+  it('falls back to wrapping when the collapse and before-first refs are not mounted', () => {
+    const { result, buttons } = makeRow(3, {
+      collapseRef: { current: null },
+      beforeFirstRef: { current: null },
+    });
+
+    result.current.onKeyDown(makeEvent('Tab', buttons[2]));
+    expect(buttons[0].focus).toHaveBeenCalledOnce();
+
+    result.current.onKeyDown(makeEvent('Tab', buttons[0], true));
+    expect(buttons[2].focus).toHaveBeenCalledOnce();
+
+    result.current.onFieldKeyDown(makeEvent('Tab', null, true));
+    expect(buttons[2].focus).toHaveBeenCalledTimes(2);
   });
 });

@@ -157,6 +157,28 @@ describe('PickQuestionForm focus and keyboard behavior', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
   });
 
+  it('sends Tab from Cancel and Shift+Tab from the first checkbox to an external collapse button when collapseRef is given', async () => {
+    const user = userEvent.setup();
+    const collapseRef = { current: null as HTMLButtonElement | null };
+    render(
+      <>
+        <button type="button" ref={(el) => { collapseRef.current = el; }}>Collapse</button>
+        <PickQuestionForm question="Which sections?" choices={choices} collapseRef={collapseRef} onSubmit={vi.fn()} onCancel={vi.fn()} onKeyDown={vi.fn()} />
+      </>,
+    );
+    const collapse = screen.getByRole('button', { name: 'Collapse' });
+    const first = screen.getByRole('checkbox', { name: 'Intro' });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+
+    cancel.focus();
+    await user.tab();
+    expect(collapse).toHaveFocus();
+
+    first.focus();
+    await user.tab({ shift: true });
+    expect(collapse).toHaveFocus();
+  });
+
   it('toggles a checkbox with Space', async () => {
     const user = userEvent.setup();
     renderForm();

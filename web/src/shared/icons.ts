@@ -17,6 +17,8 @@ export {
   faRightLeft as dockSwapIcon,
   faCheck as selectedIcon,
   faChevronRight as promptIcon,
+  faChevronUp as rollUpIcon,
+  faChevronDown as rollDownIcon,
   faCircle as statusDotIcon,
   
   faCaretDown as expandedIcon,

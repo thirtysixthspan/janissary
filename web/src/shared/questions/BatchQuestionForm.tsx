@@ -19,6 +19,7 @@ import { isPickSelectAllVisible } from './pick-selection';
 type Properties = {
   batch: PendingBatchView;
   cancelRef?: React.RefObject<HTMLButtonElement | null>;
+  collapseRef?: React.RefObject<HTMLButtonElement | null>;
   onDraft: (step: number, answers: Record<string, string | string[]>) => void;
   onAnswer: (answers: Record<string, string | string[]>) => void;
   onCancel: () => void;
@@ -26,7 +27,7 @@ type Properties = {
   onKeyDown?: React.KeyboardEventHandler<HTMLElement>;
 };
 
-export function BatchQuestionForm({ batch, cancelRef: externalCancelRef, onDraft, onAnswer, onCancel, onStepChange, onKeyDown }: Properties) {
+export function BatchQuestionForm({ batch, cancelRef: externalCancelRef, collapseRef, onDraft, onAnswer, onCancel, onStepChange, onKeyDown }: Properties) {
   const [state, setState] = useState(() => seedFormState(batch));
   const formRef = useRef<HTMLFormElement>(null);
   const advanceRef = useRef<HTMLButtonElement>(null);
@@ -103,10 +104,10 @@ export function BatchQuestionForm({ batch, cancelRef: externalCancelRef, onDraft
     const active = form.ownerDocument.activeElement;
     if (event.shiftKey && (active === first || !form.contains(active))) {
       event.preventDefault();
-      last.focus();
+      (collapseRef?.current ?? last).focus();
     } else if (!event.shiftKey && active === last) {
       event.preventDefault();
-      first.focus();
+      (collapseRef?.current ?? first).focus();
     }
   };
 

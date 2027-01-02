@@ -225,6 +225,68 @@ describe('QuestionPanel', () => {
     }
   });
 
+  it('Escape on the collapsed bar button cancels a single question exactly once', async () => {
+    const { value, send } = client();
+    const question: PendingQuestionView = { id: 'question-bar-escape', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    rollDown.focus();
+
+    fireEvent.keyDown(rollDown, { key: 'Escape' });
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      method: 'answerQuestion',
+      params: { tab: 'build', id: 'question-bar-escape', answer: null },
+    });
+  });
+
+  it('Escape on the collapsed bar button cancels the whole batch exactly once', async () => {
+    const { value, send } = client();
+    render(<QuestionPanel question={batchView()} client={value} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    rollDown.focus();
+
+    fireEvent.keyDown(rollDown, { key: 'Escape' });
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      method: 'answerQuestion',
+      params: { tab: 'release', id: 'batch-1', answer: null },
+    });
+  });
+
+  it('Escape on the expanded bar button cancels the question exactly once', () => {
+    const { value, send } = client();
+    const question: PendingQuestionView = { id: 'question-bar-escape-expanded', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
+    rollUp.focus();
+
+    fireEvent.keyDown(rollUp, { key: 'Escape' });
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      method: 'answerQuestion',
+      params: { tab: 'build', id: 'question-bar-escape-expanded', answer: null },
+    });
+  });
+
+  it.each([
+    { composition: 'isComposing', eventInit: { isComposing: true } },
+    { composition: 'keyCode 229', eventInit: { keyCode: 229 } },
+  ])('a composing Escape on the bar button ($composition) sends nothing', async ({ eventInit }) => {
+    const { value, send } = client();
+    const question: PendingQuestionView = { id: 'question-bar-escape-composing', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    rollDown.focus();
+
+    fireEvent.keyDown(rollDown, { key: 'Escape', ...eventInit });
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('keeps the controls reachable through a pointer-transparent layer', () => {
     const { value } = client();
     const question: PendingQuestionView = { id: 'question-fit', tab: 'build', kind: 'ask', question: 'What port?' };
@@ -587,7 +649,7 @@ describe('QuestionPanel', () => {
     expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveFocus();
   });
 
-  it('cycles Tab and ArrowLeft/ArrowRight between the answer buttons, wrapping around', async () => {
+  it('cycles Tab from Cancel through the collapse button to the options, and wraps arrows between the answer buttons', async () => {
     const user = userEvent.setup();
     const { value } = client();
     const question: PendingQuestionView = {
@@ -597,35 +659,52 @@ describe('QuestionPanel', () => {
     const yes = screen.getByRole('button', { name: 'Yes' });
     const no = screen.getByRole('button', { name: 'No' });
     const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
 
     expect(cancel).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(rollUp).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(yes).toHaveFocus();
     await user.keyboard('{ArrowRight}');
     expect(no).toHaveFocus();
     await user.keyboard('{ArrowRight}');
     expect(cancel).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(yes).toHaveFocus();
     await user.keyboard('{ArrowLeft}');
-    expect(no).toHaveFocus();
+    expect(cancel).toHaveFocus();
   });
 
-  it('moves from Submit to Cancel with one Tab after tabbing out of the answer field, then wraps', async () => {
+  it('moves from Submit to Cancel with one Tab after tabbing out of the answer field, then through the collapse button back to the field', async () => {
     const user = userEvent.setup();
     const { value } = client();
     const question: PendingQuestionView = { id: 'question-9', tab: 'build', kind: 'ask', question: 'Your name?' };
     render(<QuestionPanel question={question} client={value} />);
+    const field = screen.getByRole('textbox', { name: 'Answer' });
     const submit = screen.getByRole('button', { name: 'Submit' });
     const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
 
-    expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveFocus();
+    expect(field).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(submit).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(cancel).toHaveFocus();
     await user.keyboard('{Tab}');
-    expect(submit).toHaveFocus();
+    expect(rollUp).toHaveFocus();
     await user.keyboard('{Tab}');
+    expect(field).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(submit).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(field).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(rollUp).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
     expect(cancel).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(submit).toHaveFocus();
   });
 
   it('continues from a clicked button rather than from where Tab last left the row', async () => {
@@ -801,24 +880,71 @@ describe('QuestionPanel', () => {
     expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
   });
 
-  it('wraps Tab from Cancel into the radio group and Shift+Tab back to Cancel', async () => {
+  it('wraps Tab from Cancel through the collapse button into the radio group and Shift+Tab back through the button to Cancel', async () => {
     const user = userEvent.setup();
     const { value } = client();
     render(<QuestionPanel question={chooseQuestion()} client={value} />);
     const first = screen.getByRole('radio', { name: 'First' });
     const second = screen.getByRole('radio', { name: 'Second' });
     const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
 
     expect(first).toHaveFocus();
     cancel.focus();
+    await user.keyboard('{Tab}');
+    expect(rollUp).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(first).toHaveFocus();
 
     await user.click(second);
     cancel.focus();
     await user.keyboard('{Tab}');
+    expect(rollUp).toHaveFocus();
+    await user.keyboard('{Tab}');
     expect(second).toHaveFocus();
 
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(rollUp).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(cancel).toHaveFocus();
+  });
+
+  it('wraps Tab from Cancel through the collapse button to the first checkbox and Shift+Tab back through the button to Cancel in a pick panel', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    render(<QuestionPanel question={pickQuestion()} client={value} />);
+    const first = screen.getByRole('checkbox', { name: /Intro/ });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
+
+    expect(first).toHaveFocus();
+    cancel.focus();
+    await user.keyboard('{Tab}');
+    expect(rollUp).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(first).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(rollUp).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(cancel).toHaveFocus();
+  });
+
+  it('wraps Tab from Cancel through the collapse button to the current batch step first control and Shift+Tab back through the button to Cancel', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    render(<QuestionPanel question={batchView()} client={value} />);
+    const first = screen.getByRole('radio', { name: 'stable' });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
+
+    expect(first).toHaveFocus();
+    cancel.focus();
+    await user.keyboard('{Tab}');
+    expect(rollUp).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(first).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(rollUp).toHaveFocus();
     await user.keyboard('{Shift>}{Tab}{/Shift}');
     expect(cancel).toHaveFocus();
   });
@@ -1137,5 +1263,560 @@ describe('QuestionPanel', () => {
       method: 'answerQuestion',
       params: { tab: 'build', id: 'q-single', answer: 'Yes' },
     });
+  });
+
+  it('rolls the panel up and down with the chevron button', async () => {
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-collapse', tab: 'build', kind: 'ask', question: 'What port?' };
+    const { container } = render(<QuestionPanel question={question} client={value} />);
+    const wrapper = container.querySelector('.question-panel-form-wrapper')!;
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
+
+    expect(rollUp).toHaveAttribute('aria-expanded', 'true');
+    expect(rollUp).toHaveAttribute('title', 'Roll up question');
+    expect(rollUp.querySelector('svg')).toHaveAttribute('data-icon', 'chevron-up');
+    expect(wrapper).toHaveStyle({ display: 'contents' });
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
+
+    await userEvent.click(rollUp);
+
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    expect(rollDown).toBe(rollUp);
+    expect(rollDown).toHaveAttribute('aria-expanded', 'false');
+    expect(rollDown).toHaveAttribute('title', 'Roll down question');
+    expect(rollDown.querySelector('svg')).toHaveAttribute('data-icon', 'chevron-down');
+    expect(wrapper).toHaveStyle({ display: 'none' });
+    expect(screen.queryByRole('textbox', { name: 'Answer' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
+
+    await userEvent.click(rollDown);
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Roll up question' }).querySelector('svg')).toHaveAttribute('data-icon', 'chevron-up');
+    expect(wrapper).toHaveStyle({ display: 'contents' });
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
+  });
+
+  it('glides from the height recorded on roll up and roll down, and does not animate on mount', async () => {
+    const handlers = new Map<string, () => void>();
+    const animation = {
+      cancel: vi.fn(),
+      addEventListener: vi.fn((type: string, handler: () => void) => { handlers.set(type, handler); }),
+    };
+    const animate = vi.fn(() => animation as unknown as Animation);
+    const animateDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    Element.prototype.animate = animate as unknown as typeof Element.prototype.animate;
+    try {
+      const { value } = client();
+      const question: PendingQuestionView = { id: 'question-roll-record', tab: 'build', kind: 'ask', question: 'What port?' };
+      const { container } = render(<QuestionPanel question={question} client={value} />);
+      const panel = container.querySelector<HTMLDivElement>('.question-panel')!;
+      const wrapper = container.querySelector<HTMLElement>('.question-panel-form-wrapper')!;
+      const form = container.querySelector<HTMLElement>('.question-panel-content')!;
+      panel.getBoundingClientRect = () => ({ height: wrapper.style.display === 'none' ? 60 : 200 }) as DOMRect;
+
+      expect(animate).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+      expect(animate).toHaveBeenCalledExactlyOnceWith([{ height: '200px' }, { height: '60px' }], { duration: 150 });
+      expect(form.style.opacity).toBe('');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+      expect(animate).toHaveBeenLastCalledWith([{ height: '60px' }, { height: '200px' }], { duration: 150 });
+      expect(animate).toHaveBeenCalledTimes(2);
+      expect(form.style.opacity).toBe('0');
+      expect(panel.style.overflowY).toBe('hidden');
+
+      handlers.get('finish')?.();
+
+      expect(form.style.opacity).toBe('');
+    } finally {
+      vi.unstubAllGlobals();
+      if (animateDescriptor) Object.defineProperty(Element.prototype, 'animate', animateDescriptor);
+      else Reflect.deleteProperty(Element.prototype, 'animate');
+    }
+  });
+
+  it('keeps a half-typed ask answer through a collapse and expand', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-collapse-draft', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+    await user.type(screen.getByRole('textbox', { name: 'Answer' }), '4321');
+
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(screen.queryByRole('textbox', { name: 'Answer' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveValue('4321');
+  });
+
+  it('keeps a choose selection through a collapse and expand', async () => {
+    const { value } = client();
+    render(<QuestionPanel question={chooseQuestion()} client={value} />);
+    await userEvent.click(screen.getByRole('radio', { name: 'First' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(screen.queryByRole('radio', { name: 'First' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(screen.getByRole('radio', { name: 'First' })).toBeChecked();
+  });
+
+  it('shows a replacement question full with its starting focus, and the first question full on return', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const first: PendingQuestionView = { id: 'question-collapse-first', tab: 'build', kind: 'ask', question: 'What port?' };
+    const second: PendingQuestionView = { ...first, id: 'question-collapse-second', question: 'What host?' };
+    const { container, rerender } = render(<QuestionPanel question={first} client={value} />);
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(container.querySelector('.question-panel-form-wrapper')).toHaveStyle({ display: 'none' });
+
+    rerender(<QuestionPanel question={second} client={value} />);
+
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
+    const nextField = screen.getByRole('textbox', { name: 'Answer' });
+    expect(rollUp).toHaveAttribute('aria-expanded', 'true');
+    expect(container.querySelector('.question-panel-form-wrapper')).toHaveStyle({ display: 'contents' });
+    expect(nextField).toHaveValue('');
+    expect(nextField).toHaveFocus();
+    expect(rollUp).not.toHaveFocus();
+
+    rerender(<QuestionPanel question={first} client={value} />);
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+    expect(container.querySelector('.question-panel-form-wrapper')).toHaveStyle({ display: 'contents' });
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
+  });
+
+  it('hides a batch title inside the form wrapper while collapsed and shows it again on expand', async () => {
+    const { value } = client();
+    const { container } = render(<QuestionPanel question={batchView()} client={value} />);
+    const wrapper = container.querySelector('.question-panel-form-wrapper')!;
+    const title = screen.getByText('Question 1 of 2', { selector: '.modal-title' });
+
+    expect(wrapper).toContainElement(title);
+    expect(wrapper).toHaveStyle({ display: 'contents' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+    expect(wrapper).toHaveStyle({ display: 'none' });
+    expect(wrapper).toContainElement(title);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(wrapper).toHaveStyle({ display: 'contents' });
+    expect(screen.getByText('Question 1 of 2', { selector: '.modal-title' })).toBeInTheDocument();
+  });
+
+  it('collapses a fitted panel to a bar at the same width and top, then expands at a resized layer', async () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      const { value } = client();
+      const questionText = 'Pick the release channel that should receive the next build when the pipeline completes and notify the owners again and again and again and again and again';
+      const question = chooseQuestion({
+        id: 'question-collapse-fit',
+        question: questionText,
+        choices: [{ label: 'stable' }, { label: 'beta' }],
+      });
+      const { container } = render(<QuestionPanel question={question} client={value} />);
+      const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
+      const panel = container.querySelector<HTMLElement>('.question-panel')!;
+      const content = container.querySelector<HTMLElement>('.question-panel-content')!;
+      const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
+      const body = container.querySelector<HTMLElement>('.question-panel-body')!;
+
+      Object.defineProperties(layer, {
+        clientWidth: { configurable: true, value: 296 },
+        clientHeight: { configurable: true, value: 491 },
+      });
+      Object.defineProperties(content, { offsetHeight: { configurable: true, value: 267 } });
+      Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 25 } });
+      Object.defineProperties(panel, {
+        scrollHeight: { configurable: true, value: 343 },
+        offsetHeight: { configurable: true, value: 345 },
+      });
+      Object.defineProperties(body, {
+        scrollHeight: { configurable: true, value: 242 },
+        clientHeight: { configurable: true, value: 241 },
+      });
+
+      act(() => { observers[0]([], {} as ResizeObserver); });
+
+      expect(panel).toHaveStyle({ width: '216.08px', height: '358.43px', top: '66.285px', overflowY: 'hidden' });
+      expect(panel).not.toHaveClass('question-panel--overflow');
+      expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+      const observerCount = observers.length;
+
+      await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+      expect(panel.style.width).toBe('73%');
+      expect(panel.style.top).toBe('13.5%');
+      expect(panel.style.height).toBe('auto');
+      expect(panel).not.toHaveClass('question-panel--overflow');
+      expect(panel.style.overflowY).toBe('');
+      expect(body.style.overflowY).toBe('');
+      expect(observers).toHaveLength(observerCount);
+      expect(container.querySelector('.question-panel-layer')).toHaveStyle({ pointerEvents: 'none' });
+      expect(panel).toHaveStyle({ pointerEvents: 'auto' });
+      expect(container.querySelector('.question-panel-bar-text')?.textContent).toBe(questionText);
+
+      Object.defineProperties(layer, {
+        clientWidth: { configurable: true, value: 592 },
+        clientHeight: { configurable: true, value: 982 },
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+      expect(panel).toHaveStyle({ width: '219.04px', height: '363.34px', overflowY: 'hidden' });
+      expect(Number(panel.style.top.replace(/px$/, ''))).toBeCloseTo(309.33);
+      expect(panel).not.toHaveClass('question-panel--overflow');
+      expect(body).toHaveStyle({ overflowY: 'hidden' });
+      expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+      expect(observers).toHaveLength(observerCount + 1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('collapses the full-body fallback panel to a full-width bar and clears its overflow', async () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      const { value } = client();
+      const question: PendingQuestionView = {
+        id: 'question-collapse-overflow', tab: 'build', kind: 'approve',
+        question: 'Deploy to prod?', options: ['Yes', 'No', 'Later', 'Never'],
+      };
+      const { container } = render(<QuestionPanel question={question} client={value} />);
+      const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
+      const panel = container.querySelector<HTMLElement>('.question-panel')!;
+      const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
+      const body = container.querySelector<HTMLElement>('.question-panel-body')!;
+
+      Object.defineProperties(layer, {
+        clientWidth: { configurable: true, value: 400 },
+        clientHeight: { configurable: true, value: 200 },
+      });
+      Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 175 } });
+      Object.defineProperties(panel, { scrollHeight: { configurable: true, value: 220 } });
+
+      act(() => { observers[0]([], {} as ResizeObserver); });
+
+      expect(panel).toHaveStyle({ width: '400px', height: '200px', overflowY: 'auto' });
+      expect(panel).toHaveClass('question-panel--overflow');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+      expect(panel.style.width).toBe('100%');
+      expect(panel.style.top).toBe('0%');
+      expect(panel.style.height).toBe('auto');
+      expect(panel).not.toHaveClass('question-panel--overflow');
+      expect(panel.style.overflowY).toBe('');
+      expect(body.style.overflowY).toBe('');
+      expect(container.querySelector('.question-panel-bar-text')?.textContent).toBe('Deploy to prod?');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shows the seeded batch step title and question in the collapsed bar only', async () => {
+    const { value } = client();
+    const { container } = render(
+      <QuestionPanel question={batchView({ draft: { step: 1, answers: { release: 'stable' } } })} client={value} />,
+    );
+
+    expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+    expect(container.querySelector('.question-panel-bar-text')?.textContent).toBe('Question 2 of 2 Notes?');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+  });
+
+  it('shows the current batch step in the collapsed bar after advancing inside the panel', async () => {
+    const { value } = client();
+    const { container } = render(<QuestionPanel question={batchView()} client={value} />);
+
+    expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'stable' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+    expect(container.querySelector('.question-panel-bar-text')?.textContent).toBe('Question 2 of 2 Notes?');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+  });
+
+  it('styles the collapsed bar text on one line, pins the header under the overflow class, and keeps the panel relatively positioned', () => {
+    const theme = readFileSync('web/src/theme.css', 'utf8');
+
+    expect(theme).toContain('.question-panel {\n  position: relative;');
+    expect(theme).toContain('.question-panel-layer {\n  display: flex; align-items: flex-start; justify-content: center;');
+    expect(theme).toContain('.question-panel-bar-text {\n  flex: 1 1 auto; min-width: 0;\n  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n}');
+    expect(theme).toContain('.question-panel-collapse-button {\n  flex-shrink: 0;');
+    expect(theme).toContain('.question-panel--overflow .question-panel-header {\n  position: sticky; top: 0; z-index: 1; background: var(--bg-soft);\n}');
+    expect(theme).toContain('.question-panel--overflow .question-panel-content { flex: none; }');
+    expect(theme).toContain('.question-panel--overflow .question-panel-body { flex: none; }');
+  });
+
+  it('collapses by double-clicking the full header row outside the button', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-dblclick-collapse', tab: 'build', kind: 'ask', question: 'What port?' };
+    const { container } = render(<QuestionPanel question={question} client={value} />);
+    const header = container.querySelector('.question-panel-header')!;
+
+    await user.dblClick(header);
+
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    expect(rollDown).toHaveAttribute('aria-expanded', 'false');
+    expect(container.querySelector('.question-panel-form-wrapper')).toHaveStyle({ display: 'none' });
+  });
+
+  it('restores by double-clicking the collapsed bar text inside the header row', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-dblclick-restore', tab: 'build', kind: 'ask', question: 'What port?' };
+    const { container } = render(<QuestionPanel question={question} client={value} />);
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    const header = container.querySelector('.question-panel-header')!;
+    const barText = container.querySelector<HTMLElement>('.question-panel-bar-text')!;
+
+    expect(header).toContainElement(barText);
+    expect(barText).toHaveTextContent('What port?');
+    await user.dblClick(barText);
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+    expect(container.querySelector('.question-panel-bar-text')).toBeNull();
+  });
+
+  it('does nothing on a single click on the full header row outside the button', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-single-full', tab: 'build', kind: 'ask', question: 'What port?' };
+    const { container } = render(<QuestionPanel question={question} client={value} />);
+
+    await user.click(container.querySelector('.question-panel-header')!);
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
+  });
+
+  it('does nothing on a single click on the collapsed bar outside the button', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-single-collapsed', tab: 'build', kind: 'ask', question: 'What port?' };
+    const { container } = render(<QuestionPanel question={question} client={value} />);
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+    await user.click(container.querySelector('.question-panel-bar-text')!);
+
+    expect(screen.getByRole('button', { name: 'Roll down question' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('textbox', { name: 'Answer' })).toBeNull();
+  });
+
+  it('leaves the state unchanged on a double-click on the toggle button from either state', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-dblclick-button', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+
+    await user.dblClick(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    await user.dblClick(screen.getByRole('button', { name: 'Roll down question' }));
+    expect(screen.getByRole('button', { name: 'Roll down question' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('ignores a double-click event on the chevron icon inside the button', () => {
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-dblclick-icon', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+    const icon = screen.getByRole('button', { name: 'Roll up question' }).querySelector('svg')!;
+
+    fireEvent.doubleClick(icon);
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('prevents the default on a press on the row outside the button but not on the button or its chevron icon', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-press-row', tab: 'build', kind: 'ask', question: 'What port?' };
+    const { container } = render(<QuestionPanel question={question} client={value} />);
+    const header = container.querySelector('.question-panel-header')!;
+    const button = screen.getByRole('button', { name: 'Roll up question' });
+
+    expect(fireEvent.mouseDown(header)).toBe(false);
+    expect(fireEvent.mouseDown(button)).toBe(true);
+    expect(fireEvent.mouseDown(button.querySelector('svg')!)).toBe(true);
+
+    await user.click(button);
+    const collapsedButton = screen.getByRole('button', { name: 'Roll down question' });
+    expect(fireEvent.mouseDown(container.querySelector('.question-panel-bar-text')!)).toBe(false);
+    expect(fireEvent.mouseDown(collapsedButton)).toBe(true);
+    expect(fireEvent.mouseDown(collapsedButton.querySelector('svg')!)).toBe(true);
+  });
+
+  it('moves focus to the tab behind on collapse and back to the control in use on expand', async () => {
+    const { value } = client();
+    render(
+      <>
+        <div data-tab-label="build">
+          <textarea aria-label="Terminal"></textarea>
+        </div>
+        <QuestionPanel question={chooseQuestion()} client={value} />
+      </>,
+    );
+    const second = screen.getByRole('radio', { name: 'Second' });
+    second.focus();
+    expect(second).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+
+    expect(screen.getByRole('textbox', { name: 'Terminal' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(second).toHaveFocus();
+  });
+
+  it('does not restore focus again when a snapshot repeats the question after expanding', async () => {
+    const { value } = client();
+    const question = chooseQuestion();
+    const { rerender } = render(<QuestionPanel question={question} client={value} />);
+    const second = screen.getByRole('radio', { name: 'Second' });
+    second.focus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+    expect(second).toHaveFocus();
+
+    const rollUp = screen.getByRole('button', { name: 'Roll up question' });
+    rollUp.focus();
+
+    rerender(<QuestionPanel question={{ ...question }} client={value} />);
+
+    expect(rollUp).toHaveFocus();
+  });
+
+  it('restores the starting focus on expand when the recorded approve control is disabled', async () => {
+    const { value } = client();
+    const question: PendingQuestionView = {
+      id: 'question-expand-disabled-approve', tab: 'build', kind: 'approve', question: 'Deploy to prod?', options: ['Yes', 'No'],
+    };
+    render(<QuestionPanel question={question} client={value} />);
+    const yes = screen.getByRole('button', { name: 'Yes' }) as HTMLButtonElement;
+    yes.focus();
+    yes.disabled = true;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(screen.getByRole('button', { name: 'Roll down question' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+
+  it('restores the starting focus on expand when the recorded choose control is disabled', async () => {
+    const { value } = client();
+    render(<QuestionPanel question={chooseQuestion({ defaultOption: 'First' })} client={value} />);
+    const second = screen.getByRole('radio', { name: 'Second' }) as HTMLInputElement;
+    second.focus();
+    second.disabled = true;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+
+    expect(screen.getByRole('button', { name: 'Submit' })).toHaveFocus();
+  });
+
+  it('restores the panel with Enter and Space on the focused bar button', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-expand-keys', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(<QuestionPanel question={question} client={value} />);
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(screen.getByRole('button', { name: 'Roll down question' })).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    expect(screen.getByRole('button', { name: 'Roll down question' })).toHaveFocus();
+
+    await user.keyboard(' ');
+
+    expect(screen.getByRole('button', { name: 'Roll up question' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveFocus();
+  });
+
+  it('does not intercept Tab or Shift+Tab on the collapsed bar button', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-collapsed-tab', tab: 'build', kind: 'ask', question: 'What port?' };
+    render(
+      <>
+        <button type="button">Before panel</button>
+        <QuestionPanel question={question} client={value} />
+        <button type="button">After panel</button>
+      </>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Roll up question' }));
+    const rollDown = screen.getByRole('button', { name: 'Roll down question' });
+    rollDown.focus();
+    expect(rollDown).toHaveFocus();
+    expect(rollDown).toHaveAttribute('aria-expanded', 'false');
+
+    await user.keyboard('{Tab}');
+
+    expect(screen.getByRole('button', { name: 'After panel' })).toHaveFocus();
+    expect(rollDown).toHaveAttribute('aria-expanded', 'false');
+
+    rollDown.focus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+
+    expect(screen.getByRole('button', { name: 'Before panel' })).toHaveFocus();
+    expect(rollDown).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('focuses the bar button via focusCancel while collapsed', async () => {
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-focus-cancel-collapsed', tab: 'build', kind: 'ask', question: 'What port?' };
+    const ref = createRef<QuestionPanelHandle>();
+    render(<QuestionPanel ref={ref} question={question} client={value} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll up question' }));
+    ref.current?.focusCancel();
+
+    expect(screen.getByRole('button', { name: 'Roll down question' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Roll down question' }));
+    ref.current?.focusCancel();
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
   });
 });
