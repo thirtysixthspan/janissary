@@ -65,7 +65,7 @@ function payloadPath(tab: ReturnType<typeof pluginTab>): string {
 function expectMediaTab(managers: Managers, id: string, file: string, checkPath = true) {
   const tab = pluginTab(managers, id);
   expect(tab).toBeDefined();
-  if (checkPath) expect(payloadPath(tab)).toBe(file);
+  if (checkPath) expect(payloadPath(tab)).toBe(realpathSync(file));
   expect(tab?.group).toBe(2);
   expect(tab?.groupName).toBe('review');
   expect(managers.tab.activeTab).toBe(managers.tab.tabs.indexOf(tab!));
@@ -157,7 +157,7 @@ describe('openMediaFile opening', () => {
 
     expect(result).toBeUndefined();
     const tab = expectMediaTab(managers, 'image', file);
-    expect(tab.plugin?.payload).toMatchObject({ name: 'photo.png', path: file });
+    expect(tab.plugin?.payload).toMatchObject({ name: 'photo.png', path: realpathSync(file) });
     expect((tab.plugin?.payload as { url: string }).url).toMatch(/^\/open\//u);
   });
 
@@ -170,7 +170,7 @@ describe('openMediaFile opening', () => {
 
     expect(result).toBeUndefined();
     const tab = expectMediaTab(managers, 'video', file);
-    expect(tab.plugin?.payload).toMatchObject({ name: 'clip.mp4', path: file });
+    expect(tab.plugin?.payload).toMatchObject({ name: 'clip.mp4', path: realpathSync(file) });
   });
 
   it('queues a resolved audio file as the current track in the single audio tab', async () => {
@@ -188,7 +188,7 @@ describe('openMediaFile opening', () => {
     };
     expect(payload.current).toBe(0);
     expect(payload.tracks).toHaveLength(1);
-    expect(payload.tracks[0]).toMatchObject({ name: 'song.mp3', path: file });
+    expect(payload.tracks[0]).toMatchObject({ name: 'song.mp3', path: realpathSync(file) });
     expect(payload.tracks[0].url).toMatch(/^\/open\//u);
     expect(managers.tab.tabs.filter((candidate) => candidate.plugin?.id === 'audio')).toHaveLength(1);
   });

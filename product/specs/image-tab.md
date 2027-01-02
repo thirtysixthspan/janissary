@@ -19,7 +19,9 @@ from other plugin tabs, the difference is called out.
 An image tab is created like a shell tab (see Tabs) — placed contiguously within the active tab's
 group, inheriting that group's number and bar color and taking a distinct dot color. Focus moves
 to the new image tab. Opening an image that is already open focuses its existing tab instead of
-opening a second one. If the file has changed since the tab last loaded it, the tab shows the new
+opening a second one. That holds however the same file is spelled — through a symbolic link, a
+symlinked directory, or the MCP `open` tool rather than a typed `open` or the file navigator.
+If the file has changed since the tab last loaded it, the tab shows the new
 image; if it has not changed, reopening only focuses the tab and reloads nothing, so the view stays
 as it was. A replacement with different bytes counts as changed even when it has the same size and
 its modification time was preserved. A different-size file counts as changed even when

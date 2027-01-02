@@ -4,6 +4,7 @@ import { parsePlay } from './parse.js';
 import type { Managers } from '../managers.js';
 import { playablePluginForExtension } from '../openers/index.js';
 import { resolveTabPath } from '../tab/resolve-path.js';
+import { canonicalPathOrSelf } from '../file/read/canonical.js';
 import { harnessRecordingDirectory } from '../harness/recording-file.js';
 import { findRecording, recordingStem } from './recording-search.js';
 
@@ -34,7 +35,10 @@ export function runPlay(managers: Managers, input: string, label: string): strin
   // is dispatched by the recording the fallback found for it.
   const plugin = playablePluginForExtension(path.extname(file));
   if (plugin === undefined) return `play: ${parsed.target}: not a playable file`;
-  void managers.plugins.runOpener(plugin, 'inline', file, { label, command: input });
+  // A media tab is keyed on the path it is handed, so `play` hands the same canonical spelling
+  // every other route into that tab hands it.
+  const target = plugin === 'video' || plugin === 'audio' ? canonicalPathOrSelf(file) : file;
+  void managers.plugins.runOpener(plugin, 'inline', target, { label, command: input });
   return undefined;
 }
 
