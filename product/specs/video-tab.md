@@ -8,7 +8,9 @@ A video tab is created like a shell tab (see Tabs) — placed contiguously withi
 group, inheriting that group's number and bar color and taking a distinct dot color. Focus moves to
 the new video tab. Opening a video that is already showing in a video tab focuses that tab instead
 of opening a duplicate. If the file has changed since the tab last loaded it, the tab loads the new
-file; if it has not changed, reopening only focuses the tab and registers nothing again.
+file; if it has not changed, reopening only focuses the tab and registers nothing again. A
+replacement with different bytes counts as changed even when it has the same size and its
+modification time was preserved.
 
 Unlike a shell tab, a video tab has no shell, agent session, browser, transcript, or command
 history, and no persisted agent state. It is a **live, in-memory view** — it is not saved and is not

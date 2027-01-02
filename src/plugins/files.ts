@@ -45,14 +45,20 @@ export function fileTabPayload(file: string, resources: TabPluginResources): {
   return { name: path.basename(file), path: file, size: fileSize(file), url: resources.registerFile(file) };
 }
 
-// A stamp of what a file held when a tab last showed it: its size and its modification time rounded
-// to whole milliseconds. An unreadable file has no stamp, so it can never trigger a refresh.
-export type FileStamp = { size: number; modifiedMs: number };
+// A stamp of what a file held when a tab last showed it: its size, its modification time rounded
+// to whole milliseconds, its unrounded change time, and its device and inode. The last three are
+// what tell a same-size replacement apart from the file the tab showed: a replacement is a
+// different file, and rewriting in place or restoring the modification time afterwards both move
+// the change time, which no tool restoring timestamps can set back. An unreadable file has no
+// stamp, so it can never trigger a refresh.
+export type FileStamp = { size: number; modifiedMs: number; changedMs: number; device: number; inode: number };
 
 export function fileStamp(file: string): FileStamp | undefined {
   try {
     const stat = statSync(file);
-    return { size: stat.size, modifiedMs: Math.round(stat.mtimeMs) };
+    return {
+      size: stat.size, modifiedMs: Math.round(stat.mtimeMs), changedMs: stat.ctimeMs, device: stat.dev, inode: stat.ino,
+    };
   } catch {
     return undefined;
   }
@@ -83,7 +89,9 @@ export function openOrRefreshFileTab(
   });
   if (created || !current) return;
   const recorded = stamps.get(file);
-  if (recorded?.size === current.size && recorded.modifiedMs === current.modifiedMs) return;
+  if (recorded?.size === current.size && recorded.modifiedMs === current.modifiedMs
+    && recorded.changedMs === current.changedMs && recorded.device === current.device
+    && recorded.inode === current.inode) return;
   stamps.set(file, current);
   capabilities.updateTab(file, (resources) => ({ payload: buildPayload(resources) }));
 }

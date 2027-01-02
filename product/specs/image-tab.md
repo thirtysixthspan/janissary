@@ -21,8 +21,9 @@ group, inheriting that group's number and bar color and taking a distinct dot co
 to the new image tab. Opening an image that is already open focuses its existing tab instead of
 opening a second one. If the file has changed since the tab last loaded it, the tab shows the new
 image; if it has not changed, reopening only focuses the tab and reloads nothing, so the view stays
-as it was. Opening the tab for editing, or saving an edit in it, does not by itself count as the
-file changing on the next open.
+as it was. A replacement with different bytes counts as changed even when it has the same size and
+its modification time was preserved. Opening the tab for editing, or saving an edit in it, does
+not by itself count as the file changing on the next open.
 
 Unlike a shell tab, an image tab has no shell, agent session, browser, transcript, or command
 history, and no persisted agent state. It is a **live, in-memory view** — like browser windows

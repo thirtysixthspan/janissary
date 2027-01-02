@@ -181,6 +181,56 @@ describe('openOrRefreshFileTab', () => {
     expect(stamps.get(file)?.modifiedMs).toBe(1_700_000_060_000);
   });
 
+  it('refreshes when a same-size replacement preserves the modification time', () => {
+    const file = temporaryFile('clip.mp4', 10);
+    const stampTime = new Date(1_700_000_000_000);
+    utimesSync(file, stampTime, stampTime);
+    const stamps = new Map<string, FileStamp>();
+    const fixture = fakeOpenCapabilities();
+    const build = builderFor(file);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    const replacement = path.join(path.dirname(file), 'replacement.mp4');
+    writeFileSync(replacement, Buffer.alloc(10, 1));
+    utimesSync(replacement, stampTime, stampTime);
+    renameSync(replacement, file);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    expect(fixture.updated).toEqual([{
+      key: file,
+      payload: { name: 'clip.mp4', path: file, size: '10 B', url: '/open/ref-2' },
+    }]);
+    expect(build).toHaveBeenCalledTimes(2);
+
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+    expect(fixture.updated).toHaveLength(1);
+    expect(build).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes when a same-size in-place rewrite restores the modification time', () => {
+    const file = temporaryFile('clip.mp4', 10);
+    const stampTime = new Date(1_700_000_000_000);
+    utimesSync(file, stampTime, stampTime);
+    const stamps = new Map<string, FileStamp>();
+    const fixture = fakeOpenCapabilities();
+    const build = builderFor(file);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    writeFileSync(file, Buffer.alloc(10, 1));
+    utimesSync(file, stampTime, stampTime);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    expect(fixture.updated).toEqual([{
+      key: file,
+      payload: { name: 'clip.mp4', path: file, size: '10 B', url: '/open/ref-2' },
+    }]);
+    expect(build).toHaveBeenCalledTimes(2);
+
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+    expect(fixture.updated).toHaveLength(1);
+    expect(build).toHaveBeenCalledTimes(2);
+  });
+
   it('does nothing beyond focusing when the file is unchanged', () => {
     const file = temporaryFile('clip.mp4', 10);
     const stamps = new Map<string, FileStamp>();
