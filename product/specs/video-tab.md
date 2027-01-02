@@ -12,9 +12,10 @@ file; if it has not changed, reopening only focuses the tab and registers nothin
 replacement with different bytes counts as changed even when it has the same size and its
 modification time was preserved. A different-size file counts as changed even when its
 modification time was preserved. A change to the file's metadata alone, such as its permissions
-or access time, with the same contents counts as unchanged, so reopening only focuses the tab. A
-tab opened while its file could not be read has loaded no
-version, so when a later open can read the file, the tab loads it as a changed file. When the tab closes, the version it last loaded is forgotten with
+or access time, with the same contents counts as unchanged, so reopening only focuses the tab. A same-size rewrite in place whose modification time is restored
+likewise counts as unchanged, because no stamp field distinguishes it from a metadata-only change. A
+tab opened while its file could not be read has loaded no version, so when a later open can read the
+file, the tab loads it as a changed file. When the tab closes, the version it last loaded is forgotten with
 it, so a later opening of the same file starts from the file as it then is.
 
 Unlike a shell tab, a video tab has no shell, agent session, browser, transcript, or command

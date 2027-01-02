@@ -25,8 +25,10 @@ as it was. A replacement with different bytes counts as changed even when it has
 its modification time was preserved. A different-size file counts as changed even when
 its modification time was preserved. A change to the file's metadata alone, such as its
 permissions or access time, with the same contents counts as unchanged, so reopening only
-focuses the tab. A tab opened while its file could not be read has loaded no
-version, so when a later open can read the file, the tab is refreshed as a changed file. When the tab closes, the version it last loaded is forgotten
+focuses the tab. A same-size rewrite in place whose modification time is restored likewise counts as
+unchanged, because no stamp field distinguishes it from a metadata-only change. A tab opened while
+its file could not be read has loaded no version, so when a later open can read the file, the tab is
+refreshed as a changed file. When the tab closes, the version it last loaded is forgotten
 with it, so a later opening of the same file starts from the file as it then is. Opening the tab
 for editing, or saving an edit in it, does not by itself count as the file changing on the next
 open.
