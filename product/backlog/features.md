@@ -6,7 +6,6 @@
 
 * personas in the janissary project should be available in other projects, and overridden when a persona file with the same name is present. In this way, using a persona in the editor tab can depend on editor personas in janissary or overridden by project personas.
 
-* trigger ai assisted editor mode using cmd + > or with a new icon added to the metadata bar. the editor mode should pop up a bar styled like the command bar where the user can enter a query. provide an persona picker, like the task picker, that appears with the bar. There should be a section for project and janissary personas. Editor personas should be limited to those listed in ai/personas/editor. the default persona selected should be the janissary assistant persona. up and down arrows navigate the persona list. a mouse click selects the persona. the user types the query into the bar and hits return to submit. the currently selected persona is used.
 
 * update the ai/tasks/documentation/create-a-demo task to open text, video and image tabs when seeking approval from a user so the user can easily review the content.
 
