@@ -22,9 +22,12 @@ export function isInsideRoot(root: string, candidate: string): boolean {
 
 // The operations every file-backed tab plugin performs, composed once from the capability primitives
 // the contract already supplies. Deliberately plain functions taking a capability object rather than
-// capabilities of their own: nothing here reaches past `openExternally`, `note`, and
-// `configuredViewer`, so widening `TabPluginServerCapabilities` would be an API change under §4 of
-// the plugin guidelines that bought only composition a plugin can already write for itself.
+// capabilities of their own: the external helpers reach only `openExternally`, `note`, and
+// `configuredViewer`; `fileTabPayload` registers through `TabPluginResources`, and
+// `openOrRefreshFileTab` reaches `openOrFocusTab` and `updateTab` as well, passing those resources
+// to its payload builder — so a plugin adopting the refresh helper must declare both of those too.
+// Widening `TabPluginServerCapabilities` would still be an API change under §4 of the plugin
+// guidelines that bought only composition a plugin can already write for itself.
 
 // The size a tab shows for the file it holds. The dispatcher checks existence before it dispatches,
 // so the fallback covers a race with deletion rather than an ordinary miss, and a plugin that hits

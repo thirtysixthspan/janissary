@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The shared file helpers' header comment still claims they reach only three capabilities, which the new refresh helper contradicts.
-Severity: 2/10, Risk: 2/10
-The comment above `fileSize` in `src/plugins/files.ts` says "nothing here reaches past `openExternally`, `note`, and `configuredViewer`", written to explain why widening `TabPluginServerCapabilities` bought only composition. The diff's `openOrRefreshFileTab` in the same file also calls `capabilities.openOrFocusTab` and `capabilities.updateTab`, and its builders register files through `TabPluginResources`; the diff itself proves a new adopter must declare more than the three listed, since `src/plugins/video/manifest.ts` had to gain `updateTab` for the video plugin to use the helper. `src/plugins/files.test.ts` covers the helper's behaviour and `src/plugins/video/activate.test.ts` covers the new declaration, but nothing keeps the header comment true as the helper grew.
-The next plugin that adopts `openOrRefreshFileTab` trusting that header can omit the `updateTab` or `openOrFocusTab` declaration and be disabled by the host capability check on its first changed-file reopen, and maintainers reading the module get a false account of what adopting a helper costs.
-
-
 * No in-scope test refreshes a tab opened while its file was unreadable once the file becomes readable.
 Severity: 5/10, Risk: 4/10
 This misses *Covers error and empty cases* and *Rejects a wrong implementation*. In `src/plugins/files.test.ts`, "records no stamp for a file that cannot be read when its tab is created" asserts no stamp is recorded and no update happens over two calls while `/no/such/clip.mp4` is still missing, and "never refreshes for a file that can no longer be read" covers the opposite readable-to-missing direction; no case creates the file afterwards and calls `openOrRefreshFileTab` again. The helper in `src/plugins/files.ts` states that an existing tab whose stamp differs, or that has none recorded, is updated once, so a version that silently records the current stamp and returns when no stamp is recorded would pass every in-scope case.
