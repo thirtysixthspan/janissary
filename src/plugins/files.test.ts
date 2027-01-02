@@ -166,6 +166,32 @@ describe('openOrRefreshFileTab', () => {
     expect(build).toHaveBeenCalledTimes(2);
   });
 
+  it('refreshes when a different-size rewrite restores the modification time', () => {
+    const file = temporaryFile('clip.mp4', 10);
+    const stampTime = new Date(1_700_000_000_000);
+    utimesSync(file, stampTime, stampTime);
+    const stamps = new Map<string, FileStamp>();
+    const fixture = fakeOpenCapabilities();
+    const build = builderFor(file);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    writeFileSync(file, Buffer.alloc(20, 1));
+    utimesSync(file, stampTime, stampTime);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    expect(fixture.updated).toEqual([{
+      key: file,
+      payload: { name: 'clip.mp4', path: file, size: '20 B', url: '/open/ref-2' },
+    }]);
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(stamps.get(file)?.size).toBe(20);
+    expect(stamps.get(file)?.modifiedMs).toBe(1_700_000_000_000);
+
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+    expect(fixture.updated).toHaveLength(1);
+    expect(build).toHaveBeenCalledTimes(2);
+  });
+
   it('refreshes when only the modification time changes', () => {
     const file = temporaryFile('clip.mp4', 10);
     utimesSync(file, new Date(1_700_000_000_000), new Date(1_700_000_000_000));

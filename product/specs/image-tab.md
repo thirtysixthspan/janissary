@@ -22,6 +22,7 @@ to the new image tab. Opening an image that is already open focuses its existing
 opening a second one. If the file has changed since the tab last loaded it, the tab shows the new
 image; if it has not changed, reopening only focuses the tab and reloads nothing, so the view stays
 as it was. A replacement with different bytes counts as changed even when it has the same size and
+its modification time was preserved. A different-size file counts as changed even when
 its modification time was preserved. A tab opened while its file could not be read has loaded no
 version, so when a later open can read the file, the tab is refreshed as a changed file. When the tab closes, the version it last loaded is forgotten
 with it, so a later opening of the same file starts from the file as it then is. Opening the tab
