@@ -754,6 +754,21 @@ describe('RemoteFileSystemPort.readFileChunk', () => {
     await pending;
   });
 
+  it('sends a zero offset exactly and resolves the first chunk', async () => {
+    const h = harness();
+    const pending = h.port.readFileChunk('/remote/ws/src', 'media/clip.mp4', 0);
+    await vi.waitFor(() => expect(hasRequest(h.sent)).toBe(true));
+    const request = lastRequest(h.sent);
+    expect(request).toMatchObject({
+      operation: 'read-file-chunk', args: { path: 'src/media/clip.mp4', offset: 0 },
+    });
+    expect(request?.type === 'filesystem-request' && Object.keys(request.args)).toEqual(['path', 'offset']);
+    h.reply({ content: Buffer.from([0, 1, 2, 255]).toString('base64'), size: 999, modified: 1_700_000_000_123 });
+    await expect(pending).resolves.toEqual({
+      bytes: Buffer.from([0, 1, 2, 255]), size: 999, modified: 1_700_000_000_123,
+    });
+  });
+
   it('resolves to the decoded bytes with the reported size and modification time', async () => {
     const h = harness();
     const pending = h.port.readFileChunk('/remote/ws/src', 'media/clip.mp4', 12_345);
