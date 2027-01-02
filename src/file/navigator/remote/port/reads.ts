@@ -32,6 +32,13 @@ export async function remoteReadLines(
   return { text: result.text, path: sent };
 }
 
+export async function remoteReadFileChunk(
+  request: RemoteRequest, paths: RemotePortPaths, root: string, relPath: string, offset: number,
+): Promise<{ bytes: Uint8Array; size: number; modified: number }> {
+  const result = await request('read-file-chunk', { path: await paths.to(root, relPath), offset });
+  return { bytes: Buffer.from(result.content, 'base64'), size: result.size, modified: result.modified };
+}
+
 // The glob follows the line read's rules: an absolute `--path` is answered here without a request,
 // and `dir` is the spelling actually sent. `paths.to` turns a `--path` naming the root into `''`,
 // which the far side globs as the root, where a literal `.` would be refused.

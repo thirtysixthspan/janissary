@@ -18,7 +18,7 @@ import type { DiffSource } from '../../../../plugins/diff/shared.js';
 import { remoteGitCommit, remoteGitMetadata, remoteGitPull, type RemoteRequest } from './git.js';
 import { remoteMove, remoteMoveMany } from './moves.js';
 import {
-  remoteApplyPatch, remoteEditFile, remoteGlobPaths, remoteGrepFiles, remoteHeadLines, remoteListDirectory, remotePathExists, remoteReadLines, remoteStatPath, remoteTailLines, remoteWriteFile,
+  remoteApplyPatch, remoteEditFile, remoteGlobPaths, remoteGrepFiles, remoteHeadLines, remoteListDirectory, remotePathExists, remoteReadFileChunk, remoteReadLines, remoteStatPath, remoteTailLines, remoteWriteFile,
 } from './reads.js';
 import { createPathFreeRequests, type RemotePathFreeRequests } from './path-free.js';
 import type { FileGlobArgs } from '../../../glob/command.js';
@@ -128,6 +128,8 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
   readFile(root: string, relPath: string): Promise<Uint8Array> {
     return remoteReadFile(this.requester(), this.paths, root, relPath);
   }
+
+  readFileChunk(root: string, relPath: string, offset: number): Promise<{ bytes: Uint8Array; size: number; modified: number }> { return remoteReadFileChunk(this.requester(), this.paths, root, relPath, offset); }
 
   readLines(root: string, relPath: string, offset?: number, limit?: number): Promise<{ text: string; path: string }> { return remoteReadLines(this.requester(), this.paths, root, relPath, offset, limit); }
 
