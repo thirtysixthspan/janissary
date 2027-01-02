@@ -144,8 +144,12 @@ describe('MCP server instructions', () => {
     expect(MCP_INSTRUCTIONS).toContain(DELEGATED_STORE);
     expect(MCP_INSTRUCTIONS).toContain(STANDALONE_STORE);
     expect(MCP_INSTRUCTIONS).toContain('Call memory only when you have a store ID from the applicable source.');
-    expect(MCP_INSTRUCTIONS).toContain('Follow the explicit memory lookup order in a trusted task when it defines one.');
-    expect(MCP_INSTRUCTIONS).toContain('Otherwise, when you have the store ID, search the selected store before exploring the repository.');
+  });
+
+  it('describes the memory store actions without rules for using or trusting memories', () => {
+    expect(MCP_INSTRUCTIONS).toContain('Use `memory` to keep notes in a store the agents in one run share: `record` adds a note, `search` finds matching notes, `export` returns every whole note or only those matching a query, `get` reads one, `update` changes one, and `remove` deletes one.');
+    expect(MCP_INSTRUCTIONS).toContain("A note's `refs` list the files or symbols it is about.");
+    expect(MCP_INSTRUCTIONS).not.toMatch(/before exploring|lookup order|rely(ing)? on|reuse|what you learn/i);
   });
 
   it('pins the open and edit file-tool guidance before the web sentence', () => {
