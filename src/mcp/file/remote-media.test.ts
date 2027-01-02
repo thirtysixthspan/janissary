@@ -137,6 +137,19 @@ describe('copyRemoteMedia', () => {
     expect(Math.trunc(statSync(destination).mtimeMs)).toBe(MODIFIED);
   });
 
+  it('recopies when the cached copy matches the modification time but not the size', async () => {
+    const content = Buffer.from('aaaabbbbcccc');
+    const { destination, fake, tool, controller } = harness(slicing(content, MODIFIED, 4));
+    seed(destination, 'stale', MODIFIED);
+
+    const result = await copyRemoteMedia(tool, REL_PATH, controller.signal);
+
+    expect(result).toEqual({ path: destination });
+    expect(fake.requests).toEqual([0, 4, 8]);
+    expect(readFileSync(destination)).toEqual(content);
+    expect(Math.trunc(statSync(destination).mtimeMs)).toBe(MODIFIED);
+  });
+
   it('refuses a midway size change and leaves the earlier copy intact', async () => {
     const { destination, fake, tool, controller } = harness(programmed([
       { bytes: Buffer.from('aaaa'), modified: MODIFIED, size: 12 },
