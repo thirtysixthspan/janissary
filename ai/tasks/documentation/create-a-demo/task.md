@@ -159,7 +159,7 @@ Then ask for the link with an `ask` question. Run `demo-steps check-upload <name
 
 1. Update the checkout: with a clean tree, run `git checkout master` and `git pull origin master`. If the tree isn't clean, show the user what is there and ask before going on.
 2. Follow the project's own instructions for adding a video. In Janissary they are under “Videos” in `documentation/developer-documentation/documentation.md`. Use the still and the ID `check-upload` printed. For the captions commit, give the full commit that `demo-steps publish` printed in Step 7. Check that the site doesn't list that ID already.
-3. Put the video directly under the title of the feature's page. Compare the page with `ai/guidelines/documenting-a-feature.md`, and make sure each of its sections is in the video.
+3. Put the video directly under the title of the feature's page. Compare the page with `ai/guidelines/documenting-a-feature.md`, and make sure each of its sections is in the video. When that guideline describes a landing page section, add one for the feature too.
 4. Build the docs the way the project does, which in Janissary is `npm run docs:build`. Fix any failure.
 
 When the project has no documentation site, or no way to show a video on it, say so and go to the report.

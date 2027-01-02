@@ -87,6 +87,42 @@ Link to the detail page in two places. Each subsection ends with a link to its m
 
 When you rename or remove a section on the detail page, update the feature page links that point to it.
 
+## Landing page section
+
+The landing page, `documentation/index.md`, shows each feature video beside a short pitch that links to the feature page. Add a section there in the same change that puts a new video on its feature page. The video at the top of the landing page shows a whole workflow rather than one feature, and it isn't part of this pattern.
+
+Copy this block, including its blank lines, which Markdown needs inside the `div` tags:
+
+```md
+<div class="feature-row">
+<div class="feature-text">
+
+## Title that says what the reader can do
+
+One sentence that says what the feature is.
+
+One paragraph that says how it works and what else it can do.
+
+[Learn more about tabs](/user-documentation/getting-started/tabs)
+
+</div>
+<DocVideo name="use-tabs" />
+</div>
+```
+
+Write for someone who has never seen Janissary and is deciding whether to care. Each part goes one level deeper than the one before, so a reader can stop after any of them and still have learned something true and useful:
+
+1. **Title.** Say what the reader gets, as a short instruction of about five to seven words, such as "Put several agents to work at once". Don't use the feature's name alone. "Agents" means little to a newcomer.
+2. **One sentence.** Say what the feature is and why it helps, in about 20 words. Use everyday words, and name familiar things, such as Claude Code or web pages, over Janissary terms.
+3. **One paragraph.** In about 75 to 95 words, start with how the feature works, then give the three to five abilities that matter most to a new user. Be concrete: "find a line by typing a few letters of it" says more than "powerful search". End with what the reader can do once the basics aren't enough.
+4. **Link.** Write `Learn more about <feature>`, and link to the page that shows the same video.
+
+Leave out commands, key presses, options, and limits, which belong on the feature page. Explain a Janissary term in plain words or avoid it: say "its own copy of your project", not "workspace clone". Check every claim against the feature page, and say only what is true with the default settings.
+
+Put the new section after the existing ones unless the user chooses another place. The styles in `documentation/.vitepress/theme/custom.css` set the layout and swap the sides from row to row, so a new section needs no styling of its own. Leave `autoplay` off the `DocVideo` tag, because only the video at the top starts by itself.
+
+In the same change, add the section to the list in `product/specs/docs-videos.md` and to the expected rows in `scripts/docs-landing-page.test.mjs`. Then build the docs and look at the page at a desktop and a phone width.
+
 ## Related guidelines
 
 Follow [Writing user documentation](user-documentation.md) for style and accessibility, and [Agent characters in documentation](documentation.md) for sprites. In Diátaxis terms, a feature page is an explanation and its detail page is a reference. Its narrated video is an exception to that guide's preference for short, silent clips.
@@ -99,5 +135,6 @@ Follow [Writing user documentation](user-documentation.md) for style and accessi
 - Every subsection except "Learn more" has a paragraph that goes one step past the video, and it agrees with the detail page.
 - Every subsection with a matching section on the detail page ends with a link straight to it, and each link lands on the right heading.
 - Nothing on the page is there only for completeness.
+- The landing page has a section for the feature, with the same video and a link to this page.
 - Any detail page is written for active users and doesn't repeat the feature page's introduction.
 - Any detail page is in the "In-depth documentation" sidebar group, and the two pages link to each other.

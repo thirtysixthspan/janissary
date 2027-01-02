@@ -38,6 +38,7 @@ To add a video:
 2. Commit its captions to the `janissary-demos` repository as `<name>/captions.vtt`.
 3. Save a still image at 16:10 to `documentation/public/videos/<name>.jpg`. In Janissary, run `video snapshot <video path> at <time> <destination path>`. Elsewhere, `ffmpeg` can write the same frame.
 4. Add an entry to `videos.ts` under the same name, with the title, YouTube ID, still image path and the full `janissary-demos` commit SHA.
+5. For a feature video, put it on the feature's page and add a section to the landing page, `documentation/index.md`. "Landing page section" in `ai/guidelines/documenting-a-feature.md` has the block to copy and says how to write the text.
 
 To publish a new take, change the YouTube ID, the commit and the still image together. If they don't match, the captions drift from the narration. The new take goes live with the next release's docs deploy.
 
