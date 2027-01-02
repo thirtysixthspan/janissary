@@ -2,12 +2,6 @@
 
 # pull-request
 
-* The media classification and the media declaration lookup each repeat the opener-and-id-list check instead of sharing one definition of which opener names are media.
-Severity: 2/10, Risk: 2/10
-`isMediaFile` in `src/mcp/file/media.ts` answers `opener !== undefined && MEDIA_PLUGIN_IDS.includes(opener.name)` for the opener from `openerForExtension(path.extname(file))`, and `mediaDeclaration` five lines below repeats the same extname lookup and the same list membership test before its catalog lookup, so the criterion for a file being media is written twice in one small module. `src/mcp/file/media.test.ts` pins the classification matrix through `isMediaFile` and the opening and refusal outcomes through `openMediaFile`, but no case ties the two checks together: a change made to only one of them — adding a media plugin id to one list test, or an extra condition in one place — passes both suites while the two functions disagree.
-If the checks drift, a file that `isMediaFile` classifies as media reaches `openMediaFile`, whose `mediaDeclaration` then returns undefined, and `openMediaFile` returns undefined for that case — the same value it returns on a successful open — so the disagreement surfaces as a silent no-open rather than a refusal anyone can see.
-
-
 * No test calls the media opener with a non-media file to pin its fallthrough.
 Severity: 5/10, Risk: 4/10
 This misses *Covers error and empty cases* and *Rejects a wrong implementation*. In `src/mcp/file/media.test.ts` the `isMediaFile` rows answer false for `notes.txt`, `readme.md`, and `archive.zip`, but every `openMediaFile` case uses a media extension, including the extension refusals for `.mkv` and `.wma`, whose openers are media plugins. No case passes an existing `readme.md` and expects `undefined` with no plugin tab and no editor tab opened. `mediaDeclaration` in `src/mcp/file/media.ts` repeats the media-plugin check separately from `isMediaFile` and `openMediaFile` returns `undefined` when it finds no media declaration; a version dropping that check in `mediaDeclaration` alone would dispatch the markdown opener and open a markdown tab, and a version dropping the guard in `openMediaFile` would throw inside `servesContentType`, yet both pass every in-scope case.

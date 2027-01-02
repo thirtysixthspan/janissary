@@ -14,8 +14,7 @@ import { FILE_CANCELLED } from './executor.js';
 export const MEDIA_PLUGIN_IDS: readonly string[] = ['image', 'video', 'audio'];
 
 export function isMediaFile(file: string): boolean {
-  const opener = openerForExtension(path.extname(file));
-  return opener !== undefined && MEDIA_PLUGIN_IDS.includes(opener.name);
+  return mediaDeclaration(file) !== undefined;
 }
 
 function mediaDeclaration(file: string): TabPluginDeclaration | undefined {

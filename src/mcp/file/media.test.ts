@@ -98,6 +98,37 @@ describe('isMediaFile', () => {
   });
 });
 
+describe('openMediaFile classification agreement', () => {
+  it.each([
+    ['photo.png', 'image'],
+    ['clip.mp4', 'video'],
+    ['song.mp3', 'audio'],
+  ])('opens %s, which it classifies as media', async (name, plugin) => {
+    const root = tempRoot();
+    const file = mediaFile(root, name);
+    const { managers } = mediaFixture(root);
+
+    expect(isMediaFile(file)).toBe(true);
+    const result = await openMediaFile(managers, LABEL, file);
+    expect(result).toBeUndefined();
+    expectMediaTab(managers, plugin, file, false);
+  });
+
+  it.each([
+    ['clip.mkv', 'video', 'open: clip.mkv: no in-app player for .mkv files.'],
+    ['song.wma', 'audio', 'open: song.wma: no in-app player for .wma files.'],
+  ])('refuses %s, which it classifies as media, with its exact text', async (name, plugin, refusal) => {
+    const root = tempRoot();
+    const file = mediaFile(root, name);
+    const { managers } = mediaFixture(root);
+
+    expect(isMediaFile(file)).toBe(true);
+    const result = await openMediaFile(managers, LABEL, file);
+    expect(result).toBe(refusal);
+    expect(pluginTab(managers, plugin)).toBeUndefined();
+  });
+});
+
 describe('openMediaFile opening', () => {
   it('opens a resolved image in the image tab in the harness group with focus', async () => {
     const root = tempRoot();
