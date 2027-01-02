@@ -8,7 +8,4 @@ In `src/mcp/file/executor.ts` the executor checks `signal.aborted` once on entry
 A harness that times out or disconnects during a first media open still gets the media tab created and focused in its group moments later, and a cancelled call can be answered as a successful open.
 
 
-* The `open` tool description promises media opens in their own tabs with playback, but a remote harness calling it never reaches a media tab.
-Severity: 3/10, Risk: 2/10
-`OPEN_DESCRIPTION` in `src/mcp/file/tools.ts` now reads 'images, video and audio open in their own tabs and video and audio start playing' with no local qualifier, while `product/specs/mcp-server.md` scopes the media route to a local `open` ('A local `open` on an image, video or audio file opens it in its own tab instead') and keeps remote calls on the editor route. In `createFileExecutor` in `src/mcp/file/executor.ts` a remote tab still returns through `openRemoteFile`, whose context calls `openResolved` with `editorOnly: true`, and `openResolved` in `src/open/file-manager.ts` skips opener dispatch under that flag, so a remote caller's media file never reaches a media tab despite the advertised description served to it. `src/mcp/file/tools.test.ts` pins the new description substring and the local media opening (group, focus, success text), but no case opens media through a remote harness or checks the description against that route.
-A remote agent that trusts the description calls `open` on an image or video expecting its own tab and playback, and instead gets an editor-route refusal with no tab opened, wasting the call and possibly reporting the file unsuitable; the human it was asked to show the file to sees nothing change.
+
