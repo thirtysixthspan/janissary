@@ -5,7 +5,7 @@ import {
   type TabPluginServerCapabilities,
 } from '../api/index.js';
 import {
-  fileSize, fileStamp, openFileInConfiguredViewer, servesContentType, type FileStamp,
+  fileSize, fileStamp, openFileInConfiguredViewer, sameFileStamp, servesContentType, type FileStamp,
 } from '../files.js';
 import { audioManifest } from './manifest.js';
 import {
@@ -24,12 +24,6 @@ import {
 
 function openExternal(file: string, capabilities: TabPluginServerCapabilities): void {
   openFileInConfiguredViewer(file, capabilities, 'audio player');
-}
-
-function sameStamp(recorded: FileStamp | undefined, current: FileStamp | undefined): boolean {
-  return recorded !== undefined && current !== undefined
-    && recorded.size === current.size && recorded.modifiedMs === current.modifiedMs
-    && recorded.device === current.device && recorded.inode === current.inode;
 }
 
 export function activate(): TabPluginActivation {
@@ -61,7 +55,7 @@ export function activate(): TabPluginActivation {
     });
     if (created) return;
     const existing = trackIndex(playlist, file);
-    const unchanged = existing !== -1 && sameStamp(stamps.get(file), currentStamp);
+    const unchanged = existing !== -1 && sameFileStamp(stamps.get(file), currentStamp);
     capabilities.updateTab(AUDIO_TAB_KEY, (resources) => {
       const entry = unchanged ? playlist.tracks[existing] : track(resources.registerFile(file));
       if (!unchanged) {

@@ -73,6 +73,15 @@ export function recordFileStamp(stamps: Map<string, FileStamp>, file: string): v
   if (stamp) stamps.set(file, stamp);
 }
 
+// Whether a recorded stamp still describes the file: the one place that defines when a stamp is
+// unchanged, requiring every field `fileStamp` records to match. A missing stamp on either side is
+// never the same file, so a caller decides for itself what an unreadable file means.
+export function sameFileStamp(recorded: FileStamp | undefined, current: FileStamp | undefined): boolean {
+  return recorded !== undefined && current !== undefined
+    && recorded.size === current.size && recorded.modifiedMs === current.modifiedMs
+    && recorded.device === current.device && recorded.inode === current.inode;
+}
+
 // Open or focus a file's tab, refreshing it when the file changed since the tab last showed it. The
 // host runs the `openOrFocusTab` factory only when it creates the tab, so recording the stamp there
 // marks creation exactly; an existing tab whose stamp differs — or that has none recorded — is
@@ -92,9 +101,7 @@ export function openOrRefreshFileTab(
     return { title: path.basename(file), payload: buildPayload(resources) };
   });
   if (created || !current) return;
-  const recorded = stamps.get(file);
-  if (recorded?.size === current.size && recorded.modifiedMs === current.modifiedMs
-    && recorded.device === current.device && recorded.inode === current.inode) return;
+  if (sameFileStamp(stamps.get(file), current)) return;
   stamps.set(file, current);
   capabilities.updateTab(file, (resources) => ({ payload: buildPayload(resources) }));
 }

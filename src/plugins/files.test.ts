@@ -7,7 +7,7 @@ import type { TabPluginResources, TabPluginServerCapabilities } from './api/inde
 import { audioManifest } from './audio/manifest.js';
 import { markdownManifest } from './markdown/manifest.js';
 import {
-  fileSize, fileTabPayload, isInsideRoot, openFileExternally, openFileInConfiguredViewer, openOrRefreshFileTab, readJsonConfigFile, readProjectOrHomeFile, replaceFileAtomically, servesContentType,
+  fileSize, fileTabPayload, isInsideRoot, openFileExternally, openFileInConfiguredViewer, openOrRefreshFileTab, readJsonConfigFile, readProjectOrHomeFile, replaceFileAtomically, sameFileStamp, servesContentType,
 } from './files.js';
 import type { FileStamp, ProjectOrHomeAttempt, ProjectOrHomeSource } from './files.js';
 
@@ -89,6 +89,42 @@ describe('fileTabPayload', () => {
       name: 'clip.mp4', path: file, size: '1.5 KB', url: '/resource/url',
     });
     expect(registerFile).toHaveBeenCalledWith(file);
+  });
+});
+
+describe('sameFileStamp', () => {
+  const stamp: FileStamp = { size: 10, modifiedMs: 1_700_000_000_000, device: 1, inode: 42 };
+
+  it('answers unchanged when every field matches', () => {
+    expect(sameFileStamp(stamp, { ...stamp })).toBe(true);
+  });
+
+  it('answers changed when only the size differs', () => {
+    expect(sameFileStamp(stamp, { ...stamp, size: 20 })).toBe(false);
+  });
+
+  it('answers changed when only the modification time differs', () => {
+    expect(sameFileStamp(stamp, { ...stamp, modifiedMs: 1_700_000_060_000 })).toBe(false);
+  });
+
+  it('answers changed when only the device differs', () => {
+    expect(sameFileStamp(stamp, { ...stamp, device: 2 })).toBe(false);
+  });
+
+  it('answers changed when only the inode differs', () => {
+    expect(sameFileStamp(stamp, { ...stamp, inode: 43 })).toBe(false);
+  });
+
+  it('answers changed when the recorded stamp is missing', () => {
+    expect(sameFileStamp(undefined, stamp)).toBe(false);
+  });
+
+  it('answers changed when the current stamp is missing', () => {
+    expect(sameFileStamp(stamp, undefined)).toBe(false);
+  });
+
+  it('answers changed when both stamps are missing', () => {
+    expect(sameFileStamp(undefined, undefined)).toBe(false);
   });
 });
 
