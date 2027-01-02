@@ -4,6 +4,7 @@
 
 ## ready
 
+* personas in the janissary project should be available in other projects, and overridden when a persona file with the same name is present.
 
 * update the ai/tasks/documentation/create-a-demo task to open text, video and image tabs when seeking approval from a user so the user can easily review the content.
 
