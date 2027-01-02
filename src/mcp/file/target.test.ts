@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { EDITOR_MAX_BYTES } from '../../openers/editor.js';
 import {
-  classifyTextFile, classifyTextFileAsync, harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget,
+  authorizeFileTarget, classifyTextFile, classifyTextFileAsync, harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget,
 } from './target.js';
 
 const reads = vi.hoisted(() => [] as string[]);
@@ -159,5 +159,126 @@ describe('resolveFileTarget canonical target', () => {
 
     expect(resolveFileTarget(root, 'link.md')).toEqual({ ok: true, path: target, newFile: false });
     expect(reads).toEqual([target]);
+  });
+});
+
+describe('authorizeFileTarget', () => {
+  it('authorizes an in-root file to its canonical path without reading its body', () => {
+    const root = tempRoot();
+    const target = path.join(root, 'notes.md');
+    writeFileSync(target, 'hello');
+
+    expect(authorizeFileTarget(root, 'notes.md')).toEqual({ ok: true, path: target });
+    expect(reads).toEqual([]);
+  });
+
+  it('authorizes an in-root link to its canonical target', () => {
+    const root = tempRoot();
+    const folder = path.join(root, 'real');
+    mkdirSync(folder);
+    const target = path.join(folder, 'notes.md');
+    writeFileSync(target, 'hello');
+    symlinkSync(target, path.join(root, 'link.md'));
+
+    expect(authorizeFileTarget(root, 'link.md')).toEqual({ ok: true, path: target });
+    expect(reads).toEqual([]);
+  });
+
+  it('refuses an absolute path that escapes the root', () => {
+    const root = tempRoot();
+
+    expect(authorizeFileTarget(root, path.join(root, '..', 'outside.md')))
+      .toEqual({ ok: false, reason: 'Outside the workspace' });
+    expect(reads).toEqual([]);
+  });
+
+  it('refuses a link that resolves outside the root', () => {
+    const root = tempRoot();
+    const outsideRoot = mkdtempSync(path.join(tmpdir(), 'janus-file-target-outside-'));
+    try {
+      const outside = path.join(outsideRoot, 'outside.md');
+      writeFileSync(outside, 'hello');
+      symlinkSync(outside, path.join(root, 'link.md'));
+
+      expect(authorizeFileTarget(root, 'link.md')).toEqual({ ok: false, reason: 'Outside the workspace' });
+      expect(reads).toEqual([]);
+    } finally {
+      rmSync(outsideRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a secret path', () => {
+    const root = tempRoot();
+    writeFileSync(path.join(root, '.env'), 'SECRET=1');
+
+    expect(authorizeFileTarget(root, '.env')).toEqual({ ok: false, reason: 'Secret file' });
+    expect(reads).toEqual([]);
+  });
+
+  it('refuses a protected path', () => {
+    const root = tempRoot();
+    mkdirSync(path.join(root, '.git'));
+    writeFileSync(path.join(root, '.git', 'config'), 'x');
+
+    expect(authorizeFileTarget(root, path.join('.git', 'config'))).toEqual({ ok: false, reason: 'Protected file' });
+    expect(reads).toEqual([]);
+  });
+
+  it('authorizes a missing target under an existing root without creating or reading it', () => {
+    const root = tempRoot();
+    const target = path.join(root, 'missing.txt');
+
+    expect(authorizeFileTarget(root, 'missing.txt')).toEqual({ ok: true, path: target });
+    expect(existsSync(target)).toBe(false);
+    expect(reads).toEqual([]);
+  });
+
+  it('refuses a target under a missing root as outside the workspace', () => {
+    const root = tempRoot();
+    writeFileSync(path.join(root, 'notes.md'), 'hello');
+    rmSync(root, { recursive: true, force: true });
+
+    expect(authorizeFileTarget(root, 'notes.md')).toEqual({ ok: false, reason: 'Outside the workspace' });
+    expect(reads).toEqual([]);
+  });
+
+  it('authorizes a non-text in-root file without reading its body', () => {
+    const root = tempRoot();
+    const target = path.join(root, 'bad.bin');
+    writeFileSync(target, Buffer.from([0xff, 0xfe, 0xfd]));
+
+    expect(authorizeFileTarget(root, 'bad.bin')).toEqual({ ok: true, path: target });
+    expect(reads).toEqual([]);
+  });
+});
+
+describe('resolveFileTarget unchanged after the authorization split', () => {
+  it('refuses a non-text file as today', () => {
+    const root = tempRoot();
+    writeFileSync(path.join(root, 'bad.bin'), Buffer.from([0xff, 0xfe, 0xfd]));
+
+    expect(resolveFileTarget(root, 'bad.bin')).toEqual({ ok: false, reason: 'Not a text file' });
+  });
+
+  it('refuses a directory as today', () => {
+    const root = tempRoot();
+    mkdirSync(path.join(root, 'folder'));
+
+    expect(resolveFileTarget(root, 'folder')).toEqual({ ok: false, reason: 'Not a text file' });
+  });
+
+  it('refuses a secret path with the same reason as today', () => {
+    const root = tempRoot();
+    writeFileSync(path.join(root, '.env'), 'SECRET=1');
+
+    expect(resolveFileTarget(root, '.env')).toEqual({ ok: false, reason: 'Secret file' });
+  });
+
+  it('refuses a protected path with the same reason as today', () => {
+    const root = tempRoot();
+    mkdirSync(path.join(root, '.git'));
+    writeFileSync(path.join(root, '.git', 'config'), 'x');
+
+    expect(resolveFileTarget(root, path.join('.git', 'config'))).toEqual({ ok: false, reason: 'Protected file' });
   });
 });

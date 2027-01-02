@@ -12,6 +12,10 @@ export type FileTargetResult =
   | { ok: true; path: string; newFile: boolean }
   | { ok: false; reason: string };
 
+export type FileTargetAuthorization =
+  | { ok: true; path: string }
+  | { ok: false; reason: string };
+
 export type HarnessLaunch = { workspaceDir?: string };
 
 const OUTSIDE = 'Outside the workspace';
@@ -73,7 +77,7 @@ function canonicalTarget(location: string): string | undefined {
   }
 }
 
-export function resolveFileTarget(root: string, requested: string): FileTargetResult {
+export function authorizeFileTarget(root: string, requested: string): FileTargetAuthorization {
   let realRoot: string;
   try {
     realRoot = canonicalPath(root);
@@ -90,5 +94,11 @@ export function resolveFileTarget(root: string, requested: string): FileTargetRe
   if (realTarget === undefined) return { ok: false, reason: OUTSIDE };
   const canonicalRefusal = checkRealTarget(realRoot, realTarget) ?? checkProtectedPath(path.relative(realRoot, realTarget));
   if (canonicalRefusal !== undefined) return { ok: false, reason: canonicalRefusal };
-  return existsSync(realTarget) ? classifyTextFile(realTarget) : { ok: true, path: realTarget, newFile: true };
+  return { ok: true, path: realTarget };
+}
+
+export function resolveFileTarget(root: string, requested: string): FileTargetResult {
+  const authorized = authorizeFileTarget(root, requested);
+  if (!authorized.ok) return authorized;
+  return existsSync(authorized.path) ? classifyTextFile(authorized.path) : { ok: true, path: authorized.path, newFile: true };
 }

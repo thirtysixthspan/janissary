@@ -73,8 +73,12 @@ export class TabPluginHost {
 
   async runOpener(
     id: string, presentation: TabPluginPresentation, file: string, origin: PluginFailureOrigin,
-  ): Promise<void> {
-    await this.runGuarded(id, origin, (activation, capabilities) =>
+  ): Promise<void> { await this.runOpenerResult(id, presentation, file, origin); }
+
+  runOpenerResult(
+    id: string, presentation: TabPluginPresentation, file: string, origin: PluginFailureOrigin,
+  ): Promise<PluginCallOutcome<void>> {
+    return this.runGuarded(id, origin, (activation, capabilities) =>
       openerPresentation(id, activation, presentation)(file, capabilities));
   }
 
