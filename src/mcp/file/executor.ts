@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { Managers } from '../../managers.js';
 import type { OpenContext } from '../../openers/types.js';
+import { FILE_CANCELLED } from './cancelled.js';
 import { EDIT_TOOL, OPEN_TOOL, type EditArgs } from './tools.js';
 import { authorizeFileTarget, harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget } from './target.js';
 import { isMediaFile, openMediaFile, unplayableMediaRefusal } from './media.js';
@@ -15,7 +16,6 @@ import { REMOTE_UNAVAILABLE } from '../../file/read/remote-tab-port.js';
 import { remoteFileToolPort, type RemoteFileToolPort } from '../remote-file-port.js';
 
 export const FILE_UNAUTHORIZED = 'Unauthorized';
-export const FILE_CANCELLED = 'File call cancelled.';
 export const CHILD_WORKSPACE_UNAVAILABLE =
   "The delegated child runs in its own run clone, outside the remote file navigator's workspace.";
 

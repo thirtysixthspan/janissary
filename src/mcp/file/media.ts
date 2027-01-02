@@ -9,7 +9,7 @@ import { tabPluginCatalog } from '../../plugins/catalog.js';
 import { pluginFailureMessage } from '../../plugins/failure.js';
 import { servesContentType } from '../../plugins/files.js';
 import type { PluginCallOutcome } from '../../plugins/invoke.js';
-import { FILE_CANCELLED } from './executor.js';
+import { FILE_CANCELLED } from './cancelled.js';
 
 export const MEDIA_PLUGIN_IDS: readonly string[] = ['image', 'video', 'audio'];
 

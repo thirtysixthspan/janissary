@@ -4,7 +4,7 @@ import { atomicWriteFile } from '../../atomic-write.js';
 import { remoteCacheFilePath } from '../../file/navigator/remote/file-cache.js';
 import { humanSize } from '../../openers/size.js';
 import type { RemoteFileToolPort } from '../remote-file-port.js';
-import { FILE_CANCELLED } from './executor.js';
+import { FILE_CANCELLED } from './cancelled.js';
 
 export const REMOTE_MEDIA_MAX_BYTES = 64 * 1024 * 1024;
 
