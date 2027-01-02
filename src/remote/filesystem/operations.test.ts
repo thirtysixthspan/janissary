@@ -21,7 +21,7 @@ const ALL_OPERATIONS: RemoteFilesystemOperation[] = [
   'read-directory', 'stat', 'watch', 'unwatch', 'git', 'git-pull', 'git-commit', 'search',
   'search-text', 'read-file', 'read-lines', 'glob-paths', 'grep-files', 'web-search', 'web-fetch', 'write-file', 'edit-file', 'apply-patch', 'tts', 'move', 'move-many', 'delete', 'delete-many', 'rename', 'paste',
   'create-file', 'create-directory', 'replay', 'change-set',
-  'list-directory', 'stat-path', 'path-exists', 'head-lines', 'tail-lines',
+  'list-directory', 'stat-path', 'path-exists', 'head-lines', 'tail-lines', 'read-file-chunk',
 ];
 
 // One representative argument record per operation, and the paths that record names. This is the
@@ -46,6 +46,7 @@ const PATH_CASES: PathCase[] = [
   ['search', {}, []],
   ['search-text', { root: '', query: 'todo', include: 'src/**', exclude: '', regex: false, matchCase: false, wholeWord: false }, ['']],
   ['read-file', { path: 'a.txt' }, ['a.txt']],
+  ['read-file-chunk', { path: 'a.bin', offset: 512 }, ['a.bin']],
   ['read-lines', { path: 'a.txt', offset: 3, limit: 10 }, ['a.txt']],
   ['glob-paths', { pattern: '**/*.ts' }, []],
   ['glob-paths', { pattern: '*.ts', dir: 'src', hidden: true, dirs: true, limit: 20 }, ['src']],
@@ -111,6 +112,13 @@ const INVALID_CASES: [RemoteFilesystemOperation, Record<string, unknown>][] = [
   ['search-text', { root: '', query: 'todo', include: '', exclude: '', regex: false, matchCase: false, wholeWord: 'yes' }],
   ['search-text', { root: 1, query: 'todo', include: '', exclude: '', regex: false, matchCase: false, wholeWord: false }],
   ['read-file', {}],
+  ['read-file-chunk', {}],
+  ['read-file-chunk', { path: 'a.bin' }],
+  ['read-file-chunk', { offset: 0 }],
+  ['read-file-chunk', { path: 'a.bin', offset: -1 }],
+  ['read-file-chunk', { path: 'a.bin', offset: 1.5 }],
+  ['read-file-chunk', { path: 'a.bin', offset: '512' }],
+  ['read-file-chunk', { path: 'a.bin', offset: Number.MAX_SAFE_INTEGER + 1 }],
   ['list-directory', {}],
   ['list-directory', { path: 3 }],
   ['stat-path', {}],
@@ -232,6 +240,7 @@ const VALID_RESULTS: { [K in RemoteFilesystemOperation]: RemoteFilesystemOperati
   search: ['a.txt'],
   'search-text': [],
   'read-file': { content: 'YQ==' },
+  'read-file-chunk': { content: 'YQ==', size: 1, modified: 2 },
   'read-lines': { text: '1\ta' },
   'glob-paths': { text: 'src/a.ts' },
   'list-directory': { text: 'file -rw-r--r-- 1 2026-11-19T00:00:00.000Z a.txt' },

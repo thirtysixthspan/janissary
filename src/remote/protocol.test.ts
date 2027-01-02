@@ -1755,14 +1755,14 @@ describe('file contents on the wire', () => {
 describe('protocol version', () => {
   // Pinned as a literal so a frame added without its bump is a failing test rather than two hosts
   // agreeing on a version number while disagreeing about what it covers.
-  it('is pinned at 57', () => {
-    expect(REMOTE_PROTOCOL_VERSION).toBe(57);
+  it('is pinned at 58', () => {
+    expect(REMOTE_PROTOCOL_VERSION).toBe(58);
   });
 
-  it('refuses a version 56 handshake, whose host predates the keep-alive setting and quiet marker', () => {
-    const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: 56, root: '/srv/proj' })}`;
+  it('refuses a version 57 handshake, whose host predates the read-file-chunk operation', () => {
+    const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: 57, root: '/srv/proj' })}`;
     expect(parseHandshake(line)).toEqual({
-      error: 'Remote janissary speaks protocol version 56; this one speaks 57. Update janissary so both hosts match.',
+      error: 'Remote janissary speaks protocol version 57; this one speaks 58. Update janissary so both hosts match.',
       refused: true,
     });
   });
