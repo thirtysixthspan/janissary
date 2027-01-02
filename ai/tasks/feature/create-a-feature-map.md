@@ -29,7 +29,7 @@ Use the readable plan and working tree to find candidates. Capture the current c
 | `absence` | When a plan-named symbol or contract is deliberately absent, name the tree you searched, verify what it uses instead, and cite the present alternative. |
 | `trap` | Identify a verified collision that caused rework or a boundary the work must respect. Cite the code, test, or repository rule that establishes it. |
 | `anchor` | Give a one-sentence pointer to behavior in a specific section of a spec named by the plan. Cite the section. |
-| `spec` | Summarize a section of a plan-named spec in one or two sentences only when a requirement, preserved behavior entry, or implementation step relies on it. Name that plan entry and cite the exact spec file and section. Use these summaries for retrieval. Read the exact paragraph when editing the spec. |
+| `spec` | Cite the exact spec file and section anchor only, without summarizing or paraphrasing the section, only when a requirement, preserved behavior entry, or implementation step relies on it. Name that plan entry in the fact and read the exact paragraph when editing the spec or using its behavior. |
 
 Use real paths and symbols or section anchors in `refs`, following the [shared memory guidelines](../../guidelines/shared-memory.md). Check that each ref resolves before writing. Keep the result small enough to retrieve in full with refs in one filtered export. Record only the facts needed for the plan and the run.
 
