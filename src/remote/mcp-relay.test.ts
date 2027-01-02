@@ -914,6 +914,29 @@ describe('createMcpRelay', () => {
     },
   );
 
+  it('refuses a remote edit of a png as not a text file without a chunk request, an opener, or a tab', async () => {
+    const { managers, relay, send, readFile, readFileChunk, projectDir, setRemoteFile } = remoteFileFixture();
+    try {
+      const host = installPluginHost(managers);
+      const runOpenerResult = vi.spyOn(host, 'runOpenerResult');
+      setRemoteFile('photo.png', 'remote media bytes');
+      readFile.mockResolvedValueOnce(Buffer.from([0xff, 0xfe, 0xfd]));
+      relay.handle(fileCall('remote-media-edit', EDIT_TOOL, { path: 'photo.png' }));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'remote-media-edit', text: 'Not a text file', isError: true,
+      }));
+      expect(readFileChunk).not.toHaveBeenCalled();
+      expect(readFile).toHaveBeenCalledWith('/remote/ws', 'photo.png');
+      expect(readFile).toHaveBeenCalledTimes(1);
+      expect(runOpenerResult).not.toHaveBeenCalled();
+      expect(managers.tab.tabs.some((tab) => tab.plugin !== undefined)).toBe(false);
+      expect(managers.tab.tabs.some((tab) => tab.editor !== undefined)).toBe(false);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
   it('answers File call cancelled and opens nothing when the call aborts during the final chunk of a remote copy', async () => {
     const { managers, readFileChunk, projectDir, setRemoteFile, setChunkHook } = remoteFileFixture();
     try {
