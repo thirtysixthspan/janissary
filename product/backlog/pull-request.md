@@ -1,8 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. Accepts Problem Items, Change Items, and Work Items; format: ai/guidelines/backlog.md. -->
 
 # pull-request
-
-* No authorization test refuses a link that resolves to a protected path inside the root.
-Severity: 6/10, Risk: 6/10
-This misses *Covers boundaries* and *Rejects a wrong implementation*. In `src/mcp/file/target.test.ts`: "refuses a protected path" requests `.git/config` directly, "authorizes an in-root link to its canonical target" resolves a link to an ordinary in-root file, and "refuses a link that resolves outside the root" covers a link leaving the root, but no case links to a protected file inside the root and expects `{ ok: false, reason: 'Protected file' }` without reading its body. In `authorizeFileTarget` in `src/mcp/file/target.ts` the canonical refusal is `checkRealTarget(realRoot, realTarget) ?? checkProtectedPath(path.relative(realRoot, realTarget))`, and `checkRealTarget` in `src/file/read/policy.ts` deliberately does not check protected segments, so that second operand is the only place protected segments are checked on the canonical path; dropping it passes every authorize and resolve case in scope, because a directly requested protected path is still refused by the lexical check.
-Accepting a workspace link to `.git/config` or a `.janissary` file as an ordinary target would let the resolved text path be classified and written through the link name, overwriting the protected configuration the refusal exists to guard.

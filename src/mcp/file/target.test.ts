@@ -224,6 +224,20 @@ describe('authorizeFileTarget', () => {
     expect(reads).toEqual([]);
   });
 
+  it.each([
+    path.join('.git', 'config'),
+    path.join('.janissary', 'state.json'),
+  ])('refuses a link that resolves to a protected path inside the root (%s)', (protectedPath) => {
+    const root = tempRoot();
+    const target = path.join(root, protectedPath);
+    mkdirSync(path.dirname(target));
+    writeFileSync(target, 'x');
+    symlinkSync(target, path.join(root, 'link.md'));
+
+    expect(authorizeFileTarget(root, 'link.md')).toEqual({ ok: false, reason: 'Protected file' });
+    expect(reads).toEqual([]);
+  });
+
   it('authorizes a missing target under an existing root without creating or reading it', () => {
     const root = tempRoot();
     const target = path.join(root, 'missing.txt');
