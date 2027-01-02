@@ -48,7 +48,8 @@ function fakeCapabilities(options: { player?: string; open?: boolean } = {}) {
     rejectRequest: (reason): never => { throw new TabPluginRejection(reason); },
     reportFailure: (reason): never => { throw new Error(String(reason)); },
   } as unknown as TabPluginServerCapabilities;
-  return { capabilities, claimedOpens, notes, notices, opened, registered, updates };
+  const closeTab = () => { tabOpen = false; };
+  return { capabilities, claimedOpens, closeTab, notes, notices, opened, registered, updates };
 }
 
 function payloadOf(value: TabPluginPayload | TabPluginTabUpdate): AudioPayload {
@@ -300,6 +301,65 @@ describe('audio plugin opener', () => {
     plugin.opener.inline(file, fixture.capabilities);
     expect(fixture.registered).toEqual([file, file]);
     expect(payloadOf(fixture.updates[1]).tracks[0].url).toBe('/open/ref-2');
+  });
+
+  it('counts a track queued unreadable by a recreated tab as changed when the unchanged file returns', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'janus-audio-'));
+    const file = makeTrack(directory, 'one.mp3');
+    const fixture = fakeCapabilities();
+    const plugin = activate();
+
+    plugin.opener.inline(file, fixture.capabilities);
+    fixture.closeTab();
+    const away = `${directory}-away`;
+    renameSync(directory, away);
+    plugin.opener.inline(file, fixture.capabilities);
+    renameSync(away, directory);
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.registered).toEqual([file, file, file]);
+    expect(fixture.opened).toHaveLength(2);
+    expect(payloadOf(fixture.opened[1]).tracks).toEqual([
+      { name: 'one.mp3', path: file, url: '/open/ref-2' },
+    ]);
+    expect(payloadOf(fixture.opened[1]).size).toBe('unknown');
+    const playlist = payloadOf(fixture.updates[0]);
+    expect(playlist.tracks).toEqual([{ name: 'one.mp3', path: file, url: '/open/ref-3' }]);
+    expect(playlist.current).toBe(0);
+    expect(playlist.size).toBe('1.5 KB');
+
+    plugin.opener.inline(file, fixture.capabilities);
+    expect(fixture.registered).toEqual([file, file, file]);
+    expect(payloadOf(fixture.updates[1]).tracks[0].url).toBe('/open/ref-3');
+  });
+
+  it('counts a queued track reopened while unreadable as changed when the unchanged file returns', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'janus-audio-'));
+    const file = makeTrack(directory, 'one.mp3');
+    const fixture = fakeCapabilities();
+    const plugin = activate();
+
+    plugin.opener.inline(file, fixture.capabilities);
+    const away = `${directory}-away`;
+    renameSync(directory, away);
+    plugin.opener.inline(file, fixture.capabilities);
+    renameSync(away, directory);
+    plugin.opener.inline(file, fixture.capabilities);
+
+    expect(fixture.registered).toEqual([file, file, file]);
+    expect(fixture.opened).toHaveLength(1);
+    expect(payloadOf(fixture.updates[0]).tracks).toEqual([
+      { name: 'one.mp3', path: file, url: '/open/ref-2' },
+    ]);
+    expect(payloadOf(fixture.updates[0]).size).toBe('unknown');
+    const playlist = payloadOf(fixture.updates[1]);
+    expect(playlist.tracks).toEqual([{ name: 'one.mp3', path: file, url: '/open/ref-3' }]);
+    expect(playlist.current).toBe(0);
+    expect(playlist.size).toBe('1.5 KB');
+
+    plugin.opener.inline(file, fixture.capabilities);
+    expect(fixture.registered).toEqual([file, file, file]);
+    expect(payloadOf(fixture.updates[2]).tracks[0].url).toBe('/open/ref-3');
   });
 
   it('reports unknown size when the file disappears during opening', () => {
