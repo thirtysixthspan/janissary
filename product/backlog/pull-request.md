@@ -2,12 +2,6 @@
 
 # pull-request
 
-* No in-scope test refreshes a tab opened while its file was unreadable once the file becomes readable.
-Severity: 5/10, Risk: 4/10
-This misses *Covers error and empty cases* and *Rejects a wrong implementation*. In `src/plugins/files.test.ts`, "records no stamp for a file that cannot be read when its tab is created" asserts no stamp is recorded and no update happens over two calls while `/no/such/clip.mp4` is still missing, and "never refreshes for a file that can no longer be read" covers the opposite readable-to-missing direction; no case creates the file afterwards and calls `openOrRefreshFileTab` again. The helper in `src/plugins/files.ts` states that an existing tab whose stamp differs, or that has none recorded, is updated once, so a version that silently records the current stamp and returns when no stamp is recorded would pass every in-scope case.
-A tab opened for a path before the file exists would keep its unknown-size payload after the file is downloaded or created externally and reopened, until the user closes and reopens the tab, with the suite staying green.
-
-
 * The size-change refresh test does not isolate size from modification time, so a stamp comparison that ignores size can pass.
 Severity: 4/10, Risk: 4/10
 This misses *Rejects a wrong implementation*. In `src/plugins/files.test.ts`, "refreshes once with a new reference when the file changes, then not again" rewrites the file at 20 bytes with `writeFileSync` and asserts the exact updated payload and stamp size, but it never pins the modification time back to the recorded value. Its neighbor "refreshes when only the modification time changes" does pin size and both timestamps with `utimesSync`, but there is no counterpart that changes size while holding modification time fixed. `openOrRefreshFileTab` in `src/plugins/files.ts` returns early only when both size and modifiedMs match, so dropping the size term from that comparison passes this case whenever the rewrite lands in a different rounded millisecond, which the test leaves to the clock.

@@ -259,6 +259,35 @@ describe('openOrRefreshFileTab', () => {
     expect(stamps.get('/no/such/clip.mp4')).toBeUndefined();
   });
 
+  it('refreshes a tab opened while its file could not be read once the file can be read', () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'janus-plugin-files-')), 'clip.mp4');
+    const stamps = new Map<string, FileStamp>();
+    const fixture = fakeOpenCapabilities();
+    const build = builderFor(file);
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    expect(fixture.opened).toEqual([{
+      title: 'clip.mp4',
+      payload: { name: 'clip.mp4', path: file, size: 'unknown', url: '/open/ref-1' },
+    }]);
+    expect(stamps.get(file)).toBeUndefined();
+
+    writeFileSync(file, Buffer.alloc(1500));
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+
+    expect(fixture.opened).toHaveLength(1);
+    expect(fixture.updated).toEqual([{
+      key: file,
+      payload: { name: 'clip.mp4', path: file, size: '1.5 KB', url: '/open/ref-2' },
+    }]);
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(stamps.get(file)?.size).toBe(1500);
+
+    openOrRefreshFileTab(file, fixture.capabilities, stamps, build);
+    expect(fixture.updated).toHaveLength(1);
+    expect(build).toHaveBeenCalledTimes(2);
+  });
+
   it('never refreshes for a file that can no longer be read', () => {
     const file = temporaryFile('clip.mp4', 10);
     const stamps = new Map<string, FileStamp>();
