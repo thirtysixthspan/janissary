@@ -10,6 +10,8 @@
 
 ## development
 
+* provide an persona picker, like the task picker, that appears when a user triggers agent assistence in the editor. There should be a section for project and janissary personas. Editor personas should be limited to those listed in ai/personas/editor. 
+
 * launch janissary not in a repository triggers a dialog/workflow that walks the user though checking for prerequisits on the system, creating a new repository, janisary init in the repo, setting up the necessary github tokens. 
 
 * Let subplans with no dependency on each other run as concurrent harness children, each on its own branch, merged in subplan order.
